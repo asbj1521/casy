@@ -50,6 +50,9 @@ serve("calendar-entries", async (req, body) => {
           start_at: e.start,
           end_at: e.end,
           all_day: e.allDay,
+          // Absent (an app older than #283): null, which keeps its kind's priority.
+          purpose: e.purpose ?? null,
+          priority: e.priority ?? null,
         })),
       )
       .select(ENTRY_COLUMNS);

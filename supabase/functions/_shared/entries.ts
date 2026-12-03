@@ -26,6 +26,14 @@ import type { Lang } from "./i18n.ts";
  */
 export type EntryKind = "busy" | "away";
 
+/** What an entry is (#283), as a calendar's category (`calendar_sources.purpose`). */
+export type EntryPurpose = "work" | "school" | "personal" | "other";
+export const ENTRY_PURPOSES: readonly EntryPurpose[] = ["work", "school", "personal", "other"];
+
+/** Whether it may be skipped (#283), as a calendar's priority. */
+export type EntryPriority = "skip" | "normal" | "never";
+export const ENTRY_PRIORITIES: readonly EntryPriority[] = ["skip", "normal", "never"];
+
 /** An entry as the page shows and sends it: instants in UTC. */
 export interface CasyEntry {
   kind: EntryKind;
@@ -37,6 +45,22 @@ export interface CasyEntry {
   end: string;
   /** Whole Danish days (local midnight to local midnight). */
   allDay: boolean;
+  /** Its category (#283); absent for none. */
+  purpose?: EntryPurpose;
+  /** Absent: its kind's (away is never skipped, busy is ordinary). */
+  priority?: EntryPriority;
+}
+
+/** The category and priority of an entry, kept only when they are real ones. */
+function tagsOf(r: Record<string, unknown>): Pick<CasyEntry, "purpose" | "priority"> {
+  return {
+    ...(ENTRY_PURPOSES.includes(r.purpose as EntryPurpose)
+      ? { purpose: r.purpose as EntryPurpose }
+      : {}),
+    ...(ENTRY_PRIORITIES.includes(r.priority as EntryPriority)
+      ? { priority: r.priority as EntryPriority }
+      : {}),
+  };
 }
 
 export const MAX_DESCRIPTION_LENGTH = 500;
@@ -137,6 +161,7 @@ export function readEntry(raw: unknown, nowMs: number): CasyEntry | null {
     start: new Date(start).toISOString(),
     end: new Date(end).toISOString(),
     allDay: r.allDay === true && isLocalMidnight(start) && isLocalMidnight(end),
+    ...tagsOf(r),
   };
 }
 
@@ -156,7 +181,7 @@ export interface StoredEntry extends CasyEntry {
 }
 
 /** The columns the readers select. */
-export const ENTRY_COLUMNS = "id, kind, label, start_at, end_at, all_day";
+export const ENTRY_COLUMNS = "id, kind, label, start_at, end_at, all_day, purpose, priority";
 
 export interface EntryRow {
   id: string;
@@ -165,6 +190,8 @@ export interface EntryRow {
   start_at: string;
   end_at: string;
   all_day: boolean;
+  purpose: EntryPurpose | null;
+  priority: EntryPriority | null;
 }
 
 export function storedFrom(row: EntryRow): StoredEntry {
@@ -175,6 +202,7 @@ export function storedFrom(row: EntryRow): StoredEntry {
     start: new Date(row.start_at).toISOString(),
     end: new Date(row.end_at).toISOString(),
     allDay: row.all_day,
+    ...tagsOf(row as unknown as Record<string, unknown>),
   };
 }
 
@@ -195,6 +223,9 @@ interface WireEntry {
   endDate: string;
   /** "HH:MM", or "" for whole days. */
   endTime: string;
+  /** One of the four, or "" when it can't be told. */
+  purpose: EntryPurpose | "";
+  priority: EntryPriority;
 }
 
 export const ENTRIES_SCHEMA = {
@@ -211,8 +242,19 @@ export const ENTRIES_SCHEMA = {
           startTime: { type: "string" },
           endDate: { type: "string" },
           endTime: { type: "string" },
+          purpose: { type: "string", enum: [...ENTRY_PURPOSES, ""] },
+          priority: { type: "string", enum: [...ENTRY_PRIORITIES] },
         },
-        required: ["kind", "label", "startDate", "startTime", "endDate", "endTime"],
+        required: [
+          "kind",
+          "label",
+          "startDate",
+          "startTime",
+          "endDate",
+          "endTime",
+          "purpose",
+          "priority",
+        ],
         additionalProperties: false,
       },
     },
@@ -243,6 +285,19 @@ Each entry has dates and times, in Danish time:
 - Work out dates from today's date in the message. A day or month without a year is the next one that is not in the past: "the 12th of October" said on 20 October is next year. A weekday ("next Thursday") is worked out from today's weekday. Entries must end after now and start within the next 13 months. Never make an entry for the past.
 - A stretch longer than 120 days is not an entry: ask what they mean.
 - Something that repeats ("every Thursday in November") has no repeat in the app: write one entry for each time, up to 12 in all, and say in message that you made the first 12 when there are more.
+
+Each entry has a purpose, what kind of thing it is, as the person's calendars are sorted:
+- "work": their job, work travel, a shift.
+- "school": classes, exams, studying, a course for their education.
+- "personal": their own life: family, friends, holidays, appointments, hobbies.
+- "other": none of these.
+Leave it empty ("") when you can't tell.
+
+Each entry has a priority, how much it matters if a group plan lands on it:
+- "never": it can't be moved or missed: being away, a wedding, an exam, a flight, a hospital appointment. Away entries are always "never".
+- "skip": the person would happily drop it for plans with friends: a gym class, a regular hobby, "I usually play football on Tuesdays, but it's not important".
+- "normal": anything else.
+Use what they said ("it's important", "I can skip it"); otherwise judge from what it is.
 
 Each entry has a label: what to call it, in the person's own language, at most 40 characters, such as "Hjemme hos mine forældre" or "Rejse til Rom". Use only what they said, never made up. No emojis, and no dashes (– or —); use a comma or "to" instead.
 
@@ -283,6 +338,8 @@ export function toWire(entry: CasyEntry): WireEntry {
       startTime: "",
       endDate: lastDate === start.date ? "" : lastDate,
       endTime: "",
+      purpose: entry.purpose ?? "",
+      priority: entry.priority ?? (entry.kind === "away" ? "never" : "normal"),
     };
   }
   return {
@@ -292,6 +349,8 @@ export function toWire(entry: CasyEntry): WireEntry {
     startTime: start.time,
     endDate: end.date === start.date ? "" : end.date,
     endTime: end.time,
+    purpose: entry.purpose ?? "",
+    priority: entry.priority ?? (entry.kind === "away" ? "never" : "normal"),
   };
 }
 
@@ -407,6 +466,9 @@ function entryFromWire(raw: unknown, nowMs: number): CasyEntry | null {
       start: start.toISOString(),
       end: end.toISOString(),
       allDay,
+      purpose: r.purpose,
+      // Away is never skipped, whatever the model said.
+      priority: r.kind === "away" ? "never" : r.priority,
     },
     nowMs,
   );
