@@ -1284,6 +1284,17 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "group.timeZone": { da: "Tidszone", en: "Time zone" },
+  "group.timeZoneFootnote": {
+    da: "Gruppens planer findes og vises i den tid.",
+    en: "The group's plans are found and shown in this time.",
+  },
+  "group.timeZoneFailed": {
+    da: "Vi kunne ikke gemme tidszonen. Prøv igen.",
+    en: "We couldn't save the time zone. Try again.",
+  },
+  "group.timeZoneSearch": { da: "Søg efter en by", en: "Search for a city" },
+  "events.timesIn": { da: "Tider i %@", en: "Times in %@" },
   "events.nextWeeks": { da: "De næste uger", en: "The coming weeks" },
   "events.weekAllCan": { da: "Alle kan", en: "Everyone can" },
   "events.weekCant": { da: "%@ kan ikke", en: "%@ can't" },

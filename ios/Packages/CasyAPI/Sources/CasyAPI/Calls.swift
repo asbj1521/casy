@@ -81,6 +81,12 @@ private struct DescribeGroup: Encodable, Sendable {
     let description: String
 }
 
+private struct SetGroupTimeZone: Encodable, Sendable {
+    let action = "set-time-zone"
+    let groupId: String
+    let timeZone: String
+}
+
 private struct SetPrimeDates: Encodable, Sendable {
     let action = "set-prime-dates"
     let groupId: String
@@ -741,6 +747,15 @@ extension EdgeFunctions {
         let answer: GroupsAnswer = try await call(
             "groups", body: DescribeGroup(groupId: groupId, description: description),
             errorMessage: errorMessage)
+        return answer.groups ?? []
+    }
+
+    /// The group's home time zone (#94), by any member; answers your groups.
+    public func setGroupTimeZone(
+        _ groupId: String, to timeZone: String, errorMessage: String? = nil
+    ) async throws -> [Group] {
+        let answer: GroupsAnswer = try await call(
+            "groups", body: SetGroupTimeZone(groupId: groupId, timeZone: timeZone), errorMessage: errorMessage)
         return answer.groups ?? []
     }
 

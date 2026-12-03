@@ -67,6 +67,8 @@ public struct EventSettings: Codable, Sendable, Equatable {
     public var people: PeopleSettings?
     /// Every week from the agreed date, at the same local time (#94); nil = once.
     public var `repeat`: RepeatSettings?
+    /// The group's home zone it was searched in (#94); nil = Copenhagen.
+    public var timeZone: String?
 
     public init(
         kind: EventKind, durationMinutes: Int? = nil, startHour: Double? = nil, days: Int? = nil,

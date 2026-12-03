@@ -161,6 +161,14 @@ final class GroupsModel {
         groups = try await api.setPrimeDates(group.id, on: on, errorMessage: CasyStrings.groupPrimeFailed)
     }
 
+    /// The group's home time zone (#94), by any member.
+    func setTimeZone(_ group: CasyAPI.Group, to zone: String) async throws {
+        let api = try await signedIn(CasyStrings.groupTimeZoneFailed)
+        groups = try await api.setGroupTimeZone(group.id, to: zone, errorMessage: CasyStrings.groupTimeZoneFailed)
+        // Planlæg searches in it from now on: its list read again.
+        Task { await PlanModel.shared.loadGroups() }
+    }
+
     /// Rediger gruppe's Gem: only what changed, one call each, as the web.
     /// The list is fetched again either way, as part may have been saved.
     func save(

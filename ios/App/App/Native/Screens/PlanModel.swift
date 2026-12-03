@@ -20,7 +20,8 @@ final class PlanModel {
     static let maxName = 60
     static let maxDescription = 500
 
-    private let zone = appTimeZone
+    /// The plan's group's home zone (#94): its dates are found and shown in it.
+    var zone: String { activeGroup?.timeZone ?? appTimeZone }
 
     // MARK: What is planned
 
@@ -270,6 +271,7 @@ final class PlanModel {
     var search: EventSettings {
         var search = settingsToSearch(settings, people: peopleFromChoice(members, peopleChoice, meeting: !settings.multiDay))
         if !settings.multiDay, again == nil, let repeatClash { search.repeat = RepeatSettings(clash: repeatClash) }
+        if zone != appTimeZone { search.timeZone = zone }
         return search
     }
 

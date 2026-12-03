@@ -64,10 +64,17 @@ export function isRepeatSettings(value: unknown): boolean {
   return r.every === "week" && (r.clash === "meet" || r.clash === "cancel");
 }
 
+/** A zone's name as an IANA id looks ("Europe/London", "UTC"), as the page checks it (#94). */
+export function isTimeZoneName(value: unknown): boolean {
+  return typeof value === "string" && /^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(value);
+}
+
 export function isEventSettings(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const s = value as Record<string, unknown>;
   if (s.people !== undefined && !isPeopleSettings(s.people, s.kind)) return false;
+  // The group's home zone the plan was searched in (#94); omitted = Copenhagen.
+  if (s.timeZone !== undefined && !isTimeZoneName(s.timeZone)) return false;
   switch (s.kind) {
     case "single":
       return (

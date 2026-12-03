@@ -40,6 +40,8 @@ public struct Group: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var name: String
     public var description: String?
+    /// Its home time zone (#94): where its plans are searched and shown; nil = Copenhagen.
+    public var timeZone: String?
     public var createdAt: String
     public var createdBy: String?
     public var pictureUrl: String?

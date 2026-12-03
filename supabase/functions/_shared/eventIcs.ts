@@ -47,7 +47,7 @@ export interface AgreedEvent {
    * the last on `until` (the rolling weeks' last start), without the weeks
    * called off (`off`, their starts). ISO instants.
    */
-  repeat?: { until: string; off: string[] };
+  repeat?: { until: string; off: string[]; zone?: string };
 }
 
 /** The event's title in the reader's language. */
@@ -134,9 +134,9 @@ function utcStamp(iso: string): string {
 }
 
 /** 20261020T190000: the wall-clock time in Copenhagen, for a TZID'd property. */
-function localStamp(iso: string): string {
+function localStamp(iso: string, zone = APP_TIME_ZONE): string {
   const ms = Date.parse(iso);
-  return new Date(ms + offsetMinutes(APP_TIME_ZONE, ms) * 60_000)
+  return new Date(ms + offsetMinutes(zone, ms) * 60_000)
     .toISOString()
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}Z$/, "");
@@ -165,24 +165,25 @@ export function buildEventIcs(event: AgreedEvent, lang: Lang, now = new Date()):
   const allDay = event.kind === "vacation";
   // Weekly (#94): written in Copenhagen time, so 18:00 stays 18:00 across summer time.
   const weekly = !allDay ? event.repeat : undefined;
+  const zone = weekly?.zone ?? APP_TIME_ZONE;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Casy//Casy//EN",
     "CALSCALE:GREGORIAN",
     ...(weekly
-      ? buildVtimezone(APP_TIME_ZONE, new Date(event.start), new Date(weekly.until)).split("\r\n")
+      ? buildVtimezone(zone, new Date(event.start), new Date(weekly.until)).split("\r\n")
       : []),
     "BEGIN:VEVENT",
     `UID:${eventUid(event.id)}`,
     `DTSTAMP:${utcStamp(now.toISOString())}`,
     ...(weekly
       ? [
-          `DTSTART;TZID=${APP_TIME_ZONE}:${localStamp(event.start)}`,
-          `DTEND;TZID=${APP_TIME_ZONE}:${localStamp(event.end)}`,
+          `DTSTART;TZID=${zone}:${localStamp(event.start, zone)}`,
+          `DTEND;TZID=${zone}:${localStamp(event.end, zone)}`,
           `RRULE:FREQ=WEEKLY;UNTIL=${utcStamp(weekly.until)}`,
           ...(weekly.off.length > 0
-            ? [`EXDATE;TZID=${APP_TIME_ZONE}:${weekly.off.map(localStamp).join(",")}`]
+            ? [`EXDATE;TZID=${zone}:${weekly.off.map((o) => localStamp(o, zone)).join(",")}`]
             : []),
         ]
       : [

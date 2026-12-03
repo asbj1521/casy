@@ -133,6 +133,8 @@ export type EventSettings = (
 ) & {
   /** Omitted: everyone in the group, all required. */
   people?: PeopleSettings;
+  /** The group's home zone it was searched in (#94); omitted = Copenhagen. */
+  timeZone?: string;
 };
 
 /**
@@ -247,6 +249,13 @@ export function isEventSettings(value: unknown): value is EventSettings {
   if (!value || typeof value !== "object") return false;
   const s = value as Record<string, unknown>;
   if (s.people !== undefined && !isPeopleSettings(s.people, s.kind)) return false;
+  // The group's home zone the plan was searched in (#94), as the server checks it.
+  if (
+    s.timeZone !== undefined &&
+    !(typeof s.timeZone === "string" && /^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(s.timeZone))
+  ) {
+    return false;
+  }
   const int = isInt;
   switch (s.kind) {
     case "single":

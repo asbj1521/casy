@@ -148,7 +148,8 @@ enum PhoneCalendarWriter {
         }
         // Weekly (#94): in Copenhagen time, so 18:00 stays 18:00 across summer time.
         if let until = instant(entry["repeatUntil"]), !event.isAllDay {
-            event.timeZone = TimeZone(identifier: "Europe/Copenhagen")
+            // The group's home zone (#94), else Copenhagen.
+            event.timeZone = TimeZone(identifier: entry["zone"] as? String ?? "Europe/Copenhagen")
             event.recurrenceRules = [
                 EKRecurrenceRule(
                     recurrenceWith: .weekly, interval: 1,

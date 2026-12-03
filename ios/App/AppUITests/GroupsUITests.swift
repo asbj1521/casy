@@ -298,4 +298,22 @@ final class GroupsUITests: XCTestCase {
         let app = openProfile(on: "invitation:g-gone")
         XCTAssertTrue(app.navigationBars["Grupper"].waitForExistence(timeout: 20))
     }
+
+    /// A group's home time zone (#94): picked from the list by city, shown on its row.
+    func testAGroupsTimeZoneIsPicked() {
+        let app = openGroups()
+        let friday = row(app, "Fredagsbar")
+        XCTAssertTrue(friday.waitForExistence(timeout: 10))
+        friday.tap()
+        let zoneRow = app.buttons["group.timeZone"]
+        app.swipeUp()
+        XCTAssertTrue(zoneRow.waitForExistence(timeout: 10))
+        XCTAssertTrue(zoneRow.label.contains("København"), zoneRow.label)
+        zoneRow.tap()
+        let london = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "London")).firstMatch
+        XCTAssertTrue(london.waitForExistence(timeout: 10))
+        london.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["group.timeZones"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(zoneRow.label.contains("London"), zoneRow.label)
+    }
 }

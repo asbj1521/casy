@@ -443,7 +443,7 @@ export async function loadWriteContext(
     place: string | null;
     note: string | null;
     status: string;
-    settings: { kind?: string; repeat?: unknown } | null;
+    settings: { kind?: string; repeat?: unknown; timeZone?: string } | null;
     friend_groups: { name: string } | null;
     event_proposal_dates: {
       starts_at: string;
@@ -460,7 +460,12 @@ export async function loadWriteContext(
   const untilOf = (p: ProposalRow): string | null => {
     const date = currentDate(p.event_proposal_dates);
     if (!date || !p.settings?.repeat) return date?.ends_at ?? null;
-    const weeks = seriesWeeks(Date.parse(date.starts_at), Date.parse(date.ends_at), Date.now());
+    const weeks = seriesWeeks(
+      Date.parse(date.starts_at),
+      Date.parse(date.ends_at),
+      Date.now(),
+      p.settings.timeZone,
+    );
     return new Date(weeks[weeks.length - 1].end).toISOString();
   };
   const proposalById = new Map(
@@ -510,13 +515,21 @@ export async function loadWriteContext(
       kind: proposal.settings?.kind ?? "single",
       start: proposal.current!.starts_at,
       end: proposal.current!.ends_at,
-      ...(proposal.settings?.repeat ? { repeat: repeatOf(proposal.id, proposal.current!) } : {}),
+      ...(proposal.settings?.repeat
+        ? { repeat: repeatOf(proposal.id, proposal.current!, proposal.settings.timeZone) }
+        : {}),
     };
   };
   /** A weekly event's repeat (#94): to the last of its rolling weeks, without those off. */
-  const repeatOf = (id: string, date: { starts_at: string; ends_at: string }) => {
-    const weeks = seriesWeeks(Date.parse(date.starts_at), Date.parse(date.ends_at), Date.now());
+  const repeatOf = (id: string, date: { starts_at: string; ends_at: string }, zone?: string) => {
+    const weeks = seriesWeeks(
+      Date.parse(date.starts_at),
+      Date.parse(date.ends_at),
+      Date.now(),
+      zone,
+    );
     return {
+      zone,
       until: new Date(weeks[weeks.length - 1].start).toISOString(),
       off: (offOf.get(id) ?? []).map((iso) => new Date(iso).toISOString()).sort(),
     };

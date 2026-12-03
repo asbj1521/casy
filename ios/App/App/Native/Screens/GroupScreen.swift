@@ -25,6 +25,7 @@ struct GroupScreen: View {
     @State private var removing = false
     @State private var failure: String?
     @State private var editing = false
+    @State private var choosingZone = false
     @State private var reporting = false
     @State private var inviting = false
     @State private var aboutMembers = false
@@ -93,6 +94,17 @@ struct GroupScreen: View {
                     .buttonStyle(.cardRow)
                 }
 
+                // Its home time zone (#94): where its plans are found and shown.
+                CardList(footnote: CasyStrings.groupTimeZoneFootnote) {
+                    Button { choosingZone = true } label: {
+                        CardRow(
+                            CasyStrings.groupTimeZone, icon: "globe",
+                            value: zoneCity(group.timeZone ?? appTimeZone), chevron: true)
+                    }
+                    .buttonStyle(.cardRow)
+                    .accessibilityIdentifier("group.timeZone")
+                }
+
                 // Stars are the home page's (#171), only for groups of four or more.
                 if group.members.count >= Self.primeMinimum {
                     CardList(footnote: primeFailure ?? CasyStrings.groupPrimeFootnote) {
@@ -159,6 +171,9 @@ struct GroupScreen: View {
         ) { asked in
             // `asked`, not `asking`: the sheet lets go of `asking` before it runs.
             remove(group, forAll: asked == .delete)
+        }
+        .sheet(isPresented: $choosingZone) {
+            if let group = (found ?? kept)?.group { GroupTimeZoneSheet(group: group) }
         }
         .sheet(isPresented: $editing) {
             EditGroupSheet(group: group, index: index)
@@ -587,6 +602,82 @@ struct ReportSheet: View {
                     block: block ? choice.person?.profileId : nil, leave: leaveToo ? group : nil)
                 // Left the group: its screen goes back by itself once the sheet closes.
                 sent = true
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// "København", "London", "New York": a zone by its city, in the app's language
+/// where iOS knows the name.
+func zoneCity(_ identifier: String) -> String {
+    if identifier == "Europe/Copenhagen", CasyStrings.language != "en" { return "København" }
+    return (identifier.split(separator: "/").last.map(String.init) ?? identifier).replacingOccurrences(of: "_", with: " ")
+}
+
+/// Picking a group's home time zone (#94): the likely ones first, then every
+/// zone by city, searched; a pick takes effect at once (Færdig).
+struct GroupTimeZoneSheet: View {
+    let group: CasyAPI.Group
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var saving = false
+    @State private var failure: String?
+
+    private static let likely = [
+        "Europe/Copenhagen", "Europe/Stockholm", "Europe/Oslo", "Europe/Berlin", "Europe/London",
+        "Europe/Amsterdam", "Europe/Paris", "Europe/Madrid", "America/New_York", "Asia/Bangkok",
+    ]
+
+    private var zones: [String] {
+        let all = TimeZone.knownTimeZoneIdentifiers.filter { $0.contains("/") && !$0.hasPrefix("Etc/") }
+        let wanted = query.trimmingCharacters(in: .whitespaces).lowercased()
+        if wanted.isEmpty { return Self.likely + all.filter { !Self.likely.contains($0) }.sorted { zoneCity($0) < zoneCity($1) } }
+        return all.filter { zoneCity($0).lowercased().contains(wanted) || $0.lowercased().contains(wanted) }
+            .sorted { zoneCity($0) < zoneCity($1) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let failure { Notice(failure, tone: .error).padding(.bottom, 12) }
+                    CardList(spaced: false) {
+                        ForEach(zones, id: \.self) { zone in
+                            PickRow(
+                                "\(zoneCity(zone)) · \(offset(zone))",
+                                picked: (group.timeZone ?? appTimeZone) == zone
+                            ) { pick(zone) }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+            }
+            .searchable(text: $query, prompt: CasyStrings.groupTimeZoneSearch)
+            .casySheetBar(CasyStrings.groupTimeZone, close: CasyStrings.done) { dismiss() }
+        }
+        .nativeSheetLook(NativePreferences.shared)
+        .glassHeight()
+        .disabled(saving)
+        .accessibilityIdentifier("group.timeZones")
+    }
+
+    /// "GMT+1" now, as iOS says it.
+    private func offset(_ zone: String) -> String {
+        TimeZone(identifier: zone)?.localizedName(for: .shortStandard, locale: Locale(identifier: "en_GB")) ?? ""
+    }
+
+    private func pick(_ zone: String) {
+        guard zone != (group.timeZone ?? appTimeZone) else { return dismiss() }
+        saving = true
+        failure = nil
+        Task {
+            defer { saving = false }
+            do {
+                try await GroupsModel.shared.setTimeZone(group, to: zone)
+                dismiss()
             } catch {
                 failure = error.localizedDescription
             }

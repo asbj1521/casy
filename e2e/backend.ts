@@ -795,6 +795,12 @@ export class FakeBackend {
             .slice(0, 200) || null;
         this.changed();
         return ok({ groups: w.groups });
+      // A group's home time zone (#94).
+      case "set-time-zone":
+        if (!group) return fail(404, "Group not found");
+        Object.assign(group, { timeZone: String(body.timeZone) });
+        this.changed();
+        return ok({ groups: w.groups });
       case "create": {
         const id = `g-new-${w.groups.length}`;
         w.groups.push({

@@ -15,6 +15,7 @@ import {
   type Block,
 } from "../_shared/series.ts";
 import type { Db } from "../_shared/supabaseAdmin.ts";
+import { DEFAULT_ZONE } from "../_shared/timezones.ts";
 
 /** At most this many series a run; the rest wait for the next. */
 const SERIES_BATCH = 50;
@@ -25,6 +26,7 @@ interface SeriesRow {
   series_checked_at: string | null;
   settings: {
     repeat?: { clash?: "meet" | "cancel" };
+    timeZone?: string;
     people?: { optional?: string[]; atLeast?: number };
   };
   event_proposal_dates: {
@@ -80,7 +82,8 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
     return;
   }
 
-  const weeks = seriesWeeks(Date.parse(date.starts_at), Date.parse(date.ends_at), now);
+  const zone = series.settings.timeZone ?? DEFAULT_ZONE;
+  const weeks = seriesWeeks(Date.parse(date.starts_at), Date.parse(date.ends_at), now, zone);
   const from = new Date(weeks[0].start);
   const to = new Date(weeks[weeks.length - 1].end);
   const [{ busy }, profiles, known] = await Promise.all([
@@ -110,6 +113,7 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
         Date.parse(date.starts_at),
         Date.parse(date.ends_at),
         Date.parse(series.series_checked_at),
+        zone,
       )
     : null;
   let rewrite = lastWeeks !== null && lastWeeks[0].start !== weeks[0].start;

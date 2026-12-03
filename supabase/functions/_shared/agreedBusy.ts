@@ -16,7 +16,7 @@ export interface AgreedInvite {
   profile_id: string;
   event_proposals: {
     /** A weekly event (#94) is busy every week from its agreed date. */
-    settings?: { repeat?: unknown } | null;
+    settings?: { repeat?: unknown; timeZone?: string } | null;
     event_proposal_dates: {
       id: string;
       starts_at: string;
@@ -48,7 +48,7 @@ export function agreedBusy(
     const weeks = invite.event_proposals.settings?.repeat ? MAX_WEEKS : 1;
     const blocks = busy.get(invite.profile_id) ?? [];
     for (let k = 0; k < weeks; k++) {
-      const s = k === 0 ? start : weekLater(start, k);
+      const s = k === 0 ? start : weekLater(start, k, invite.event_proposals.settings?.timeZone);
       if (s >= to.getTime()) break;
       if (s + length <= from.getTime()) continue;
       blocks.push(

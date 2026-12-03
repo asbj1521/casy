@@ -1,4 +1,5 @@
 /** The groups function's members, names and group list (#160, split out of index.ts). */
+import { DEFAULT_ZONE } from "../_shared/timezones.ts";
 import { aiConsented, aiSharesCorrections, aiTesterAllowed } from "../_shared/aiAccess.ts";
 import { type Caller } from "../_shared/auth.ts";
 import { displayNameFor } from "../_shared/groups.ts";
@@ -75,13 +76,14 @@ export async function listGroups(
       created_by: string | null;
       picture_path: string | null;
       hidden: boolean;
+      time_zone: string | null;
       group_members: { profile_id: string; joined_at: string }[];
     } | null;
   };
   const { data: mine, error: mineErr } = await db
     .from("group_members")
     .select(
-      "prime_dates, friend_groups(id, name, description, created_at, created_by, picture_path, hidden, group_members(profile_id, joined_at))",
+      "prime_dates, friend_groups(id, name, description, created_at, created_by, picture_path, hidden, time_zone, group_members(profile_id, joined_at))",
     )
     .eq("profile_id", profileId);
   if (mineErr) throw mineErr;
@@ -158,6 +160,8 @@ export async function listGroups(
     ...(g.hidden ? { hidden: true } : {}),
     // What the group is for (#152), in its members' words; null for none.
     description: g.description,
+    // Its home time zone (#94): where its plans are searched and shown.
+    timeZone: g.time_zone ?? DEFAULT_ZONE,
     createdAt: g.created_at,
     // Whoever made the group, so the frontend can offer them (and only
     // them) the delete action. Grants nothing by itself; every membership

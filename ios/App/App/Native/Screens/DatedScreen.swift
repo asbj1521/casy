@@ -146,6 +146,16 @@ struct DatedScreen: View {
                     .font(.system(size: 15).monospacedDigit())
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(22.5, size: 15)
+                // The group's home zone (#94): its times there, when it isn't Danish time.
+                if let zone = event.settings.timeZone, zone != appTimeZone, event.settings.kind == .single {
+                    Text(
+                        verbatim: "\(CasyStrings.eventsTimesIn(zoneCity(zone))): "
+                            + "\(formatTime(date.start, zone))-\(formatTime(date.end, zone))"
+                    )
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.mutedForeground.color)
+                    .accessibilityIdentifier("event.zoneTimes")
+                }
                 // Every week (#94): the weekday it comes back on.
                 if event.settings.repeat != nil, let start = parseInstant(date.start) {
                     HStack(spacing: 4) {

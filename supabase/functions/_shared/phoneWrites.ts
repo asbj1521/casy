@@ -50,6 +50,8 @@ export interface PhoneEntry {
    */
   repeatUntil?: string;
   off?: string[];
+  /** The group's home zone the weeks keep their time in (#94); omitted = Copenhagen. */
+  zone?: string;
 }
 
 /**
@@ -97,7 +99,13 @@ export function phoneEntry(event: AgreedEvent, lang: Lang): PhoneEntry {
     ...(allDay
       ? { startDay: dashed(localDate(event.start)), endDay: dashed(localDate(event.end)) }
       : {}),
-    ...(event.repeat && !allDay ? { repeatUntil: event.repeat.until, off: event.repeat.off } : {}),
+    ...(event.repeat && !allDay
+      ? {
+          repeatUntil: event.repeat.until,
+          off: event.repeat.off,
+          ...(event.repeat.zone ? { zone: event.repeat.zone } : {}),
+        }
+      : {}),
   };
 }
 

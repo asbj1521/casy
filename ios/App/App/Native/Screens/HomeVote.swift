@@ -732,6 +732,16 @@ struct VoteCardFace: View {
                         .font(.system(size: 14))
                         .foregroundStyle(Theme.mutedForeground.color)
                 }
+                // The group's home zone (#94): its times there, when it isn't Danish time.
+                if let zone = event.settings.timeZone, zone != appTimeZone, event.settings.kind == .single {
+                    Text(
+                        verbatim: "\(CasyStrings.eventsTimesIn(zoneCity(zone))): "
+                            + "\(formatTime(date.start, zone))-\(formatTime(date.end, zone))"
+                    )
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.mutedForeground.color)
+                    .accessibilityIdentifier("event.zoneTimes")
+                }
                 // Every week (#94): the answer is for the weekday, from this date on.
                 if event.settings.repeat != nil, let start = parseInstant(date.start) {
                     HStack(spacing: 4) {

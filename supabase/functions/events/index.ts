@@ -501,6 +501,7 @@ serve("events", async (req, body) => {
             ? {
                 repeat: {
                   until: seriesUntil(event),
+                  zone: event.settings.timeZone,
                   off: (event.seriesWeeks ?? []).filter((w) => w.cancelled).map((w) => w.start),
                 },
               }
@@ -519,12 +520,17 @@ serve("events", async (req, body) => {
 /** A listed event's date, and whether it repeats weekly (#94). */
 interface Dated {
   currentDate: { start: string; end: string } | null;
-  settings?: { repeat?: unknown } | null;
+  settings?: { repeat?: unknown; timeZone?: string } | null;
 }
 
 /** A weekly event's rolling weeks (#94), from its first date. */
 function weeksOf(e: Dated) {
-  return seriesWeeks(Date.parse(e.currentDate!.start), Date.parse(e.currentDate!.end), Date.now());
+  return seriesWeeks(
+    Date.parse(e.currentDate!.start),
+    Date.parse(e.currentDate!.end),
+    Date.now(),
+    e.settings?.timeZone,
+  );
 }
 
 /** When an event is over: its end, or a weekly one's last rolling week's (#94). */

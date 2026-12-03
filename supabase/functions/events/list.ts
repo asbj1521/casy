@@ -27,7 +27,7 @@ export type ProposalRow = {
   title: string;
   place: string | null;
   note: string | null;
-  settings: { kind?: string; repeat?: unknown } | null;
+  settings: { kind?: string; repeat?: unknown; timeZone?: string } | null;
   status: string;
   mode: EventMode;
   answer_by: string | null;

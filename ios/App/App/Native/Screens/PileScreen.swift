@@ -213,7 +213,8 @@ final class PileModel {
     private var counted = 0
     /// What the event is likely to cause (#113), asked as the pile starts.
     private var profile: EventImpact?
-    private let zone = appTimeZone
+    /// The group's home zone (#94): the search and its days run in it.
+    private var zone: String { PlanModel.shared.zone }
     private var plan: PlanModel { PlanModel.shared }
 
     var priority: String { plan.extras.priority }
@@ -672,7 +673,8 @@ final class PileModel {
         profile: EventImpact?, you: String?, waitingFor: Bool, now: Int64, everyTime: Bool = false,
         mine: [LabelledEvent] = []
     ) -> [CheckedDate] {
-        let zone = appTimeZone
+        // The group's home zone (#94), as the search ran in it.
+        let zone = search.timeZone ?? appTimeZone
         let lang: Lang = CasyStrings.language == "en" ? .en : .da
         func rank(_ priority: String) -> RankedDates {
             rankFromPool(
@@ -1221,6 +1223,7 @@ private struct DateRow: View {
         at < checked ? (item.chosen ? "yes" : "no") : ranking && at == checked ? "checking" : "waiting"
     }
     private var label: String { capitalize(dayLabel(parseInstant(item.date.slot.start) ?? 0, lang)) }
+    private var planZone: String { PlanModel.shared.zone }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1249,7 +1252,9 @@ private struct DateRow: View {
                             .lineLimit(1)
                             .cssLineHeight(24, size: 16)
                         if meeting {
-                            Text(verbatim: "\(formatTime(item.date.slot.start))-\(formatTime(item.date.slot.end))")
+                            // In the group's home zone (#94), named when it isn't Danish time.
+                            Text(verbatim: "\(formatTime(item.date.slot.start, planZone))-\(formatTime(item.date.slot.end, planZone))"
+                                + (planZone == appTimeZone ? "" : " · \(zoneCity(planZone))"))
                                 .font(.system(size: 13))
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .cssLineHeight(19.5, size: 13)

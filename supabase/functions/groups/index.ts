@@ -34,6 +34,7 @@
  * old, while someone plans for the group, so the search doesn't offer a time
  * filled since the hourly sync (_shared/groupRefresh.ts).
  */
+import { isTimeZoneName } from "../_shared/events.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { groupForFriends, readPicked, refuseHidden } from "./planWith.ts";
 import { langOf } from "../_shared/i18n.ts";
@@ -340,6 +341,20 @@ serve("groups", async (req, body) => {
       return await list();
     }
 
+    // The group's home time zone (#94): any member may change it, as its name.
+    case "set-time-zone": {
+      const groupId = requireString(body, "groupId");
+      const zone = requireString(body, "timeZone");
+      if (!isTimeZoneName(zone) || !knownZone(zone)) throw new HttpError(400, "Unknown time zone.");
+      await requireMember(db, groupId, profileId);
+      const { error } = await db
+        .from("friend_groups")
+        .update({ time_zone: zone })
+        .eq("id", groupId);
+      if (error) throw error;
+      return await list();
+    }
+
     // Tid til hinanden (#171): whether your own home page stars the days
     // this group is all free. Yours alone: nobody else sees it.
     case "set-prime-dates": {
@@ -491,3 +506,13 @@ serve("groups", async (req, body) => {
       throw new HttpError(400, `Unknown action "${action}"`);
   }
 });
+
+/** A zone the runtime knows, so every date it is used for can be worked out. */
+function knownZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
