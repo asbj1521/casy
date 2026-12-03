@@ -139,7 +139,7 @@ final class PlanUITests: XCTestCase {
         let app = launch()
         let find = app.buttons["plan.find"]
         XCTAssertTrue(find.waitForExistence(timeout: 15))
-        find.tap()
+        find.swipeAcross()
         let send = app.buttons["pile.send"]
         XCTAssertTrue(send.waitForExistence(timeout: 40), "the list never finished")
         XCTAssertTrue(app.staticTexts["De 5 bedste datoer"].exists)
@@ -151,7 +151,7 @@ final class PlanUITests: XCTestCase {
     /// exam on the morning of 15 October): warned under it in the pile's list.
     func testThePileWarnsOfYourImportantEvent() {
         let app = launch(["-casyNativeHome", "YES", "-casyImportant", "YES"])
-        app.buttons["plan.find"].tap()
+        app.buttons["plan.find"].swipeAcross()
         XCTAssertTrue(app.buttons["pile.change"].waitForExistence(timeout: 40))
         let warned = app.buttons.matching(
             NSPredicate(format: "label CONTAINS %@", "Det ligner, at du har en eksamen dagen efter")
@@ -164,7 +164,7 @@ final class PlanUITests: XCTestCase {
     func testChangeThePlanFromThePile() {
         let app = launch()
         app.buttons["plan.kind.trip"].tap()
-        app.buttons["plan.find"].tap()
+        app.buttons["plan.find"].swipeAcross()
         let change = app.buttons["pile.change"]
         XCTAssertTrue(change.waitForExistence(timeout: 40))
         change.tap()
@@ -253,5 +253,41 @@ final class PlanWithFriendsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["plan.friend.Sara"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["plan.friend.Sara"].isSelected)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mia, Sara")).firstMatch.exists)
+    }
+}
+
+/// The search starts with a swipe (#284): a tap only hints, a swipe part way
+/// springs back, all the way across finds the dates.
+final class SwipeToFindUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    func testOnlyAWholeSwipeFinds() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend,
+            "-casyOpenScreen", "plan",
+            "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let find = app.buttons["plan.find"]
+        XCTAssertTrue(find.waitForExistence(timeout: 20))
+        XCTAssertEqual(find.label, "Find dato")
+        shot("plan-swipe")
+        let pile = app.descendants(matching: .any)["pile.screen"]
+        find.tap()
+        XCTAssertFalse(pile.waitForExistence(timeout: 3), "a tap is only a hint")
+        let from = find.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+        from.press(
+            forDuration: 0.05, thenDragTo: find.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertFalse(pile.waitForExistence(timeout: 3), "half way springs back")
+        find.swipeAcross()
+        XCTAssertTrue(pile.waitForExistence(timeout: 20), "all the way finds")
     }
 }

@@ -1283,6 +1283,7 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "plan.swipeToFind": { da: "Swipe for at finde en dag", en: "Swipe to find a day" },
   "plan.friendsTitle": { da: "Venner", en: "Friends" },
   "plan.withThem": { da: "Planlæg med dem", en: "Plan with them" },
   "plan.friendsNote": {

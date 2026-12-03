@@ -1055,7 +1055,7 @@ final class ParityUITests: XCTestCase {
             : app.buttons["plan.find"]
         XCTAssertTrue(find.waitForExistence(timeout: 30), "Find dato never showed")
         _ = XCTWaiter.wait(for: [expectation(description: "still")], timeout: 3)
-        find.tap()
+        if mode == "web" { find.tap() } else { find.swipeAcross() }
         _ = XCTWaiter.wait(for: [expectation(description: "pile")], timeout: 16)
         shoot(app, "plan-pile-light", when: "bedste", native: "pile.screen")
     }

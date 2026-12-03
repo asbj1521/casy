@@ -212,7 +212,7 @@ final class EventsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["plan.group"].exists)
         let find = app.buttons["plan.find"]
         XCTAssertTrue(find.waitForExistence(timeout: 10))
-        find.tap()
+        find.swipeAcross()
         let send = app.buttons["pile.send"]
         XCTAssertTrue(send.waitForExistence(timeout: 30), "the pile's dates")
         XCTAssertTrue(send.label.contains("nye"), send.label)
