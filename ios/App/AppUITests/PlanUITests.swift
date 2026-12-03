@@ -55,6 +55,27 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Nej"].waitForExistence(timeout: 5))
     }
 
+    /// A new start hour on the wheel moves the meeting, and with flex on it
+    /// keeps its flex (the pick once crashed the app as it read the flex).
+    func testANewStartHourMovesTheMeeting() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["plan.row.time"].waitForExistence(timeout: 10))
+        app.buttons["Mere plads at rykke"].tap()
+        XCTAssertTrue(app.staticTexts["± 30 min"].waitForExistence(timeout: 5))
+        app.buttons["plan.row.time"].tap()
+        let start = app.pickerWheels.firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.adjust(toPickerWheelValue: "07:00")
+        XCTAssertTrue(app.state == .runningForeground)
+        start.adjust(toPickerWheelValue: "06:00")
+        app.tap()
+        let row = app.buttons["plan.row.time"]
+        XCTAssertTrue(
+            NSPredicate(format: "label CONTAINS %@", "06:00").evaluate(with: row) || row.label.contains("06"),
+            row.label)
+        XCTAssertTrue(app.staticTexts["± 30 min"].exists, "the flex kept")
+    }
+
     /// Tur / ferie swaps the meeting's rows for the trip's days and start day.
     func testATripAsksForDaysAndStartDay() {
         let app = launch()

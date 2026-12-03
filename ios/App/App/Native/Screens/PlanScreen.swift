@@ -327,7 +327,7 @@ struct PlanTimeRows: View {
     private func pickerRow(_ label: String, icon: String, id: Open, value: String) -> some View {
         Button { open = id } label: {
             CardRow(label, icon: icon, value: value, chevron: true)
-                .litRow(model.lit == litKey(id))
+                .litRow(litKey(id).map { model.lit == $0 } ?? false)
         }
         .buttonStyle(.cardRow)
         .accessibilityIdentifier("plan.row.\(id)")
@@ -488,6 +488,8 @@ private struct TimePicker: View {
     /// A new hour keeps the flexibility; any other pick drops the AI's window.
     private func pickStart(_ value: Int) {
         if value == -2 { return }
+        // Read before the change: inside it the settings are being written.
+        let flex = flex
         model.update { s in
             if value == -1 {
                 s.anyTime = true
