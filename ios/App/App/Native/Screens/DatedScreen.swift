@@ -56,6 +56,7 @@ struct DatedScreen: View {
                     optional: event.settings.people?.optional ?? []
                 )
                 .padding(.top, 20)
+                if event.settings.repeat != nil { comingWeeks(event).padding(.top, 20) }
                 if event.place != nil || event.note != nil {
                     PlaceNoteView(event: event).padding(.top, 16)
                 }
@@ -165,6 +166,36 @@ struct DatedScreen: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// A weekly event's next weeks (#94), each with who can't or that it is off,
+    /// as the server last checked them; a week it said nothing of is on for all.
+    private func comingWeeks(_ event: SuggestedEvent) -> some View {
+        let flagged = Dictionary(
+            (event.seriesWeeks ?? []).map { ($0.start, $0) }, uniquingKeysWith: { a, _ in a })
+        let weeks: [(start: Int64, end: Int64)] =
+            event.currentDate.flatMap { d in
+                parseInstant(d.start).flatMap { s in
+                    parseInstant(d.end).map { e in seriesWeeks(start: s, end: e, now: Native.now, appTimeZone) }
+                }
+            } ?? []
+        return CardList(CasyStrings.eventsNextWeeks, spaced: false) {
+            ForEach(weeks, id: \.start) { week in
+                let note = flagged[isoString(week.start)]
+                let detail =
+                    note?.cancelled == true
+                    ? CasyStrings.eventsWeekOff
+                    : note.map { $0.cant.isEmpty ? CasyStrings.eventsWeekAllCan : CasyStrings.eventsWeekCant(nameList($0.cant, lang)) }
+                        ?? CasyStrings.eventsWeekAllCan
+                CardRow(
+                    capitalize(dayLabel(week.start, lang)),
+                    icon: note?.cancelled == true ? "calendar-x" : note?.cant.isEmpty == false ? "user-x" : "calendar-check",
+                    value: detail,
+                    tone: note?.cancelled == true ? .danger : .standard)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("dated.week")
+            }
+        }
     }
 
     private func run(_ action: @escaping () async throws -> Void) {

@@ -23,6 +23,8 @@ interface QueueRow {
   proposal_id: string | null;
   group_id: string | null;
   actor_name: string | null;
+  /** A weekly event's week (#94), for its two topics. */
+  week_at?: string | null;
   attempts: number;
 }
 
@@ -110,6 +112,7 @@ export async function drainQueue(
           groupName: group,
           groupId: row.group_id,
           chosenAt: event?.chosenAt ?? null,
+          weekAt: row.week_at ? Date.parse(row.week_at) : null,
         };
         let reached = false;
         let unreachable = false;
@@ -144,6 +147,7 @@ export async function drainQueue(
             proposal_id: row.proposal_id,
             group_id: row.group_id,
             actor_name: row.actor_name,
+            week_at: row.week_at ?? null,
             attempts: row.attempts + 1,
           });
         } else dropped++;

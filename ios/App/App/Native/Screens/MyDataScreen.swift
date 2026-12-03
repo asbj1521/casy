@@ -426,6 +426,7 @@ struct MyDataScreen: View {
             fact(CasyStrings.myDataSuggested, "\(data.events.suggested)")
             fact(CasyStrings.myDataAnswers, "\(data.events.answers)")
             fact(CasyStrings.myDataDeclined, "\(data.events.declined)")
+            if let weeks = data.events.weeksCant, weeks > 0 { fact(CasyStrings.myDataWeeksCant, "\(weeks)") }
             fact(CasyStrings.myDataShortcuts, "\(data.shortcuts.count)")
             fact(CasyStrings.myDataShortcutPictures, "\(data.shortcuts.pictures ?? 0)")
             fact(CasyStrings.myDataGroupPictures, "\(data.groupPictures?.count ?? 0)")

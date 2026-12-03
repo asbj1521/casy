@@ -116,7 +116,7 @@ export async function listEvents(
   // Everyone invited, their answers to each current date, and whether Casy
   // put each event into the caller's own calendar: none needs another, so
   // all are asked at once. Every accept and decline waits on this list.
-  const [invitees, answers, writes] = await Promise.all([
+  const [invitees, answers, writes, weekRows] = await Promise.all([
     db.from("event_invitees").select("proposal_id, profile_id").in("proposal_id", proposalIds),
     answeredIds.length > 0
       ? db
@@ -129,11 +129,31 @@ export async function listEvents(
       .select("proposal_id, wanted, added, last_error, gone_at, on_phone")
       .eq("profile_id", profileId)
       .in("proposal_id", proposalIds),
+    // A weekly event's weeks with something to say (#94).
+    db
+      .from("event_series_weeks")
+      .select("proposal_id, starts_at, ends_at, cant, cancelled")
+      .in("proposal_id", proposalIds),
   ]);
   if (invitees.error) throw invitees.error;
   if (answers.error) throw answers.error;
   if (writes.error) throw writes.error;
 
+  if (weekRows.error) throw weekRows.error;
+  const weeksOf = new Map<
+    string,
+    { start: string; end: string; cant: string[]; cancelled: boolean }[]
+  >();
+  for (const w of weekRows.data ?? []) {
+    const list = weeksOf.get(w.proposal_id) ?? [];
+    list.push({
+      start: w.starts_at,
+      end: w.ends_at,
+      cant: w.cant as string[],
+      cancelled: w.cancelled,
+    });
+    weeksOf.set(w.proposal_id, list);
+  }
   const writeOf = new Map(writes.data.map((w) => [w.proposal_id, w]));
   const inviteesOf = new Map<string, string[]>();
   for (const r of invitees.data) {
@@ -233,6 +253,20 @@ export async function listEvents(
               }))
           : [],
       myCalendar: myCalendarState(write),
+      // Weekly (#94): the coming weeks someone can't make (named) or that are off.
+      ...(weeksOf.has(p.id)
+        ? {
+            seriesWeeks: weeksOf
+              .get(p.id)!
+              .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+              .map((w) => ({
+                start: w.start,
+                end: w.end,
+                cant: w.cant.map((id) => nameOf(id)),
+                cancelled: w.cancelled,
+              })),
+          }
+        : {}),
     };
   });
 }

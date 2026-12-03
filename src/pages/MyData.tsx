@@ -433,6 +433,7 @@ function EventsPart({ data, consent }: { data: MyData; consent: AiConsentControl
         <Fact label={w.suggested} value={data.events.suggested} />
         <Fact label={w.answers} value={data.events.answers} />
         <Fact label={w.declined} value={data.events.declined} />
+        {data.events.weeksCant ? <Fact label={w.weeksCant} value={data.events.weeksCant} /> : null}
         <Fact label={w.shortcuts} value={data.shortcuts.count} />
         <Fact label={w.shortcutPictures} value={data.shortcuts.pictures ?? 0} />
         <Fact label={w.groupPictures} value={data.groupPictures?.count ?? 0} />

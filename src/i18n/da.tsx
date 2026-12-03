@@ -1676,6 +1676,7 @@ export const da = {
     suggested: "Aftaler, du har foreslået",
     answers: "Svar, du har givet",
     declined: "Datoer, du har afslået",
+    weeksCant: "Uger, du ikke kan (hver uge)",
     entries: "Aftaler i din kalender",
     entriesAdded: "Lagt i din kalender af os",
     entriesDeleted: "Slettet af dig bagefter",

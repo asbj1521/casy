@@ -489,6 +489,8 @@ public struct MyData: Codable, Sendable, Equatable {
         public var suggested: Int
         public var answers: Int
         public var declined: Int
+        /// Weeks of weekly events (#94) you were found unable to make.
+        public var weeksCant: Int?
     }
 
     public struct CalendarEntries: Codable, Sendable, Equatable {

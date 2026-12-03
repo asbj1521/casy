@@ -21,7 +21,9 @@ export type PushTopic =
   | "group_invitation"
   | "deadline"
   | "new_dates"
-  | "reminder";
+  | "reminder"
+  | "week_clash"
+  | "week_cancelled";
 
 type Lang = "da" | "en";
 
@@ -37,6 +39,8 @@ export interface PushFacts {
   groupId?: string | null;
   /** The date a vote chose (a decided or moved event), as a time. */
   chosenAt: number | null;
+  /** A weekly event's week (#94) that someone can't make, or that is off. */
+  weekAt?: number | null;
 }
 
 const TIME_ZONE = "Europe/Copenhagen";
@@ -142,6 +146,29 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
         url: dates,
         thread,
       };
+    // A weekly event (#94): one week someone can't make (`who` is their names),
+    // or one called off because too few can.
+    case "week_clash": {
+      const week = facts.weekAt == null ? "" : dateText(facts.weekAt, lang);
+      return {
+        title: event,
+        body: da ? `${who} kan ikke ${week}.` : `${who} can't make it ${week}.`,
+        url: details,
+        thread,
+      };
+    }
+    case "week_cancelled": {
+      const week = facts.weekAt == null ? "" : dateText(facts.weekAt, lang);
+      return {
+        title: event,
+        // It starts the sentence: "Tir. 14. okt. kl. 18:00 er aflyst."
+        body: da
+          ? `${week.charAt(0).toUpperCase()}${week.slice(1)} er aflyst. For få kan komme.`
+          : `${week} is off. Too few can come.`,
+        url: details,
+        thread,
+      };
+    }
     case "group_invitation":
       return {
         title: da ? "Ny invitation" : "New invitation",

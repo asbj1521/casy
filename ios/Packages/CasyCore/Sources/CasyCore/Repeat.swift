@@ -107,7 +107,9 @@ public func expandSeries(
         guard event.settings.repeat != nil, event.status == .scheduled, let date = event.currentDate,
             let start = parseInstant(date.start), let end = parseInstant(date.end)
         else { return [event] }
-        let skip = skipped[event.id] ?? []
+        // Weeks called off (#94, the server's word) and any asked to be left out.
+        let off = Set((event.seriesWeeks ?? []).filter(\.cancelled).compactMap { parseInstant($0.start) })
+        let skip = (skipped[event.id] ?? []).union(off)
         return seriesWeeks(start: start, end: end, now: now, timeZone).filter { !skip.contains($0.start) }.map { week in
             var copy = event
             copy.currentDate?.start = isoString(week.start)

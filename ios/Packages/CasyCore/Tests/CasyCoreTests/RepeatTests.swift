@@ -75,3 +75,13 @@ private func agreed(_ start: String, _ end: String, repeats: Bool) -> SuggestedE
     let skipped = expandSeries([series], now: now, skipped: ["e": [ms("2026-11-17T18:00:00.000Z")]], cph)
     #expect(skipped.count == 3, "a skipped week is left out")
 }
+
+@Test func aWeekCalledOffIsNotDrawn() {
+    var series = agreed("2026-10-20T17:00:00.000Z", "2026-10-20T19:00:00.000Z", repeats: true)
+    series.seriesWeeks = [
+        SeriesWeek(start: "2026-11-17T18:00:00.000Z", end: "2026-11-17T20:00:00.000Z", cant: ["Maja"], cancelled: true)
+    ]
+    let starts = expandSeries([series], now: ms("2026-11-03T20:00:00.000Z"), cph).map { $0.currentDate!.start }
+    #expect(!starts.contains("2026-11-17T18:00:00.000Z"))
+    #expect(starts.count == 3)
+}

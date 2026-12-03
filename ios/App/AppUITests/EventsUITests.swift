@@ -138,6 +138,15 @@ final class EventsUITests: XCTestCase {
         let every = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Hver søndag")).firstMatch
         XCTAssertTrue(every.waitForExistence(timeout: 10), "no Hver søndag")
+        // The coming weeks: all can, Oliver can't, called off, all can.
+        app.swipeUp()
+        let weeks = app.descendants(matching: .any).matching(identifier: "dated.week")
+        XCTAssertTrue(weeks.firstMatch.waitForExistence(timeout: 5))
+        let labels = Set(weeks.allElementsBoundByIndex.map(\.label))
+        XCTAssertTrue(labels.contains { $0.contains("18. oktober") && $0.contains("Oliver kan ikke") }, "\(labels)")
+        XCTAssertTrue(labels.contains { $0.contains("25. oktober") && $0.contains("Aflyst") }, "\(labels)")
+        XCTAssertTrue(labels.contains { $0.contains("1. november") && $0.contains("Alle kan") }, "\(labels)")
+        shot("weekly-dated")
     }
 
     /// Your own has no report, and cancelling it is asked first.

@@ -84,7 +84,14 @@ export interface MyData {
   friendLinks: { made: number; active: number };
   invitations: { pending: number; declined: number; sent: number };
   emailLookups: number;
-  events: { invitedTo: number; suggested: number; answers: number; declined: number };
+  events: {
+    invitedTo: number;
+    suggested: number;
+    answers: number;
+    declined: number;
+    /** Weeks of weekly events (#94) you were found unable to make; gone once the week is. */
+    weeksCant?: number;
+  };
   calendarEntries: { added: number; deletedByYou: number };
   /** Time you told Casy that is in no calendar (#116): how many entries are kept. */
   toldCasy: { count: number };
@@ -405,6 +412,10 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
   } | null;
   const blocks = (next?.data ?? []) as { start_at: string; end_at: string }[];
 
+  // Weekly events (#94): the coming weeks you were found unable to make.
+  const weeksCant = await count(
+    db.from("event_series_weeks").select("proposal_id", head).contains("cant", [me]),
+  );
   return {
     account: {
       email: caller.email ?? null,
@@ -439,7 +450,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     friendLinks: { made: friendLinksMade, active: friendLinksActive },
     invitations: { pending, declined, sent },
     emailLookups: lookups,
-    events: { invitedTo, suggested, answers, declined: declinedDates },
+    events: { invitedTo, suggested, answers, declined: declinedDates, weeksCant },
     calendarEntries: { added, deletedByYou: deleted },
     toldCasy: { count: toldCasy },
     groupPictures: { count: groupPictures },

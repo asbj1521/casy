@@ -60,6 +60,23 @@ createServer((request, response) => {
       const run = backend.world.events.find((e) => e.title === "Løbetur");
       if (asked.weekly && run && run.settings.kind === "single") {
         run.settings = { ...run.settings, repeat: { every: "week", clash: "meet" } };
+        // As the server's check would leave it: Oliver can't on the 18th, the 25th is off.
+        Object.assign(run, {
+          seriesWeeks: [
+            {
+              start: "2026-10-18T07:00:00.000Z",
+              end: "2026-10-18T08:30:00.000Z",
+              cant: ["Oliver"],
+              cancelled: false,
+            },
+            {
+              start: "2026-10-25T08:00:00.000Z",
+              end: "2026-10-25T09:30:00.000Z",
+              cant: ["Oliver", "Freja"],
+              cancelled: true,
+            },
+          ],
+        });
         backend.world.version++;
         return send(200, {});
       }

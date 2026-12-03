@@ -21,6 +21,7 @@
  */
 import { requireCaller } from "../_shared/auth.ts";
 import { catchUpWrites } from "../_shared/calendarWrites.ts";
+import { watchSeries } from "./series.ts";
 import { afterResponse, HttpError, json, serve } from "../_shared/http.ts";
 import {
   claimDue,
@@ -99,6 +100,13 @@ async function runScheduled(db: Db, targets: SyncTarget[], key: string): Promise
   // so their calendar entries go in below. A failure only waits for the next run.
   const { error } = await db.rpc("decide_due_votes", { p_profile_id: null });
   if (error) console.error("deciding due votes failed", error);
+  // Weekly meetings (#94): each one's coming weeks against the fresh busy times.
+  try {
+    const looked = await watchSeries(db);
+    if (looked > 0) console.log(`weekly series: ${looked} checked`);
+  } catch (err) {
+    console.error("checking weekly series failed", err);
+  }
   // Busy times first; calendar writes get what is left of the budget.
   await catchUpWrites(db, key, {}, Math.max(10_000, SCHEDULED_BUDGET_MS - (Date.now() - started)));
 }

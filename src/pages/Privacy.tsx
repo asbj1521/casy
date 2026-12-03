@@ -105,7 +105,9 @@ const da: LegalCopy = {
               aftale det er, de datoer, der er tilbudt, hvem der foreslog den, et sted og en note,
               hvis den, der foreslog den, har skrevet dem, og hvad hver enkelt har svaret på hver
               dato: kan, kan men helst ikke, eller kan ikke. Har den, der foreslog den, sagt ja til
-              AI'en, også hvad AI'en forventer, at aftalen indebærer (se AI).
+              AI'en, også hvad AI'en forventer, at aftalen indebærer (se AI). For en aftale, der
+              gentages hver uge, gemmer vi for hver af de næste uger, hvem der ikke kan, og om ugen
+              er aflyst, ud fra jeres kalendere; det slettes, når ugen er gået.
             </li>
             <li>
               <Term>Aftaler i din kalender:</Term> hvilke aftaler vi har lagt i din primære
@@ -620,7 +622,9 @@ const en: LegalCopy = {
               is, the dates offered, who suggested it, a place and a note if whoever suggested it
               wrote them, and how each person answered each date: can, can but would rather not, or
               can't. If whoever suggested it said yes to the AI, also what the AI expects the event
-              to involve (see AI).
+              to involve (see AI). For an event that repeats every week, for each of the coming
+              weeks we keep who can't make it and whether it is off, from your calendars; it is
+              deleted once the week has passed.
             </li>
             <li>
               <Term>Events in your calendar:</Term> which events we added to your primary calendar,

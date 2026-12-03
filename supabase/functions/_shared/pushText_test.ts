@@ -111,3 +111,20 @@ Deno.test("a notification of an invitation opens that invitation (#224)", () => 
   const message = composePush(facts("group_invitation", { groupId: "g1" }), "da");
   assertEquals(message.url, "/invited/g1");
 });
+
+Deno.test("a weekly event's week (#94): who can't, or that it is off, with its date", () => {
+  const week = { weekAt: SATURDAY_19, actorName: "Maja og Bo" };
+  assertEquals(
+    composePush(facts("week_clash", week), "da").body,
+    "Maja og Bo kan ikke lør. 14. nov. kl. 19:00.",
+  );
+  assertEquals(
+    composePush(facts("week_clash", week), "en").body,
+    "Maja og Bo can't make it Sat 14 Nov at 19:00.",
+  );
+  assertEquals(
+    composePush(facts("week_cancelled", week), "da").body,
+    "Lør. 14. nov. kl. 19:00 er aflyst. For få kan komme.",
+  );
+  assertEquals(composePush(facts("week_cancelled", week), "en").url, "/events/e1");
+});

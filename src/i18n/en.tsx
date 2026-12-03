@@ -1603,6 +1603,7 @@ export const en: Messages = {
     suggested: "Events you suggested",
     answers: "Answers you gave",
     declined: "Dates you declined",
+    weeksCant: "Weeks you can't make (weekly)",
     entries: "Events in your calendar",
     entriesAdded: "Put in your calendar by us",
     entriesDeleted: "Deleted by you afterwards",

@@ -106,6 +106,22 @@ public struct EventImpact: Codable, Sendable, Equatable {
     public var reason: String
 }
 
+/// One week of a weekly event the server flagged (#94): who of those required
+/// can't make it (by name), and whether it is called off.
+public struct SeriesWeek: Codable, Sendable, Equatable {
+    public var start: String
+    public var end: String
+    public var cant: [String]
+    public var cancelled: Bool
+
+    public init(start: String, end: String, cant: [String], cancelled: Bool) {
+        self.start = start
+        self.end = end
+        self.cant = cant
+        self.cancelled = cancelled
+    }
+}
+
 /// A date someone said no to after it was agreed (#74).
 public struct DeclinedDate: Codable, Sendable, Equatable {
     public var start: String
@@ -218,6 +234,8 @@ public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var invitees: [EventInvitee]
     public var declinedDates: [DeclinedDate]?
     public var myCalendar: MyCalendarState?
+    /// A weekly event's coming weeks with something to say (#94): who can't, or that one is off.
+    public var seriesWeeks: [SeriesWeek]?
 
     public init(
         id: String,

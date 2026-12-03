@@ -1050,6 +1050,7 @@ const WEB: Record<string, (t: Messages) => string> = {
   "myData.suggested": (t) => t.myData.suggested,
   "myData.answers": (t) => t.myData.answers,
   "myData.declined": (t) => t.myData.declined,
+  "myData.weeksCant": (t) => t.myData.weeksCant,
   "myData.entries": (t) => t.myData.entries,
   "myData.entriesAdded": (t) => t.myData.entriesAdded,
   "myData.entriesDeleted": (t) => t.myData.entriesDeleted,
@@ -1283,6 +1284,10 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "events.nextWeeks": { da: "De næste uger", en: "The coming weeks" },
+  "events.weekAllCan": { da: "Alle kan", en: "Everyone can" },
+  "events.weekCant": { da: "%@ kan ikke", en: "%@ can't" },
+  "events.weekOff": { da: "Aflyst, for få kan", en: "Off, too few can" },
   "events.everyWeek": { da: "Hver %@", en: "Every %@" },
   "pile.weeksFit": { da: "Passer %@ af %@ uger", en: "Works %@ of %@ weeks" },
   "pile.weeksCant": { da: "Kan ikke: %@", en: "Can't: %@" },

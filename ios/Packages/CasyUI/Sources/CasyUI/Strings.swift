@@ -319,6 +319,7 @@ public enum CasyStrings {
     public static var myDataSuggested: String { text("myData.suggested") }
     public static var myDataAnswers: String { text("myData.answers") }
     public static var myDataDeclined: String { text("myData.declined") }
+    public static var myDataWeeksCant: String { text("myData.weeksCant") }
     public static var myDataEntries: String { text("myData.entries") }
     public static var myDataEntriesAdded: String { text("myData.entriesAdded") }
     public static var myDataEntriesDeleted: String { text("myData.entriesDeleted") }
@@ -970,6 +971,10 @@ public enum CasyStrings {
     public static var dayObservedDay: String { text("calendarView.observedDay") }
     public static var dayDenmark: String { text("calendarView.denmark") }
     public static var dayCasyPill: String { text("calendarView.casyPill") }
+    public static var eventsNextWeeks: String { text("events.nextWeeks") }
+    public static var eventsWeekAllCan: String { text("events.weekAllCan") }
+    public static func eventsWeekCant(_ value: String) -> String { String(format: text("events.weekCant"), value) }
+    public static var eventsWeekOff: String { text("events.weekOff") }
     public static func eventsEveryWeek(_ value: String) -> String { String(format: text("events.everyWeek"), value) }
     public static func pileWeeksFit(_ a: String, _ b: String) -> String { String(format: text("pile.weeksFit"), a, b) }
     public static func pileWeeksCant(_ value: String) -> String { String(format: text("pile.weeksCant"), value) }

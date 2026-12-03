@@ -160,7 +160,14 @@ export interface MyData {
   friendLinks?: { made: number; active: number };
   invitations: { pending: number; declined: number; sent: number };
   emailLookups: number;
-  events: { invitedTo: number; suggested: number; answers: number; declined: number };
+  events: {
+    invitedTo: number;
+    suggested: number;
+    answers: number;
+    declined: number;
+    /** Weeks of weekly events (#94) you were found unable to make. */
+    weeksCant?: number;
+  };
   calendarEntries: { added: number; deletedByYou: number };
   /** Time you told Casy that is in no calendar (#116): how many entries are kept. */
   toldCasy: { count: number };
