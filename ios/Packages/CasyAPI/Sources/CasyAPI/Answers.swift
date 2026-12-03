@@ -698,9 +698,13 @@ public struct StoredEntry: Codable, Sendable, Equatable {
     public var start: String
     public var end: String
     public var allDay: Bool
+    public var purpose: String?
+    public var priority: String?
 
     /// The entry itself, as it is shown.
-    public var entry: CasyEntry { CasyEntry(kind: kind, label: label, start: start, end: end, allDay: allDay) }
+    public var entry: CasyEntry {
+        CasyEntry(kind: kind, label: label, start: start, end: end, allDay: allDay, purpose: purpose, priority: priority)
+    }
 }
 
 /// What the AI made of a description (`EntriesProposal`).

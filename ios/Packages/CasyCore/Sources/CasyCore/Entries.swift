@@ -13,14 +13,26 @@ public struct CasyEntry: Codable, Sendable, Equatable, Hashable {
     public var end: String
     /// Whole Danish days (local midnight to local midnight).
     public var allDay: Bool
+    /// Its category (#283), as a calendar's: work, school, personal or other; nil for none.
+    public var purpose: String?
+    /// skip, normal or never (#283); nil for its kind's (away never, busy normal).
+    public var priority: String?
 
-    public init(kind: String, label: String, start: String, end: String, allDay: Bool) {
+    public init(
+        kind: String, label: String, start: String, end: String, allDay: Bool, purpose: String? = nil,
+        priority: String? = nil
+    ) {
         self.kind = kind
         self.label = label
         self.start = start
         self.end = end
         self.allDay = allDay
+        self.purpose = purpose
+        self.priority = priority
     }
+
+    /// The priority it counts with: its own, or its kind's.
+    public var effectivePriority: String { priority ?? (kind == "away" ? "never" : "normal") }
 }
 
 /// When an entry is, in Danish time: "man. 12. okt. til man. 19. okt." for whole

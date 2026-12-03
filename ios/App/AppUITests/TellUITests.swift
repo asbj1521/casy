@@ -11,7 +11,9 @@ final class TellUITests: XCTestCase {
         _ = try await URLSession.shared.data(for: reset)
     }
 
-    func launch(_ extra: [String] = []) -> XCUIApplication {
+    /// `keepTarget`: where an earlier run chose to save (#283) is kept; otherwise
+    /// every test starts saving in the app (an empty id is no calendar).
+    func launch(_ extra: [String] = [], keepTarget: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
             [
@@ -19,7 +21,7 @@ final class TellUITests: XCTestCase {
                 "-casyOpenScreen", "tell",
                 "-casyLang", "da",
                 "-casyNow", "2026-10-07T08:00:00.000Z",
-            ] + extra
+            ] + (keepTarget ? [] : ["-casy.tell.target", ""]) + extra
         app.launch()
         XCTAssertTrue(app.navigationBars["Tilføj til kalender"].waitForExistence(timeout: 20))
         return app
@@ -131,6 +133,72 @@ final class TellUITests: XCTestCase {
         XCTAssertTrue(delete.exists)
         delete.tap()
         XCTAssertTrue(delete.waitForNonExistence(timeout: 10))
+    }
+}
+
+/// Where it is kept and what it is (#283): with a calendar on this phone
+/// (`-casySeedPhone`'s "Casy test"), "Gem i" offers it beside the app; kept in
+/// the app, each entry has a category and priority to change before saving.
+final class TellWhereUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    /// The Tell sheet once the seeded calendar is there to be offered.
+    private func launchWithPhone() -> XCUIApplication {
+        let tell = TellUITests()
+        for _ in 0..<2 {
+            let app = tell.launch(["-casySeedPhone", "YES"])
+            tell.write(app, "Jeg rejser")
+            if app.buttons["tell.saveIn"].waitForExistence(timeout: 10) { return app }
+            // The calendar was made as this launch began: offered from the next.
+            app.terminate()
+        }
+        XCTFail("Gem i was never offered")
+        return XCUIApplication()
+    }
+
+    func testAnEntryGetsItsCategoryAndPriorityChanged() {
+        let tell = TellUITests()
+        let app = tell.launch()
+        tell.write(app, "Jeg rejser")
+        // Away is never planned over: high priority, as the AI says for every stretch away.
+        let row = tell.text(app, containing: "Høj prioritet")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["tell.entry"].waitForExistence(timeout: 5))
+        app.buttons["Privat"].tap()
+        app.buttons["Lav prioritet"].tap()
+        shot("tell-entry-tags")
+        app.navigationBars.buttons["Færdig"].firstMatch.tap()
+        XCTAssertTrue(tell.text(app, containing: "Privat · Lav prioritet").waitForExistence(timeout: 5))
+    }
+
+    func testSavedInAPhoneCalendarNothingIsKeptInTheApp() {
+        let app = launchWithPhone()
+        let saveIn = app.buttons["tell.saveIn"]
+        saveIn.tap()
+        let picked = app.buttons["Casy test"]
+        XCTAssertTrue(picked.waitForExistence(timeout: 5))
+        shot("tell-save-in")
+        picked.tap()
+        XCTAssertTrue(saveIn.waitForExistence(timeout: 5))
+        XCTAssertTrue(saveIn.label.contains("Casy test"), saveIn.label)
+        // The calendar's own category and priority count: none shown on the row.
+        XCTAssertFalse(TellUITests().text(app, containing: "Høj prioritet").exists)
+        app.buttons["tell.save"].tap()
+        XCTAssertTrue(app.navigationBars["Tilføj til kalender"].waitForNonExistence(timeout: 10))
+        // Nothing kept in the app: no list of what was added.
+        let again = TellUITests().launch(keepTarget: true)
+        XCTAssertFalse(again.staticTexts["Det har du tilføjet"].waitForExistence(timeout: 4))
+        // And picked again next time.
+        TellUITests().write(again, "Jeg rejser")
+        let next = again.buttons["tell.saveIn"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertTrue(next.label.contains("Casy test"), next.label)
     }
 }
 

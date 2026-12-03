@@ -891,6 +891,9 @@ private struct EventSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var contentHeight: CGFloat = 80
+    /// What can be done with it (#279): read once, as the sheet opens.
+    @State private var ability: PhoneEventDelete.Ability = .none
+    @State private var asking = false
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
@@ -938,6 +941,7 @@ private struct EventSheet: View {
         let muted = Theme.mutedForeground.color
         NavigationStack {
             ScrollView {
+            VStack(spacing: 0) {
                 HStack(alignment: .top, spacing: 12) {
                     Capsule()
                         .fill(Color(rgb: rgb))
@@ -982,14 +986,58 @@ private struct EventSheet: View {
                 }
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                deleting
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityIdentifier("event.sheet")
             .casySheetBar(capitalize(dayLabel(s.start, lang)), close: CasyStrings.done) { dismiss() }
+            .askFirst(
+                AskWords(
+                    message: {
+                        if case .phone(let calendar) = ability { return CasyStrings.dayDeletePhoneAsk(calendar) }
+                        return CasyStrings.dayDeleteEntryAsk
+                    }(),
+                    confirm: CasyStrings.dayDelete),
+                isPresented: $asking
+            ) {
+                try await PhoneEventDelete.delete(s)
+                dismiss()
+            }
         }
         .sheetFits(contentHeight, chrome: 90)
         .nativeSheetLook(NativePreferences.shared)
+        .task { ability = PhoneEventDelete.ability(s) }
+    }
+
+    /// Deleting comes last, red and asked first (CLAUDE.md, rule 8); where it
+    /// can't be done here, one line says why.
+    @ViewBuilder private var deleting: some View {
+        switch ability {
+        case .entry, .phone:
+            CardList {
+                Button {
+                    asking = true
+                } label: {
+                    CardRow(CasyStrings.dayDelete, icon: "trash-2", tone: .danger)
+                }
+                .buttonStyle(.cardRow)
+                .accessibilityIdentifier("event.delete")
+            }
+        case .readOnly, .elsewhere:
+            Text(ability == .readOnly ? CasyStrings.dayReadOnlyNote : CasyStrings.dayElsewhereNote)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.mutedForeground.color)
+                .cssLineHeight(16, size: 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+                .accessibilityIdentifier("event.cantDelete")
+        case .none:
+            EmptyView()
+        }
     }
 
     private func continues(_ s: DaySegment) -> String? {

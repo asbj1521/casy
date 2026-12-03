@@ -174,7 +174,7 @@ final class HomeModel {
                     + (data.entries ?? []).map {
                         OverviewBlock(
                             calendarId: casyCalendarId, start: $0.start, end: $0.end,
-                            details: EventDetails(title: $0.label, location: "", notes: ""))
+                            details: EventDetails(title: $0.label, location: "", notes: "", ref: "entry:\($0.id)"))
                     }
                 let names = Dictionary(data.calendars.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
                 // A holiday by its own name ("Juledag"), not its calendar's ("Helligdage i Danmark").

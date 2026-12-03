@@ -45,6 +45,13 @@ struct TellScreen: View {
     @State private var deleting: String?
     @State private var deleteFailure: String?
     @State private var asking: (() -> Void)?
+    /// Where it is kept (#283): only in the app, or a calendar on the phone.
+    @State private var target: TellTarget = .app
+    @State private var choosingTarget = false
+    /// The phone's calendars that can be written to; none without access.
+    @State private var phoneCalendars: [PhoneCalendars.Account] = []
+    /// The entry whose category and priority are open (#283).
+    @State private var editing: Int?
 
     /// What the server takes as earlier descriptions, at most.
     private static let maxEarlier = 4
@@ -73,12 +80,30 @@ struct TellScreen: View {
                     if !entries.isEmpty {
                         CardList(CasyStrings.tellUnderstood, spaced: false) {
                             ForEach(Array(entries.enumerated()), id: \.offset) { i, entry in
-                                EntryRow(entry: entry, lang: lang) {
+                                EntryRow(entry: entry, lang: lang, tagged: target == .app) {
                                     RowIconButton(icon: "x", label: CasyStrings.tellLeaveOut(entry.label)) {
                                         entries.remove(at: i)
                                     }
                                     .disabled(pending || saving)
                                 }
+                                // Kept in the app, a tap opens its category and priority.
+                                .contentShape(Rectangle())
+                                .onTapGesture { if target == .app, !pending, !saving { editing = i } }
+                                .accessibilityAction(named: CasyStrings.tellCategory) {
+                                    if target == .app { editing = i }
+                                }
+                            }
+                        }
+                        if !phoneCalendars.isEmpty, !pending {
+                            CardList(footnote: CasyStrings.tellSaveInNote, spaced: false) {
+                                Button {
+                                    choosingTarget = true
+                                } label: {
+                                    CardRow(CasyStrings.tellSaveIn, value: target.name, chevron: true)
+                                }
+                                .buttonStyle(.cardRow)
+                                .disabled(saving)
+                                .accessibilityIdentifier("tell.saveIn")
                             }
                         }
                     } else if message == nil {
@@ -160,7 +185,19 @@ struct TellScreen: View {
         }
         .aiConsentGate($asking, leave: leave)
         .pageLinks(leave: leave)
-        .task { if calendars.data == nil { await calendars.load() } }
+        .task {
+            phoneCalendars = PhoneCalendars.writable()
+            target = phoneCalendars.isEmpty ? .app : TellTarget.remembered
+            if calendars.data == nil { await calendars.load() }
+        }
+        .sheet(isPresented: $choosingTarget) {
+            TellTargetSheet(target: $target, accounts: phoneCalendars)
+        }
+        .sheet(item: Binding(get: { editing.map(EditingEntry.init) }, set: { editing = $0?.id })) { open in
+            if entries.indices.contains(open.id) {
+                TellEntrySheet(entry: $entries[open.id])
+            }
+        }
     }
 
     /// The web's Thinking: a 16 point spinner and 15 point muted words.
@@ -219,9 +256,21 @@ struct TellScreen: View {
             defer { saving = false }
             do {
                 guard let api = await Native.api() else { throw APIError.failed(status: 401, message: CasyStrings.tellSaveFailed) }
-                let saved = try await api.saveEntries(entries, errorMessage: CasyStrings.tellSaveFailed)
+                let first: String?
+                if case .phone(let id, _) = target {
+                    // Real events in that calendar, and nothing kept in the app (#283).
+                    do {
+                        try PhoneCalendars.write(entries, into: id)
+                    } catch {
+                        throw APIError.failed(status: 0, message: CasyStrings.tellPhoneFailed)
+                    }
+                    await HomeModel.shared.load()
+                    first = entries.map(\.start).min()
+                } else {
+                    let saved = try await api.saveEntries(entries, errorMessage: CasyStrings.tellSaveFailed)
+                    first = saved.map(\.start).min() ?? entries.map(\.start).min()
+                }
                 // The month glides to the first day added, to show it landed.
-                let first = saved.map(\.start).min() ?? entries.map(\.start).min()
                 if let first { leave(.added(first)) } else { closeSheet() }
             } catch {
                 saveFailure = error.localizedDescription
@@ -250,16 +299,29 @@ struct TellScreen: View {
 private struct EntryRow<Action: View>: View {
     let entry: CasyEntry
     let lang: Lang
+    /// With its category and priority (#283): when it is kept in the app.
+    var tagged = false
     @ViewBuilder let action: () -> Action
 
     var body: some View {
         CardRow(
             entry.label, icon: entry.kind == "away" ? "plane" : "clock",
-            detail: "\(CasyStrings.tellKind(entry.kind)) · \(entryWhen(entry, lang))"
+            detail: ([CasyStrings.tellKind(entry.kind), entryWhen(entry, lang)] + tags).joined(separator: " · ")
         ) {
             action()
         }
     }
+
+    private var tags: [String] {
+        guard tagged else { return [] }
+        return (entry.purpose.map { [CasyStrings.category($0)] } ?? [])
+            + [CasyStrings.priorityLevel(entry.effectivePriority)]
+    }
+}
+
+/// The open entry's place in the list, for `.sheet(item:)`.
+private struct EditingEntry: Identifiable {
+    let id: Int
 }
 
 /// A row's 36 point round button at its end (`-mr-2`), its 16 point icon muted.

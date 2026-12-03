@@ -34,6 +34,8 @@ struct PhoneEventDetails {
     let title: String
     let location: String
     let notes: String
+    /// This occurrence, for deleting it (#279): `phone:<EventKit id>|<start ms>`.
+    let ref: String
 }
 
 /// The theme chosen in Settings (#129): "light", "dark", or "system" to follow
@@ -133,7 +135,8 @@ enum PhoneCalendarReader {
                     timing: timing,
                     title: event.title ?? "",
                     location: event.location ?? "",
-                    notes: String((event.notes ?? "").prefix(notesLimit)))
+                    notes: String((event.notes ?? "").prefix(notesLimit)),
+                    ref: PhoneEventDelete.ref(of: event))
             }
     }
 
