@@ -1308,6 +1308,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "plan.clash": { da: "Hvis nogen ikke kan", en: "If someone can't" },
   "plan.clashMeet": { da: "Vi ses alligevel", en: "Meet anyway" },
   "plan.clashCancel": { da: "Aflys, hvis for få kan", en: "Cancel if too few can" },
+  "chatBack.send": { da: "Send til gruppechatten", en: "Send to the group chat" },
   "tell.questionTitle": { da: "Vi mangler lige en ting", en: "We just need one thing" },
   "tell.answerPlaceholder": { da: "Skriv dit svar", en: "Write your answer" },
   "day.otherPhoneNote": {

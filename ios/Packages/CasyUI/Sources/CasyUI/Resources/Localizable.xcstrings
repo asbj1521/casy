@@ -21709,6 +21709,23 @@
           }
         }
       }
+    },
+    "chatBack.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send til gruppechatten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to the group chat"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

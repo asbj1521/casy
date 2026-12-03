@@ -57,6 +57,7 @@ struct DatedScreen: View {
                 )
                 .padding(.top, 20)
                 if event.settings.repeat != nil { comingWeeks(event).padding(.top, 20) }
+                ChatBack(event: event).padding(.top, 20)
                 if event.place != nil || event.note != nil {
                     PlaceNoteView(event: event).padding(.top, 16)
                 }

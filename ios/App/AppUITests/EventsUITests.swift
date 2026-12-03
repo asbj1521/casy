@@ -149,6 +149,21 @@ final class EventsUITests: XCTestCase {
         shot("weekly-dated")
     }
 
+    /// An agreed date goes back to the group chat (#274): the message as a
+    /// sent bubble, "Vi ses …", and a tap opens the share sheet with it.
+    func testAnAgreedDateIsSentBackToTheChat() {
+        let app = launch()
+        openEvent(app, "Løbetur", group: "Løbeklubben")
+        let bubble = app.buttons["chatBack"]
+        XCTAssertTrue(bubble.waitForExistence(timeout: 10))
+        XCTAssertEqual(bubble.label, "Send til gruppechatten")
+        XCTAssertTrue((bubble.value as? String ?? "").hasPrefix("Vi ses "), "\(bubble.value ?? "")")
+        _ = XCTWaiter.wait(for: [expectation(description: "typed")], timeout: 1.5)
+        shot("chat-back")
+        bubble.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15), "no share sheet")
+    }
+
     /// Your own has no report, and cancelling it is asked first.
     func testYourOwnIsCancelledFromItsScreenAfterAsking() {
         let app = launch()

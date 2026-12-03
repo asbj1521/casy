@@ -989,6 +989,7 @@ public enum CasyStrings {
     public static var planClash: String { text("plan.clash") }
     public static var planClashMeet: String { text("plan.clashMeet") }
     public static var planClashCancel: String { text("plan.clashCancel") }
+    public static var chatBackSend: String { text("chatBack.send") }
     public static var tellQuestionTitle: String { text("tell.questionTitle") }
     public static var tellAnswerPlaceholder: String { text("tell.answerPlaceholder") }
     public static var dayOtherPhoneNote: String { text("day.otherPhoneNote") }
