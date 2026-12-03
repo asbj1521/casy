@@ -88,7 +88,8 @@ final class TellUITests: XCTestCase {
         write(app, "Jeg rejser fra den 12. til den 19. oktober")
         XCTAssertTrue(app.staticTexts["Sådan forstod vi det"].waitForExistence(timeout: 10))
         XCTAssertTrue(text(app, containing: "Væk").exists)
-        XCTAssertTrue(text(app, containing: "29 AI-svar tilbage i dag").exists)
+        // Plenty left: not said (only from ten down, #283).
+        XCTAssertFalse(text(app, containing: "AI-svar tilbage i dag").exists)
         shot("tell-proposal")
         let save = app.buttons["tell.save"]
         XCTAssertTrue(save.label.contains("Gem 1 post"), save.label)

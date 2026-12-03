@@ -1283,6 +1283,12 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "tell.questionTitle": { da: "Vi mangler lige en ting", en: "We just need one thing" },
+  "tell.answerPlaceholder": { da: "Skriv dit svar", en: "Write your answer" },
+  "day.otherPhoneNote": {
+    da: "Den kommer fra kalenderen på din anden telefon. Slet den der, så forsvinder den også her.",
+    en: "It comes from the calendar on your other phone. Delete it there, and it goes from here too.",
+  },
   "tell.saveIn": { da: "Gem i", en: "Save in" },
   "tell.onlyInApp": { da: "Kun i appen", en: "Only in the app" },
   "tell.saveInNote": {
