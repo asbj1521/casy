@@ -424,6 +424,35 @@ struct DayOfCalendar {
         return own
     }
 
+    /// Why this phone's events do or don't get their titles (Admin): what
+    /// EventKit gives here against the phone calendars Casy has. Read off the main thread.
+    nonisolated static func phoneCheck(_ data: OverviewData, from: Int64, to: Int64) -> String {
+        let status = EKEventStore.authorizationStatus(for: .event)
+        var lines = ["access: \(PhoneCalendarReader.accessState()) (\(status.rawValue))"]
+        let device = data.calendars.filter { $0.externalId != nil }
+        let connections = Set(device.map(\.connectionId))
+        lines.append("Casy's phone calendars: \(device.count) in \(connections.count) connection(s)")
+        guard PhoneCalendarReader.accessState() == "granted" else { return lines.joined(separator: "\n") }
+        let mine = PhoneCalendarReader.readable(store)
+        let fresh = PhoneCalendarReader.readable(EKEventStore())
+        let here = Set(mine.map(\.calendarIdentifier))
+        lines.append("calendars here: \(mine.count) (a fresh store: \(fresh.count))")
+        let matched = device.filter { here.contains($0.externalId ?? "") }
+        lines.append("matched: \(matched.count) of \(device.count)")
+        for c in device.prefix(4) {
+            let id = c.externalId ?? ""
+            lines.append("· \(c.name): \(here.contains(id) ? "here" : "NOT here") \(id.prefix(8))…")
+        }
+        for c in mine.prefix(4) { lines.append("· here: \(c.title) \(c.calendarIdentifier.prefix(8))…") }
+        let events = PhoneCalendarReader.readDetails(store: store, from: Double(from), to: Double(to))
+        let titled = events.filter { !$0.title.isEmpty }.count
+        lines.append("events this week: \(events.count), with a title: \(titled)")
+        let (blocks, _) = phoneDrawn(data, from: from, to: to)
+        let named = blocks.filter { !($0.details?.title ?? "").isEmpty }.count
+        lines.append("drawn: \(blocks.count) blocks, \(named) with a title (server: \(data.blocks.count))")
+        return lines.joined(separator: "\n")
+    }
+
     /// Read off the main thread: EventKit's fetch can take a moment.
     nonisolated static func phoneDrawn(
         _ data: OverviewData, from: Int64, to: Int64

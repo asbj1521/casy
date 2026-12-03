@@ -442,3 +442,43 @@ struct AdminReviewCards: View {
         }
     }
 }
+
+/// Whether this phone's events get their titles on My calendar, and if not,
+/// where the match fails (DayOfCalendar.phoneCheck). For the owner's own
+/// phone, so the words are plain English and not translated.
+struct AdminPhoneCheck: View {
+    @State private var checking = false
+    @State private var answer: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            OutlineCapsule(label: checking ? "Checking…" : "Check this phone's calendars") { check() }
+                .disabled(checking)
+                .opacity(checking ? 0.6 : 1)
+            if let answer {
+                Text(verbatim: answer)
+                    .font(.system(size: 13, design: .monospaced))
+                    .foregroundStyle(Theme.foreground.color)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("admin.phoneCheck")
+            }
+        }
+    }
+
+    private func check() {
+        checking = true
+        Task {
+            defer { checking = false }
+            let from = startOfDay(Native.now, appTimeZone)
+            let to = addDays(from, 7, appTimeZone)
+            guard let api = await Native.api(),
+                let data = try? await api.calendarBusy(from: isoString(from), to: isoString(to))
+            else {
+                answer = "Couldn't read Casy's calendars."
+                return
+            }
+            answer = await Task.detached { DayOfCalendar.phoneCheck(data, from: from, to: to) }.value
+        }
+    }
+}

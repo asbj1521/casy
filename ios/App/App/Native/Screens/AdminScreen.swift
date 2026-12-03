@@ -172,6 +172,7 @@ struct AdminScreen: View {
                         .padding(.top, 16)
                 }
                 AdminPushTest(enablePush: enablePush).padding(.top, 16)
+                AdminPhoneCheck().padding(.top, 16)
                 stats.padding(.top, 16)
                 if let ai = model.overview?.ai { aiUse(ai).padding(.top, 8) }
                 if let failure = model.failure {

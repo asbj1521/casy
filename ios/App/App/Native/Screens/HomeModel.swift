@@ -1,7 +1,9 @@
 import CasyAPI
 import CasyCore
 import CasyUI
+import EventKit
 import Foundation
+import UIKit
 
 /// One week of a month, laid out once: its days, its number, and where each
 /// item sits (CasyCore's `layoutWeek`), so drawing it costs nothing.
@@ -114,6 +116,45 @@ final class HomeModel {
     private var counted: [OverviewBlock] = []
     private(set) var calendars: [OverviewCalendar] = []
     private var loadedAt: Double = -1
+
+    /// When the calendar was last read, and whether this phone's own events
+    /// were missing then (EventKit not readable yet, as when iOS starts the
+    /// app in the background to sync): read again on coming back, so the
+    /// titles never stay missing until the app is closed.
+    @ObservationIgnored private var readAt: Date = .distantPast
+    @ObservationIgnored private var phoneMissing = false
+    @ObservationIgnored private var watching: [NSObjectProtocol] = []
+    @ObservationIgnored private var settle: Task<Void, Never>?
+    private static let staleAfter: TimeInterval = 2 * 60
+
+    private init() {
+        let center = NotificationCenter.default
+        watching = [
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { HomeModel.shared.cameBack() }
+            },
+            // Changed on the phone: drawn again with what changed, after a moment's settling.
+            center.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { HomeModel.shared.readAgain(after: .seconds(2)) }
+            },
+        ]
+    }
+
+    private func cameBack() {
+        guard phoneMissing || Date().timeIntervalSince(readAt) > Self.staleAfter else { return }
+        readAgain(after: .zero)
+    }
+
+    private func readAgain(after wait: Duration) {
+        guard !months.isEmpty else { return }
+        settle?.cancel()
+        settle = Task {
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled else { return }
+            DayOfCalendar.forgetDays()
+            await load()
+        }
+    }
     /// Your blocks cut at each day's midnights, made once off the main thread
     /// as your calendar loads (#281): the day view only looks a day up.
     private var byDay: [String: [DaySegment]] = [:]
@@ -165,8 +206,10 @@ final class HomeModel {
             let data = try await api.calendarBusy(
                 from: isoString(from), to: isoString(to), errorMessage: CasyStrings.loadCalendarsFailed)
             let lang = CasyStrings.language == "en" ? Lang.en : Lang.da
-            let (items, palette, blocks, cut) = await Task.detached(priority: .userInitiated) {
+            let (items, palette, blocks, cut, missing) = await Task.detached(priority: .userInitiated) {
                 let (blocks, phoneColors) = DayOfCalendar.phoneDrawn(data, from: from, to: to)
+                // Calendars from a phone, none of them read here: this one's weren't readable yet.
+                let missing = phoneColors.isEmpty && data.calendars.contains { $0.externalId != nil }
                 let included = Set(data.calendars.filter(\.included).map(\.id))
                 // What you told Casy has no tick: it always counts, so it is always drawn.
                 let counted =
@@ -209,9 +252,12 @@ final class HomeModel {
                     items,
                     calendarColors(data.calendars, own: phoneColors),
                     counted,
-                    segmentByDay(counted, from: from, to: to, appTimeZone)
+                    segmentByDay(counted, from: from, to: to, appTimeZone),
+                    missing
                 )
             }.value
+            readAt = Date()
+            phoneMissing = missing
             own = items
             counted = blocks
             byDay = cut
