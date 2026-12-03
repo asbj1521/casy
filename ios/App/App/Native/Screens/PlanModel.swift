@@ -44,6 +44,14 @@ final class PlanModel {
 
     private(set) var groups: [CasyAPI.Group]?
     private(set) var groupsFailed = false
+    /// Friends to plan with one by one (#285); nil until read.
+    private(set) var friends: [Friend]?
+    /// Asking for the friends' group (#285), and why it failed.
+    private(set) var planningWith = false
+    private(set) var planWithFailure: String?
+
+    /// The groups to pick from: never a plan with friends (#285).
+    var visibleGroups: [CasyAPI.Group] { (groups ?? []).filter { !$0.isHidden } }
     private(set) var busy: GroupBusy?
     private(set) var busyFailed = false
     private(set) var busyLoading = false
@@ -185,12 +193,14 @@ final class PlanModel {
 
     func loadGroups() async {
         guard let api = await Native.api() else { return }
+        async let friendsRead = try? api.friends()
         do {
             groups = try await api.groups(errorMessage: CasyStrings.groupsLoadFailed)
             groupsFailed = false
         } catch {
             if groups == nil { groupsFailed = true }
         }
+        if let read = await friendsRead { friends = read }
         await loadBusy()
     }
 
@@ -198,7 +208,25 @@ final class PlanModel {
     var activeGroup: CasyAPI.Group? {
         guard let groups, !groups.isEmpty else { return nil }
         let remembered = UserDefaults.standard.string(forKey: Self.lastGroupKey)
-        return groups.first { $0.id == (selectedGroupId ?? remembered) } ?? groups[0]
+        return groups.first { $0.id == (selectedGroupId ?? remembered) } ?? visibleGroups.first ?? groups[0]
+    }
+
+    /// Plans for exactly you and these friends (#285): their hidden group,
+    /// made the first time, then picked like any group.
+    func planWith(_ profileIds: [String]) async -> Bool {
+        guard !profileIds.isEmpty, let api = await Native.api() else { return false }
+        planningWith = true
+        planWithFailure = nil
+        defer { planningWith = false }
+        do {
+            let answer = try await api.planWith(profileIds, errorMessage: CasyStrings.planWithFailed)
+            groups = answer.groups
+            if let group = answer.groups.first(where: { $0.id == answer.groupId }) { select(group) }
+            return true
+        } catch {
+            planWithFailure = error.localizedDescription
+            return false
+        }
     }
 
     func select(_ group: CasyAPI.Group) {

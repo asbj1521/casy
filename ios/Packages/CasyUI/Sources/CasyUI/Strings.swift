@@ -987,6 +987,10 @@ public enum CasyStrings {
     public static var dayDeleteGone: String { text("day.deleteGone") }
     public static var dayReadOnlyNote: String { text("day.readOnlyNote") }
     public static var dayElsewhereNote: String { text("day.elsewhereNote") }
+    public static var planFriendsTitle: String { text("plan.friendsTitle") }
+    public static var planWithThem: String { text("plan.withThem") }
+    public static var planFriendsNote: String { text("plan.friendsNote") }
+    public static var planWithFailed: String { text("plan.withFailed") }
     /// "U41": the week number in the day view's corner.
     public static func dayWeek(_ n: Int) -> String { String(format: text("swipe.week"), n) }
     public static var dayOne: String { text("calendarView.oneDay") }

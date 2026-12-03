@@ -1324,6 +1324,16 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Slet den i den kalender, den kommer fra. Vi ser kun, hvornår du er optaget.",
     en: "Delete it in the calendar it comes from. We only see when you're busy.",
   },
+  "plan.friendsTitle": { da: "Venner", en: "Friends" },
+  "plan.withThem": { da: "Planlæg med dem", en: "Plan with them" },
+  "plan.friendsNote": {
+    da: "Dem, du har været i en gruppe med. Vælg en eller flere, så får de afstemningen, når du sender den.",
+    en: "People you've shared a group with. Pick one or more, and they get the vote when you send it.",
+  },
+  "plan.withFailed": {
+    da: "Vi kunne ikke planlægge med dem. Prøv igen.",
+    en: "We couldn't plan with them. Try again.",
+  },
   "pictures.library": { da: "Fotobibliotek", en: "Photo Library" },
   "pictures.camera": { da: "Tag billede", en: "Take Photo" },
   "trips.removeAsk": {

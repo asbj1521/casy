@@ -72,6 +72,11 @@ export const DANISH: Record<string, string> = {
   "You have looked up too many email addresses today. Try again tomorrow.":
     "Du har slået for mange e-mailadresser op i dag. Prøv igen i morgen.",
   "This group is full (20 members).": "Gruppen er fuld (20 medlemmer).",
+  "You can only plan with your friends.": "Du kan kun planlægge med dine venner.",
+  "Pick the friends to plan with.": "Vælg de venner, I skal planlægge med.",
+  "That is a plan with friends, not a group.": "Det er en plan med venner, ikke en gruppe.",
+  "You are already planning with too many sets of friends.":
+    "Du planlægger allerede med for mange forskellige venner.",
   "You are already in 20 groups, which is the limit.":
     "Du er allerede med i 20 grupper, som er grænsen.",
 

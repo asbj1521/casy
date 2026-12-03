@@ -171,7 +171,7 @@ struct PlanGroupRow: View {
         HStack(alignment: .top, spacing: 12) {
             Button { picking = true } label: {
                 CardList(spaced: false) {
-                    CardRow(model.activeGroup?.name ?? CasyStrings.planGroup, chevron: true) {
+                    CardRow(model.activeGroup.map { planLabel($0, lang) } ?? CasyStrings.planGroup, chevron: true) {
                         if let group = model.activeGroup, group.pictureUrl != nil || !group.members.isEmpty {
                             GroupBubbles(
                                 members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
@@ -180,7 +180,7 @@ struct PlanGroupRow: View {
                 }
             }
             .buttonStyle(.cardRow)
-            .accessibilityLabel("\(CasyStrings.planGroup) \(model.activeGroup?.name ?? "")")
+            .accessibilityLabel("\(CasyStrings.planGroup) \(model.activeGroup.map { planLabel($0, lang) } ?? "")")
             .accessibilityIdentifier("plan.group")
             .popover(isPresented: $picking, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
                 GroupChoices(done: { picking = false })
@@ -207,33 +207,95 @@ struct PlanGroupRow: View {
     }
 }
 
-/// The groups to pick from, each with its members' names, the picked one ticked.
+/// What the plan is for, as its row says it: a group's name, or for a plan
+/// with friends (#285) the friends' names, you left out.
+func planLabel(_ group: CasyAPI.Group, _ lang: Lang) -> String {
+    guard group.isHidden else { return group.name }
+    return nameList(group.members.filter { !$0.isYou }.map(\.name), lang)
+}
+
+/// The groups to pick from, each with its members' names, the picked one
+/// ticked; under them your friends (#285), picked one by one, the plan then
+/// for exactly them and you.
 private struct GroupChoices: View {
     private let model = PlanModel.shared
     let done: () -> Void
+    /// The friends ticked: those of the plan with friends on screen, to begin with.
+    @State private var picked: Set<String> = []
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
     var body: some View {
         ScrollView {
-            CardList(spaced: false) {
-                ForEach(model.groups ?? [], id: \.id) { group in
-                    PickRow(
-                        label: group.name, detail: detail(group), picked: group.id == model.activeGroup?.id,
-                        action: {
-                            model.select(group)
-                            done()
+            VStack(spacing: 0) {
+                CardList(spaced: false) {
+                    ForEach(model.visibleGroups, id: \.id) { group in
+                        PickRow(
+                            label: group.name, detail: detail(group), picked: group.id == model.activeGroup?.id,
+                            action: {
+                                model.select(group)
+                                done()
+                            }
+                        ) {
+                            GroupBubbles(
+                                members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
                         }
-                    ) {
-                        GroupBubbles(
-                            members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
+                    }
+                }
+                if let friends = model.friends, !friends.isEmpty {
+                    CardList(CasyStrings.planFriendsTitle, footnote: CasyStrings.planFriendsNote) {
+                        ForEach(Array(friends.enumerated()), id: \.element.id) { i, friend in
+                            PickRow(
+                                label: friend.name, picked: picked.contains(friend.profileId),
+                                action: { toggle(friend.profileId) }
+                            ) {
+                                Avatar(
+                                    name: friend.name, index: i, size: .row,
+                                    url: friend.avatarUrl.flatMap(URL.init(string:)))
+                            }
+                            .accessibilityIdentifier("plan.friend.\(friend.name)")
+                        }
+                    }
+                    if !picked.isEmpty {
+                        GlassButton(icon: "users", size: .small, action: planWithPicked) {
+                            if model.planningWith {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Text(CasyStrings.planWithThem)
+                            }
+                        }
+                        .disabled(model.planningWith)
+                        .accessibilityIdentifier("plan.withThem")
+                        .padding(.top, 12)
+                    }
+                    if let failure = model.planWithFailure {
+                        Text(failure)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.red600.color)
+                            .padding(.top, 8)
                     }
                 }
             }
             .padding(8)
         }
         .frame(width: 320)
-        .frame(maxHeight: 360)
+        .frame(maxHeight: 480)
+        .onAppear {
+            if let group = model.activeGroup, group.isHidden {
+                picked = Set(group.members.filter { !$0.isYou }.map(\.profileId))
+            }
+        }
+    }
+
+    private func toggle(_ id: String) {
+        if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
+    }
+
+    private func planWithPicked() {
+        let ids = Array(picked)
+        Task {
+            if await model.planWith(ids) { done() }
+        }
     }
 
     private func detail(_ group: CasyAPI.Group) -> String {

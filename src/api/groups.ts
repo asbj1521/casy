@@ -50,6 +50,11 @@ export interface Group {
    * is all free (Tid til hinanden). Missing from answers cached before it existed: on.
    */
   primeDates?: boolean;
+  /**
+   * A plan with friends picked one by one in the app (#285): only ever sent to
+   * the app, which asks for them (`withHidden`); the website never sees one.
+   */
+  hidden?: boolean;
   members: GroupMember[];
   /**
    * People invited who haven't joined, as profile ids, but only those you

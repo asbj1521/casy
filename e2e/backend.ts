@@ -694,8 +694,50 @@ export class FakeBackend {
       avatarUrl: w.avatarUrl,
     });
     switch (action) {
+      // Plans with friends (#285) only to an app that asks, as the groups function.
       case "list":
-        return ok({ groups: w.groups });
+        return ok({
+          groups: body.withHidden === true ? w.groups : w.groups.filter((g) => !g.hidden),
+        });
+      // Planlæg with friends picked one by one (#285): their hidden group, made once.
+      case "plan-with": {
+        const ids = (body.profileIds as string[]) ?? [];
+        const picked = w.friends.filter((f) => ids.includes(f.profileId));
+        if (picked.length === 0 || picked.length !== ids.length) {
+          return fail(400, "You can only plan with your friends.");
+        }
+        const everyone = [ME.id, ...ids].sort().join(",");
+        const found = w.groups.find(
+          (g) =>
+            g.hidden &&
+            g.members
+              .map((m) => m.profileId)
+              .sort()
+              .join(",") === everyone,
+        );
+        if (found) return ok({ groups: w.groups, groupId: found.id });
+        const id = `g-with-${w.groups.length}`;
+        w.groups.push({
+          id,
+          name: [ME.name, ...picked.map((f) => f.name)].join(", "),
+          description: null,
+          createdAt: NOW,
+          createdBy: ME.id,
+          hidden: true,
+          members: [
+            { profileId: ME.id, name: ME.name, isYou: true, joinedAt: NOW },
+            ...picked.map((f) => ({
+              profileId: f.profileId,
+              name: f.name,
+              isYou: false,
+              joinedAt: NOW,
+            })),
+          ],
+          invited: [],
+        });
+        this.changed();
+        return ok({ groups: w.groups, groupId: id });
+      }
       case "preview":
         if (body.token === "expired-token") {
           return fail(410, "That invite link has expired. Ask for a new one.");
@@ -726,7 +768,7 @@ export class FakeBackend {
       case "start":
         return ok({
           whoami: whoami(),
-          groups: w.groups,
+          groups: w.groups.filter((g) => !g.hidden),
           invitations: w.invitations,
           connections: w.connections,
           pulse: `v${w.version}`,
