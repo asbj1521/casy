@@ -1,6 +1,6 @@
 # Browser tests
 
-Playwright tests of the built site, at a computer's width (1440) and a phone's (390), in Danish. They never touch the live backend: the build talks to a made-up Supabase project, and every call is answered by a fake backend in the test.
+Playwright tests of the built site, at a phone's width (390), in Danish: the website is a phone's (#273). The `computer` project (1440) runs only `computer-ad.spec.ts`, the ad a computer sees (#270). They never touch the live backend: the build talks to a made-up Supabase project, and every call is answered by a fake backend in the test.
 
 - `world.ts`: the made-up data. Mia, three linked accounts, two groups, an invitation, and an event in each of My events' sections, all fixed to one moment (Wednesday 7 October 2026, 10:00 Danish time). Typed with the site's own types from `src/api`, so a changed API shape fails the type check.
 - `backend.ts`: answers each Edge Function and action from that world, and remembers changes (accepting, leaving, answering a vote). A call it doesn't know fails the test, as does an error thrown in the page (unless the test sets `expectPageErrors`, as the crash screen's does).
@@ -21,7 +21,7 @@ The first run downloads Chromium once: `npx playwright install chromium`.
 
 Fonts render differently on a Mac and on Linux, so the reference images are made on Linux only, in Playwright's Docker image, like CI's. A Mac skips the comparison. A page may differ from its image by at most 100 pixels (`playwright.config.ts`): enough for font smoothing, not for a word.
 
-A whole-page screenshot (`fullPage: true`) shrinks Chrome's window to 1x1 for a moment, which the site reads as a phone: a computer page with a phone address then moves there for good (#195). `screenshots.spec.ts` keeps a computer's width queries at their first answer (`keepWidthAnswers`); do the same in any other spec that draws a whole computer page. The page also ignores `resize` and `ResizeObserver` during that moment (`ignoreCaptureWindow`, #209): a fitted day calendar measured it, and the picture could catch it before it had measured again, failing with "failed to take two consecutive stable screenshots" though the page matched its reference.
+A phone's page is drawn by making the window as tall as the page (`expectPage` in `screenshots.spec.ts`), not with `fullPage: true`, which shrinks Chrome's window to 1x1 for a moment mid-capture (#195, #209).
 
 When a change moves pixels on purpose, make new reference images in one of two ways:
 
