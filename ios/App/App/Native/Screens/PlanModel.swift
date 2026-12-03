@@ -77,6 +77,7 @@ final class PlanModel {
         beforeAgain = nil
         name = ""
         extras = .defaults
+        repeatClash = nil
         settings = Self.randomSettings()
         peopleChoices = [:]
         steps = .restart()
@@ -267,7 +268,14 @@ final class PlanModel {
 
     /// What is searched, as the sheet's settings and the people choice make it.
     var search: EventSettings {
-        settingsToSearch(settings, people: peopleFromChoice(members, peopleChoice, meeting: !settings.multiDay))
+        var search = settingsToSearch(settings, people: peopleFromChoice(members, peopleChoice, meeting: !settings.multiDay))
+        if !settings.multiDay, again == nil, let repeatClash { search.repeat = RepeatSettings(clash: repeatClash) }
+        return search
+    }
+
+    /// Every week (#94), and what a week someone can't make does; nil = once.
+    var repeatClash: RepeatSettings.Clash? {
+        didSet { if repeatClash != oldValue { restart() } }
     }
 
     /// The months to search, else the whole year from today.

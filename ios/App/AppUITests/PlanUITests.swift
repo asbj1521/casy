@@ -147,6 +147,32 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["pile.screen"].waitForNonExistence(timeout: 15))
     }
 
+    /// Every week (#94): Gentag asks what a week someone can't make does, the
+    /// pile's slots say how many of eight weeks work, and the vote is sent.
+    func testAWeeklyPlanIsVotedOnAsWeeklySlots() {
+        let app = launch()
+        let row = app.buttons["plan.row.repeatEvery"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertTrue(row.label.contains("Aldrig"), row.label)
+        row.tap()
+        app.buttons["Hver uge"].tap()
+        XCTAssertTrue(row.label.contains("Hver uge"), row.label)
+        let clash = app.buttons["plan.row.clash"]
+        XCTAssertTrue(clash.waitForExistence(timeout: 5))
+        XCTAssertTrue(clash.label.contains("Vi ses alligevel"), clash.label)
+        clash.tap()
+        app.buttons["Aflys, hvis for få kan"].tap()
+        XCTAssertTrue(clash.label.contains("Aflys, hvis for få kan"), clash.label)
+        app.buttons["plan.find"].swipeAcross()
+        let send = app.buttons["pile.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 40), "the list never finished")
+        let fit = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "af 8 uger")).firstMatch
+        XCTAssertTrue(fit.waitForExistence(timeout: 5), app.debugDescription)
+        shot("weekly-pile")
+        send.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pile.screen"].waitForNonExistence(timeout: 15))
+    }
+
     /// A date the evening before a critical exam of yours (#114, the home test's made-up
     /// exam on the morning of 15 October): warned under it in the pile's list.
     func testThePileWarnsOfYourImportantEvent() {

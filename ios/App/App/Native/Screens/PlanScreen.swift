@@ -239,7 +239,7 @@ struct PlanTimeRows: View {
     @Bindable private var model = PlanModel.shared
     @State private var open: Open?
 
-    private enum Open { case time, days, startDay }
+    private enum Open { case time, days, startDay, repeatEvery, clash }
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
     private var settings: SchedulerSettings { model.shownSettings }
@@ -286,6 +286,17 @@ struct PlanTimeRows: View {
                         .litRow(model.lit == .flex)
                     }
                     pickerRow(CasyStrings.planDayLabel, icon: "calendar-days", id: .days, value: daysLabel)
+                    // Every week (#94): a vote on weekly slots, kept going once agreed.
+                    if model.again == nil {
+                        pickerRow(
+                            CasyStrings.planRepeat, icon: "refresh-cw", id: .repeatEvery,
+                            value: model.repeatClash == nil ? CasyStrings.planRepeatNever : CasyStrings.planRepeatWeekly)
+                        if let clash = model.repeatClash {
+                            pickerRow(
+                                CasyStrings.planClash, icon: "user-x", id: .clash,
+                                value: clash == .meet ? CasyStrings.planClashMeet : CasyStrings.planClashCancel)
+                        }
+                    }
                 }
             }
         }
@@ -329,18 +340,45 @@ struct PlanTimeRows: View {
                 case .time: TimePicker()
                 case .days: DaysPicker()
                 case .startDay: StartDayPicker(done: { open = nil })
+                case .repeatEvery:
+                    choices([
+                        (CasyStrings.planRepeatNever, model.repeatClash == nil, { model.repeatClash = nil }),
+                        (CasyStrings.planRepeatWeekly, model.repeatClash != nil, {
+                            if model.repeatClash == nil { model.repeatClash = .meet }
+                        }),
+                    ])
+                case .clash:
+                    choices([
+                        (CasyStrings.planClashMeet, model.repeatClash == .meet, { model.repeatClash = .meet }),
+                        (CasyStrings.planClashCancel, model.repeatClash == .cancel, { model.repeatClash = .cancel }),
+                    ])
                 }
             }
             .presentationCompactAdaptation(.popover)
         }
     }
 
-    private func litKey(_ id: Open) -> FillKey {
+    private func litKey(_ id: Open) -> FillKey? {
         switch id {
         case .time: .time
         case .days: .days
         case .startDay: .startDay
+        case .repeatEvery, .clash: nil
         }
+    }
+
+    /// A small picker of list rows with a tick (rule 5), closed by a pick.
+    private func choices(_ options: [(label: String, picked: Bool, pick: () -> Void)]) -> some View {
+        CardList(spaced: false) {
+            ForEach(options.indices, id: \.self) { i in
+                PickRow(options[i].label, picked: options[i].picked) {
+                    options[i].pick()
+                    open = nil
+                }
+            }
+        }
+        .padding(8)
+        .frame(width: 280)
     }
 
     private func clock(_ minutes: Int) -> String { formatClockMinutes(minutes % dayMinutes) }

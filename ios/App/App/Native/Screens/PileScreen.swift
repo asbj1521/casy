@@ -17,10 +17,12 @@ struct CheckedDate: Identifiable, Equatable {
     /// What it runs into among your own important events (#114), the strongest: under
     /// the date once it is checked. Yours, read on this phone; nobody else sees it.
     var yours: String? = nil
+    /// Every week (#94): the eight weeks of this weekly slot, true where everyone can.
+    var weeks: [Bool]? = nil
 
     static func == (a: CheckedDate, b: CheckedDate) -> Bool {
         a.id == b.id && a.chosen == b.chosen && a.facts == b.facts && a.checks.map(\.found) == b.checks.map(\.found)
-            && a.yours == b.yours
+            && a.yours == b.yours && a.weeks == b.weeks
     }
 }
 
@@ -690,9 +692,16 @@ final class PileModel {
             !either.contains { $0.slot.start == d.slot.start } && d.conflicts.isEmpty
                 && !bigOnNewYearsDay(profile, start: d.slot.start, end: d.slot.end, search, zone)
         }
-        let listed = (either + others.prefix(max(0, listMax - either.count))).sorted {
-            (parseInstant($0.slot.start) ?? 0) < (parseInstant($1.slot.start) ?? 0)
-        }
+        // Every week (#94): weekly slots instead, most weeks that work first;
+        // the vote offers the best of them.
+        let weekly = search.repeat == nil ? nil : rankWeekly([first] + pool, participants, search, zone)
+        let weeklyChosen = Set(
+            (weekly ?? []).filter { $0.fits > 0 }.prefix(extras.dateCount).map(\.date.slot.start))
+        let listed =
+            weekly.map { Array($0.prefix(listMax).map(\.date)) }
+            ?? (either + others.prefix(max(0, listMax - either.count))).sorted {
+                (parseInstant($0.slot.start) ?? 0) < (parseInstant($1.slot.start) ?? 0)
+            }
         let groupSize = peopleForSearch(participants, search.people).searched.count
         let nameOf = { (id: String) in participants.first { $0.profileId == id }?.name ?? "" }
         func names(_ list: [String]) -> String { nameList(list, lang) }
@@ -712,7 +721,8 @@ final class PileModel {
 
         return listed.map { date in
             let start = date.slot.start
-            let isChosen = ranked.chosen.contains { $0.slot.start == start }
+            let isChosen = weekly == nil ? ranked.chosen.contains { $0.slot.start == start } : weeklyChosen.contains(start)
+            let fit = weekly?.first { $0.date.slot.start == start }
             let warnings: [EdgeWarning]? =
                 search.kind == .single
                 ? edgeWarnings(
@@ -738,6 +748,14 @@ final class PileModel {
                         ? (CasyStrings.pileEdgesClear, false) : (warnings.map(\.text).joined(separator: " "), true))
             }
             checks += notes.map { ($0.text, $0.notable) }
+            if let fit {
+                checks.append(
+                    (CasyStrings.pileWeeksFit(String(fit.fits), String(repeatWeeksSearched)), fit.fits < repeatWeeksSearched))
+                let missed = fit.weeks.filter { !$0.cant.isEmpty }.prefix(3).map {
+                    "\(names($0.cant)) (\(formatDate(isoString($0.start), lang)))"
+                }
+                if !missed.isEmpty { checks.append((CasyStrings.pileWeeksCant(missed.joined(separator: ", ")), true)) }
+            }
             let clashes = mine.isEmpty
                 ? [] : Array(importantClashes(impactOn(profile, start: start, end: date.slot.end, search, zone), mine, zone).prefix(2))
             let yours = clashes.map(importantClashSentence)
@@ -749,14 +767,20 @@ final class PileModel {
                         ? (CasyStrings.pileNeedSkip(names(date.conflicts.map(\.name))), true)
                         : (CasyStrings.pileNeedTimeOff(names(date.conflicts.map(\.name))), true))
             checks.append((isChosen ? CasyStrings.pilePicked : CasyStrings.pileNotPicked, false))
-            let pickedAt = ranked.byPick.firstIndex { $0.slot.start == start }
+            let pickedAt =
+                weekly == nil
+                ? ranked.byPick.firstIndex { $0.slot.start == start }
+                : isChosen ? weekly?.firstIndex { $0.date.slot.start == start } : nil
             return CheckedDate(
                 date: date, day: startOfDay(parseInstant(start) ?? 0, zone), chosen: isChosen,
                 checks: checks.map { (found: $0.0, notable: $0.1) },
                 facts: RankedFacts(
-                    pickedAt: pickedAt, conflicts: date.conflicts.count + absent.count, cost: comfort?.cost ?? 0,
+                    // A weekly slot (#94) is ranked by the weeks that don't work, then as picked.
+                    pickedAt: pickedAt,
+                    conflicts: fit.map { repeatWeeksSearched - $0.fits } ?? date.conflicts.count + absent.count,
+                    cost: fit == nil ? comfort?.cost ?? 0 : 0,
                     warnings: warnings?.count ?? 0, start: parseInstant(start) ?? 0),
-                yours: yours.first)
+                yours: yours.first, weeks: fit.map { $0.weeks.map(\.cant.isEmpty) })
         }
     }
 
@@ -1230,6 +1254,23 @@ private struct DateRow: View {
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .cssLineHeight(19.5, size: 13)
                         }
+                        // Every week (#94): a dot a week, lit where everyone can.
+                        if let weeks = item.weeks {
+                            HStack(spacing: 4) {
+                                ForEach(weeks.indices, id: \.self) { i in
+                                    Circle()
+                                        .fill(weeks[i] ? Theme.primary.color : Theme.mutedForeground.color.opacity(0.25))
+                                        .frame(width: 7, height: 7)
+                                }
+                                Text(CasyStrings.pileWeeksFit(
+                                    String(weeks.filter { $0 }.count), String(weeks.count)))
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.mutedForeground.color)
+                                    .padding(.leading, 4)
+                            }
+                            .padding(.top, 3)
+                            .accessibilityHidden(true)
+                        }
                         // Your own important event, found as the date is checked.
                         if let yours = item.yours, at < checked {
                             HStack(alignment: .top, spacing: 4) {
@@ -1259,7 +1300,11 @@ private struct DateRow: View {
             .animation(.easeOut(duration: 0.25).delay(arrived && flight?.circle == true ? 0.3 : 0), value: arrived)
             .disabled(!done)
             .accessibilityLabel(
-                [CasyStrings.pileDetails(label), at < checked ? item.yours : nil].compactMap { $0 }.joined(separator: ", "))
+                [
+                    CasyStrings.pileDetails(label),
+                    item.weeks.map { CasyStrings.pileWeeksFit(String($0.filter { $0 }.count), String($0.count)) },
+                    at < checked ? item.yours : nil,
+                ].compactMap { $0 }.joined(separator: ", "))
             .accessibilityIdentifier("pile.date")
             if open {
                 VStack(alignment: .leading, spacing: 6) {
