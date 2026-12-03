@@ -89,6 +89,13 @@ extension View {
     func nativeSheetLook(_ preferences: NativePreferences) -> some View {
         modifier(NativeSheetLook(preferences: preferences))
     }
+
+    /// A sheet opened over another in the app's 85 %, as Profil and Planlæg
+    /// are: iOS 26 draws a sheet in glass only below full height, and a
+    /// SwiftUI sheet opens full height, solid, unless told otherwise.
+    func glassHeight() -> some View {
+        presentationDetents([.fraction(0.85)])
+    }
 }
 
 /// A modifier of its own rather than a chain on every sheet's type, which

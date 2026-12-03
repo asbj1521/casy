@@ -16,7 +16,7 @@ struct PlanHowMany: View {
     private var count: Int {
         model.peopleChoice.atLeast.map { min($0, of) } ?? of
     }
-    private var shown: Bool { model.activeGroup != nil && !model.settings.multiDay && of > minCount }
+    private var shown: Bool { model.activeGroup != nil && !model.planningWith && !model.settings.multiDay && of > minCount }
 
     var body: some View {
         if shown {

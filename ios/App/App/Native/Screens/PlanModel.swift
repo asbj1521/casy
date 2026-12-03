@@ -219,7 +219,8 @@ final class PlanModel {
     /// made the first time, then picked like any group. `names` are shown
     /// meanwhile: the first time takes a moment (the group is made).
     func planWith(_ profileIds: [String], names: String? = nil) async -> Bool {
-        guard !profileIds.isEmpty, let api = await Native.api() else { return false }
+        guard !profileIds.isEmpty else { return false }
+        // Said before anything is waited for, so the sheet shows it at once.
         planningWith = true
         pendingNames = names
         planWithFailure = nil
@@ -227,6 +228,7 @@ final class PlanModel {
             planningWith = false
             pendingNames = nil
         }
+        guard let api = await Native.api() else { return false }
         do {
             let answer = try await api.planWith(profileIds, errorMessage: CasyStrings.planWithFailed)
             groups = answer.groups

@@ -70,7 +70,10 @@ struct SwipeToFind: View {
             .simultaneousGesture(TapGesture().onEnded { nudge() })
         }
         .frame(height: height)
-        .casyGlass(in: Capsule(), clear: true)
+        // Glass on the slider alone, less see-through than the rest (#284):
+        // a wash of the card's colour under the system's regular glass.
+        .background(Capsule().fill(Theme.card.color.opacity(0.55)))
+        .casyGlass(in: Capsule())
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityTitle)
@@ -171,21 +174,5 @@ private struct Shimmer: View {
         guard active else { return }
         phase = -0.5
         withAnimation(.linear(duration: 2.2).repeatForever(autoreverses: false)) { phase = 1.1 }
-    }
-}
-
-extension View {
-    /// A main action pinned along a scrolling sheet's bottom (#284): on iOS 26
-    /// a bar with the system's scroll edge effect, which fades and
-    /// blurs what scrolls under it, so clear glass over the sheet's controls
-    /// stays clear (hard: a firmer shade, so an orange control under it never
-    /// shows through, #284); before 26 the plain inset.
-    @ViewBuilder func swipeBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .bottom, content: bar)
-                .scrollEdgeEffectStyle(.hard, for: .bottom)
-        } else {
-            safeAreaInset(edge: .bottom, content: bar)
-        }
     }
 }

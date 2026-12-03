@@ -292,6 +292,27 @@ extension ButtonStyle where Self == CardRowPress {
     public static var cardRow: CardRowPress { CardRowPress() }
 }
 
+/// A button holding a whole `CardList` pressed: the same shade, laid over the
+/// card inside its rounded corners. `.cardRow` draws behind the label, which
+/// for a whole card only shows at its corners, as a square around it.
+public struct CardPress: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Theme.secondary.color.opacity(configuration.isPressed ? 0.7 : 0))
+                    .allowsHitTesting(false)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+extension ButtonStyle where Self == CardPress {
+    public static var card: CardPress { CardPress() }
+}
+
 extension View {
     /// The web's CSS line height for text of `size` points: the system font's
     /// own line is `size * 1.193`; the rest goes between lines and, halved,

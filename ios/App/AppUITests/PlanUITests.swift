@@ -256,8 +256,7 @@ final class PlanWithFriendsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["who.picked.Sara"].waitForNonExistence(timeout: 5))
         sara.tap()
         app.buttons["who.friend.Jonas"].tap()
-        let done = app.buttons["who.done"]
-        XCTAssertTrue(done.label.contains("Sara og Jonas"), done.label)
+        let done = app.navigationBars["Hvem skal med"].buttons["Færdig"]
         done.tap()
         // Closed at once, the friends said in the row while their plan is made.
         XCTAssertTrue(app.navigationBars["Hvem skal med"].waitForNonExistence(timeout: 3))
@@ -270,11 +269,21 @@ final class PlanWithFriendsUITests: XCTestCase {
         group.tap()
         XCTAssertTrue(app.buttons["who.picked.Sara"].waitForExistence(timeout: 5), "opens on Venner, as planned")
         app.buttons["who.tab.groups"].tap()
-        app.buttons["who.group.Fredagsbar"].tap()
-        XCTAssertTrue(app.buttons["who.done"].label.contains("Fredagsbar"))
-        app.buttons["who.done"].tap()
+        // Tapping the picked group would unpick it: it is the group tab's pick already or not.
+        let friday = app.buttons["who.group.Fredagsbar"]
+        if !friday.isSelected { friday.tap() }
+        done.tap()
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Fredagsbar"), evaluatedWith: group)
         waitForExpectations(timeout: 10)
+        // One friend: just the two of you, so nothing to say about how many must come.
+        group.tap()
+        app.buttons["who.tab.friends"].tap()
+        if app.buttons["who.clear"].waitForExistence(timeout: 2) { app.buttons["who.clear"].tap() }
+        app.buttons["who.friend.Sara"].tap()
+        done.tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Sara"), evaluatedWith: group)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.otherElements["plan.howMany"].waitForExistence(timeout: 3))
     }
 }
 

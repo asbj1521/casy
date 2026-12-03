@@ -211,6 +211,7 @@ struct ChooseCalendarSheet: View {
                 .padding(.bottom, 8)
             }
         }
+        .glassHeight()
         .onAppear {
             let all = options.flatMap(\.calendars)
             if all.count == 1 { chosen = all[0].id }
