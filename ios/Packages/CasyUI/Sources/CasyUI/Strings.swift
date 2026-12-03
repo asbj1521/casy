@@ -970,6 +970,20 @@ public enum CasyStrings {
     public static var dayObservedDay: String { text("calendarView.observedDay") }
     public static var dayDenmark: String { text("calendarView.denmark") }
     public static var dayCasyPill: String { text("calendarView.casyPill") }
+    public static var tellSaveIn: String { text("tell.saveIn") }
+    public static var tellOnlyInApp: String { text("tell.onlyInApp") }
+    public static var tellSaveInNote: String { text("tell.saveInNote") }
+    public static var tellPhoneCalendars: String { text("tell.phoneCalendars") }
+    public static var tellCategory: String { text("tell.category") }
+    public static var tellPriority: String { text("tell.priority") }
+    public static var tellPhoneFailed: String { text("tell.phoneFailed") }
+    public static var dayDelete: String { text("day.delete") }
+    public static var dayDeleteEntryAsk: String { text("day.deleteEntryAsk") }
+    public static func dayDeletePhoneAsk(_ value: String) -> String { String(format: text("day.deletePhoneAsk"), value) }
+    public static var dayDeleteFailed: String { text("day.deleteFailed") }
+    public static var dayDeleteGone: String { text("day.deleteGone") }
+    public static var dayReadOnlyNote: String { text("day.readOnlyNote") }
+    public static var dayElsewhereNote: String { text("day.elsewhereNote") }
     /// "U41": the week number in the day view's corner.
     public static func dayWeek(_ n: Int) -> String { String(format: text("swipe.week"), n) }
     public static var dayOne: String { text("calendarView.oneDay") }

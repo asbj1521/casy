@@ -33,11 +33,17 @@ public struct EventDetails: Codable, Sendable, Equatable {
     public var title: String
     public var location: String
     public var notes: String
+    /// Which event this is, so it can be deleted (#279): `entry:<id>` for
+    /// something told to the app, `phone:<EventKit id>|<start ms>` for one
+    /// occurrence of an event on this phone. Never sent anywhere; absent
+    /// where nothing could delete it.
+    public var ref: String?
 
-    public init(title: String, location: String, notes: String) {
+    public init(title: String, location: String, notes: String, ref: String? = nil) {
         self.title = title
         self.location = location
         self.notes = notes
+        self.ref = ref
     }
 }
 
@@ -179,15 +185,18 @@ public struct PhoneEventWithDetails: Codable, Sendable, Equatable {
     public var title: String?
     public var location: String?
     public var notes: String?
+    /// The occurrence on this phone, for deleting it (`EventDetails.ref`).
+    public var ref: String?
 
-    public init(event: PhoneEvent, title: String?, location: String?, notes: String?) {
+    public init(event: PhoneEvent, title: String?, location: String?, notes: String?, ref: String? = nil) {
         self.event = event
         self.title = title
         self.location = location
         self.notes = notes
+        self.ref = ref
     }
 
-    private enum Keys: String, CodingKey { case title, location, notes }
+    private enum Keys: String, CodingKey { case title, location, notes, ref }
 
     /// Flat, as the web's: the event's fields and what it is side by side.
     public init(from decoder: Decoder) throws {
@@ -196,6 +205,7 @@ public struct PhoneEventWithDetails: Codable, Sendable, Equatable {
         title = try c.decodeIfPresent(String.self, forKey: .title)
         location = try c.decodeIfPresent(String.self, forKey: .location)
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        ref = try c.decodeIfPresent(String.self, forKey: .ref)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -204,6 +214,7 @@ public struct PhoneEventWithDetails: Codable, Sendable, Equatable {
         try c.encodeIfPresent(title, forKey: .title)
         try c.encodeIfPresent(location, forKey: .location)
         try c.encodeIfPresent(notes, forKey: .notes)
+        try c.encodeIfPresent(ref, forKey: .ref)
     }
 }
 
@@ -225,7 +236,8 @@ public func withPhoneEvents(
             OverviewBlock(
                 calendarId: calendarId, start: isoString(span.start), end: isoString(span.end),
                 details: EventDetails(
-                    title: trimmed(e.title), location: trimmed(e.location), notes: trimmed(e.notes))))
+                    title: trimmed(e.title), location: trimmed(e.location), notes: trimmed(e.notes),
+                    ref: e.ref)))
     }
     return blocks.filter { !replaced.contains($0.calendarId) } + fromPhone
 }
