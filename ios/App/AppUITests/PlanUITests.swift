@@ -195,7 +195,7 @@ final class PlanUITests: XCTestCase {
         let find = app.buttons["shortcuts.find"]
         XCTAssertTrue(find.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Snarest"].exists, "Hvornår under it")
-        find.tap()
+        find.swipeAcross()
         XCTAssertTrue(app.buttons["pile.change"].waitForExistence(timeout: 40), "the pile ran")
         app.buttons["pile.change"].tap()
         XCTAssertTrue(app.buttons["plan.shortcuts"].waitForExistence(timeout: 10))
@@ -238,36 +238,39 @@ final class PlanWithFriendsUITests: XCTestCase {
         XCTAssertTrue(group.waitForExistence(timeout: 20))
         group.tap()
         XCTAssertTrue(app.navigationBars["Hvem skal med"].waitForExistence(timeout: 5))
-        // The plan's group to begin with: its members up top.
+        // The plan's group to begin with: itself in the box, not its members.
         XCTAssertTrue(app.buttons["who.group.Fredagsbar"].isSelected)
+        XCTAssertTrue(app.descendants(matching: .any)["who.picked.group"].exists)
+        // Venner is a pick of its own: nobody from the group carried over.
         app.buttons["who.tab.friends"].tap()
         let sara = app.buttons["who.friend.Sara"]
         XCTAssertTrue(sara.waitForExistence(timeout: 5))
-        // A group's members go back as a friend is picked over them.
-        for picked in app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "who.picked.")).allElementsBoundByIndex.reversed() {
-            picked.tap()
-        }
+        XCTAssertFalse(app.buttons["who.picked.Sara"].exists)
         sara.tap()
         app.buttons["who.friend.Jonas"].tap()
         XCTAssertTrue(app.buttons["who.picked.Sara"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["who.picked.Jonas"].exists)
         shot("plan-who")
+        // Fjern alle, then Sara and Jonas again.
+        app.buttons["who.clear"].tap()
+        XCTAssertTrue(app.buttons["who.picked.Sara"].waitForNonExistence(timeout: 5))
+        sara.tap()
+        app.buttons["who.friend.Jonas"].tap()
         let done = app.buttons["who.done"]
         XCTAssertTrue(done.label.contains("Sara og Jonas"), done.label)
         done.tap()
-        XCTAssertTrue(app.navigationBars["Hvem skal med"].waitForNonExistence(timeout: 10))
-        // The row is the friends now, you left out.
+        // Closed at once, the friends said in the row while their plan is made.
+        XCTAssertTrue(app.navigationBars["Hvem skal med"].waitForNonExistence(timeout: 3))
         let named = NSPredicate(format: "label CONTAINS %@", "Sara og Jonas")
         expectation(for: named, evaluatedWith: group)
         waitForExpectations(timeout: 10)
-        XCTAssertTrue(app.buttons["plan.find"].isEnabled)
-        // Back to a group: its members fly up, and the plan is for it.
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: app.buttons["plan.find"])
+        waitForExpectations(timeout: 10)
+        // Back to the group: Grupper's own pick.
         group.tap()
-        XCTAssertTrue(app.buttons["who.picked.Sara"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["who.picked.Sara"].waitForExistence(timeout: 5), "opens on Venner, as planned")
         app.buttons["who.tab.groups"].tap()
         app.buttons["who.group.Fredagsbar"].tap()
-        // Everyone in it, also those not picked before.
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "who.picked.")).count >= 3)
         XCTAssertTrue(app.buttons["who.done"].label.contains("Fredagsbar"))
         app.buttons["who.done"].tap()
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Fredagsbar"), evaluatedWith: group)

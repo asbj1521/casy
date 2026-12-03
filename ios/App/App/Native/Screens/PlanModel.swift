@@ -211,13 +211,22 @@ final class PlanModel {
         return groups.first { $0.id == (selectedGroupId ?? remembered) } ?? visibleGroups.first ?? groups[0]
     }
 
+    /// The friends' names while their group is being made (#285): the row
+    /// says them at once, the sheet having closed already.
+    private(set) var pendingNames: String?
+
     /// Plans for exactly you and these friends (#285): their hidden group,
-    /// made the first time, then picked like any group.
-    func planWith(_ profileIds: [String]) async -> Bool {
+    /// made the first time, then picked like any group. `names` are shown
+    /// meanwhile: the first time takes a moment (the group is made).
+    func planWith(_ profileIds: [String], names: String? = nil) async -> Bool {
         guard !profileIds.isEmpty, let api = await Native.api() else { return false }
         planningWith = true
+        pendingNames = names
         planWithFailure = nil
-        defer { planningWith = false }
+        defer {
+            planningWith = false
+            pendingNames = nil
+        }
         do {
             let answer = try await api.planWith(profileIds, errorMessage: CasyStrings.planWithFailed)
             groups = answer.groups

@@ -21308,13 +21308,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tryk på en gruppe eller på venner"
+            "value": "Tryk på de venner, der skal med"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a group or friends"
+            "value": "Tap the friends who are coming"
           }
         }
       }
@@ -21383,6 +21383,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove %@"
+          }
+        }
+      }
+    },
+    "plan.clearPicked": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern alle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove all"
+          }
+        }
+      }
+    },
+    "plan.pickGroupHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk på en gruppe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a group"
           }
         }
       }

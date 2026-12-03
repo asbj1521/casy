@@ -987,6 +987,8 @@ public enum CasyStrings {
     public static var dayDeleteGone: String { text("day.deleteGone") }
     public static var dayReadOnlyNote: String { text("day.readOnlyNote") }
     public static var dayElsewhereNote: String { text("day.elsewhereNote") }
+    public static var planClearPicked: String { text("plan.clearPicked") }
+    public static var planPickGroupHint: String { text("plan.pickGroupHint") }
     public static var planWhoTitle: String { text("plan.whoTitle") }
     public static var planPicked: String { text("plan.picked") }
     public static var planPickHint: String { text("plan.pickHint") }
