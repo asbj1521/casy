@@ -9,12 +9,9 @@ import { expect, test } from "./fixtures";
 test.describe("signed out", () => {
   test.use({ signedIn: false });
 
-  test("switching to English loads it, and the page is drawn in English", async ({
-    page,
-    isMobile,
-  }) => {
+  test("switching to English loads it, and the page is drawn in English", async ({ page }) => {
     // A phone's front page is the app's welcome (#278), a computer's the landing page.
-    const danish = isMobile ? "Vi finder dagen for jer." : "Hvornår kan I?";
+    const danish = "Vi finder dagen for jer.";
     await page.goto("/");
     await expect(page.getByText(danish)).toBeVisible();
     await page.getByRole("radio", { name: "English" }).click();
@@ -33,24 +30,4 @@ test.describe("signed out", () => {
 test.describe("a deploy under an open page", () => {
   // The missing file is thrown as an error in the page, on purpose.
   test.use({ expectPageErrors: true });
-
-  test("code that is gone reloads the page once, then shows the crash screen", async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile, "the computer's header link is the way in");
-    await page.goto("/profile");
-    await expect(page.getByRole("link", { name: /Mine aftaler/ }).first()).toBeVisible();
-    // As after a deploy: My events' code file no longer exists.
-    await page.route(/\/assets\/MyEvents-[^/]+\.js$/, (route) => route.fulfill({ status: 404 }));
-    let loads = 0;
-    page.on("load", () => loads++);
-    await page
-      .getByRole("link", { name: /Mine aftaler/ })
-      .first()
-      .click();
-    await expect(page.getByText("Noget gik galt.")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("button", { name: "Indlæs siden igen" })).toBeVisible();
-    expect(loads).toBe(1);
-  });
 });

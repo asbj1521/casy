@@ -16,16 +16,13 @@ test.describe("signed in", () => {
     }
   });
 
-  test("the profile has a Settings button, and not the choices themselves", async ({
-    page,
-    isMobile,
-  }) => {
+  test("the profile has a Settings button, and not the choices themselves", async ({ page }) => {
     await page.goto("/profile");
     await expect(page.getByRole("heading", { name: "Udseende" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Sprog" })).toHaveCount(0);
     await page.getByRole("link", { name: /Indstillinger/ }).click();
     // A phone opens it inside the Profil sheet (#174).
-    await expect(page).toHaveURL(isMobile ? /\?profile=settings$/ : /\/profile\/settings$/);
+    await expect(page).toHaveURL(/\?profile=settings$/);
     await expect(page.getByRole("heading", { name: "Sprog" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Udseende" })).toBeVisible();
   });

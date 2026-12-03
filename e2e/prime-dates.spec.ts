@@ -4,8 +4,6 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { PEOPLE, type World } from "./world";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "phones only"));
-
 /**
  * Løbeklubben with Sara in it too, four with calendars, and its open vote
  * taken away: a group that gets stars.

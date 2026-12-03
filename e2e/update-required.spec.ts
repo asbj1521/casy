@@ -7,8 +7,6 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the app is a phone"));
-
 /** The bridge the app injects before the page runs (src/lib/nativeApp.ts). */
 async function asTheApp(page: Page) {
   await page.addInitScript(() => {

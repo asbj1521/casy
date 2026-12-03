@@ -1,8 +1,6 @@
 /** Votes on the phone's home page (#172): pencilled in, answered over the month, agreed dates flying in. */
 import { expect, test } from "./fixtures";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "phones only"));
-
 test("a waiting vote is answered over the day view, which moves on to each date", async ({
   page,
   backend,

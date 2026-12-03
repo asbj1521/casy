@@ -4,8 +4,6 @@
  */
 import { expect, test } from "./fixtures";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "phones only"));
-
 test("a user's dates sit above one line: the AI tester switch left, the numbers and buttons right", async ({
   page,
   backend,

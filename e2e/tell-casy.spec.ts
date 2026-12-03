@@ -9,11 +9,7 @@ import { expect, test } from "./fixtures";
 const OPEN = /^Tilføj til kalender/;
 const PLACEHOLDER = "Fx jeg rejser fra den 12. til den 19. oktober";
 
-test("a description becomes entries, which are kept only when saved", async ({
-  page,
-  backend,
-  isMobile,
-}) => {
+test("a description becomes entries, which are kept only when saved", async ({ page, backend }) => {
   await page.goto("/calendar-overview");
   await page.getByRole("button", { name: OPEN }).click();
   const sheet = page.getByRole("dialog", { name: "Tilføj til kalender" });
@@ -37,14 +33,10 @@ test("a description becomes entries, which are kept only when saved", async ({
   expect(JSON.stringify(backend.world.entries)).not.toContain("Jeg rejser");
 
   // It is on My calendar, in a calendar of its own named Casy.
-  await page
-    .getByRole("button", { name: isMobile ? "mandag 12. oktober" : /^man\. 12\. okt/ })
-    .click();
+  await page.getByRole("button", { name: "mandag 12. oktober" }).click();
   // A phone's day view (#176) shows it across the day; a tap opens its details.
-  if (isMobile) {
-    const view = page.getByRole("region", { name: "Mandag 12. oktober" });
-    await view.getByRole("button", { name: "Rejse" }).click();
-  }
+  const view = page.getByRole("region", { name: "Mandag 12. oktober" });
+  await view.getByRole("button", { name: "Rejse" }).click();
   const day = page.getByRole("dialog", { name: "Mandag 12. oktober" });
   await expect(day.getByText("Rejse")).toBeVisible();
   await expect(day.getByText(/· Vi finder lige en dag$/)).toBeVisible();

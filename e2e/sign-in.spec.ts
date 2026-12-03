@@ -48,11 +48,7 @@ test("Glemt adgangskode with no email asks for it there, with no error (#212)", 
   await expect(page.getByText("Skriv din e-mail her")).toHaveCount(0);
 });
 
-test("a new account by email on a phone gives a name, which goes with it", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "a computer's sign-up stays as it was");
+test("a new account by email on a phone gives a name, which goes with it", async ({ page }) => {
   const sent: { data?: { full_name?: string } }[] = [];
   await page.route("**/auth/v1/signup*", async (route) => {
     sent.push(route.request().postDataJSON());
@@ -77,9 +73,7 @@ test("a new account by email on a phone gives a name, which goes with it", async
 
 test("in the app, the reset email's link opens casy.app's sign-in page (#242)", async ({
   page,
-  isMobile,
 }) => {
-  test.skip(!isMobile, "the app is a phone");
   await page.addInitScript(() => {
     (window as unknown as { Capacitor: object }).Capacitor = { isNativePlatform: () => true };
   });

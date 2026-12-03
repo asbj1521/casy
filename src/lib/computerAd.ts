@@ -17,15 +17,7 @@ function isPhone(): boolean {
   return touch && Math.min(window.screen.width, window.screen.height) < 600;
 }
 
-/**
- * The browser tests' computer keeps the old computer website, until its pages
- * are deleted (#273): `e2e/fixtures.ts` sets this before the page loads, and
- * the ad's own tests leave it off.
- */
-const keepsComputerSite =
-  (window as unknown as { __casyComputerSite?: boolean }).__casyComputerSite === true;
-
-export const showsComputerAd = !isNativeApp && !isPhone() && !keepsComputerSite;
+export const showsComputerAd = !isNativeApp && !isPhone();
 
 /**
  * Whether this page was opened from an email's link (confirm the address, a

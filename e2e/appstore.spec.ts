@@ -16,7 +16,6 @@ import { expect, test } from "./fixtures";
 import { ME } from "./world";
 
 test.skip(!process.env.APPSTORE_SHOTS, "made on demand: npm run appstore:shots");
-test.skip(({ isMobile }) => !isMobile, "the app is a phone");
 
 test.use({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3 });
 

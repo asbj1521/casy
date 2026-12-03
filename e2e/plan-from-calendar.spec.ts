@@ -4,8 +4,6 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { PNG } from "./world";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "phones only"));
-
 /** Planlæg starts with a random group; a test that needs one picks it. */
 async function pickGroup(page: Page, name: string) {
   const sheet = page.getByRole("dialog", { name: "Planlæg" });
@@ -363,11 +361,11 @@ test("with friends in a group, the home page nudges nobody (#210)", async ({ pag
 test.describe("signed out", () => {
   test.use({ signedIn: false });
 
-  test("the scheduler's address leads a phone to sign in, not to a scheduler (#127)", async ({
+  test("the old scheduler's address leads to the welcome, not to a scheduler (#127, #273)", async ({
     page,
   }) => {
     await page.goto("/plan");
-    await expect(page).toHaveURL(/\/sign-in/);
+    await expect(page).toHaveURL(/\/$/);
   });
 });
 

@@ -1,12 +1,12 @@
 /** Your data: reached from the profile, and downloaded as a file. */
 import { expect, test } from "./fixtures";
 
-test("the profile opens Your data, which downloads as JSON", async ({ page, isMobile }) => {
+test("the profile opens Your data, which downloads as JSON", async ({ page }) => {
   await page.goto("/profile");
   await page.getByRole("link", { name: "Dine data" }).click();
   // A phone opens it inside the Profil sheet (#174).
-  await expect(page).toHaveURL(isMobile ? /\?profile=data$/ : /\/profile\/data$/);
-  const data = isMobile ? page.getByRole("dialog") : page;
+  await expect(page).toHaveURL(/\?profile=data$/);
+  const data = page.getByRole("dialog");
   await expect(data.getByText("mia@icloud.com").first()).toBeVisible();
 
   const download = page.waitForEvent("download");
@@ -14,13 +14,10 @@ test("the profile opens Your data, which downloads as JSON", async ({ page, isMo
   expect((await download).suggestedFilename()).toBe("casy-data-2026-10-07.json");
 });
 
-test("a long list of accounts and calendars is folded behind one row", async ({
-  page,
-  isMobile,
-}) => {
+test("a long list of accounts and calendars is folded behind one row", async ({ page }) => {
   await page.goto("/profile/data");
   // A phone's is in the Profil sheet over the month, whose chips say "Familie" too.
-  const data = isMobile ? page.getByRole("dialog") : page;
+  const data = page.getByRole("dialog");
   const fold = data.getByRole("button", { name: /^\d+ konti, \d+ kalendere$/ });
   await expect(fold).toHaveAttribute("aria-expanded", "false");
   await expect(data.getByText("Familie", { exact: true })).toHaveCount(0);

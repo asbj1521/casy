@@ -43,49 +43,18 @@ test("a member is reported and blocked from the group, and unblocked in Your dat
   await expect(page.getByText("Blokerede personer")).toHaveCount(0);
 });
 
-test("an invitation's sender is blocked, which declines it", async ({
-  page,
-  backend,
-  isMobile,
-}) => {
+test("an invitation's sender is blocked, which declines it", async ({ page, backend }) => {
   await page.goto("/groups");
   await expect(page.getByText("Badminton")).toBeVisible();
-  if (isMobile) {
-    // On a phone it is on the invite page, behind the ? (#224).
-    await page.getByRole("link", { name: /Badminton/ }).click();
-    await page.getByRole("button", { name: "Om invitationen" }).click();
-  }
+  // On a phone it is on the invite page, behind the ? (#224).
+  await page.getByRole("link", { name: /Badminton/ }).click();
+  await page.getByRole("button", { name: "Om invitationen" }).click();
   await page.getByRole("button", { name: "Bloker afsenderen" }).click();
   await page.getByRole("button", { name: "Bloker", exact: true }).click();
   await expect(page.getByText("Badminton")).toBeHidden();
   expect(backend.calls.find((c) => c.body.action === "block")?.body).toMatchObject({
     invitationGroupId: "g-badminton",
   });
-});
-
-test("someone else's event can be reported, your own can't", async ({
-  page,
-  isMobile,
-  backend,
-}) => {
-  test.skip(isMobile, "the computer's event pane; the phone shares the same button");
-  await page.goto("/events/ev-boardgames");
-  await page.getByRole("button", { name: "Rapportér", exact: true }).click();
-  const dialog = page
-    .locator("form")
-    .filter({ has: page.getByRole("heading", { name: "Rapportér" }) });
-  await dialog.getByRole("radio", { name: "Spam eller reklame" }).check();
-  await dialog.getByRole("button", { name: "Send" }).click();
-  await expect(dialog.getByText("Tak. Vi kigger på det.")).toBeVisible();
-  expect(backend.calls.find((c) => c.body.action === "report")?.body).toMatchObject({
-    kind: "event",
-    groupId: "g-friday",
-    eventId: "ev-boardgames",
-  });
-
-  await page.goto("/events/ev-cinema");
-  await expect(page.getByText("Biograf").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Rapportér", exact: true })).toHaveCount(0);
 });
 
 test("admin mode lists reports without who sent them, and deals with them", async ({
