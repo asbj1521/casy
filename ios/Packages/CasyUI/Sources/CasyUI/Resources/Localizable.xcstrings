@@ -21336,40 +21336,6 @@
         }
       }
     },
-    "plan.withNames": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Planlæg med %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan with %@"
-          }
-        }
-      }
-    },
-    "plan.pickSomeone": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vælg, hvem der skal med"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pick who's coming"
-          }
-        }
-      }
-    },
     "plan.unpick": {
       "extractionState": "manual",
       "localizations": {

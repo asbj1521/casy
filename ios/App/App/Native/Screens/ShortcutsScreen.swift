@@ -122,7 +122,7 @@ struct ShortcutsScreen: View {
         }
         .accessibilityIdentifier("shortcuts.screen")
         .casyPushedBar(CasyStrings.shortcutsTitle, close: CasyStrings.cancel, action: closeSheet)
-        .swipeBar {
+        .safeAreaInset(edge: .bottom) {
             if selected != nil {
                 // A genvej runs with the same swipe as Planlæg (#284).
                 SwipeToFind(
@@ -401,7 +401,7 @@ private struct WhenRow: View {
                 CardRow(CasyStrings.planWhenLabel, icon: "calendar-range", value: label, chevron: true)
             }
         }
-        .buttonStyle(.cardRow)
+        .buttonStyle(.card)
         .padding(.top, 12)
         .accessibilityIdentifier("shortcuts.when")
         .popover(isPresented: $open, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {

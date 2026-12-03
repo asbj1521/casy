@@ -121,6 +121,7 @@ struct ConnectedCalendarsScreen: View {
                 }
             }
             .nativeSheetLook(NativePreferences.shared)
+            .glassHeight()
         }
         .askFirst(
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing,

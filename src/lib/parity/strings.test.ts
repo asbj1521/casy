@@ -1330,8 +1330,6 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "plan.picked": { da: "Valgt", en: "Picked" },
   "plan.pickHint": { da: "Tryk på de venner, der skal med", en: "Tap the friends who are coming" },
   "plan.groupsTab": { da: "Grupper", en: "Groups" },
-  "plan.withNames": { da: "Planlæg med %@", en: "Plan with %@" },
-  "plan.pickSomeone": { da: "Vælg, hvem der skal med", en: "Pick who's coming" },
   "plan.unpick": { da: "Fjern %@", en: "Remove %@" },
   "plan.swipeToFind": { da: "Swipe for at finde en dag", en: "Swipe to find a day" },
   "plan.friendsTitle": { da: "Venner", en: "Friends" },

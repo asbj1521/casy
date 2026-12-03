@@ -36,6 +36,8 @@ struct PlanWhoSheet: View {
                 pickedBox
                     .padding(.horizontal, 16)
                     .padding(.bottom, 12)
+                    // A face on its way up flies over the tabs, not under them.
+                    .zIndex(1)
                 TabChoice(tab: $tab)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 4)
@@ -51,18 +53,14 @@ struct PlanWhoSheet: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
-            .casySheetBar(CasyStrings.planWhoTitle, close: CasyStrings.cancel) { done() }
-            .safeAreaInset(edge: .bottom) {
-                FlowButton(action: commit) { Text(commitLabel) }
-                    .disabled(nothingPicked)
-                    .accessibilityIdentifier("who.done")
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-            }
+            .casySheetBar(CasyStrings.planWhoTitle, close: CasyStrings.done) { done() }
         }
         .nativeSheetLook(NativePreferences.shared)
+        .glassHeight()
         .accessibilityIdentifier("who.sheet")
         .onAppear(perform: begin)
+        // Færdig or pulled down: what is picked on the open tab is kept.
+        .onDisappear(perform: commit)
     }
 
     private var nothingPicked: Bool { tab == .groups ? pickedGroup == nil : picked.isEmpty }
@@ -100,14 +98,14 @@ struct PlanWhoSheet: View {
         if let group = pickedGroup {
             HStack(spacing: 10) {
                 GroupBubbles(members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
-                    .matchedGeometryEffect(id: "group-\(group.id)", in: flight)
                 Text(group.name)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .lineLimit(1)
             }
             .padding(.horizontal, 12)
-            .transition(.opacity)
+            .id(group.id)
+            .transition(.asymmetric(insertion: .scale(scale: 0.92).combined(with: .opacity), removal: .identity))
             .accessibilityIdentifier("who.picked.group")
         } else {
             hint
@@ -139,6 +137,7 @@ struct PlanWhoSheet: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
             }
+            .scrollClipDisabled()
         }
     }
 
@@ -156,12 +155,7 @@ struct PlanWhoSheet: View {
             ForEach(model.visibleGroups, id: \.id) { group in
                 let isPicked = pickedGroup?.id == group.id
                 PickRow(label: group.name, detail: detail(group), picked: isPicked, action: { pick(group) }) {
-                    if isPicked {
-                        Circle().fill(Theme.secondary.color).frame(width: 40, height: 40)
-                    } else {
-                        GroupBubbles(members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
-                            .matchedGeometryEffect(id: "group-\(group.id)", in: flight)
-                    }
+                    GroupBubbles(members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
                 }
                 .accessibilityIdentifier("who.group.\(group.name)")
             }
@@ -210,14 +204,6 @@ struct PlanWhoSheet: View {
             .enumerated().map { Person(id: $1.id, name: $1.name, avatarUrl: $1.url, index: $0) }
     }
 
-    private var commitLabel: String {
-        if tab == .groups {
-            return pickedGroup.map { CasyStrings.planWithNames($0.name) } ?? CasyStrings.planPickSomeone
-        }
-        if picked.isEmpty { return CasyStrings.planPickSomeone }
-        return CasyStrings.planWithNames(nameList(picked.map { firstName($0.name) }, lang))
-    }
-
     // MARK: Picking
 
     private var flightAnimation: Animation? {
@@ -258,17 +244,23 @@ struct PlanWhoSheet: View {
         }
     }
 
-    /// Grupper: that group. Venner: the friends' own plan, said in the row at
-    /// once while their group is made (the first time takes a moment).
+    /// Keeps what the open tab holds, if it changed anything (an empty tab
+    /// leaves the plan as it was). Friends are named in the row at once while
+    /// their group is made (the first time takes a moment).
     private func commit() {
         if tab == .groups {
-            if let group = pickedGroup { model.select(group) }
-            done()
+            if let group = pickedGroup, group.id != model.activeGroup?.id { model.select(group) }
             return
         }
+        guard !picked.isEmpty else { return }
         let ids = picked.map(\.id)
+        if let now = model.activeGroup, now.isHidden,
+            Set(now.members.filter { !$0.isYou }.map(\.profileId)) == Set(ids)
+        {
+            return
+        }
         let names = nameList(picked.map(\.name), lang)
-        done()
+        let model = model
         Task { _ = await model.planWith(ids, names: names) }
     }
 

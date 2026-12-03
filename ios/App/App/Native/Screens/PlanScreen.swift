@@ -113,7 +113,7 @@ struct PlanScreen: View {
                 ? SheetIconAction(icon: "rotate-ccw", label: CasyStrings.planReset) { model.startOver() } : nil,
             action: closeSheet
         )
-        .swipeBar {
+        .safeAreaInset(edge: .bottom) {
             // The search starts with a swipe (#284): its own small moment.
             SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
                 .disabled(model.activeGroup == nil || model.planningWith)
@@ -189,7 +189,7 @@ struct PlanGroupRow: View {
                     }
                 }
             }
-            .buttonStyle(.cardRow)
+            .buttonStyle(.card)
             .accessibilityLabel("\(CasyStrings.planGroup) \(model.activeGroup.map { planLabel($0, lang) } ?? "")")
             .overlay(alignment: .trailing) {
                 if model.planningWith { ProgressView().controlSize(.small).padding(.trailing, 16) }

@@ -167,6 +167,7 @@ struct GroupScreen: View {
         .sheet(isPresented: $inviting) {
             InviteSheet(group: group)
                 .nativeSheetLook(NativePreferences.shared)
+                .glassHeight()
         }
         .sheet(isPresented: $reporting) {
             ReportSheet(group: group)

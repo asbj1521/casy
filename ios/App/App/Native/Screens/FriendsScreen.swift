@@ -82,6 +82,7 @@ struct FriendsScreen: View {
         .sheet(isPresented: $adding) {
             AddFriendSheet()
                 .nativeSheetLook(NativePreferences.shared)
+                .glassHeight()
         }
     }
 
