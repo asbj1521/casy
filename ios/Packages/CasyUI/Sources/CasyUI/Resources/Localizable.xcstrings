@@ -21522,6 +21522,23 @@
           }
         }
       }
+    },
+    "events.everyWeek": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hver %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

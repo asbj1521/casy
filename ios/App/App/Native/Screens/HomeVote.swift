@@ -732,6 +732,16 @@ struct VoteCardFace: View {
                         .font(.system(size: 14))
                         .foregroundStyle(Theme.mutedForeground.color)
                 }
+                // Every week (#94): the answer is for the weekday, from this date on.
+                if event.settings.repeat != nil, let start = parseInstant(date.start) {
+                    HStack(spacing: 4) {
+                        LucideIcon("refresh-cw", size: 13)
+                        Text(CasyStrings.eventsEveryWeek(weekdayName(start, lang)))
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.primary.color)
+                    .cssLineHeight(20, size: 14)
+                }
                 Text(CasyStrings.inDays(daysAway))
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color)

@@ -127,6 +127,19 @@ final class EventsUITests: XCTestCase {
         shot("dated-slice")
     }
 
+    /// An agreed weekly event (#94) says the weekday it comes back on.
+    @MainActor func testAWeeklyEventSaysItsWeekday() async throws {
+        var poke = URLRequest(url: URL(string: "\(testBackend)/someone")!)
+        poke.httpMethod = "POST"
+        poke.httpBody = Data(#"{"weekly":true}"#.utf8)
+        _ = try await URLSession.shared.data(for: poke)
+        let app = launch()
+        openEvent(app, "Løbetur", group: "Løbeklubben")
+        let every = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Hver søndag")).firstMatch
+        XCTAssertTrue(every.waitForExistence(timeout: 10), "no Hver søndag")
+    }
+
     /// Your own has no report, and cancelling it is asked first.
     func testYourOwnIsCancelledFromItsScreenAfterAsking() {
         let app = launch()

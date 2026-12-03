@@ -51,3 +51,27 @@ private func ms(_ iso: String) -> Int64 { parseInstant(iso)! }
         "2026-11-03T18:00:00.000Z", "2026-11-10T18:00:00.000Z", "2026-11-17T18:00:00.000Z", "2026-11-24T18:00:00.000Z",
     ])
 }
+
+private func agreed(_ start: String, _ end: String, repeats: Bool) -> SuggestedEvent {
+    var settings = EventSettings(kind: .single, durationMinutes: 120, startHour: 19)
+    if repeats { settings.repeat = RepeatSettings(clash: .meet) }
+    return SuggestedEvent(
+        id: "e", group: EventGroupRef(id: "g", name: "Fodbold"), title: "Træning", settings: settings,
+        status: .scheduled, mode: .vote, createdBy: EventCreator(id: "me", name: "Mia", isYou: true),
+        createdAt: start, updatedAt: start, currentDate: EventDate(id: "d", start: start, end: end), candidates: [],
+        invitees: [])
+}
+
+@Test func aSeriesIsDrawnWeekByWeekAndKeptAtItsNextWeek() {
+    let now = ms("2026-11-03T20:00:00.000Z")
+    let series = agreed("2026-10-20T17:00:00.000Z", "2026-10-20T19:00:00.000Z", repeats: true)
+    let once = agreed("2026-10-21T17:00:00.000Z", "2026-10-21T19:00:00.000Z", repeats: false)
+    let weeks = expandSeries([series, once], now: now, cph).map { $0.currentDate!.start }
+    #expect(weeks == [
+        "2026-11-10T18:00:00.000Z", "2026-11-17T18:00:00.000Z", "2026-11-24T18:00:00.000Z",
+        "2026-12-01T18:00:00.000Z", "2026-10-21T17:00:00.000Z",
+    ], "3 Nov's is over at 20:00Z; a one-off passes through")
+    #expect(nextOfSeries([series], now: now, cph).first?.currentDate?.start == "2026-11-10T18:00:00.000Z")
+    let skipped = expandSeries([series], now: now, skipped: ["e": [ms("2026-11-17T18:00:00.000Z")]], cph)
+    #expect(skipped.count == 3, "a skipped week is left out")
+}

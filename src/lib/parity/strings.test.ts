@@ -1283,6 +1283,7 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "events.everyWeek": { da: "Hver %@", en: "Every %@" },
   "pile.weeksFit": { da: "Passer %@ af %@ uger", en: "Works %@ of %@ weeks" },
   "pile.weeksCant": { da: "Kan ikke: %@", en: "Can't: %@" },
   "plan.repeat": { da: "Gentag", en: "Repeat" },

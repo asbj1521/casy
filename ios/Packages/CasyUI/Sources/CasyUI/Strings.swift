@@ -970,6 +970,7 @@ public enum CasyStrings {
     public static var dayObservedDay: String { text("calendarView.observedDay") }
     public static var dayDenmark: String { text("calendarView.denmark") }
     public static var dayCasyPill: String { text("calendarView.casyPill") }
+    public static func eventsEveryWeek(_ value: String) -> String { String(format: text("events.everyWeek"), value) }
     public static func pileWeeksFit(_ a: String, _ b: String) -> String { String(format: text("pile.weeksFit"), a, b) }
     public static func pileWeeksCant(_ value: String) -> String { String(format: text("pile.weeksCant"), value) }
     public static var planRepeat: String { text("plan.repeat") }

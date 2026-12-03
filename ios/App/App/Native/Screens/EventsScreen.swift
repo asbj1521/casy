@@ -9,7 +9,14 @@ import SwiftUI
 final class EventsModel {
     static let shared = EventsModel()
 
-    private(set) var events: [SuggestedEvent]?
+    /// A weekly series (#94) is kept at its next week not yet over.
+    private(set) var events: [SuggestedEvent]? {
+        didSet {
+            guard let events, events.contains(where: { $0.settings.repeat != nil }) else { return }
+            let rolled = nextOfSeries(events, now: Native.now, appTimeZone)
+            if rolled != events { self.events = rolled }
+        }
+    }
     private(set) var failure: String?
     private var deciding: Task<Void, Never>?
     /// Asks the page to write the phone's calendar (the bridge sets it).

@@ -291,7 +291,10 @@ final class HomeModel {
         // your calendar: its copy there is left out instead (`casyCopies`), so a date you
         // planned here always reads as one (the web draws the copy in its calendar's colour).
         return pencilItems(waitingVotes(events, now: now), titleOf: titleOf, now: now)
-            + scheduledItems(events.filter { !flying.contains($0.id) }, calendarItems: [], titleOf: titleOf, now: now)
+            // A weekly series (#94): each of its coming weeks as a chip.
+            + scheduledItems(
+                expandSeries(events.filter { !flying.contains($0.id) }, now: now, appTimeZone), calendarItems: [],
+                titleOf: titleOf, now: now)
     }
 
     /// Your calendar's own copies of Casy's agreed dates (the same start and end): left out

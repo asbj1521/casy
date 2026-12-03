@@ -145,6 +145,17 @@ struct DatedScreen: View {
                     .font(.system(size: 15).monospacedDigit())
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(22.5, size: 15)
+                // Every week (#94): the weekday it comes back on.
+                if event.settings.repeat != nil, let start = parseInstant(date.start) {
+                    HStack(spacing: 4) {
+                        LucideIcon("refresh-cw", size: 12)
+                        Text(CasyStrings.eventsEveryWeek(weekdayName(start, lang)))
+                    }
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.primary.color)
+                    .padding(.top, 2)
+                    .accessibilityIdentifier("dated.everyWeek")
+                }
                 if let yours {
                     Text(CasyStrings.timeZoneYours(yours))
                         .font(.system(size: 13))

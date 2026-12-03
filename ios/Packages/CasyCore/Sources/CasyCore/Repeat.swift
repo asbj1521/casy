@@ -94,3 +94,34 @@ public func seriesWeeks(start: Int64, end: Int64, now: Int64, _ timeZone: String
     }
     return out
 }
+
+/// Agreed weekly events as their coming weeks (#94): each series becomes a
+/// copy per week of the next `repeatWeeksAhead` not yet over, so the month
+/// and the day view draw every week as they draw any agreed date. A week
+/// the series skips (`skipped`, by its start) is left out. Everything else
+/// passes through as it is.
+public func expandSeries(
+    _ events: [SuggestedEvent], now: Int64, skipped: [String: Set<Int64>] = [:], _ timeZone: String
+) -> [SuggestedEvent] {
+    events.flatMap { event -> [SuggestedEvent] in
+        guard event.settings.repeat != nil, event.status == .scheduled, let date = event.currentDate,
+            let start = parseInstant(date.start), let end = parseInstant(date.end)
+        else { return [event] }
+        let skip = skipped[event.id] ?? []
+        return seriesWeeks(start: start, end: end, now: now, timeZone).filter { !skip.contains($0.start) }.map { week in
+            var copy = event
+            copy.currentDate?.start = isoString(week.start)
+            copy.currentDate?.end = isoString(week.end)
+            return copy
+        }
+    }
+}
+
+/// Agreed weekly events by their next week not yet over (#94), so Aftaler
+/// keeps a series among the coming ones, shown at the week it comes to next.
+public func nextOfSeries(_ events: [SuggestedEvent], now: Int64, _ timeZone: String) -> [SuggestedEvent] {
+    events.map { event in
+        guard event.settings.repeat != nil else { return event }
+        return expandSeries([event], now: now, timeZone).first ?? event
+    }
+}

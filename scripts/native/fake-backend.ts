@@ -14,7 +14,8 @@
  * { externalId, name } }` with that calendar on this phone (the app's labels, #282).
  *
  * POST /someone makes a change as someone else would (#202): with `{ trips:
- * true }` two agreed events over several days, otherwise a new vote from
+ * true }` two agreed events over several days, with `{ weekly: true }` the
+ * agreed Løbetur every week (#94), otherwise a new vote from
  * Jonas waiting for Mia's answers, the pulse moved, and a broadcast on every
  * socket joined to a pulse topic. The socket is Realtime's, as much as
  * the app's live pulse speaks (PulseSocket.swift): the handshake, a join let
@@ -54,9 +55,14 @@ createServer((request, response) => {
     if (request.method === "OPTIONS") return send(204);
     const text = Buffer.concat(chunks).toString();
     if (url.pathname === "/someone") {
-      const asked = (text ? JSON.parse(text) : {}) as { trips?: boolean };
+      const asked = (text ? JSON.parse(text) : {}) as { trips?: boolean; weekly?: boolean };
       // Two agreed events over several days (#202): a weekend away and three weeks in Norway.
       const run = backend.world.events.find((e) => e.title === "Løbetur");
+      if (asked.weekly && run && run.settings.kind === "single") {
+        run.settings = { ...run.settings, repeat: { every: "week", clash: "meet" } };
+        backend.world.version++;
+        return send(200, {});
+      }
       if (asked.trips && run) {
         const agreed = (id: string, title: string, start: string, end: string) => ({
           ...structuredClone(run),
