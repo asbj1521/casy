@@ -69,7 +69,11 @@ struct SwipeToFind: View {
             .simultaneousGesture(TapGesture().onEnded { nudge() })
         }
         .frame(height: height)
-        .casyGlass(in: Capsule(), clear: true)
+        // Solid underneath (#284): pinned over the sheet, clear glass let the
+        // controls scrolling under it show through (the orange of Hvor mange).
+        .background(Capsule().fill(Theme.card.color))
+        .overlay(Capsule().strokeBorder(Theme.border.color, lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityTitle)

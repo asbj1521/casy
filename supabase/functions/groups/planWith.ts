@@ -14,8 +14,8 @@ import { HttpError } from "../_shared/http.ts";
 import type { Lang } from "../_shared/i18n.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 
-/** Friends picked at once, at most: a bigger circle is a group to make. */
-export const MAX_PICKED_FRIENDS = 10;
+/** People picked at once, at most: with you, a group's own limit of 20. */
+export const MAX_PICKED_FRIENDS = 19;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
