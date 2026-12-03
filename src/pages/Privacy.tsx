@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 27. november 2026",
+  updated: "Senest opdateret 3. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -114,9 +114,10 @@ const da: LegalCopy = {
             <li>
               <Term>Det, du selv har tilføjet:</Term> tider, hvor du er væk eller optaget, som ikke
               står i en kalender, og som du har skrevet eller sagt til os: en kort overskrift,
-              hvornår det starter og slutter, og om du er væk eller optaget. Den sætning, du skrev
-              eller sagde, gemmes ikke (se AI). Dine grupper kan se, at du ikke kan i de tidsrum,
-              men aldrig overskriften.
+              hvornår det starter og slutter, om du er væk eller optaget, og den kategori og
+              prioritet, du har givet det. Den sætning, du skrev eller sagde, gemmes ikke (se AI).
+              Lægger du det i en kalender på telefonen i stedet, gemmer vi intet: det står kun der.
+              Dine grupper kan se, at du ikke kan i de tidsrum, men aldrig overskriften.
             </li>
             <li>
               <Term>Genveje:</Term> planer, du har gemt for at planlægge dem igen med et tryk:
@@ -231,9 +232,10 @@ const da: LegalCopy = {
             eller siger om, hvornår du er væk eller optaget, til Anthropic. Med det følger dagens
             dato og det sprog, du bruger appen på, og når du tilføjer detaljer, også det, du skrev
             før, og de tider, du ser på skærmen. Intet andet: ikke dine kalendere og ikke navne.
-            Anthropic svarer med tider, som du ser og kan rette, før noget bliver gemt. Først når du
-            trykker Gem, gemmer vi tiderne (se Det gemmer vi), og aldrig den sætning, du skrev eller
-            sagde. AI&apos;en læser intet fra din kalender for at gøre det.
+            Anthropic svarer med tider og et gæt på kategori og prioritet, som du ser og kan rette,
+            før noget bliver gemt. Først når du trykker Gem, gemmer vi tiderne (se Det gemmer vi),
+            og aldrig den sætning, du skrev eller sagde. AI&apos;en læser intet fra din kalender for
+            at gøre det.
           </p>
           <p>
             Foreslår du en aftale, beder vi også Anthropic om at vurdere, hvad den typisk indebærer
@@ -537,7 +539,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 27 November 2026",
+  updated: "Last updated 3 December 2026",
   sections: [
     {
       title: "In short",
@@ -627,9 +629,10 @@ const en: LegalCopy = {
             <li>
               <Term>What you have added yourself:</Term> times when you are away or busy that are
               not in a calendar, which you wrote or said to us: a short heading, when it starts and
-              ends, and whether you are away or busy. The sentence you wrote or said is not kept
-              (see AI). Your groups can see that you can&apos;t make those times, but never the
-              heading.
+              ends, whether you are away or busy, and the category and priority you gave it. The
+              sentence you wrote or said is not kept (see AI). If you put it in a calendar on your
+              phone instead, we keep nothing: it is only there. Your groups can see that you
+              can&apos;t make those times, but never the heading.
             </li>
             <li>
               <Term>Shortcuts:</Term> plans you saved to plan again with one tap: the name, the
@@ -743,9 +746,10 @@ const en: LegalCopy = {
             when you are away or busy is sent to Anthropic. With it go today&apos;s date and the
             language you use the app in, and when you add details, what you wrote before and the
             times you see on screen. Nothing else: not your calendars and not names. Anthropic
-            answers with times, which you see and can change before anything is kept. Only when you
-            press Save do we keep the times (see What we store), and never the sentence you wrote or
-            said. The AI reads nothing from your calendar to do this.
+            answers with times and a guess at their category and priority, which you see and can
+            change before anything is kept. Only when you press Save do we keep the times (see What
+            we store), and never the sentence you wrote or said. The AI reads nothing from your
+            calendar to do this.
           </p>
           <p>
             When you suggest an event, we also ask Anthropic what it usually involves for the people

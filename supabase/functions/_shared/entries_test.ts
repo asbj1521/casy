@@ -10,6 +10,7 @@ import {
   readEntries,
   readEntriesRequest,
   readEntry,
+  storedFrom,
   toWire,
 } from "./entries.ts";
 
@@ -55,6 +56,8 @@ Deno.test("whole days run from the first Danish midnight to the one after the la
       start: "2026-10-11T22:00:00.000Z", // 12 Oct 00:00, summer time
       end: "2026-10-19T22:00:00.000Z", // 20 Oct 00:00
       allDay: true,
+      // Away is never skipped (#283).
+      priority: "never",
     },
   ]);
 });
@@ -303,6 +306,8 @@ Deno.test(
       startTime: "",
       endDate: "2026-10-19",
       endTime: "",
+      purpose: "",
+      priority: "never",
     });
     assertEquals(toWire(timed), {
       kind: "busy",
@@ -311,13 +316,68 @@ Deno.test(
       startTime: "18:00",
       endDate: "",
       endTime: "22:00",
+      purpose: "",
+      priority: "normal",
     });
+    // Read back, each has the priority its kind gave it, written out.
     assertEquals(cleanEntries({ entries: [SAVED, timed].map(toWire) }, NOW).entries, [
-      SAVED,
-      timed,
+      { ...SAVED, priority: "never" },
+      { ...timed, priority: "normal" },
     ]);
   },
 );
+
+Deno.test("an entry keeps a real category and priority, and drops made-up ones (#283)", () => {
+  assertEquals(readEntry({ ...SAVED, purpose: "work", priority: "skip" }, NOW), {
+    ...SAVED,
+    purpose: "work",
+    priority: "skip",
+  });
+  assertEquals(readEntry({ ...SAVED, purpose: "hobby", priority: "maybe" }, NOW), SAVED);
+  assertEquals(readEntry({ ...SAVED, purpose: null, priority: null }, NOW), SAVED);
+});
+
+Deno.test("the AI's category and priority are kept, and away is never skipped (#283)", () => {
+  const wire = {
+    kind: "busy",
+    label: "Fodbold",
+    startDate: "2026-10-15",
+    startTime: "18:00",
+    endDate: "",
+    endTime: "20:00",
+    purpose: "personal",
+    priority: "skip",
+  };
+  const [busy] = cleanEntries({ entries: [wire] }, NOW).entries;
+  assertEquals([busy.purpose, busy.priority], ["personal", "skip"]);
+  const [away] = cleanEntries(
+    { entries: [{ ...wire, kind: "away", startTime: "", endTime: "", priority: "skip" }] },
+    NOW,
+  ).entries;
+  assertEquals(away.priority, "never");
+  const [unsure] = cleanEntries({ entries: [{ ...wire, purpose: "" }] }, NOW).entries;
+  assertEquals(unsure.purpose, undefined);
+});
+
+Deno.test("a stored row gives its category and priority only when it has them (#283)", () => {
+  const row = {
+    id: "e1",
+    kind: "busy" as const,
+    label: "Kursus",
+    start_at: "2026-10-15T16:00:00+00:00",
+    end_at: "2026-10-15T20:00:00+00:00",
+    all_day: false,
+  };
+  assertEquals(storedFrom({ ...row, purpose: null, priority: null }), {
+    id: "e1",
+    kind: "busy",
+    label: "Kursus",
+    start: "2026-10-15T16:00:00.000Z",
+    end: "2026-10-15T20:00:00.000Z",
+    allDay: false,
+  });
+  assertEquals(storedFrom({ ...row, purpose: "school", priority: "never" }).priority, "never");
+});
 
 Deno.test("the message names today, the language and the entries so far", () => {
   const first = buildEntriesMessage({ text: "Jeg rejser", earlier: [], current: null }, "da", NOW);
