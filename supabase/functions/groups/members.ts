@@ -56,7 +56,14 @@ export async function membersAsMember(
  * `callerName` is the caller's own name straight from their login, so they
  * are named correctly even before rememberName's write has landed.
  */
-export async function listGroups(db: Db, profileId: string, callerName: string, lang: Lang) {
+export async function listGroups(
+  db: Db,
+  profileId: string,
+  callerName: string,
+  lang: Lang,
+  /** Hidden groups too (#285), each marked `hidden`: only for an app that asks. */
+  withHidden = false,
+) {
   type Row = {
     /** Your own choice for the group (#171): its free days starred on your home page. */
     prime_dates: boolean;
@@ -67,13 +74,14 @@ export async function listGroups(db: Db, profileId: string, callerName: string, 
       created_at: string;
       created_by: string | null;
       picture_path: string | null;
+      hidden: boolean;
       group_members: { profile_id: string; joined_at: string }[];
     } | null;
   };
   const { data: mine, error: mineErr } = await db
     .from("group_members")
     .select(
-      "prime_dates, friend_groups(id, name, description, created_at, created_by, picture_path, group_members(profile_id, joined_at))",
+      "prime_dates, friend_groups(id, name, description, created_at, created_by, picture_path, hidden, group_members(profile_id, joined_at))",
     )
     .eq("profile_id", profileId);
   if (mineErr) throw mineErr;
@@ -87,6 +95,7 @@ export async function listGroups(db: Db, profileId: string, callerName: string, 
   const groups = rows
     .map((r) => r.friend_groups)
     .filter((g) => g !== null)
+    .filter((g) => withHidden || !g.hidden)
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   if (groups.length === 0) return [];
 
@@ -145,6 +154,8 @@ export async function listGroups(db: Db, profileId: string, callerName: string, 
   return groups.map((g) => ({
     id: g.id,
     name: g.name,
+    // A plan with friends (#285): kept out of Grupper by the app.
+    ...(g.hidden ? { hidden: true } : {}),
     // What the group is for (#152), in its members' words; null for none.
     description: g.description,
     createdAt: g.created_at,

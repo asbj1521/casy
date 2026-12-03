@@ -1283,6 +1283,16 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "plan.friendsTitle": { da: "Venner", en: "Friends" },
+  "plan.withThem": { da: "Planlæg med dem", en: "Plan with them" },
+  "plan.friendsNote": {
+    da: "Dem, du har været i en gruppe med. Vælg en eller flere, så får de afstemningen, når du sender den.",
+    en: "People you've shared a group with. Pick one or more, and they get the vote when you send it.",
+  },
+  "plan.withFailed": {
+    da: "Vi kunne ikke planlægge med dem. Prøv igen.",
+    en: "We couldn't plan with them. Try again.",
+  },
   "pictures.library": { da: "Fotobibliotek", en: "Photo Library" },
   "pictures.camera": { da: "Tag billede", en: "Take Photo" },
   "trips.removeAsk": {

@@ -212,3 +212,46 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["shortcut.Padel"].waitForNonExistence(timeout: 15))
     }
 }
+
+/// Planning with friends, not only groups (#285): under the groups, friends
+/// picked one by one plan for exactly them and you.
+final class PlanWithFriendsUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(
+            #"{"friends":[{"profileId":"p-sara","name":"Sara"},{"profileId":"p-jonas","name":"Jonas"}]}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    func testFriendsArePickedAndThePlanIsForThem() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend,
+            "-casyOpenScreen", "plan",
+            "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let group = app.buttons["plan.group"]
+        XCTAssertTrue(group.waitForExistence(timeout: 20))
+        group.tap()
+        let sara = app.buttons["plan.friend.Sara"]
+        XCTAssertTrue(sara.waitForExistence(timeout: 5))
+        sara.tap()
+        app.buttons["plan.friend.Jonas"].tap()
+        shot("plan-friends")
+        app.buttons["plan.withThem"].tap()
+        // The row is the friends now, you left out.
+        let named = NSPredicate(format: "label CONTAINS %@", "Sara og Jonas")
+        expectation(for: named, evaluatedWith: group)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["plan.find"].isEnabled)
+        // Opened again, the two are still ticked and the plan's group is no group to pick.
+        group.tap()
+        XCTAssertTrue(app.buttons["plan.friend.Sara"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["plan.friend.Sara"].isSelected)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mia, Sara")).firstMatch.exists)
+    }
+}

@@ -46,6 +46,10 @@ public struct Group: Codable, Sendable, Equatable, Identifiable {
     public var primeDates: Bool?
     public var members: [GroupMember]
     public var invited: [String]
+    /// A plan with friends (#285): never shown in Grupper or as a group to pick.
+    public var hidden: Bool?
+
+    public var isHidden: Bool { hidden == true }
 }
 
 /// What a group's members are busy with, as far as anyone else may know (the web's GroupBusy).
@@ -143,6 +147,12 @@ public struct JoinedByLink: Codable, Sendable, Equatable {
 
 public struct GroupsAnswer: Codable, Sendable, Equatable {
     public var groups: [Group]?
+}
+
+/// Your groups, and the one planning with these friends (#285).
+public struct PlanWithAnswer: Codable, Sendable, Equatable {
+    public var groups: [Group]
+    public var groupId: String
 }
 
 public struct InvitationsAnswer: Codable, Sendable, Equatable {

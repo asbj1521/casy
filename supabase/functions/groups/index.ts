@@ -35,6 +35,7 @@
  * filled since the hourly sync (_shared/groupRefresh.ts).
  */
 import { requireCaller } from "../_shared/auth.ts";
+import { groupForFriends, readPicked, refuseHidden } from "./planWith.ts";
 import { langOf } from "../_shared/i18n.ts";
 import {
   addFriendByLink,
@@ -145,7 +146,12 @@ serve("groups", async (req, body) => {
   // own name is taken straight from their login wherever it is shown. The
   // worst a failure does is leave a slightly stale name.
   afterResponse("remember_login_name", () => rememberName(db, caller));
-  const list = async () => ({ groups: await listGroups(db, profileId, callerName, lang) });
+  // Hidden groups (#285) only for an app that knows them: never the website's
+  // or an older app's lists, where they would show as groups.
+  const withHidden = body.withHidden === true;
+  const list = async () => ({
+    groups: await listGroups(db, profileId, callerName, lang, withHidden),
+  });
 
   switch (action) {
     case "list":
@@ -160,7 +166,7 @@ serve("groups", async (req, body) => {
     case "start": {
       const [whoami, groups, invitations, connections, pulse] = await Promise.all([
         whoAmI(db, profileId, callerName, lang),
-        listGroups(db, profileId, callerName, lang),
+        listGroups(db, profileId, callerName, lang, withHidden),
         listInvitations(db, profileId),
         calendarStatus(db, profileId),
         db.rpc("live_pulse", { p_profile_id: profileId }).then(({ data, error }) => {
@@ -216,10 +222,22 @@ serve("groups", async (req, body) => {
       return { ...(await list()), createdId: group.id };
     }
 
+    // Planlæg with friends picked one by one (#285): their hidden group.
+    case "plan-with": {
+      const picked = readPicked(body.profileIds, profileId);
+      if (!picked) throw new HttpError(400, "Pick the friends to plan with.");
+      const groupId = await groupForFriends(db, profileId, callerName, picked, lang);
+      return {
+        groups: await listGroups(db, profileId, callerName, lang, true),
+        groupId,
+      };
+    }
+
     case "invite-members": {
       const groupId = requireString(body, "groupId");
       // Any member may invite, as with links.
       await requireMember(db, groupId, profileId);
+      await refuseHidden(db, groupId);
       await sendInvites(
         db,
         groupId,
@@ -303,6 +321,7 @@ serve("groups", async (req, body) => {
       // Any member may rename, the same as inviting: it is a shared label
       // for the group, not something only its creator should control.
       await requireMember(db, groupId, profileId);
+      await refuseHidden(db, groupId);
       const { error } = await db.from("friend_groups").update({ name }).eq("id", groupId);
       if (error) throw error;
       return await list();
@@ -315,6 +334,7 @@ serve("groups", async (req, body) => {
       const description = cleanGroupDescription(body.description);
       refuseBlockedWords(description);
       await requireMember(db, groupId, profileId);
+      await refuseHidden(db, groupId);
       const { error } = await db.from("friend_groups").update({ description }).eq("id", groupId);
       if (error) throw error;
       return await list();
@@ -341,6 +361,7 @@ serve("groups", async (req, body) => {
       // group's creator to hand out every link is a bottleneck, not a
       // safeguard.
       await requireMember(db, groupId, profileId);
+      await refuseHidden(db, groupId);
 
       // A new link every time this is pressed, and every unexpired link for
       // the group keeps working. That falls out of storing only a

@@ -56,7 +56,9 @@ final class HomeStars {
         if EventsModel.shared.events == nil { await EventsModel.shared.load() }
         let events = EventsModel.shared.events ?? []
         // Only groups that can have stars: four or more, not switched off.
-        let wanted = groups.filter { $0.primeDates != false && $0.members.count >= primeMinGroupSize }
+        let wanted = groups.filter {
+            !$0.isHidden && $0.primeDates != false && $0.members.count >= primeMinGroupSize
+        }
         var candidates: [[PrimeDate]] = []
         var scores: [String: [Int64: Double]] = [:]
         for group in wanted {

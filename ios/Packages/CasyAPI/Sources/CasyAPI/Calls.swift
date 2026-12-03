@@ -8,6 +8,17 @@ private struct Action: Encodable, Sendable {
     let action: String
 }
 
+/// The groups, hidden ones too (#285): the app keeps them out of Grupper itself.
+private struct ListGroups: Encodable, Sendable {
+    let action = "list"
+    let withHidden = true
+}
+
+private struct PlanWith: Encodable, Sendable {
+    let action = "plan-with"
+    let profileIds: [String]
+}
+
 private struct GroupBusyAsk: Encodable, Sendable {
     let action = "busy"
     let groupId: String
@@ -631,8 +642,13 @@ extension EdgeFunctions {
 
     public func groups(errorMessage: String? = nil) async throws -> [Group] {
         let answer: GroupsAnswer = try await call(
-            "groups", body: Action(action: "list"), errorMessage: errorMessage)
+            "groups", body: ListGroups(), errorMessage: errorMessage)
         return answer.groups ?? []
+    }
+
+    /// The hidden group of you and these friends, made the first time (#285).
+    public func planWith(_ profileIds: [String], errorMessage: String? = nil) async throws -> PlanWithAnswer {
+        try await call("groups", body: PlanWith(profileIds: profileIds), errorMessage: errorMessage)
     }
 
     /// Everyone's busy time in one group across [from, to).

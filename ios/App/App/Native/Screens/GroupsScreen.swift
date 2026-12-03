@@ -35,7 +35,8 @@ final class GroupsModel {
         async let waiting = try? api.invitations()
         let (groups, invited) = await (mine, waiting)
         if let groups {
-            self.groups = groups
+            // Plans with friends (#285) are no groups of yours to list.
+            self.groups = groups.filter { !$0.isHidden }
             loadFailed = false
         } else if self.groups == nil {
             loadFailed = true
