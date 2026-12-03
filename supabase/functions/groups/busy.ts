@@ -120,7 +120,7 @@ export async function groupBusy(db: Db, memberIds: string[], from: Date, to: Dat
   const { data: agreed, error: agreedErr } = await db
     .from("event_invitees")
     .select(
-      "profile_id, event_proposals!inner(status, event_proposal_dates(id, starts_at, ends_at, declined_at, created_at, chosen_at))",
+      "profile_id, event_proposals!inner(status, settings, event_proposal_dates(id, starts_at, ends_at, declined_at, created_at, chosen_at))",
     )
     .in("profile_id", memberIds)
     .eq("event_proposals.status", "scheduled")

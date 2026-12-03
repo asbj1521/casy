@@ -43,3 +43,32 @@ Deno.test("an agreed event outside the search's stretch isn't sent", () => {
   ];
   assertEquals(agreedBusy([invite("anna", later)], new Set(), from, to).size, 0);
 });
+
+Deno.test("a weekly event (#94) is busy every week within the window", () => {
+  const invite = {
+    profile_id: "p1",
+    event_proposals: {
+      settings: { repeat: { every: "week", clash: "meet" } },
+      event_proposal_dates: [
+        {
+          id: "d1",
+          starts_at: "2026-10-20T17:00:00.000Z",
+          ends_at: "2026-10-20T19:00:00.000Z",
+          declined_at: null,
+          created_at: "2026-10-01T00:00:00.000Z",
+          chosen_at: "2026-10-02T00:00:00.000Z",
+        },
+      ],
+    },
+  };
+  const busy = agreedBusy(
+    [invite],
+    new Set(),
+    new Date("2026-10-26T00:00:00Z"),
+    new Date("2026-11-09T00:00:00Z"),
+  );
+  assertEquals(busy.get("p1"), [
+    { start: "2026-10-27T18:00:00.000Z", end: "2026-10-27T20:00:00.000Z" },
+    { start: "2026-11-03T18:00:00.000Z", end: "2026-11-03T20:00:00.000Z" },
+  ]);
+});
