@@ -157,6 +157,10 @@ final class HomeUITests: XCTestCase {
         let show = app.buttons["agreed.show"]
         XCTAssertTrue(show.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Løbetur"].exists)
+        // The date to send back to the chat (#274), on the card too.
+        XCTAssertTrue(app.buttons["chatBack"].exists)
+        _ = XCTWaiter.wait(for: [expectation(description: "typed")], timeout: 1.5)
+        shot("agreed-chat-back")
         show.tap()
         XCTAssertTrue(show.waitForNonExistence(timeout: 5))
         XCTAssertTrue(title(app).waitForExistence(timeout: 5))

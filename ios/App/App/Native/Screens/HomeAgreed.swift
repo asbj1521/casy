@@ -119,6 +119,7 @@ struct AgreedCard: View {
                     }
                 }
                 .padding(.top, 12)
+                ChatBack(event: event).padding(.top, 16)
                 AddToCalendar(event: event)
                     .padding(.horizontal, -16)
                     .padding(.bottom, -8)

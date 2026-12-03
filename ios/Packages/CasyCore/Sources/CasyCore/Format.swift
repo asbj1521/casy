@@ -260,3 +260,23 @@ func dayAndMonth(_ ms: Int64, _ lang: Lang, short: Bool) -> String {
     let month = short ? names(lang).monthsShort[d.month] : names(lang).months[d.month]
     return lang == .da ? "\(d.day). \(month)" : "\(d.day) \(month)"
 }
+
+/// What goes back to the group chat once a date is agreed (#274): "Vi ses
+/// fredag 14. marts kl. 19", "See you Friday 14 March at 19:30", or a trip's
+/// or holiday's days, "Vi ses fredag 9. oktober til søndag 11. oktober".
+public func seeYouMessage(_ kind: EventKind, start: String, end: String, _ lang: Lang) -> String {
+    let when: String
+    switch kind {
+    case .vacation, .trip:
+        when = formatLongSpan(start, end, lang)
+    case .single:
+        // Danish says "kl. 19" or "kl. 19.30", without a leading zero.
+        let time = formatTime(start)
+        let hour = Int(time.prefix(2)) ?? 0
+        let minutes = time.suffix(2)
+        let clock = lang == .da ? (minutes == "00" ? "kl. \(hour)" : "kl. \(hour).\(minutes)") : "at \(time)"
+        when = "\(formatLongDate(start, lang)) \(clock)"
+    }
+    let day = lang == .da ? when.prefix(1).lowercased() + when.dropFirst() : when
+    return lang == .da ? "Vi ses \(day)" : "See you \(day)"
+}

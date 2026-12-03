@@ -1283,6 +1283,7 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "chatBack.send": { da: "Send til gruppechatten", en: "Send to the group chat" },
   "tell.questionTitle": { da: "Vi mangler lige en ting", en: "We just need one thing" },
   "tell.answerPlaceholder": { da: "Skriv dit svar", en: "Write your answer" },
   "day.otherPhoneNote": {
