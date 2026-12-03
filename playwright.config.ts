@@ -2,7 +2,9 @@
  * Browser tests (e2e/): the production build, served by `vite preview`, in
  * Chromium at a computer's width and a phone's. The build talks to a made-up
  * Supabase project, and every call to it is answered in the test itself
- * (e2e/fixtures.ts), so these tests never touch the live backend.
+ * (e2e/fixtures.ts), so these tests never touch the live backend. The website
+ * is a phone's (#273): every test runs at a phone's width, and a computer's
+ * only for what a computer still sees, the app's ad (#270).
  *
  * Screenshot comparisons (e2e/screenshots.spec.ts) only run on Linux, where
  * their reference images are made: fonts render differently on a Mac. See
@@ -40,6 +42,7 @@ export default defineConfig({
   projects: [
     {
       name: "computer",
+      testMatch: "computer-ad.spec.ts",
       use: { browserName: "chromium", viewport: { width: 1440, height: 900 } },
     },
     {

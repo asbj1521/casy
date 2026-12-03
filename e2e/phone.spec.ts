@@ -1,8 +1,6 @@
 /** The phone layout: the home page and its buttons, and screens that open with a back button. */
 import { expect, test } from "./fixtures";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "phones only"));
-
 test("the home page is My calendar, its buttons reach the rest, and there is no tab bar (#169)", async ({
   page,
 }) => {
@@ -251,8 +249,7 @@ test.describe("short pages", () => {
   });
 });
 
-test("the iPhone app has no logo at the top: the pages start there", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "phones only");
+test("the iPhone app has no logo at the top: the pages start there", async ({ page }) => {
   // The website's phone keeps its header with the logo.
   await page.goto("/events");
   await expect(page.getByRole("link", { name: "Vi finder lige en dag" })).toBeVisible();
@@ -289,9 +286,7 @@ test("the pages the profile's help list opens all have a way back to Profil", as
 
 test("in the app, I dag and a tap at the top of the screen glide My calendar back up (#168)", async ({
   page,
-  isMobile,
 }) => {
-  test.skip(!isMobile, "phones only");
   await page.addInitScript(() => {
     (window as unknown as { Capacitor: object }).Capacitor = { isNativePlatform: () => true };
   });
@@ -395,9 +390,7 @@ test.describe("with motion", () => {
 test("a calendar can get a category of your own, which any calendar can then pick (#220)", async ({
   page,
   backend,
-  isMobile,
 }) => {
-  test.skip(!isMobile, "made on a phone; a computer lists them");
   await page.goto("/?calendars");
   const sheet = page.getByRole("dialog", { name: "Kalendere" });
   await sheet
@@ -429,9 +422,7 @@ test("a calendar can get a category of your own, which any calendar can then pic
 test("a calendar's priority is picked the same way as its category (#220)", async ({
   page,
   backend,
-  isMobile,
 }) => {
-  test.skip(!isMobile, "a computer keeps its menus");
   await page.goto("/?calendars");
   const sheet = page.getByRole("dialog", { name: "Kalendere" });
   await sheet
@@ -479,9 +470,7 @@ test("someone with no name is offered to choose one, once per opening (#170)", a
 
 test("in the app, the profile has Bedøm Casy beside Del Casy; the website doesn't (#256)", async ({
   page,
-  isMobile,
 }) => {
-  test.skip(!isMobile, "the app is a phone");
   // The website has no app to rate.
   await page.goto("/?profile");
   const sheet = page.getByRole("dialog", { name: "Profil" });

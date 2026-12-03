@@ -66,7 +66,7 @@ export function sectionEvents(events: SuggestedEvent[], now = Date.now()): Event
 }
 
 /** Which section an event is in: what it needs from you, or that it's over. */
-export type EventStage = keyof EventSections;
+type EventStage = keyof EventSections;
 
 /** The sections in the order the page shows them. */
 const STAGES: readonly EventStage[] = ["toSwipe", "voting", "scheduled", "closed"];

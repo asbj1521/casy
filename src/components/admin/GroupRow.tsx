@@ -86,7 +86,6 @@ export default function GroupRow({
 
       {confirm?.kind === "group" && (
         <ConfirmPanel
-          className="mt-3"
           message={t.admin.deleteGroupConfirm(group.name, group.members.length)}
           confirmLabel={t.admin.deleteGroup}
           busy={deleting}
@@ -97,7 +96,6 @@ export default function GroupRow({
       )}
       {removing && (
         <ConfirmPanel
-          className="mt-3"
           message={
             lastOne
               ? t.admin.removeLast(removing.name, group.name)

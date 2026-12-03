@@ -4,8 +4,6 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { NOW } from "./world";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the app is a phone"));
-
 /** The app, with iOS's Apple sheet answering at once. */
 const asTheApp = (page: Page) =>
   page.addInitScript(() => {

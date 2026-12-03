@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, Outlet, Routes, Route, useLocation } from "rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 
-import ConnectCalendarPrompt from "@/components/ConnectCalendarPrompt";
 import Footer from "@/components/Footer";
 import RequireAuth from "@/components/RequireAuth";
 import UpdateRequired from "@/components/UpdateRequired";
@@ -12,37 +11,19 @@ import { useAuth } from "@/context/auth";
 import { useAccountLanguage } from "@/hooks/useAccountLanguage";
 import { useAutoCategorize } from "@/hooks/useAutoCategorize";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import AuthProvider from "@/context/AuthProvider";
 import LanguageProvider from "@/i18n/LanguageProvider";
 import { openedFromAuthEmail, showsComputerAd } from "@/lib/computerAd";
 import { isNativeApp } from "@/lib/nativeApp";
 import { persistQueries } from "@/lib/queryPersistence";
-import Landing from "@/pages/Landing";
 import { loadPage } from "@/pages/lazyPages";
 
-/**
- * The landing page is what visitors land on, so it ships in the entry chunk.
- * Every other page loads on its own, the scheduler included (#157): a phone
- * and the app never show it (they plan from My calendar), so they never
- * download it. On a computer opening / or /plan it is fetched at once,
- * alongside the session check, so a signed-in person doesn't wait for it.
- */
-if (
-  !isNativeApp &&
-  !showsComputerAd &&
-  (window.location.pathname === "/" || window.location.pathname === "/plan") &&
-  window.matchMedia("(min-width: 768px)").matches
-) {
-  void loadPage.findDate();
-}
 // The app opens on its home page, My calendar (#169), fetched at once in the
-// same way. The website's phone doesn't: signed out, / is the landing page.
+// same way. The website doesn't: signed out, / is the welcome.
 if (isNativeApp && window.location.pathname === "/") {
   void loadPage.calendarOverview();
   void loadPage.phoneCalendar();
 }
-const FindDate = lazy(loadPage.findDate);
 const ComputerAd = lazy(loadPage.computerAd);
 const AppLink = lazy(loadPage.appLink);
 const Profile = lazy(loadPage.profile);
@@ -77,13 +58,10 @@ const TripsPlayground = import.meta.env.DEV
   : null;
 
 /**
- * casy.app itself: the landing page for signed-out visitors, the scheduler
- * for everyone signed in on a computer, so it never stands between a user and
- * their groups, and on a phone the home page, My calendar (#169).
- * Its "Go to Casy" button leads to /plan, the scheduler for anyone. The
- * iPhone app has a welcome screen of its own instead (#151). Until the
- * stored session is read this is a plain background, or a signed-in person
- * would see the landing page flash first. The app's welcome screen is drawn by
+ * casy.app itself on a phone: the welcome for signed-out visitors (#278), the
+ * home page, My calendar, for everyone signed in (#169). Until the stored
+ * session is read this is a plain background, or a signed-in person would see
+ * the welcome flash first. The app's welcome screen is drawn by
  * AppEntry around this, so it can stay open as sign-in opens.
  */
 /**
@@ -100,12 +78,11 @@ function PasswordRecoveryRedirect() {
 
 function Home() {
   const { user, loading } = useAuth();
-  const phone = usePhoneLayout();
   if (loading) return <div className="min-h-screen bg-background" />;
-  if (user) return phone ? <CalendarOverview /> : <FindDate />;
+  if (user) return <CalendarOverview />;
   if (isNativeApp) return null;
-  // A phone's website opens like the app (#278); the old landing page is the computer's.
-  return phone ? <AppWelcome website /> : <Landing />;
+  // A phone's website opens like the app (#278).
+  return <AppWelcome website />;
 }
 
 /**
@@ -145,8 +122,7 @@ function ComputerSignIn() {
  * A computer's addresses (#270): the help pages, the terms and the privacy
  * policy as they are (the App Store, Google and the help guides need them),
  * an invite or friend link as the ad with its own QR code, everything else the
- * ad. The browser tests keep the old computer site until #273 removes it
- * (`lib/computerAd.ts`).
+ * ad. The website itself is phone-only (#273).
  */
 function ComputerRoutes() {
   return (
@@ -223,7 +199,8 @@ function App() {
                       <Route path="/" element={<Home />} />
                       <Route path="/sign-in" element={<SignIn />} />
                     </Route>
-                    <Route path="/plan" element={<FindDate />} />
+                    {/* The computer's old scheduling page (#273): planning is My calendar's Planlæg. */}
+                    <Route path="/plan" element={<Navigate to="/" replace />} />
                     {MotionPlayground && (
                       <Route path="/dev/motion" element={<MotionPlayground />} />
                     )}
@@ -351,8 +328,6 @@ function App() {
                 )}
               </Suspense>
               <Footer />
-              {/* Computers only: asks someone with no calendar to connect one. */}
-              {!showsComputerAd && <ConnectCalendarPrompt />}
               {/* The iPhone app only: an app too old for Casy is asked to update (#143). */}
               <UpdateRequired />
               {PushLinks && (

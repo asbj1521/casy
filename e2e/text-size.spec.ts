@@ -7,8 +7,6 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the app is a phone"));
-
 async function largestText(page: Page) {
   await page.addInitScript(() => {
     addEventListener("DOMContentLoaded", () => {

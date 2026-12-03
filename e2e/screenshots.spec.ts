@@ -1,8 +1,8 @@
 /**
  * The key pages compared with their reference images (e2e/__screenshots__),
- * at a computer's width and a phone's, in Danish. A change that moves pixels
- * on purpose comes with new reference images in the same commit; one that
- * wasn't meant to (the computer view after phone work, say) fails here.
+ * at a phone's width (the website is a phone's, #273), in Danish. A change
+ * that moves pixels on purpose comes with new reference images in the same
+ * commit; one that wasn't meant to fails here.
  *
  * Only on Linux, where the reference images are made: fonts render
  * differently on a Mac. CI runs these in Playwright's Docker image, and the
@@ -33,70 +33,11 @@ const INTER = readFileSync(
   ),
 );
 
-test.beforeEach(async ({ page, isMobile }) => {
+test.beforeEach(async ({ page }) => {
   await page.route("https://fonts.test/inter.woff2", (route) =>
     route.fulfill({ body: INTER, contentType: "font/woff2" }),
   );
-  if (!isMobile) {
-    await page.addInitScript(keepWidthAnswers);
-    await page.addInitScript(ignoreCaptureWindow);
-  }
 });
-
-/**
- * A computer's width queries keep the answer they first gave (#195). To draw
- * the whole page, Chrome shrinks the window to 1x1 for a moment mid-capture,
- * which reads as a phone: Your data and an open event then moved to their
- * phone address at / and were drawn as the scheduler. These tests never
- * change a computer's width, so nothing real is lost. Runs in the page.
- */
-function keepWidthAnswers() {
-  const real = window.matchMedia.bind(window);
-  const answers = new Map<string, boolean>();
-  window.matchMedia = (query) => {
-    if (!query.includes("width")) return real(query);
-    if (!answers.has(query)) answers.set(query, real(query).matches);
-    const quiet = () => undefined;
-    return {
-      matches: answers.get(query)!,
-      media: query,
-      onchange: null,
-      addEventListener: quiet,
-      removeEventListener: quiet,
-      addListener: quiet,
-      removeListener: quiet,
-      dispatchEvent: () => false,
-    };
-  };
-}
-
-/**
- * The page takes no notice of that 1x1 moment (#209). Measuring it made a
- * fitted day calendar (DayColumns, useFillViewport) work out its hours from a
- * window that isn't there, and the picture could be taken before it had
- * measured again: the calendar squashed, then "failed to take two consecutive
- * stable screenshots" with the page in fact matching its reference. With
- * nothing changed during the moment, there is nothing to catch up on. Runs in
- * the page, before any of its own listeners.
- */
-function ignoreCaptureWindow() {
-  const capturing = () => window.innerWidth <= 1;
-  window.addEventListener(
-    "resize",
-    (event) => {
-      if (capturing()) event.stopImmediatePropagation();
-    },
-    true,
-  );
-  const Real = window.ResizeObserver;
-  window.ResizeObserver = class extends Real {
-    constructor(callback: ResizeObserverCallback) {
-      super((entries, observer) => {
-        if (!capturing()) callback(entries, observer);
-      });
-    }
-  };
-}
 
 async function useInter(page: Page) {
   await page.addStyleTag({
@@ -114,17 +55,11 @@ async function useInter(page: Page) {
 /**
  * The whole page in one image. Some of a phone's page is pinned to the bottom
  * of the screen (the home page's buttons), so the screen is made as tall as
- * the page first; otherwise it would be drawn halfway down. `phoneSheet`: on
- * a phone the address opens a sheet over the home page (#169), waited for.
+ * the page first; otherwise it would be drawn halfway down. `phoneSheet`: the
+ * address opens a sheet over the home page (#169), waited for.
  */
-async function expectPage(
-  page: Page,
-  name: string,
-  isMobile: boolean,
-  path: string,
-  phoneSheet = false,
-) {
-  if (isMobile && phoneSheet) await expect(page.getByRole("dialog")).toBeVisible();
+async function expectPage(page: Page, name: string, phoneSheet = false) {
+  if (phoneSheet) await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await useInter(page);
   // Placeholders (ui/Bone.tsx) gone: the data has arrived and been drawn.
@@ -132,18 +67,9 @@ async function expectPage(
   // Spinners too (#194): Your data says "Henter dine data" with one rather
   // than placeholders, and was drawn mid-load when the runner was busy.
   await expect(page.locator(".animate-spin")).toHaveCount(0);
-  // Still on the page asked for (#194): a computer's page that wandered to
-  // the scheduler at / (keepWidthAnswers, #195) would otherwise be saved as
-  // the reference by --update-snapshots without a word. Kept as a guard.
-  // Not a phone's: its addresses lead into the home page's sheets on purpose.
-  if (!isMobile) expect(new URL(page.url()).pathname).toBe(path);
-  if (isMobile) {
-    const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    await page.setViewportSize({ width: 390, height });
-    await expect(page).toHaveScreenshot(`${name}.png`);
-  } else {
-    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
-  }
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: 390, height });
+  await expect(page).toHaveScreenshot(`${name}.png`);
 }
 
 const PAGES: {
@@ -151,18 +77,14 @@ const PAGES: {
   path: string;
   world?: WorldOptions;
   signedIn?: boolean;
-  /** On a phone, a sheet over the home page (#169). */
+  /** A sheet over the home page (#169). */
   phoneSheet?: boolean;
 }[] = [
-  { name: "landing", path: "/", signedIn: false },
-  { name: "scheduler", path: "/" },
-  { name: "scheduler-examples", path: "/", world: { calendars: "connected", groups: "none" } },
-  // On a phone, screens in the Profil sheet (#174).
+  // Screens in the Profil sheet (#174).
   { name: "groups", path: "/groups", phoneSheet: true },
   { name: "group", path: "/groups/g-friday", phoneSheet: true },
   { name: "events", path: "/events", phoneSheet: true },
-  { name: "event-vote", path: "/events/ev-boardgames" },
-  // On a phone, an agreed event's screen in the Aftaler sheet (#177).
+  // An agreed event's screen in the Aftaler sheet (#177).
   { name: "event-agreed", path: "/events/ev-party", phoneSheet: true },
   { name: "calendar", path: "/calendar-overview" },
   { name: "calendars-connected", path: "/calendar-overview/accounts" },
@@ -180,19 +102,9 @@ for (const { name, path, world, signedIn, phoneSheet } of PAGES) {
     if (world) test.use({ world });
     if (signedIn === false) test.use({ signedIn: false });
 
-    test(`looks as it did`, async ({ page, isMobile }) => {
-      test.skip(isMobile && name === "event-vote", "a phone has no open event beside the list");
-      test.skip(
-        !isMobile && name === "event-agreed",
-        "a computer's open event is event-vote's pane",
-      );
-      test.skip(isMobile && name.startsWith("scheduler"), "a phone plans from My calendar (#127)");
-      test.skip(
-        isMobile && name === "landing",
-        "a phone's front page is the moving welcome (#278)",
-      );
+    test(`looks as it did`, async ({ page }) => {
       await page.goto(path);
-      await expectPage(page, name, isMobile, path, phoneSheet);
+      await expectPage(page, name, phoneSheet);
     });
   });
 }
@@ -200,11 +112,8 @@ for (const { name, path, world, signedIn, phoneSheet } of PAGES) {
 // Dark mode (#93), following the system: the main pages again, and the swipe
 // screen, whose calendar blocks are coloured in code (lib/tint.ts).
 const DARK_PAGES = [
-  "landing",
-  "scheduler",
   "groups",
   "events",
-  "event-vote",
   "event-agreed",
   "calendar",
   "calendars-connected",
@@ -221,34 +130,19 @@ test.describe("dark", () => {
       if (world) test.use({ world });
       if (signedIn === false) test.use({ signedIn: false });
 
-      test(`looks as it did, dark`, async ({ page, isMobile }) => {
-        test.skip(isMobile && name === "event-vote", "a phone has no open event beside the list");
-        test.skip(
-          !isMobile && name === "event-agreed",
-          "a computer's open event is event-vote's pane",
-        );
-        test.skip(
-          isMobile && name.startsWith("scheduler"),
-          "a phone plans from My calendar (#127)",
-        );
-        test.skip(
-          isMobile && name === "landing",
-          "a phone's front page is the moving welcome (#278)",
-        );
+      test(`looks as it did, dark`, async ({ page }) => {
         await page.goto(path);
-        await expectPage(page, `${name}-dark`, isMobile, path, phoneSheet);
+        await expectPage(page, `${name}-dark`, phoneSheet);
       });
     });
   }
 
-  test("the day view looks as it did, dark", async ({ page, isMobile }) => {
-    test.skip(!isMobile, "phones only: a computer's day opens in a popover");
+  test("the day view looks as it did, dark", async ({ page }) => {
     await page.goto(DAY_VIEW);
     await expectDayView(page, "calendar-day-dark.png");
   });
 
-  test("the swipe screen looks as it did, dark", async ({ page, isMobile }) => {
-    test.skip(!isMobile, "phones only: a computer answers beside the list (event-vote)");
+  test("the swipe screen looks as it did, dark", async ({ page }) => {
     await page.goto("/events/ev-boardgames/dates");
     await expect(page.getByText("Dato 1 af 3", { exact: true })).toBeVisible();
     await page.waitForLoadState("networkidle");
@@ -257,8 +151,7 @@ test.describe("dark", () => {
   });
 });
 
-test("the swipe screen looks as it did", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "phones only: a computer answers beside the list (event-vote)");
+test("the swipe screen looks as it did", async ({ page }) => {
   await page.goto("/events/ev-boardgames/dates");
   await expect(page.getByText("Dato 1 af 3", { exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -267,8 +160,7 @@ test("the swipe screen looks as it did", async ({ page, isMobile }) => {
   await expect(page).toHaveScreenshot("swipe.png");
 });
 
-test("the picture crop sheet looks as it did (#190)", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "phones only: the design language's sheet");
+test("the picture crop sheet looks as it did (#190)", async ({ page }) => {
   await page.goto("/profile");
   await expect(page.getByRole("button", { name: "Tilføj profilbillede" })).toBeVisible();
   // A made-up photo, the same on every run: an orange to blue sky and a pale sun off to the side.
@@ -310,8 +202,7 @@ async function expectDayView(page: Page, file: string) {
   await expect(page).toHaveScreenshot(file);
 }
 
-test("the day view looks as it did", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "phones only: a computer's day opens in a popover");
+test("the day view looks as it did", async ({ page }) => {
   await page.goto(DAY_VIEW);
   await expectDayView(page, "calendar-day.png");
 });

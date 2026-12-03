@@ -12,8 +12,6 @@ import { expect, test } from "./fixtures";
 import { ME } from "./world";
 
 test.use({ world: { calendars: "none", groups: "some" } });
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the app is a phone"));
-
 const METHODS = [
   "access",
   "requestAccess",

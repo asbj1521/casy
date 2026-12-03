@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Loader2, Minus, Pencil, Sparkles, Star } from "lucide-react";
+import { Check, ChevronDown, Loader2, Minus, Pencil, Star } from "lucide-react";
 
 import {
   calendarsChanged,
@@ -10,30 +10,23 @@ import {
   type CalendarChange,
 } from "@/api/calendars";
 import { useIsDark } from "@/hooks/useIsDark";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { shade } from "@/lib/tint";
 import InfoTip from "@/components/InfoTip";
 import InlineTextEdit from "@/components/InlineTextEdit";
 import CategoryPicker from "@/components/calendars/CategoryPicker";
 import PriorityPicker from "@/components/calendars/PriorityPicker";
 import PrimaryCalendarPicker from "@/components/PrimaryCalendarPicker";
-import FitSelect from "@/components/ui/FitSelect";
 import Collapse from "@/components/ui/Collapse";
 import Notice from "@/components/ui/Notice";
 import { useSignedInUser } from "@/context/auth";
 import { useT } from "@/i18n/lang";
 import { isNativeApp } from "@/lib/nativeApp";
 import {
-  CATEGORIES,
   groupCalendarsByBrand,
   groupVisibility,
   type OverviewCalendar,
-  ownCategories,
 } from "@/lib/calendarOverview";
 import { cn } from "@/lib/utils";
-import type { CalendarPriority, CalendarPurpose } from "@/types";
-
-const PRIORITIES: CalendarPriority[] = ["skip", "normal", "never"];
 
 /** Matches the check on calendar_sources.custom_name. */
 const MAX_CALENDAR_NAME_LENGTH = 60;
@@ -77,7 +70,6 @@ export default function CalendarListPanel({
   const t = useT();
   const words = t.calendarView;
   const user = useSignedInUser();
-  const phone = usePhoneLayout();
   const groups = useMemo(() => groupCalendarsByBrand(calendars), [calendars]);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [uncountedOpen, setUncountedOpen] = useState(false);
@@ -114,7 +106,6 @@ export default function CalendarListPanel({
       {showPrimaryLine && !noPrimary && (
         <PrimaryCalendarPicker
           connections={connections}
-          compact
           className="mt-2"
           label={
             <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-foreground">
@@ -229,31 +220,15 @@ export default function CalendarListPanel({
             <ul>
               {uncounted.map(({ calendar: c, brand }) => (
                 <li key={c.id} className="flex items-start gap-3 py-2">
-                  {phone ? (
-                    <TickCircle color={colorOf(c.id)} state="none" dim>
-                      <input
-                        type="checkbox"
-                        checked={false}
-                        onChange={() => onSetVisible([c.id], true)}
-                        aria-label={words.show(c.name)}
-                        className={TICK_INPUT}
-                      />
-                    </TickCircle>
-                  ) : (
-                    <>
-                      <input
-                        type="checkbox"
-                        checked={false}
-                        onChange={() => onSetVisible([c.id], true)}
-                        aria-label={words.show(c.name)}
-                        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
-                      />
-                      <span
-                        className="mt-1 h-3 w-3 shrink-0 rounded-full opacity-40"
-                        style={{ backgroundColor: `rgb(${colorOf(c.id)})` }}
-                      />
-                    </>
-                  )}
+                  <TickCircle color={colorOf(c.id)} state="none" dim>
+                    <input
+                      type="checkbox"
+                      checked={false}
+                      onChange={() => onSetVisible([c.id], true)}
+                      aria-label={words.show(c.name)}
+                      className={TICK_INPUT}
+                    />
+                  </TickCircle>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm text-muted-foreground">{c.name}</p>
                     <p className="truncate text-xs text-muted-foreground/80">
@@ -291,7 +266,6 @@ function GroupCheckbox({
   onChange: () => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
-  const phone = usePhoneLayout();
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = state === "some";
   }, [state]);
@@ -302,15 +276,13 @@ function GroupCheckbox({
       checked={state === "all"}
       onChange={onChange}
       aria-label={label}
-      className={phone ? TICK_INPUT : "h-4 w-4 shrink-0 cursor-pointer accent-primary"}
+      className={TICK_INPUT}
     />
   );
-  return phone ? (
+  return (
     <TickCircle color="hsl(var(--primary))" state={state}>
       {input}
     </TickCircle>
-  ) : (
-    input
   );
 }
 
@@ -378,12 +350,10 @@ function CalendarRow({
   onUntick: () => void;
 }) {
   const dark = useIsDark();
-  const phone = usePhoneLayout();
   const t = useT();
   const words = t.calendarView;
   const queryClient = useQueryClient();
   const [renaming, setRenaming] = useState(false);
-  const own = ownCategories(calendars);
   const rowId = `${useId()}-calendar`;
 
   const labels = useMutation({
@@ -410,31 +380,15 @@ function CalendarRow({
   return (
     <li id={rowId} className="flex flex-col gap-1.5 border-t border-dashed py-2 pl-7">
       <div className="flex items-start gap-3">
-        {phone ? (
-          <TickCircle color={color} state="all">
-            <input
-              type="checkbox"
-              checked
-              onChange={onUntick}
-              aria-label={words.show(c.name)}
-              className={TICK_INPUT}
-            />
-          </TickCircle>
-        ) : (
-          <>
-            <input
-              type="checkbox"
-              checked
-              onChange={onUntick}
-              aria-label={words.show(c.name)}
-              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
-            />
-            <span
-              className="mt-1 h-3 w-3 shrink-0 rounded-full"
-              style={{ backgroundColor: `rgb(${color})` }}
-            />
-          </>
-        )}
+        <TickCircle color={color} state="all">
+          <input
+            type="checkbox"
+            checked
+            onChange={onUntick}
+            aria-label={words.show(c.name)}
+            className={TICK_INPUT}
+          />
+        </TickCircle>
         <div className="min-w-0 flex-1">
           {renaming ? (
             <>
@@ -508,68 +462,19 @@ function CalendarRow({
             {/* Each as wide as its choice, so the two fit side by side. A
                 category Casy's AI guessed (#118) carries a small sparkle until
                 its owner picks one; it says so to screen readers and on hover. */}
-            {phone ? (
-              <CategoryPicker
-                calendar={c}
-                calendars={calendars}
-                anchorId={rowId}
-                disabled={labels.isPending}
-                onChange={(change) => labels.mutate(change)}
-              />
-            ) : (
-              <FitSelect
-                value={c.categoryName ? `own:${c.categoryName}` : (c.purpose ?? "")}
-                options={[
-                  { value: "", label: words.noCategory },
-                  ...CATEGORIES.map((category) => ({
-                    value: category,
-                    label: t.categories[category],
-                  })),
-                  // A computer can pick the person's own, made on a phone (#220).
-                  ...own.map((category) => ({
-                    value: `own:${category.name}`,
-                    label: category.name,
-                  })),
-                ]}
-                onChange={(value) => {
-                  const mine = own.find((category) => `own:${category.name}` === value);
-                  labels.mutate(
-                    mine
-                      ? { purpose: mine.purpose, categoryName: mine.name }
-                      : { purpose: (value || null) as CalendarPurpose | null },
-                  );
-                }}
-                disabled={labels.isPending}
-                label={
-                  c.purposeGuessed
-                    ? `${words.categoryFor(c.name)}, ${t.aiPlan.guessed}`
-                    : words.categoryFor(c.name)
-                }
-                title={c.purposeGuessed ? words.guessedCategory : undefined}
-                leading={
-                  c.purposeGuessed && <Sparkles aria-hidden className="h-3 w-3 text-amber-500" />
-                }
-              />
-            )}
-            {phone ? (
-              <PriorityPicker
-                calendar={c}
-                anchorId={rowId}
-                disabled={labels.isPending}
-                onChange={(priority) => labels.mutate({ priority })}
-              />
-            ) : (
-              <FitSelect
-                value={c.priority}
-                options={PRIORITIES.map((priority) => ({
-                  value: priority,
-                  label: words.priorities[priority],
-                }))}
-                onChange={(priority) => labels.mutate({ priority })}
-                disabled={labels.isPending}
-                label={words.priorityFor(c.name)}
-              />
-            )}
+            <CategoryPicker
+              calendar={c}
+              calendars={calendars}
+              anchorId={rowId}
+              disabled={labels.isPending}
+              onChange={(change) => labels.mutate(change)}
+            />
+            <PriorityPicker
+              calendar={c}
+              anchorId={rowId}
+              disabled={labels.isPending}
+              onChange={(priority) => labels.mutate({ priority })}
+            />
           </>
         )}
         {labels.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}

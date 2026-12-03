@@ -100,28 +100,25 @@ test("Annuller in the crop sheet keeps the picture as it was (#190)", async ({ p
 test("any member gives a group a picture, on a phone in its edit sheet, and removes it (#188, #227)", async ({
   page,
   backend,
-  isMobile,
 }) => {
   await page.goto("/groups/g-running");
-  if (isMobile) {
-    await page.getByRole("button", { name: "Rediger gruppe" }).click();
-    const sheet = page.getByRole("dialog", { name: "Rediger gruppe" });
-    await pick(page, PNG);
-    await cropSheet(page).getByRole("button", { name: "Færdig" }).click();
-    await expect(
-      sheet.getByRole("button", { name: "Skift gruppens billede" }).locator("img"),
-    ).toBeVisible();
-    await sheet.getByRole("button", { name: "Gem" }).click();
-    await expect(sheet).toBeHidden();
-    expect(backend.world.groups.find((g) => g.id === "g-running")?.pictureUrl).toBeTruthy();
+  await page.getByRole("button", { name: "Rediger gruppe" }).click();
+  const sheet = page.getByRole("dialog", { name: "Rediger gruppe" });
+  await pick(page, PNG);
+  await cropSheet(page).getByRole("button", { name: "Færdig" }).click();
+  await expect(
+    sheet.getByRole("button", { name: "Skift gruppens billede" }).locator("img"),
+  ).toBeVisible();
+  await sheet.getByRole("button", { name: "Gem" }).click();
+  await expect(sheet).toBeHidden();
+  expect(backend.world.groups.find((g) => g.id === "g-running")?.pictureUrl).toBeTruthy();
 
-    await page.getByRole("button", { name: "Rediger gruppe" }).click();
-    await sheet.getByRole("button", { name: "Fjern billede" }).click();
-    await sheet.getByRole("button", { name: "Gem" }).click();
-    await expect(sheet).toBeHidden();
-    expect(backend.world.groups.find((g) => g.id === "g-running")?.pictureUrl).toBeNull();
-    return;
-  }
+  await page.getByRole("button", { name: "Rediger gruppe" }).click();
+  await sheet.getByRole("button", { name: "Fjern billede" }).click();
+  await sheet.getByRole("button", { name: "Gem" }).click();
+  await expect(sheet).toBeHidden();
+  expect(backend.world.groups.find((g) => g.id === "g-running")?.pictureUrl).toBeNull();
+  return;
   const add = page.getByRole("button", { name: "Tilføj et billede til gruppen" });
   await expect(add).toBeVisible();
   await pick(page, PNG);
@@ -138,8 +135,6 @@ test("any member gives a group a picture, on a phone in its edit sheet, and remo
 });
 
 test.describe("a new group's picture on a phone (#225)", () => {
-  test.beforeEach(({ isMobile }) => test.skip(!isMobile, "a computer's sheet stays as it was"));
-
   const makeGroup = async (page: Page) => {
     await page.goto("/groups");
     await page.getByRole("button", { name: "Lav en gruppe" }).click();

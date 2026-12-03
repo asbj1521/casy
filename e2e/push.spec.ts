@@ -3,8 +3,6 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the app is a phone"));
-
 /** The app's bridge, answering for iOS: `permission` is what iOS says about notifications now. */
 async function asTheApp(page: Page, permission: "prompt" | "granted" | "denied") {
   await page.addInitScript((initial) => {

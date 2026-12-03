@@ -3,38 +3,32 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-test("a group opens with its members", async ({ page, isMobile }) => {
+test("a group opens with its members", async ({ page }) => {
   await page.goto("/groups");
   await page
     .getByRole("link", { name: /Løbeklubben/ })
     .first()
     .click();
   // A phone opens it inside the Profil sheet (#174).
-  await expect(page).toHaveURL(isMobile ? /\?profile=groups\/g-running$/ : /\/groups\/g-running$/);
+  await expect(page).toHaveURL(/\?profile=groups\/g-running$/);
   for (const name of ["Freja", "Oliver"]) {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
   }
-  if (isMobile) {
-    // A screen of its own in the sheet, with a way back to the list.
-    await page.getByRole("button", { name: "Grupper" }).click();
-    await expect(page).toHaveURL(/\?profile=groups$/);
-  }
+  // A screen of its own in the sheet, with a way back to the list.
+  await page.getByRole("button", { name: "Grupper" }).click();
+  await expect(page).toHaveURL(/\?profile=groups$/);
 });
 
 test("a group shows what it is for, and any member can change it (#152)", async ({
   page,
   backend,
-  isMobile,
 }) => {
   await page.goto("/groups/g-friday");
   await expect(page.getByText("En øl efter arbejde, når det passer de fleste")).toBeVisible();
 
   // A phone changes it with the name and the picture, in one sheet (#227).
-  await page
-    .getByRole("button", { name: isMobile ? "Rediger gruppe" : "Ændr beskrivelsen" })
-    .first()
-    .click();
-  const sheet = page.getByRole("dialog", { name: isMobile ? "Rediger gruppe" : "Beskrivelse" });
+  await page.getByRole("button", { name: "Rediger gruppe" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Rediger gruppe" });
   await sheet.getByLabel(/Hvad er gruppen til\?/).fill("Fredagsøl i Nørrebro");
   await sheet.getByRole("button", { name: "Gem" }).click();
   await expect(sheet).toBeHidden();
@@ -48,18 +42,9 @@ test("a group shows what it is for, and any member can change it (#152)", async 
   // not by loading the page again (#181): a second cold load took longer than
   // the last check waits when many tests ran at once. The offer is waited for
   // first, so the absence of "Ændr" below is checked on the group's own page.
-  if (isMobile) return;
-  await page
-    .getByRole("link", { name: /Løbeklubben/ })
-    .first()
-    .click();
-  await expect(page.getByRole("button", { name: "Tilføj en beskrivelse" }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ændr beskrivelsen" })).toHaveCount(0);
 });
 
 test.describe("a group on a phone (#227)", () => {
-  test.beforeEach(({ isMobile }) => test.skip(!isMobile, "a computer keeps its pane"));
-
   test("its name is changed in one sheet, and only what changed is saved", async ({
     page,
     backend,
@@ -153,14 +138,12 @@ test.describe("a group on a phone (#227)", () => {
   });
 });
 
-test("an invitation says what the group is for (#152)", async ({ page, isMobile }) => {
-  await page.goto(isMobile ? "/invited/g-badminton" : "/groups");
+test("an invitation says what the group is for (#152)", async ({ page }) => {
+  await page.goto("/invited/g-badminton");
   await expect(page.getByText("Double om torsdagen i Valby")).toBeVisible();
 });
 
 test.describe("a phone's invitation (#224)", () => {
-  test.beforeEach(({ isMobile }) => test.skip(!isMobile, "a computer keeps its card"));
-
   test("is a row under Grupper that slides in inside the sheet, and says little", async ({
     page,
   }) => {
@@ -208,10 +191,10 @@ test.describe("a phone's invitation (#224)", () => {
   });
 });
 
-test("declining an invitation removes it", async ({ page, backend, isMobile }) => {
+test("declining an invitation removes it", async ({ page, backend }) => {
   await page.goto("/groups");
   await expect(page.getByText("Badminton")).toBeVisible();
-  if (isMobile) await page.getByRole("link", { name: /Badminton/ }).click();
+  await page.getByRole("link", { name: /Badminton/ }).click();
   await page.getByRole("button", { name: "Nej tak" }).click();
   await expect(page.getByText("Badminton")).toBeHidden();
   expect(backend.calls.find((c) => c.body.action === "decline-invitation")?.body).toMatchObject({
@@ -238,11 +221,7 @@ test("a group's invite link can be shown as a QR code to scan (#150)", async ({ 
   await expect(page.getByRole("img", { name: /QR-kode/ })).toHaveCount(0);
 });
 
-test("a new group is named, then invited to, then opened (#153)", async ({
-  page,
-  backend,
-  isMobile,
-}) => {
+test("a new group is named, then invited to, then opened (#153)", async ({ page, backend }) => {
   await page.goto("/groups");
   await page.getByRole("button", { name: "Lav en gruppe" }).click();
   await page.getByLabel("Gruppenavn").fill("Fredagsfilm");
@@ -262,7 +241,7 @@ test("a new group is named, then invited to, then opened (#153)", async ({
   // computer and ends it on a phone, with no second Færdig to press (#227).
   await expect(sheet.getByRole("button", { name: /^Send/ })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Færdig" }).click();
-  await expect(page).toHaveURL(isMobile ? /\/$/ : /\/groups\/g-new-\d+$/);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("people picked in the invite get an invitation, and show as invited", async ({
@@ -323,8 +302,6 @@ const texted = (page: Page) =>
   page.evaluate(() => (window as unknown as { __texted: unknown }).__texted);
 
 test.describe("in the app", () => {
-  test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the app is a phone"));
-
   test("friends picked from the contacts get the link in a message (#149)", async ({ page }) => {
     await asTheAppWithContacts(page);
     await page.goto("/groups/g-running");
@@ -357,10 +334,9 @@ test.describe("in the app", () => {
 });
 
 test.describe("friends from groups since gone (#222)", () => {
-  test("can be invited again, and removed", async ({ page, backend, isMobile }) => {
+  test("can be invited again, and removed", async ({ page, backend }) => {
     backend.world.friends = [{ profileId: "p-past", name: "Tilde" }];
-    await page.goto(isMobile ? "/?profile=friends" : "/groups");
-    if (!isMobile) await expect(page.getByText("Venner fra tidligere grupper")).toBeVisible();
+    await page.goto("/?profile=friends");
     await expect(page.getByText("Tilde", { exact: true }).first()).toBeVisible();
 
     // Offered when inviting, though no group of yours holds them any more.
@@ -376,7 +352,7 @@ test.describe("friends from groups since gone (#222)", () => {
     await expect
       .poll(() => backend.calls.find((c) => c.body.action === "invite-members")?.body)
       .toMatchObject({ profileIds: ["p-past"] });
-    await page.goto(isMobile ? "/?profile=friends" : "/groups");
+    await page.goto("/?profile=friends");
 
     await page.getByRole("button", { name: "Fjern Tilde" }).click();
     await expect(page.getByText(/^Fjern Tilde\?/)).toBeVisible();
@@ -402,8 +378,6 @@ test.describe("friends from groups since gone (#222)", () => {
 });
 
 test.describe("swiping a group in the list (#223)", () => {
-  test.beforeEach(({ isMobile }) => test.skip(!isMobile, "phones only"));
-
   async function swipe(page: import("@playwright/test").Page, name: RegExp) {
     const row = page.getByRole("link", { name });
     await expect(row).toBeVisible();
@@ -468,8 +442,6 @@ test.describe("swiping a group in the list (#223)", () => {
 });
 
 test.describe("adding a friend by link (#226)", () => {
-  test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the app is a phone"));
-
   test("the Venner screen makes a link to send", async ({ page, backend }) => {
     await page.goto("/?profile=friends");
     await page.getByRole("button", { name: "Tilføj en ven" }).click();

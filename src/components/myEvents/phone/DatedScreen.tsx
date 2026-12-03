@@ -91,10 +91,9 @@ export default function DatedScreen({
         </Notice>
       )}
       {exiting ? (
-        <ExitConfirm event={event} onCancel={() => setExiting(false)} className="mt-6" />
+        <ExitConfirm event={event} onCancel={() => setExiting(false)} />
       ) : backingOut ? (
         <ConfirmPanel
-          className="mt-6"
           message={t.swipe.moveConfirm}
           confirmLabel={t.swipe.moveYes}
           cancelLabel={t.swipe.moveKeep}

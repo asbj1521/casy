@@ -1,13 +1,10 @@
 /** The calendars page (/calendar-overview/accounts): adding, syncing and removing. */
 import { expect, test } from "./fixtures";
 
-test("a provider opens its form or its consent screen", async ({ page, isMobile }) => {
+test("a provider opens its form or its consent screen", async ({ page }) => {
   await page.goto("/calendar-overview/accounts");
   // Tiles on a computer, rows on a phone.
-  const provider = (label: string) =>
-    isMobile
-      ? page.getByRole("button", { name: new RegExp(`^${label}`) })
-      : page.getByRole("listitem").filter({ hasText: label }).getByRole("button");
+  const provider = (label: string) => page.getByRole("button", { name: new RegExp(`^${label}`) });
   await provider("Apple-kalender").click();
   await expect(page.getByRole("textbox", { name: "Apple-konto (e-mail)" })).toBeVisible();
   await page.getByRole("button", { name: "Annuller" }).click();

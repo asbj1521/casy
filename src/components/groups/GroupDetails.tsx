@@ -288,7 +288,6 @@ export default function GroupDetails({
 
       {confirm && (
         <ConfirmPanel
-          className="mt-3"
           message={
             confirm === "delete"
               ? t.groupsSection.deleteConfirm(group.name, group.members.length)

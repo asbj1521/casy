@@ -98,8 +98,6 @@ export const DEFAULT_EXTRAS: EventExtras = {
 };
 /** Days to answer in: 1 to 7 (the server's limit too). */
 export const ANSWER_DAY_VALUES = [1, 2, 3, 4, 5, 6, 7];
-/** Dates in a vote: 2 to 5 (CANDIDATE_COUNT is the most). */
-export const DATE_COUNT_VALUES = [2, 3, 4, 5];
 /** The longest place and note the server keeps (MAX_PLACE_LENGTH, MAX_NOTE_LENGTH). */
 export const MAX_PLACE_LENGTH = 100;
 export const MAX_NOTE_LENGTH = 500;

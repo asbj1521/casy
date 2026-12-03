@@ -29,7 +29,7 @@ const TIME_ZONE = "Europe/Copenhagen";
  * ------------------------------------------------------------------------- */
 
 /** The UTC instant of a Danish wall-clock time, as ISO: cph("2026-10-13", "19:00"). */
-export function cph(day: string, time: string): string {
+function cph(day: string, time: string): string {
   const [y, m, d] = day.split("-").map(Number);
   const [h, min] = time.split(":").map(Number);
   const wall = Date.UTC(y, m - 1, d, h, min);

@@ -9,25 +9,9 @@ import { useEventChange } from "@/hooks/useEventChange";
 import { useLang, useT } from "@/i18n/lang";
 import { edgeWarnings } from "@/lib/earlyMorning";
 import { SEARCH_WINDOW } from "@/lib/eventSearch";
-import { formatEventDate } from "@/lib/format";
 import type { DatedEvent } from "@/lib/myEvents";
 import { cn } from "@/lib/utils";
 import { APP_TIME_ZONE } from "@/lib/zone";
-
-/** Where the event came from: who suggested it, and why the date changed if it did. */
-export function Origin({ event }: { event: SuggestedEvent }) {
-  const { lang } = useLang();
-  const t = useT();
-  const last = event.declinedDates.at(-1);
-  return (
-    <p className="mt-1 text-sm text-muted-foreground">
-      {event.createdBy.isYou ? t.events.youSuggested : t.events.suggestedBy(event.createdBy.name)}
-      {last &&
-        t.events.newDateBecause(last.declinedBy, formatEventDate(event.settings.kind, last, lang))}
-      .
-    </p>
-  );
-}
 
 /**
  * A meeting's edge warnings, for those still invited: someone coming
@@ -65,22 +49,13 @@ export function EdgeWarnings({ event, className }: { event: DatedEvent; classNam
  * The way out of an event, asked first: whoever suggested it cancels it for
  * everyone; anyone else leaves it, and it goes ahead without them.
  */
-export function ExitConfirm({
-  event,
-  onCancel,
-  className,
-}: {
-  event: SuggestedEvent;
-  onCancel: () => void;
-  className?: string;
-}) {
+export function ExitConfirm({ event, onCancel }: { event: SuggestedEvent; onCancel: () => void }) {
   const t = useT();
   const isCancel = event.createdBy.isYou;
   // Either way the event then leaves your list, and this card with it.
   const exit = useEventChange(() => (isCancel ? cancelEvent : leaveEvent)(event.id));
   return (
     <ConfirmPanel
-      className={className}
       message={isCancel ? t.events.cancelConfirm : t.events.leaveConfirm}
       confirmLabel={isCancel ? t.events.cancelEvent : t.events.leaveEvent}
       cancelLabel={isCancel ? t.events.keepIt : t.events.stayIn}

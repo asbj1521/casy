@@ -9,7 +9,7 @@ Today the iPhone app is the website in a Capacitor web view (`ios/`), with about
 The goal is the same app written in Swift and SwiftUI: Apple's real Liquid Glass everywhere (the web view app has none since 2026-11-05: laid over the page it lagged and blinked, so all its glass is CSS; `GlassPlugin.swift` is in git history at 3710c5f), system sheets, navigation and scrolling, and later widgets, Siri (App Intents) and Live Activities. What does not change:
 
 - **The backend.** Every Edge Function, table, migration and cron job stays. The native app calls the same functions with the same JSON; no backend change is planned, and one that turns out to be needed gets its own step and must keep every app release at or above `MIN_APP_VERSION` working.
-- **The website.** casy.app stays React: computers, invite links for people without the app, Android friends, the legal pages, the Apple walkthrough.
+- **The website.** casy.app stays React: a phone's website (#273) and the computer's ad, invite links for people without the app, Android friends, the legal pages, the Apple walkthrough.
 - **The bundle id** `app.casy`, the App Store record, push, universal links and Sign in with Apple: the native app ships as an update of the same app.
 
 ## Decisions (agreed 2026-11-02)

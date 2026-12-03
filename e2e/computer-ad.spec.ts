@@ -1,13 +1,10 @@
 /**
  * What a computer sees instead of the website (#270): the app's ad, with the
  * app's own opening playing beside it (the intro, then the welcome animation),
- * a QR code and the ways to the app. A phone never
- * sees it. The rest of the browser tests keep the old computer site
- * (`computerSite` in fixtures.ts) until #273 removes it.
+ * a QR code and the ways to the app. A phone never sees it. The only tests
+ * the computer's project runs (playwright.config.ts).
  */
 import { expect, test } from "./fixtures";
-
-test.use({ computerSite: false });
 
 test.describe("a computer", () => {
   test.skip(({ isMobile }) => isMobile, "a phone keeps the website");
@@ -82,8 +79,7 @@ test.describe("a computer", () => {
   });
 });
 
-test("a phone keeps the website, never the ad", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "the phone's own");
+test("a phone keeps the website, never the ad", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Det siger alle. Appen finder den så.")).toHaveCount(0);
 });

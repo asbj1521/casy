@@ -4,8 +4,6 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { ME } from "./world";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the months a phone scrolls"));
-
 /** What the title says of the month `ahead` months from now, as My calendar names it. */
 const titleOf = (page: Page, ahead: number) =>
   page.evaluate((months) => {

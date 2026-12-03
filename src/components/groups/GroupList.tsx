@@ -11,7 +11,6 @@ import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import Notice from "@/components/ui/Notice";
 import SwipeReveal from "@/components/ui/SwipeReveal";
 import { useSignedInUser } from "@/context/auth";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useT } from "@/i18n/lang";
 import { groupSwipe } from "@/lib/groups";
 
@@ -36,7 +35,6 @@ export default function GroupList({
   const navigate = useNavigate();
   const { data: groups, isPending, isError } = useQuery(groupsQuery(youId));
   const [newGroupOpen, setNewGroupOpen] = useState(false);
-  const phone = usePhoneLayout();
   const queryClient = useQueryClient();
   const [swiped, setSwiped] = useState<string | null>(null);
   const [asking, setAsking] = useState<Group | null>(null);
@@ -93,46 +91,38 @@ export default function GroupList({
             leading={<Avatar name={group.name} index={i} size="row" src={group.pictureUrl} />}
             label={group.name}
             detail={memberLine(group, t.groupsPage.you)}
-            wrap={
-              phone
-                ? (row) => (
-                    <>
-                      <SwipeReveal
-                        label={
-                          groupSwipe(group, youId) === "leave"
-                            ? t.groupsSection.swipeLeave
-                            : t.groupsSection.swipeDelete
-                        }
-                        open={swiped === group.id}
-                        onOpenChange={(open) =>
-                          setSwiped((now) => (open ? group.id : now === group.id ? null : now))
-                        }
-                        onPress={() => pressed(group)}
-                      >
-                        {row}
-                      </SwipeReveal>
-                      {/* Under its own row, where it can't end up out of sight. */}
-                      {asking?.id === group.id && (
-                        <ConfirmPanel
-                          className="mx-4 mb-3"
-                          message={t.groupsSection.deleteConfirm(
-                            asking.name,
-                            asking.members.length,
-                          )}
-                          confirmLabel={t.groupsSection.swipeDelete}
-                          busy={remove.isPending}
-                          error={remove.error?.message}
-                          onConfirm={() => remove.mutate(asking.id)}
-                          onCancel={() => {
-                            setAsking(null);
-                            setSwiped(null);
-                          }}
-                        />
-                      )}
-                    </>
-                  )
-                : undefined
-            }
+            wrap={(row) => (
+              <>
+                <SwipeReveal
+                  label={
+                    groupSwipe(group, youId) === "leave"
+                      ? t.groupsSection.swipeLeave
+                      : t.groupsSection.swipeDelete
+                  }
+                  open={swiped === group.id}
+                  onOpenChange={(open) =>
+                    setSwiped((now) => (open ? group.id : now === group.id ? null : now))
+                  }
+                  onPress={() => pressed(group)}
+                >
+                  {row}
+                </SwipeReveal>
+                {/* Under its own row, where it can't end up out of sight. */}
+                {asking?.id === group.id && (
+                  <ConfirmPanel
+                    message={t.groupsSection.deleteConfirm(asking.name, asking.members.length)}
+                    confirmLabel={t.groupsSection.swipeDelete}
+                    busy={remove.isPending}
+                    error={remove.error?.message}
+                    onConfirm={() => remove.mutate(asking.id)}
+                    onCancel={() => {
+                      setAsking(null);
+                      setSwiped(null);
+                    }}
+                  />
+                )}
+              </>
+            )}
           />
         ))}
         <ListRow
@@ -154,8 +144,8 @@ export default function GroupList({
         open={newGroupOpen}
         onClose={() => setNewGroupOpen(false)}
         onCreated={() => {}}
-        // A phone goes home: the group's screen under it would ask for a second Færdig (#227).
-        onDone={(id) => navigate(phone ? "/" : `/groups/${id}`)}
+        // Home: the group's screen under it would ask for a second Færdig (#227).
+        onDone={() => navigate("/")}
       />
     </>
   );

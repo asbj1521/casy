@@ -4,9 +4,7 @@ import { ME } from "./world";
 
 test("on a phone the note is on screen, above the header, and closes for good", async ({
   page,
-  isMobile,
 }) => {
-  test.skip(!isMobile, "a computer keeps its bar above the page");
   await page.addInitScript((id) => sessionStorage.setItem("casy-weak-password", id), ME.id);
   await page.goto("/calendar-overview");
   const note = page.getByText("Din adgangskode er nemmere at gætte");

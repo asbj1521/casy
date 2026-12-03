@@ -5,8 +5,6 @@ import type { FakeBackend } from "./backend";
 import { expect, test } from "./fixtures";
 import { PEOPLE } from "./world";
 
-test.beforeEach(({ isMobile }) => test.skip(!isMobile, "the app is a phone"));
-
 const asTheApp = (page: Page) =>
   page.addInitScript(() => {
     (window as unknown as { Capacitor: object }).Capacitor = { isNativePlatform: () => true };
