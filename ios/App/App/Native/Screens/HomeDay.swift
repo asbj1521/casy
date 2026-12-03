@@ -895,6 +895,11 @@ private struct EventSheet: View {
     @State private var ability: PhoneEventDelete.Ability = .none
     @State private var asking = false
 
+    /// Read off another phone's calendars, which only that phone can change.
+    private var fromOtherPhone: Bool {
+        HomeModel.shared.calendars.first { $0.id == event.segment.calendarId }?.provider == "device"
+    }
+
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
     var body: some View {
@@ -1028,7 +1033,11 @@ private struct EventSheet: View {
                 .accessibilityIdentifier("event.delete")
             }
         case .readOnly, .elsewhere:
-            Text(ability == .readOnly ? CasyStrings.dayReadOnlyNote : CasyStrings.dayElsewhereNote)
+            Text(
+                ability == .readOnly
+                    ? CasyStrings.dayReadOnlyNote
+                    // From the phone calendars of another phone (#279): deleted there.
+                    : fromOtherPhone ? CasyStrings.dayOtherPhoneNote : CasyStrings.dayElsewhereNote)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .cssLineHeight(16, size: 12)

@@ -115,7 +115,8 @@ struct TellTargetSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    CardList(spaced: false) {
+                    // What the choice means, said here rather than under the row (#283).
+                    CardList(footnote: CasyStrings.tellSaveInNote, spaced: false) {
                         pick(.app)
                     }
                     ForEach(accounts) { account in

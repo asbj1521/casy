@@ -55,6 +55,11 @@ struct TellScreen: View {
 
     /// What the server takes as earlier descriptions, at most.
     private static let maxEarlier = 4
+    /// AI answers left today below which the count is shown.
+    private static let fewLeft = 10
+
+    /// The AI's message is a question to answer (it ends in one).
+    private var asked: Bool { message?.trimmingCharacters(in: .whitespaces).hasSuffix("?") == true }
 
     private var started: Bool { !texts.isEmpty }
     /// Our reading on screen, waiting to be kept: the sheet's main button.
@@ -93,9 +98,8 @@ struct TellScreen: View {
                                     if target == .app { editing = i }
                                 }
                             }
-                        }
-                        if !phoneCalendars.isEmpty, !pending {
-                            CardList(footnote: CasyStrings.tellSaveInNote, spaced: false) {
+                            // Where it goes, the list's last row: one card, not two (#283).
+                            if !phoneCalendars.isEmpty, !pending {
                                 Button {
                                     choosingTarget = true
                                 } label: {
@@ -112,18 +116,20 @@ struct TellScreen: View {
                             .foregroundStyle(Theme.mutedForeground.color)
                             .padding(.horizontal, 4)
                     }
-                    if let message { Notice(message, tone: .info) }
+                    if let message { AiMessage(text: message) }
                     if pending {
                         thinking
-                    } else if adding || entries.isEmpty {
+                    } else if adding || entries.isEmpty || asked {
+                        // Asked something: the box is there to answer in, no tap first.
                         Composer(
-                            initial: failedText, big: false, placeholder: CasyStrings.tellMorePlaceholder,
+                            initial: failedText, big: false,
+                            placeholder: asked ? CasyStrings.tellAnswerPlaceholder : CasyStrings.tellMorePlaceholder,
                             sendLabel: CasyStrings.tellUpdate,
                             send: { text in
                                 describe(text)
                                 adding = false
                             },
-                            cancel: entries.isEmpty ? nil : { adding = false }
+                            cancel: entries.isEmpty || asked ? nil : { adding = false }
                         )
                         .id("more-\(failedText)")
                     } else {
@@ -140,7 +146,8 @@ struct TellScreen: View {
                 }
                 if let failure { Notice(failure, tone: .error) }
                 if let saveFailure { Notice(saveFailure, tone: .error) }
-                if let left {
+                // Only once it matters: a few answers left today.
+                if let left, left <= Self.fewLeft {
                     Text(CasyStrings.aiLeft(left) + ".")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
@@ -291,6 +298,42 @@ struct TellScreen: View {
                 deleteFailure = error.localizedDescription
             }
         }
+    }
+}
+
+/// What the AI says back (#283): a question as one, "Vi mangler lige en
+/// ting" over it, a remark as plain words; in a card with its sparkles, so it
+/// reads as said to you, not as small print.
+private struct AiMessage: View {
+    let text: String
+
+    private var question: Bool { text.trimmingCharacters(in: .whitespaces).hasSuffix("?") }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            LucideIcon("sparkles", size: 18)
+                .foregroundStyle(Theme.primary.color)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                if question {
+                    Text(CasyStrings.tellQuestionTitle)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.primary.color)
+                }
+                Text(text)
+                    .font(.system(size: 16, weight: question ? .semibold : .regular))
+                    .foregroundStyle(Theme.foreground.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.primary.color.opacity(0.35), lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("tell.message")
     }
 }
 

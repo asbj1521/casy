@@ -21148,6 +21148,57 @@
           }
         }
       }
+    },
+    "tell.questionTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi mangler lige en ting"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We just need one thing"
+          }
+        }
+      }
+    },
+    "tell.answerPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skriv dit svar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write your answer"
+          }
+        }
+      }
+    },
+    "day.otherPhoneNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den kommer fra kalenderen på din anden telefon. Slet den der, så forsvinder den også her."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It comes from the calendar on your other phone. Delete it there, and it goes from here too."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
