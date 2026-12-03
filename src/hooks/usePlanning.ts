@@ -19,7 +19,6 @@ import { useAiPlanner } from "@/hooks/useAiPlanner";
 import { findAnswer, TODAY, useDateSearch } from "@/hooks/useDateSearch";
 import { eventProfileQuery, useEventProfile } from "@/hooks/useEventProfile";
 import { useGroupRefresh, type RefreshOutcome } from "@/hooks/useGroupRefresh";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useSchedulingGroups } from "@/hooks/useSchedulingGroups";
 import { MAX_NAME_LENGTH } from "@/components/schedulerSettings/options";
 import { storedEventTitle } from "@/i18n/eventTitle";
@@ -75,8 +74,8 @@ const SUGGEST_WAIT_MS = 2_000;
 const SCORE_WAIT_MS = 3_000;
 
 /** The months the chart can show: this one, up to the last one searched. */
-export const FIRST_MONTH = startOfMonth(Date.parse(TODAY), TZ);
-export const LAST_MONTH = startOfMonth(Date.parse(SEARCH_WINDOW.end) - 1, TZ);
+const FIRST_MONTH = startOfMonth(Date.parse(TODAY), TZ);
+const LAST_MONTH = startOfMonth(Date.parse(SEARCH_WINDOW.end) - 1, TZ);
 
 /**
  * The real group you last scheduled for, per account, so a reload opens on
@@ -158,8 +157,7 @@ export interface PlanStart {
 /**
  * Planning an event for a group: who it is for, what and when, the first
  * date everyone can make and the ones after it, and sending dates to the
- * group as a vote. Everything but the screens: the scheduling page
- * (FindDate) draws it as a page or the phone's flow, My calendar as its
+ * group as a vote. Everything but the screens: My calendar draws it as its
  * Planlæg sheet.
  *
  * `onSent`: what sending ends with, instead of opening the new event in My
@@ -177,13 +175,12 @@ export function usePlanning({
   const userId = user?.id ?? null;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const phone = usePhoneLayout();
 
   // The plan as this person left it earlier in this visit, if they did;
   // otherwise it starts fresh, with random settings.
   const [left] = useState(() => {
     if (start) return null;
-    const stale = phone && closedAt !== null && Date.now() - closedAt > PLAN_FORGET_MS;
+    const stale = closedAt !== null && Date.now() - closedAt > PLAN_FORGET_MS;
     return pageMemory?.userId === userId && !stale ? pageMemory : null;
   });
   useEffect(
@@ -241,12 +238,12 @@ export function usePlanning({
     youProfileId,
     carousel,
   } = useSchedulingGroups(selectedGroupId ?? rememberedGroupId);
-  // A phone lists the examples to pick from, so they hold still there
-  // rather than taking turns on screen.
+  // The examples are listed to pick from, so they hold still rather than
+  // taking turns on screen.
   const stopExamples = carousel.stop;
   useEffect(() => {
-    if (phone) stopExamples();
-  }, [phone, stopExamples]);
+    stopExamples();
+  }, [stopExamples]);
   // Remember whichever real group is on screen, however it got there
   // (picked, just made, or the fallback after leaving one).
   const rememberableGroupId = activeGroup && !activeGroup.isExample ? activeGroup.id : null;
@@ -620,7 +617,7 @@ export function usePlanning({
       // has answered already, #101), or whatever the caller ends with.
       const go = () => {
         if (onSent) onSent();
-        else navigate(phone ? "/events" : `/events/${data.createdId}`);
+        else navigate("/events");
         // Now they wait for the others: the moment to offer notifications (#139).
         askForPush("sent");
       };
@@ -824,8 +821,8 @@ export function usePlanning({
     setName,
     setExtras: updateExtras,
     setPeople: updatePeople,
-    byName: !phone,
-    details: !phone,
+    byName: false,
+    details: false,
   });
   // A setting changed by hand on the AI's screen is no longer its guess.
   const updateSettingsByHand = (patch: Partial<SchedulerSettings>) => {

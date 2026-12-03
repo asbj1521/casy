@@ -146,7 +146,6 @@ function EventRow({
                   </SwipeReveal>
                   {asking && (
                     <ConfirmPanel
-                      className="mx-4 mb-3"
                       message={t.events.cancelConfirm}
                       confirmLabel={t.events.cancelEvent}
                       busy={cancel.isPending}

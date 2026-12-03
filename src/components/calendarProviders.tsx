@@ -49,7 +49,7 @@ export const PROVIDER_BRANDS: Record<
 };
 
 /** The order they are offered in (the connect pop-up, adding a calendar): the most likely first, the link last. */
-export const ADD_ORDER: CalendarProvider[] = ["apple", "google", "outlook", "ics"];
+const ADD_ORDER: CalendarProvider[] = ["apple", "google", "outlook", "ics"];
 
 /**
  * In the iPhone app (#141), the ways besides the phone's own calendars, folded

@@ -17,7 +17,6 @@ import AdminReports from "@/components/AdminReports";
 import StatTile from "@/components/StatTile";
 import Notice from "@/components/ui/Notice";
 import { withoutGroup, withoutMember, withoutUser } from "@/lib/adminOverview";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { LOCALE, useLang, useT } from "@/i18n/lang";
 import { cn } from "@/lib/utils";
 import {
@@ -36,7 +35,6 @@ import PushTest from "./admin/PushTest";
 export default function AdminPanel({ youId }: { youId: string }) {
   const t = useT();
   const { lang } = useLang();
-  const phone = usePhoneLayout();
   const queryClient = useQueryClient();
   const { data, isPending, isError, error, refetch, isFetching } = useQuery(
     adminOverviewQuery(youId),
@@ -245,7 +243,7 @@ export default function AdminPanel({ youId }: { youId: string }) {
         <StatTile
           label={t.admin.statBusy}
           value={stats?.busyBlocks ?? null}
-          className={phone ? "col-span-2" : undefined}
+          className="col-span-2"
         />
       </div>
       {data?.ai && (
@@ -293,9 +291,9 @@ export default function AdminPanel({ youId }: { youId: string }) {
         </Notice>
       )}
 
-      <div className={cn("mt-6 rounded-2xl border bg-card shadow-sm", phone ? "p-3" : "p-5")}>
+      <div className={cn("mt-6 rounded-2xl border bg-card p-3 shadow-sm")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className={cn("flex rounded-full bg-secondary p-1", phone && "w-full")}>
+          <div className={"flex w-full rounded-full bg-secondary p-1"}>
             {tabs.map((item) => (
               <button
                 key={item.id}
@@ -309,7 +307,7 @@ export default function AdminPanel({ youId }: { youId: string }) {
                 className={cn(
                   "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition",
                   // Three tabs side by side must fit a phone, even in Danish.
-                  phone && "flex-auto justify-center whitespace-nowrap px-1.5 text-[0.8125rem]",
+                  "flex-auto justify-center whitespace-nowrap px-1.5 text-[0.8125rem]",
                   tab === item.id
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
@@ -322,7 +320,7 @@ export default function AdminPanel({ youId }: { youId: string }) {
               </button>
             ))}
           </div>
-          <div className={cn("flex flex-wrap items-center gap-3", phone && "w-full")}>
+          <div className={"flex w-full flex-wrap items-center gap-3"}>
             {tab !== "groups" && (
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <input
@@ -334,7 +332,7 @@ export default function AdminPanel({ youId }: { youId: string }) {
                 {problemsLabel}
               </label>
             )}
-            <div className={cn("relative", phone && "w-full")}>
+            <div className={"relative w-full"}>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="search"
@@ -343,7 +341,7 @@ export default function AdminPanel({ youId }: { youId: string }) {
                 placeholder={t.admin.search}
                 className={cn(
                   "rounded-full border bg-background py-1.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/30",
-                  phone ? "w-full" : "w-48",
+                  "w-full",
                 )}
               />
             </div>

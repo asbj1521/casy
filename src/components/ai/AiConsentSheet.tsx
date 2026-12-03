@@ -1,13 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, Sparkles } from "lucide-react";
 
 import BottomSheet from "@/components/ui/BottomSheet";
 import FlowButton from "@/components/ui/FlowButton";
-import Modal, { ModalPanel } from "@/components/ui/Modal";
 import Notice from "@/components/ui/Notice";
 import { useAiConsentSetting } from "@/hooks/useAiConsentSetting";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useT } from "@/i18n/lang";
 
 /**
@@ -27,8 +24,6 @@ export default function AiConsentSheet({
   onYes?: () => void;
 }) {
   const t = useT().aiConsent;
-  const titleId = useId();
-  const phone = usePhoneLayout();
   const { set, saving, error } = useAiConsentSetting();
 
   // Which page is showing: read from where the pages have been scrolled to.
@@ -133,61 +128,16 @@ export default function AiConsentSheet({
   );
 
   // A phone: a glass sheet (#153), Ikke nu at the top, the way on pinned below.
-  if (phone) {
-    return (
-      <BottomSheet
-        open={open}
-        onClose={onClose}
-        title={t.title}
-        doneLabel={t.notNow}
-        busy={saving}
-        footer={mainButton}
-      >
-        {content}
-      </BottomSheet>
-    );
-  }
-
   return (
-    <Modal open={open} busy={saving} onClose={onClose}>
-      <ModalPanel labelledBy={titleId} className="max-w-lg sm:p-6">
-        <h2 id={titleId} className="flex items-center gap-2 text-xl font-bold text-foreground">
-          <Sparkles className="h-5 w-5 shrink-0 text-primary" />
-          {t.title}
-        </h2>
-
-        {content}
-
-        <div className="mt-5 flex items-center gap-3">
-          {last ? (
-            <button
-              type="button"
-              onClick={() => set(true, onYes)}
-              disabled={saving}
-              className="flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-            >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {saving ? t.saving : t.allow}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => goTo(page + 1)}
-              className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-            >
-              {t.next}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="rounded-full border bg-background px-5 py-2 text-sm font-semibold text-foreground transition hover:bg-secondary disabled:opacity-60"
-          >
-            {t.notNow}
-          </button>
-        </div>
-      </ModalPanel>
-    </Modal>
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={t.title}
+      doneLabel={t.notNow}
+      busy={saving}
+      footer={mainButton}
+    >
+      {content}
+    </BottomSheet>
   );
 }

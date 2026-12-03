@@ -186,7 +186,6 @@ function ReportRow({
       </div>
       {confirming && (
         <ConfirmPanel
-          className="mt-2"
           message={words.deleteGroupConfirm(c.groupName ?? "")}
           confirmLabel={words.deleteGroup}
           busy={removeGroup.isPending}

@@ -10,13 +10,12 @@ import { BuildLine, FeedbackShareGroup, HelpGroup } from "@/components/profile/P
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import { useAuth, useSignedInUser } from "@/context/auth";
 import { CALENDAR_ACCOUNTS_PATH, isCalendarArrival } from "@/hooks/useCalendarsHome";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useT } from "@/i18n/lang";
 
 /**
  * Links into the profile and the phone screen that answers each: back from
  * connecting Google or Outlook, new from sign-in, the weak-password note, and
- * admin mode. (The computer's profile answers the last two in place.)
+ * admin mode.
  */
 function screenFor(params: URLSearchParams): string | null {
   if (isCalendarArrival(params)) return CALENDAR_ACCOUNTS_PATH;
@@ -26,7 +25,7 @@ function screenFor(params: URLSearchParams): string | null {
 }
 
 /**
- * The phone's /profile: the profile is a sheet over the home page now (#169,
+ * /profile: the profile is a sheet over the home page now (#169,
  * ProfileSheet), so the address leads there, after the links into one of its
  * screens have been sent on to it.
  */
@@ -38,8 +37,8 @@ export default function ProfileHub() {
 }
 
 /**
- * The phone's profile: who you are, then rows that each open their own screen
- * (ProfileScreen), so it fits in a sheet instead of the computer's long page.
+ * The profile: who you are, then rows that each open their own screen
+ * (ProfileScreen), so it fits in a sheet.
  * Calendars aren't repeated here: they are on the home page itself.
  */
 export function ProfileHubList() {
@@ -48,7 +47,6 @@ export function ProfileHubList() {
   const t = useT();
   const navigate = useNavigate();
 
-  const phone = usePhoneLayout();
   const { data: isAdmin } = useQuery(adminStatusQuery(user.id));
 
   return (
@@ -58,7 +56,7 @@ export function ProfileHubList() {
       <ListGroup>
         <SettingsRow />
         <GroupsRow />
-        {phone && <ListRow to="/profile/friends" icon={Contact} label={t.friends.screenTitle} />}
+        <ListRow to="/profile/friends" icon={Contact} label={t.friends.screenTitle} />
       </ListGroup>
 
       <ListGroup>

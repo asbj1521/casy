@@ -15,7 +15,6 @@ import Avatar from "@/components/ui/Avatar";
 import HelpButton from "@/components/ui/HelpButton";
 import Notice from "@/components/ui/Notice";
 import { useAuth } from "@/context/auth";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useT } from "@/i18n/lang";
 import { sheetAddress } from "@/lib/profileScreens";
 
@@ -29,7 +28,6 @@ export default function FriendLink() {
   const { user, loading } = useAuth();
   const t = useT();
   const words = t.friendLink;
-  const phone = usePhoneLayout();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const helpAnchor = useId();
@@ -45,7 +43,7 @@ export default function FriendLink() {
     mutationFn: () => addFriend(token),
     onSuccess: (data) => {
       if (user) queryClient.setQueryData(friendsQueryKey(user.id), data.friends);
-      navigate(phone ? sheetAddress("friends") : "/", { replace: true });
+      navigate(sheetAddress("friends"), { replace: true });
     },
   });
 
@@ -59,9 +57,7 @@ export default function FriendLink() {
 
   const here = `/friend/${encodeURIComponent(token)}`;
   return (
-    <InviteShell
-      header={phone && user ? <PhoneSubHeader back="/" backLabel={t.nav.home} /> : <TopNav />}
-    >
+    <InviteShell header={user ? <PhoneSubHeader back="/" backLabel={t.nav.home} /> : <TopNav />}>
       {preview.isPending || loading ? (
         <InviteLoading />
       ) : !friend ? (

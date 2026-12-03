@@ -9,7 +9,6 @@ import { useEventChange } from "@/hooks/useEventChange";
 import { useLang, useT } from "@/i18n/lang";
 import { formatLongDate, formatTime } from "@/lib/format";
 import { ANSWER_DAY_VALUES } from "@/lib/scheduler";
-import { cn } from "@/lib/utils";
 import type { VoteEvent } from "@/lib/vote";
 
 /**
@@ -70,20 +69,6 @@ function DeadlinePicker({
   );
 }
 
-/** When a vote is settled, in words: its deadline, or once everyone has answered. */
-function useDeadlineText(event: VoteEvent): string {
-  const t = useT();
-  const { lang } = useLang();
-  return event.answerBy
-    ? t.swipe.decidedBy(formatLongDate(event.answerBy, lang), formatTime(event.answerBy))
-    : t.voteDeadline.untilAll;
-}
-
-/** When a vote is settled, as a line for everyone but the suggester. */
-export function DeadlineText({ event, className }: { event: VoteEvent; className?: string }) {
-  return <p className={className}>{useDeadlineText(event)}</p>;
-}
-
 /** The deadline's changes and settling now, with what goes wrong. */
 function useDeadlineChanges(event: VoteEvent) {
   const deadline = useEventChange((days: number | null) => setVoteDeadline(event.id, days));
@@ -127,7 +112,6 @@ export function PhoneVoteDeadline({ event }: { event: VoteEvent }) {
       {asking && (
         <ConfirmPanel
           tone="neutral"
-          className="mt-3"
           message={words.settleAsk}
           confirmLabel={words.settleNow}
           busy={settle.isPending}
@@ -144,67 +128,5 @@ export function PhoneVoteDeadline({ event }: { event: VoteEvent }) {
         onPick={(days) => deadline.mutate(days)}
       />
     </>
-  );
-}
-
-/**
- * The same on a computer, as one line under how the vote stands: when it is
- * settled, a select to change that, and "Afgør nu".
- */
-export function ComputerVoteDeadline({ event }: { event: VoteEvent }) {
-  const t = useT();
-  const words = t.voteDeadline;
-  const text = useDeadlineText(event);
-  const [asking, setAsking] = useState(false);
-  const { deadline, settle, error } = useDeadlineChanges(event);
-  const busy = deadline.isPending || settle.isPending;
-  return (
-    <div className="mt-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        <span>{text}</span>
-        <label className="flex items-center gap-1.5">
-          <span className="sr-only">{words.label}</span>
-          <select
-            value=""
-            disabled={busy}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v !== "") deadline.mutate(v === "none" ? null : Number(v));
-            }}
-            className="rounded-full border bg-background px-2 py-0.5 text-sm text-foreground"
-          >
-            <option value="">{words.label}</option>
-            <option value="none">{words.none}</option>
-            {ANSWER_DAY_VALUES.map((days) => (
-              <option key={days} value={days}>
-                {t.common.days(days)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {!asking && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setAsking(true)}
-            className={cn("font-medium text-primary transition hover:underline")}
-          >
-            {words.settleNow}
-          </button>
-        )}
-      </div>
-      {asking && (
-        <ConfirmPanel
-          tone="neutral"
-          className="mt-3"
-          message={words.settleAsk}
-          confirmLabel={words.settleNow}
-          busy={settle.isPending}
-          onConfirm={() => settle.mutate(undefined, { onSuccess: () => setAsking(false) })}
-          onCancel={() => setAsking(false)}
-        />
-      )}
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-    </div>
   );
 }

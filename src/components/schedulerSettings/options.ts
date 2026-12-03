@@ -1,5 +1,4 @@
 /** The scheduler settings' values and helpers (#160), shared by the pickers and the three layouts. */
-import { type ReactNode } from "react";
 
 import type { Messages } from "@/i18n/da";
 import { MAX_SPAN_DAYS, MAX_TRIP_DAYS, type SchedulerSettings } from "@/lib/scheduler";
@@ -17,8 +16,6 @@ const START_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
 /** The longest event name the server keeps (MAX_EVENT_TITLE_LENGTH). */
 export const MAX_NAME_LENGTH = 60;
 
-/** Stands for "any day" where a start day is picked from numbers. */
-export const ANY_DAY = -1;
 /** Stands for "any time" atop the start-hour dropdown, same trick as ANY_DAY. */
 const ANY_TIME = -1;
 /** Stands for the AI's start window (#133), listed only while there is one. */
@@ -62,15 +59,6 @@ export function pickStartHour(
   );
 }
 
-export interface Props {
-  /** The group picker, drawn by the page (it knows the groups). */
-  groupSwitcher: ReactNode;
-  name: string;
-  onName: (name: string) => void;
-  settings: SchedulerSettings;
-  onChange: (patch: Partial<SchedulerSettings>) => void;
-}
-
 /** "fredag" / "Friday" for a day of week (0 = Sunday). */
 export function weekdayLong(dow: number, locale: string): string {
   // 21 June 2026 is a Sunday; the time zone doesn't matter at noon UTC.
@@ -84,10 +72,3 @@ export function useDayValues(settings: SchedulerSettings) {
   const max = settings.startDow === null ? MAX_SPAN_DAYS : MAX_TRIP_DAYS;
   return Array.from({ length: max }, (_, i) => i + 1);
 }
-
-/**
- * The settings box's tabs, in the order a plan is made: when, who, where,
- * and how the group answers (#98).
- */
-export const TABS = ["time", "people", "place", "vote"] as const;
-export type Tab = (typeof TABS)[number];

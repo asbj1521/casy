@@ -1,15 +1,8 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { isAuthError } from "@supabase/auth-js";
-import { KeyRound, Loader2, Mail, type LucideIcon } from "lucide-react";
+import { Mail } from "lucide-react";
 import { SiApple } from "react-icons/si";
 
 import { deleteMyAccount } from "@/api/account";
@@ -22,11 +15,10 @@ import Notice from "@/components/ui/Notice";
 import Sheet from "@/components/ui/Sheet";
 import { useAuth } from "@/context/auth";
 import { CALENDAR_ACCOUNTS_PATH } from "@/hooks/useCalendarsHome";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { authErrorMessage } from "@/i18n/authError";
 import { useLang, useT } from "@/i18n/lang";
 import { answerAppleQuestion, appleStage, onAppleStage, signInWithApple } from "@/lib/appleSignIn";
-import { cardArrived } from "@/lib/cardTransition";
+import { showsComputerAd } from "@/lib/computerAd";
 import { isNativeApp, SITE_URL } from "@/lib/nativeApp";
 import { returnPathAfterSignIn } from "@/lib/signInReturn";
 import { hasSeenCalendarOnboarding } from "@/lib/calendarOnboarding";
@@ -85,16 +77,9 @@ export default function SignIn() {
   const { lang } = useLang();
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));
-  const phone = usePhoneLayout();
-  // The design language's fields on a phone and in the app (#161); a
-  // computer's sign-in stays as it was.
-  const inputClass = phone
-    ? FIELD
-    : "w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30";
-  const labelClass = phone ? FIELD_LABEL : "mb-1 block font-medium text-foreground";
-  // Arriving from the landing page's "Sign in", its chart card flies into
-  // the box below (cardTransition.ts), which waits for this page to be drawn.
-  useLayoutEffect(cardArrived, []);
+  // The design language's fields (#161).
+  const inputClass = FIELD;
+  const labelClass = FIELD_LABEL;
 
   const [mode, setMode] = useState<"link" | "password">("password");
   // A "Sign up" link elsewhere (e.g. the example-group nudge) can land here
@@ -134,9 +119,9 @@ export default function SignIn() {
   const [recoverySubmitting, setRecoverySubmitting] = useState(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
 
-  // Whether to route a freshly-signed-in person on a phone through "connect
-  // your calendar" first (see the redirect below) rather than send them
-  // straight on; on a computer, it is the answer the pop-up waits for. Already warmed from localStorage for anyone who has visited before
+  // Whether to route a freshly-signed-in person through "connect your
+  // calendar" first (see the redirect below) rather than send them straight
+  // on. Already warmed from localStorage for anyone who has visited before
   // (see queryPersistence.ts), so this only waits on a network round trip
   // the very first time a browser ever asks it.
   const calendarStatus = useQuery({ ...calendarStatusQuery(user?.id ?? ""), enabled: !!user });
@@ -236,9 +221,9 @@ export default function SignIn() {
   }
 
   if (user) {
-    // A computer goes where it was heading, and asks for a calendar there if
-    // none is connected (ConnectCalendarPrompt).
-    if (!phone) return <Navigate to={next ?? "/"} replace />;
+    // A computer only finishes an email's link here (#270): then on to the ad,
+    // which says to carry on in the app.
+    if (showsComputerAd) return <Navigate to="/" replace />;
     // Give calendarStatus a moment to answer before deciding where to send a
     // freshly-signed-in person, so nobody is bounced to `next` and then
     // immediately on again to the connect-a-calendar step.
@@ -253,8 +238,8 @@ export default function SignIn() {
       return <Navigate to={`${CALENDAR_ACCOUNTS_PATH}?onboarding=1`} replace />;
     }
     // No destination in the link (the header's or landing page's "Log ind"):
-    // the scheduler for anyone with a calendar, the page to connect one
-    // otherwise (on a phone; a computer was sent on above).
+    // the home page for anyone with a calendar, the page to connect one
+    // otherwise.
     return (
       <Navigate to={next ?? (hasCalendar || isNativeApp ? "/" : CALENDAR_ACCOUNTS_PATH)} replace />
     );
@@ -341,9 +326,9 @@ export default function SignIn() {
   }
 
   async function handleSignUp(newPassword: string) {
-    // On a phone a new account by email says what its groups call it; Apple
-    // hands over a name itself. It is outside PasswordForm's form, so asked here.
-    if (phone && !name.trim()) {
+    // A new account by email says what its groups call it; Apple hands over
+    // a name itself. It is outside PasswordForm's form, so asked here.
+    if (!name.trim()) {
       setSignupError(t.signIn.nameNeeded);
       nameField.current?.focus();
       return;
@@ -359,7 +344,7 @@ export default function SignIn() {
       // `full_name` is what groups call them by (displayNameFor).
       options: {
         emailRedirectTo: returnTo,
-        data: phone ? { lang, full_name: name.trim() } : { lang },
+        data: { lang, full_name: name.trim() },
       },
     });
     setSignupSubmitting(false);
@@ -493,14 +478,8 @@ export default function SignIn() {
       <TopNav />
 
       <main className="mx-auto max-w-sm px-4 pb-16 pt-6 sm:px-6 sm:pb-20 sm:pt-10">
-        {/* On a phone the tab and the button say it already (#212). */}
-        <h1
-          className={
-            phone ? "sr-only" : "text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-          }
-        >
-          {t.signIn.title}
-        </h1>
+        {/* The tab and the button say it already (#212). */}
+        <h1 className="sr-only">{t.signIn.title}</h1>
         {!isNativeApp && <p className="mt-2 text-sm text-muted-foreground">{t.signIn.intro}</p>}
 
         {/* Back from an Apple sign-in that would have been a second account (#245). */}
@@ -517,13 +496,11 @@ export default function SignIn() {
           </Notice>
         )}
 
-        {/* vt-card: where the landing chart lands (cardTransition.ts); its
-            contents fade in once it has. */}
         <div
           data-auth-card
-          className="vt-card mt-6 rounded-2xl border bg-card p-5 shadow-sm sm:mt-8 sm:p-6"
+          className="mt-6 rounded-2xl border bg-card p-5 shadow-sm sm:mt-8 sm:p-6"
         >
-          <div className="vt-card-content">
+          <div>
             {/* The iPhone app only (#138): Sign in with Apple, first (#212): one tap
                 for a new person, the email form under it. Drawn as Apple asks
                 (black, white in dark mode, its logo and wording). The website
@@ -600,9 +577,9 @@ export default function SignIn() {
                       className={inputClass}
                     />
                   </label>
-                  <SubmitButton phone={phone} busy={sending} icon={Mail}>
+                  <FlowButton type="submit" busy={sending}>
                     {sending ? t.signIn.sendingLink : t.signIn.sendLink}
-                  </SubmitButton>
+                  </FlowButton>
                 </form>
               )
             ) : (
@@ -683,9 +660,9 @@ export default function SignIn() {
                           className={inputClass}
                         />
                       </label>
-                      <SubmitButton phone={phone} busy={sending} icon={KeyRound}>
+                      <FlowButton type="submit" busy={sending}>
                         {sending ? t.signIn.signingIn : t.signIn.signInButton}
-                      </SubmitButton>
+                      </FlowButton>
                       {!isNativeApp && forgotButton}
                       {forgotError && <Notice tone="error">{forgotError}</Notice>}
                     </form>
@@ -707,20 +684,18 @@ export default function SignIn() {
                   </Notice>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    {phone && (
-                      <label className="text-sm">
-                        <span className={labelClass}>{t.signIn.name}</span>
-                        <input
-                          ref={nameField}
-                          type="text"
-                          autoComplete="name"
-                          maxLength={MAX_DISPLAY_NAME_LENGTH}
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          className={inputClass}
-                        />
-                      </label>
-                    )}
+                    <label className="text-sm">
+                      <span className={labelClass}>{t.signIn.name}</span>
+                      <input
+                        ref={nameField}
+                        type="text"
+                        autoComplete="name"
+                        maxLength={MAX_DISPLAY_NAME_LENGTH}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className={inputClass}
+                      />
+                    </label>
                     <label className="text-sm">
                       <span className={labelClass}>{t.signIn.email}</span>
                       <input
@@ -778,36 +753,5 @@ export default function SignIn() {
         {!isNativeApp && terms}
       </main>
     </div>
-  );
-}
-
-/** The form's main button: the glass capsule on a phone and in the app (#161), as it was on a computer. */
-function SubmitButton({
-  phone,
-  busy,
-  icon: Icon,
-  children,
-}: {
-  phone: boolean;
-  busy: boolean;
-  icon: LucideIcon;
-  children: ReactNode;
-}) {
-  if (phone) {
-    return (
-      <FlowButton type="submit" busy={busy}>
-        {children}
-      </FlowButton>
-    );
-  }
-  return (
-    <button
-      type="submit"
-      disabled={busy}
-      className="flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-    >
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}
-      {children}
-    </button>
   );
 }

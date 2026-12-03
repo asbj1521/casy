@@ -9,9 +9,9 @@ import Wordmark from "@/components/ui/Wordmark";
 /**
  * TopNav on a phone: just the logo (and, signed out, the language switch and
  * "Log ind"), kept at the top while the page scrolls under it. Everything else
- * is reached from the home page's buttons (HomeBar, #169). vt-top-nav: it
- * holds still while the landing page turns into another page
- * (cardTransition.ts). In the app it sticks below the clock, not under it.
+ * is reached from the home page's buttons (HomeBar, #169). vt-top-nav: the
+ * home page measures it (PhoneCalendar). In the app it sticks below the
+ * clock, not under it.
  *
  * The iPhone app has no logo (#129): you know which app you opened, so the
  * pages start at the top. Signed in there is no header at all, only a little

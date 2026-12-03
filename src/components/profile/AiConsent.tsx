@@ -7,7 +7,6 @@ import { ListRow } from "@/components/ui/ListGroup";
 import Switch from "@/components/ui/Switch";
 import type { AiConsentControl } from "@/hooks/useAiConsentSetting";
 import { useAiShareSetting } from "@/hooks/useAiShareSetting";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useT } from "@/i18n/lang";
 
 /**
@@ -26,7 +25,6 @@ export function AiConsentRow({
   detail: ReactNode;
 }) {
   const t = useT().aiConsent;
-  const phone = usePhoneLayout();
   return (
     <ListRow
       label={t.row}
@@ -35,7 +33,7 @@ export function AiConsentRow({
         <Switch
           checked={control.consented}
           disabled={control.saving}
-          size={phone ? "lg" : "md"}
+          size="lg"
           label={t.row}
           onChange={(on) => (on ? control.set(true) : control.setConfirming(true))}
         />
@@ -66,7 +64,6 @@ export function AiConsentConfirm({ control }: { control: AiConsentControl }) {
   return (
     <ConfirmPanel
       tone="neutral"
-      className="mt-2"
       message={t.turnOffMessage}
       confirmLabel={t.turnOff}
       busy={control.saving}
@@ -88,7 +85,6 @@ export function AiConsentConfirm({ control }: { control: AiConsentControl }) {
  */
 export function AiShareRows({ kept, sharing }: { kept: number; sharing: boolean }) {
   const t = useT();
-  const phone = usePhoneLayout();
   const { setSharing, removeSent, saving, removing, error } = useAiShareSetting();
   return (
     <>
@@ -99,7 +95,7 @@ export function AiShareRows({ kept, sharing }: { kept: number; sharing: boolean 
           <Switch
             checked={sharing}
             disabled={saving}
-            size={phone ? "lg" : "md"}
+            size="lg"
             label={t.myData.shareCorrections}
             onChange={setSharing}
           />

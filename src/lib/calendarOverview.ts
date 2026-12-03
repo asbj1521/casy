@@ -88,7 +88,7 @@ export interface OverviewData {
 // Month layout
 // ---------------------------------------------------------------------------
 
-export interface MonthDay {
+interface MonthDay {
   /** The calendar day as "YYYY-MM-DD", used as a stable key. */
   key: string;
   /** Midnight at the start of the day. */

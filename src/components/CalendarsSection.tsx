@@ -21,7 +21,6 @@ import Collapse from "@/components/ui/Collapse";
 import Notice from "@/components/ui/Notice";
 import { useSignedInUser } from "@/context/auth";
 import { syncPhone } from "@/hooks/usePhoneCalendarSync";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useT } from "@/i18n/lang";
 import { syncedAgo } from "@/lib/accountSummary";
 import { CONNECT_PARAM, readyProvider } from "@/lib/calendarPrompt";
@@ -55,7 +54,6 @@ import type { CalendarProvider } from "@/types";
 export default function CalendarsSection() {
   const t = useT();
   const user = useSignedInUser();
-  const phone = usePhoneLayout();
   const queryClient = useQueryClient();
   const { data: connections, isPending } = useQuery(calendarStatusQuery(user.id));
   const accounts = (connections ?? [])
@@ -211,8 +209,6 @@ export default function CalendarsSection() {
         statusPending={isPending}
         busy={connectPhone.isPending ? "device" : null}
         chosen={openForm ?? (hasConnected ? null : ready)}
-        glow={!isPending && !hasConnected && !ready && !openForm}
-        phone={phone}
         onConnect={connect}
       />
 
@@ -232,7 +228,7 @@ export default function CalendarsSection() {
         </Notice>
       )}
 
-      <Collapse open={openForm === "ics"} follow={phone}>
+      <Collapse open={openForm === "ics"} follow>
         <FormCard provider="ics">
           <IcsLinkForm
             submitting={addLink.isPending}
@@ -256,7 +252,7 @@ export default function CalendarsSection() {
           />
         </FormCard>
       </Collapse>
-      <Collapse open={openForm === "apple"} follow={phone}>
+      <Collapse open={openForm === "apple"} follow>
         <FormCard provider="apple">
           <AppleCredentialsForm
             submitting={addApple.isPending}

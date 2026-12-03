@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { useAuth } from "@/context/auth";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
+import { showsComputerAd } from "@/lib/computerAd";
 import { appName } from "@/i18n/brand";
 import { useLang, useT } from "@/i18n/lang";
 import { isNativeApp } from "@/lib/nativeApp";
@@ -14,16 +14,17 @@ import { isNativeApp } from "@/lib/nativeApp";
  * on a signed-in phone either: its profile lists them too, and a footer
  * under a page that is shorter than the screen showed up above the old tab
  * bar on some pages and not on others. Signed out, a phone keeps it, but its
- * front page has the same links on the welcome screen itself (#278).
+ * front page has the same links on the welcome screen itself (#278). A
+ * computer, which only gets the ad and the pages it links to (#270), always
+ * has it.
  */
 export default function Footer() {
   const t = useT();
   const { lang } = useLang();
   const { user, loading } = useAuth();
-  const phone = usePhoneLayout();
   const { pathname } = useLocation();
   // Signed out, a phone's front page is the app's welcome (#278), with these links on it.
-  const hidden = isNativeApp || (phone && (loading || !!user || pathname === "/"));
+  const hidden = isNativeApp || (!showsComputerAd && (loading || !!user || pathname === "/"));
   // Pages sized to the screen leave room for the footer (--footer-height in index.css).
   useEffect(() => {
     document.documentElement.classList.toggle("no-footer", hidden);

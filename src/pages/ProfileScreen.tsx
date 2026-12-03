@@ -10,28 +10,22 @@ import PasswordSection from "@/components/PasswordSection";
 import AppleSignInRow from "@/components/profile/AppleSignInRow";
 import { displayName, useSignedInUser } from "@/context/auth";
 import { CALENDAR_ACCOUNTS_PATH } from "@/hooks/useCalendarsHome";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useT } from "@/i18n/lang";
 import { isNativeApp } from "@/lib/nativeApp";
 import { sheetAddress, sheetScreenFor } from "@/lib/profileScreens";
 
-/** Admin mode's panel, loaded only when an admin opens it (as on the computer). */
+/** Admin mode's panel, loaded only when an admin opens it. */
 const AdminPanel = lazy(() => import("@/components/AdminPanel"));
 
 /**
  * The phone profile's old screen addresses (/profile/:screen): their screens
- * open inside the Profil sheet on the home page now (#174), so a phone is
- * sent there, with whatever the link carried. A computer has all of them on
- * the profile page itself, so it is sent there, with any link parameters,
- * which that page understands.
+ * open inside the Profil sheet on the home page now (#174), so the address
+ * leads there, with whatever the link carried.
  */
 export default function ProfileScreen() {
   const { screen } = useParams();
   const { search } = useLocation();
-  const phone = usePhoneLayout();
 
-  if (!phone)
-    return <Navigate to={`/profile${screen === "admin" ? "?mode=admin" : search}`} replace />;
   if (screen === "calendars") {
     // Moved to the Calendar tab; old links still arrive.
     return <Navigate to={`${CALENDAR_ACCOUNTS_PATH}${search}`} replace />;

@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
-import { PANEL_CLASS, PANEL_MOTION } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 
 /**
@@ -66,31 +65,5 @@ export default function Modal({
       )}
     </AnimatePresence>,
     document.body,
-  );
-}
-
-/**
- * The dialog box, when there's nothing to submit. `labelledBy` is the id of
- * its heading, which screen readers announce as the dialog's name.
- */
-export function ModalPanel({
-  className,
-  labelledBy,
-  children,
-}: {
-  className?: string;
-  labelledBy?: string;
-  children: ReactNode;
-}) {
-  return (
-    <motion.div
-      {...PANEL_MOTION}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={labelledBy}
-      className={cn(PANEL_CLASS, className)}
-    >
-      {children}
-    </motion.div>
   );
 }

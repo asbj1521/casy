@@ -51,7 +51,6 @@ export default function DeleteAccountSection({
         <p className="text-sm text-muted-foreground">{words.intro}</p>
         {open ? (
           <ConfirmPanel
-            className="mt-4"
             message={<span className="font-medium">{words.prompt(words.word)}</span>}
             confirmLabel={
               <>

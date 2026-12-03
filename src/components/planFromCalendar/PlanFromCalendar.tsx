@@ -362,7 +362,6 @@ export default function PlanFromCalendar({
                 {editing &&
                   (removing ? (
                     <ConfirmPanel
-                      className="mt-6"
                       message={words.removeAsk(editing.name)}
                       confirmLabel={words.remove}
                       busy={remove.isPending}

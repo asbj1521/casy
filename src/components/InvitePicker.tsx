@@ -6,7 +6,7 @@ import Avatar from "@/components/ui/Avatar";
 import { FIELD } from "@/components/ui/field";
 import GlassButton from "@/components/ui/GlassButton";
 import { ListGroup, ListPickRow, ListRow } from "@/components/ui/ListGroup";
-import { useEmailEntry, type EmailEntry } from "@/hooks/useEmailEntry";
+import { type EmailEntry } from "@/hooks/useEmailEntry";
 import { useT } from "@/i18n/lang";
 import { looksLikeEmail, type KnownPerson } from "@/lib/groups";
 
@@ -14,50 +14,6 @@ import { looksLikeEmail, type KnownPerson } from "@/lib/groups";
 const FILTER_FROM = 8;
 /** Folded on a phone (#227): this many show, with the rest behind "Vis alle". */
 const FOLDED_TO = 4;
-
-/**
- * Who to invite: tick people you already share a group with, or add email
- * addresses. Controlled, so the sheet around it decides what happens with
- * the choice. Rows, as the phone's lists are (#153): a tick at the end of a
- * picked person, and email as one row that opens its field.
- *
- * An address still in the field when the field loses focus is added too, so
- * typing one and going straight for the button doesn't silently drop it.
- *
- * A phone's Invite sheet (InviteBody) puts the pieces in its own order.
- */
-export default function InvitePicker({
-  people,
-  invited = [],
-  allInWhenEmpty = false,
-  value,
-  onChange,
-}: {
-  people: KnownPerson[];
-  /** Already invited to this group: shown, not pickable. */
-  invited?: string[];
-  /** With no one to list, say everyone's already in rather than "make a group first". */
-  allInWhenEmpty?: boolean;
-  value: Invitees;
-  onChange: (value: Invitees) => void;
-}) {
-  const email = useEmailEntry(value, onChange);
-  return (
-    <>
-      <PeopleList
-        people={people}
-        invited={invited}
-        allInWhenEmpty={allInWhenEmpty}
-        value={value}
-        onChange={onChange}
-      />
-      <ListGroup className={people.length === 0 ? "mt-3" : undefined}>
-        <EmailRows email={email} value={value} onChange={onChange} />
-      </ListGroup>
-      <EmailField email={email} />
-    </>
-  );
-}
 
 /** The people to tick; `folded` shows the first few, and anyone picked, until asked for all. */
 export function PeopleList({

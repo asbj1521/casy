@@ -1,23 +1,9 @@
 /** The scheduler settings' shared pickers and helpers (#160), used by all three layouts. */
-import { type ReactNode } from "react";
-import { ChevronDown, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 
-import DaySlider from "@/components/DaySlider";
-import Dropdown from "@/components/Dropdown";
-import PeriodPicker from "@/components/PeriodPicker";
 import { useT } from "@/i18n/lang";
-import { ALL_DOWS } from "@/lib/scheduler";
-import type { PlanField } from "@/lib/aiPlan";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
-import {
-  DURATION_VALUES,
-  startHourOptions,
-  startValue,
-  pickStartHour,
-  type Props,
-  useDayValues,
-} from "./options";
 
 /** A value you step through with minus and plus, never opening a menu. */
 export function Stepper({
@@ -100,82 +86,6 @@ export function Stepper({
   );
 }
 
-/** A label above its control, as every field in the wide bar has. */
-function Field({
-  label,
-  mark,
-  children,
-}: {
-  label: ReactNode;
-  /** A word after the label, such as "guessed" for a setting Casy's AI guessed (#100). */
-  mark?: string | null;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex shrink-0 flex-col gap-2">
-      <span
-        className={cn(
-          "text-xs font-bold uppercase tracking-wide text-muted-foreground",
-          mark && "flex items-center gap-1.5",
-        )}
-      >
-        {label}
-        {mark && <GuessMark mark={mark} />}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-/** "gættet" after a setting's label, for one Casy's AI guessed (#100). */
-function GuessMark({ mark }: { mark: string }) {
-  return (
-    <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold normal-case tracking-normal text-amber-800">
-      {mark}
-    </span>
-  );
-}
-
-/** "Alle dage" plus the seven weekdays: the one day a trip starts on. */
-function StartDayPicker({
-  value,
-  onChange,
-  fill = false,
-}: {
-  value: number | null;
-  onChange: (dow: number | null) => void;
-  /** Share the whole width (the phone's flow), rather than fixed-width days. */
-  fill?: boolean;
-}) {
-  const t = useT();
-  const base = "h-12 rounded-lg text-sm font-bold transition-colors";
-  const on = "bg-primary text-primary-foreground";
-  const off = "border bg-card text-muted-foreground hover:text-foreground";
-  return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        onClick={() => onChange(null)}
-        aria-pressed={value === null}
-        className={cn(base, "mr-1.5 px-3", fill && "shrink-0", value === null ? on : off)}
-      >
-        {t.scheduler.anyDay}
-      </button>
-      {ALL_DOWS.map((d) => (
-        <button
-          key={d}
-          type="button"
-          onClick={() => onChange(d)}
-          aria-pressed={value === d}
-          className={cn(base, fill ? "min-w-0 flex-1" : "w-9", value === d ? on : off)}
-        >
-          {t.weekdaysShort[d].charAt(0)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Meeting or Tur / ferie, as two halves of one control. */
 export function KindChoice({
   multiDay,
@@ -212,91 +122,6 @@ export function KindChoice({
           {value ? t.settingsPanel.trip : t.settingsPanel.meeting}
         </button>
       ))}
-    </div>
-  );
-}
-
-/** The Tidspunkt tab: the kind of event and when, then its time or its days. */
-export function TimeSettings({
-  settings,
-  onChange,
-  guessed = [],
-}: Pick<Props, "settings" | "onChange"> & { guessed?: readonly PlanField[] }) {
-  const t = useT();
-  const dayValues = useDayValues(settings);
-  const mark = (field: PlanField) => (guessed.includes(field) ? t.aiPlan.guessed : null);
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <Field label={t.settingsPanel.kind} mark={mark("kind")}>
-          <KindChoice
-            multiDay={settings.multiDay}
-            onChange={(multiDay) => onChange({ multiDay })}
-          />
-        </Field>
-        <Field label={t.scheduler.when} mark={mark("months")}>
-          <PeriodPicker
-            value={settings.period}
-            onChange={(period) => onChange({ period })}
-            capitalized
-            triggerClassName="inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-xl border bg-card px-3.5 text-base font-bold text-foreground transition hover:bg-secondary"
-            suffix={<ChevronDown className="h-4 w-4 text-muted-foreground" />}
-          />
-        </Field>
-      </div>
-      <div className="flex flex-wrap items-end gap-4">
-        {settings.multiDay ? (
-          <>
-            <Field label={t.scheduler.tripDays} mark={mark("days")}>
-              <Stepper
-                value={settings.days}
-                values={dayValues}
-                format={t.common.days}
-                onChange={(days) => onChange({ days })}
-                lessLabel={t.scheduler.fewerDays}
-                moreLabel={t.scheduler.moreDays}
-              />
-            </Field>
-            <Field label={t.scheduler.tripStarts} mark={mark("startWeekday")}>
-              <StartDayPicker
-                value={settings.startDow}
-                onChange={(startDow) => onChange({ startDow })}
-              />
-            </Field>
-          </>
-        ) : (
-          <>
-            <Field label={t.scheduler.startsAt} mark={mark("startHour")}>
-              <Dropdown
-                value={startValue(settings)}
-                options={startHourOptions(t, settings)}
-                onChange={(value) => pickStartHour(value, onChange)}
-                suffix={<ChevronDown className="h-4 w-4 text-muted-foreground" />}
-                triggerClassName="inline-flex h-12 items-center gap-2 rounded-xl border bg-card px-3.5 text-base font-bold text-foreground transition hover:bg-secondary"
-              />
-            </Field>
-            <Field label={t.scheduler.duration} mark={mark("durationMinutes")}>
-              <Stepper
-                value={settings.durationMinutes}
-                values={DURATION_VALUES}
-                format={t.common.duration}
-                onChange={(durationMinutes) => onChange({ durationMinutes })}
-                lessLabel={t.scheduler.shorter}
-                moreLabel={t.scheduler.longer}
-              />
-            </Field>
-            <Field label={t.scheduler.dayLabel} mark={mark("weekdays")}>
-              <div className="w-56 2xl:w-72">
-                <DaySlider
-                  size="lg"
-                  selected={settings.dows}
-                  onChange={(dows) => onChange({ dows })}
-                />
-              </div>
-            </Field>
-          </>
-        )}
-      </div>
     </div>
   );
 }

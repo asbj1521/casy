@@ -5,16 +5,13 @@ import { useT } from "@/i18n/lang";
 export function ClashConfirm({
   onConfirm,
   onCancel,
-  className,
 }: {
   onConfirm: () => void;
   onCancel: () => void;
-  className?: string;
 }) {
   const t = useT();
   return (
     <ConfirmPanel
-      className={className}
       message={t.importantClash.confirm}
       confirmLabel={t.importantClash.confirmYes}
       cancelLabel={t.importantClash.confirmNo}
@@ -28,16 +25,13 @@ export function ClashConfirm({
 export function MoveConfirm({
   onConfirm,
   onCancel,
-  className,
 }: {
   onConfirm: () => void;
   onCancel: () => void;
-  className?: string;
 }) {
   const t = useT();
   return (
     <ConfirmPanel
-      className={className}
       message={t.swipe.moveConfirm}
       confirmLabel={t.swipe.moveYes}
       cancelLabel={t.swipe.moveKeep}

@@ -5,7 +5,6 @@ import { CalendarDays, Loader2, RefreshCw, Sparkles, Trash2, Users } from "lucid
 import { adminSetAiTester, type AdminUser } from "@/api/admin";
 import Avatar from "@/components/ui/Avatar";
 import ConfirmPanel from "@/components/ui/ConfirmPanel";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useLang, useT } from "@/i18n/lang";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -44,7 +43,6 @@ export default function UserRow({
 }) {
   const { lang } = useLang();
   const t = useT();
-  const phone = usePhoneLayout();
   const [typed, setTyped] = useState("");
   const inputId = useId();
   // Typing the name is the guard against deleting the wrong row: the button
@@ -80,27 +78,6 @@ export default function UserRow({
     <p className={cn("mt-0.5 text-xs", syncResult.ok ? "text-emerald-700" : "text-amber-700")}>
       {syncResult.text}
     </p>
-  );
-  const counts = (
-    <div className="flex shrink-0 gap-4 text-right text-xs text-muted-foreground">
-      <span>
-        <span className="block text-sm font-semibold tabular-nums text-foreground">
-          {user.groups}
-        </span>
-        {t.admin.groupsLabel}
-      </span>
-      <span>
-        <span
-          className={cn(
-            "block text-sm font-semibold tabular-nums",
-            user.calendars === 0 ? "text-amber-700" : "text-foreground",
-          )}
-        >
-          {user.calendars}
-        </span>
-        {t.admin.calendarsLabel}
-      </span>
-    </div>
   );
   // The same two numbers as a small icon and the number, for a phone's one line.
   const compactCounts = (
@@ -139,7 +116,7 @@ export default function UserRow({
       aria-label={t.admin.syncUserTitle(user.name)}
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-40",
-        phone ? "h-7 w-7" : "h-8 w-8",
+        "h-7 w-7",
       )}
     >
       <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
@@ -147,7 +124,7 @@ export default function UserRow({
   );
   // Never on your own row: the server refuses it too.
   const deleteButton = isYou ? (
-    <span className={cn("shrink-0", phone ? "h-7 w-7" : "h-8 w-8")} />
+    <span className={cn("shrink-0", "h-7 w-7")} />
   ) : (
     <button
       type="button"
@@ -158,7 +135,7 @@ export default function UserRow({
       title={t.admin.deleteUserTitle(user.name)}
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground transition hover:bg-red-50 hover:text-red-700",
-        phone ? "h-7 w-7" : "h-8 w-8",
+        "h-7 w-7",
       )}
     >
       <Trash2 className="h-3.5 w-3.5" />
@@ -167,45 +144,29 @@ export default function UserRow({
 
   return (
     <li className="py-3">
-      {phone ? (
-        // A phone has no room for it all on one line, which squeezed the name
-        // and the dates into a sliver: the name, the dates across the full
-        // width, then the AI switches and the numbers and buttons on one line.
-        <>
-          <div className="flex items-center gap-3">
-            <Avatar name={user.name} index={index} size="md" />
-            <div className="min-w-0 flex-1">{nameLine}</div>
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">{joined}</p>
-          {/* One line: the AI switches from the left, the numbers and buttons from the right. */}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-            <AiAccess user={user} inline />
-            <div className="ml-auto flex items-center gap-2">
-              {compactCounts}
-              {syncButton}
-              {deleteButton}
-            </div>
-          </div>
-          {syncNote}
-        </>
-      ) : (
+      {/* No room for it all on one line, which squeezed the name and the
+          dates into a sliver: the name, the dates across the full width, then
+          the AI switches and the numbers and buttons on one line. */}
+      <>
         <div className="flex items-center gap-3">
           <Avatar name={user.name} index={index} size="md" />
-          <div className="min-w-0 flex-1">
-            {nameLine}
-            <p className="text-xs text-muted-foreground">{joined}</p>
-            <AiAccess user={user} />
-            {syncNote}
-          </div>
-          {counts}
-          {syncButton}
-          {deleteButton}
+          <div className="min-w-0 flex-1">{nameLine}</div>
         </div>
-      )}
+        <p className="mt-1.5 text-xs text-muted-foreground">{joined}</p>
+        {/* One line: the AI switches from the left, the numbers and buttons from the right. */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+          <AiAccess user={user} inline />
+          <div className="ml-auto flex items-center gap-2">
+            {compactCounts}
+            {syncButton}
+            {deleteButton}
+          </div>
+        </div>
+        {syncNote}
+      </>
 
       {confirming && (
         <ConfirmPanel
-          className="mt-3"
           message={t.admin.deleteUserConfirm(user.name, parts.join(t.admin.and))}
           confirmLabel={t.admin.deleteAccount}
           busy={deleting}

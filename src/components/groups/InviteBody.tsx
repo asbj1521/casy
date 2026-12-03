@@ -1,13 +1,12 @@
 import { BookUser, Loader2 } from "lucide-react";
 
 import { LinkOutcome, LinkRows } from "@/components/groups/LinkRows";
-import InvitePicker, { EmailField, EmailRows, PeopleList } from "@/components/InvitePicker";
+import { EmailField, EmailRows, PeopleList } from "@/components/InvitePicker";
 import FlowButton from "@/components/ui/FlowButton";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import Notice from "@/components/ui/Notice";
 import { useEmailEntry } from "@/hooks/useEmailEntry";
 import type { Invite } from "@/hooks/useInvite";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useT } from "@/i18n/lang";
 import { inviteExpiryLabel } from "@/lib/groups";
 import { isNativeApp } from "@/lib/nativeApp";
@@ -22,7 +21,6 @@ import { isNativeApp } from "@/lib/nativeApp";
 export default function InviteBody({ invite }: { invite: Invite }) {
   const t = useT();
   const { group, link, contacts, showQr, setShowQr } = invite;
-  const phone = usePhoneLayout();
   const email = useEmailEntry(invite.invitees, invite.setInvitees);
 
   const contactRow = (
@@ -82,65 +80,30 @@ export default function InviteBody({ invite }: { invite: Invite }) {
     </>
   );
 
-  if (phone) {
-    return (
-      <>
-        {sentNotices}
-        <ListGroup className="mt-0">
-          {isNativeApp && contactRow}
-          <EmailRows email={email} value={invite.invitees} onChange={invite.setInvitees} />
-          {linkRows}
-        </ListGroup>
-        {isNativeApp && contactNotes}
-        <EmailField email={email} />
-        {link.data && (
-          <p className="mt-1.5 px-4 text-xs text-muted-foreground">
-            {t.invite.linkHelp(inviteExpiryLabel(link.data.expiresAt, t.inviteExpiry))}
-          </p>
-        )}
-        {linkOutcome}
-        <PeopleList
-          folded
-          people={invite.people}
-          invited={invite.invited}
-          allInWhenEmpty={invite.groups.length > 1}
-          value={invite.invitees}
-          onChange={invite.setInvitees}
-        />
-      </>
-    );
-  }
-
   return (
     <>
       {sentNotices}
-
-      {isNativeApp && (
-        <>
-          <ListGroup className="mt-0">{contactRow}</ListGroup>
-          {contactNotes}
-        </>
+      <ListGroup className="mt-0">
+        {isNativeApp && contactRow}
+        <EmailRows email={email} value={invite.invitees} onChange={invite.setInvitees} />
+        {linkRows}
+      </ListGroup>
+      {isNativeApp && contactNotes}
+      <EmailField email={email} />
+      {link.data && (
+        <p className="mt-1.5 px-4 text-xs text-muted-foreground">
+          {t.invite.linkHelp(inviteExpiryLabel(link.data.expiresAt, t.inviteExpiry))}
+        </p>
       )}
-
-      <InvitePicker
+      {linkOutcome}
+      <PeopleList
+        folded
         people={invite.people}
         invited={invite.invited}
         allInWhenEmpty={invite.groups.length > 1}
         value={invite.invitees}
         onChange={invite.setInvitees}
       />
-
-      <ListGroup
-        title={t.invite.orLink}
-        footnote={
-          link.data
-            ? t.invite.linkHelp(inviteExpiryLabel(link.data.expiresAt, t.inviteExpiry))
-            : undefined
-        }
-      >
-        {linkRows}
-      </ListGroup>
-      {linkOutcome}
     </>
   );
 }

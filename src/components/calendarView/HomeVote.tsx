@@ -273,13 +273,11 @@ export default function HomeVote({
                 <MoveConfirm
                   onConfirm={() => deck.answer("declined", true)}
                   onCancel={deck.cancelMove}
-                  className="my-3"
                 />
               ) : deck.confirmClash ? (
                 <ClashConfirm
                   onConfirm={() => deck.confirmClash && deck.answer(deck.confirmClash, true)}
                   onCancel={deck.cancelClash}
-                  className="my-3"
                 />
               ) : (
                 <AnswerButtons onAnswer={deck.answer} screen tight />

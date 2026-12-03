@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Download, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 
 import { downloadMyData, myDataQuery, type MyData } from "@/api/account";
 import { PROVIDER_BRANDS } from "@/components/calendarProviders";
@@ -11,14 +11,12 @@ import {
   AiConsentRow,
   AiShareRows,
 } from "@/components/profile/AiConsent";
-import TopNav from "@/components/TopNav";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import Notice from "@/components/ui/Notice";
 import { useSignedInUser } from "@/context/auth";
 import { useAiConsentControl, type AiConsentControl } from "@/hooks/useAiConsentSetting";
 import { useAiTester } from "@/hooks/useAiAllowed";
 import { labelBookQuery } from "@/hooks/useEventLabels";
-import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { LOCALE, useLang, useT, type Lang } from "@/i18n/lang";
 import { formatDate, formatTime } from "@/lib/format";
 import { sheetAddress } from "@/lib/profileScreens";
@@ -48,41 +46,18 @@ function storedSpan(start: string, end: string, lang: Lang): string {
 }
 
 /**
- * Your data (/profile/data): everything Casy holds about you, in the order
- * and words of the privacy policy's "What Casy stores", read fresh from the
- * server each time, and a copy to download. A phone shows it as a screen in
- * the Profil sheet (#174); a computer as a page under the header.
+ * Your data's address (/profile/data): everything the app holds about you,
+ * shown as a screen in the Profil sheet (#174, MyDataContent).
  */
 export default function MyData() {
-  const t = useT();
-  const phone = usePhoneLayout();
-
-  // A phone opens it inside the Profil sheet on the home page (#174).
-  if (phone) return <Navigate to={sheetAddress("data")} replace />;
-
-  return (
-    <div className="min-h-screen bg-background">
-      <TopNav />
-      <main className="px-4 pb-20 pt-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl">
-          <Link
-            to="/profile"
-            className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t.nav.profile}
-          </Link>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground">
-            {t.myData.title}
-          </h1>
-          <MyDataContent />
-        </div>
-      </main>
-    </div>
-  );
+  return <Navigate to={sheetAddress("data")} replace />;
 }
 
-/** What Your data shows: on the computer's page, and in the phone's Profil sheet (#174). */
+/**
+ * What Your data shows, in the Profil sheet (#174): in the order and words of
+ * the privacy policy's "What Casy stores", read fresh from the server each
+ * time, and a copy to download.
+ */
 export function MyDataContent() {
   const t = useT();
   return (
