@@ -226,6 +226,15 @@ describe("isEventSettings", () => {
     expect(isEventSettings({ kind: "vacation", days: 7 })).toBe(true);
   });
 
+  it("takes a weekly repeat on a meeting only (#94)", () => {
+    const dinner = { kind: "single", durationMinutes: 120, startHour: 18 };
+    expect(isEventSettings({ ...dinner, repeat: { every: "week", clash: "meet" } })).toBe(true);
+    expect(isEventSettings({ ...dinner, repeat: { every: "week", clash: "cancel" } })).toBe(true);
+    expect(isEventSettings({ ...dinner, repeat: { every: "day", clash: "meet" } })).toBe(false);
+    expect(isEventSettings({ ...dinner, repeat: { every: "week" } })).toBe(false);
+    expect(isEventSettings({ ...dinner, repeat: [] })).toBe(false);
+  });
+
   it("rejects anything malformed", () => {
     expect(isEventSettings(null)).toBe(false);
     expect(isEventSettings({ kind: "party" })).toBe(false);

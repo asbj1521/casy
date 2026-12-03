@@ -1,0 +1,53 @@
+import Testing
+
+@testable import CasyCore
+
+// Weekly meetings (#94), in Danish time. 17:00Z on 20 Oct 2026 is 19:00
+// (summer time); the clocks go back on 25 Oct, so a week later 19:00 is 18:00Z.
+
+private let cph = "Europe/Copenhagen"
+private func ms(_ iso: String) -> Int64 { parseInstant(iso)! }
+
+@Test func aWeeklyTimeStaysTheSameAcrossSummerTime() {
+    let start = ms("2026-10-20T17:00:00.000Z")
+    #expect(weekLater(start, 1, cph) == ms("2026-10-27T18:00:00.000Z"))
+    #expect(weekLater(start, 0, cph) == start)
+}
+
+@Test func eachWeekSaysWhoCantMakeIt() {
+    let maja = Participant(
+        profileId: "m", name: "Maja",
+        busy: [BusyInterval(start: "2026-10-27T17:30:00.000Z", end: "2026-10-27T19:00:00.000Z")])
+    let bo = Participant(
+        profileId: "b", name: "Bo",
+        busy: [BusyInterval(start: "2026-11-03T18:00:00.000Z", end: "2026-11-03T19:00:00.000Z", priority: .skip)])
+    let weeks = repeatWeeks(
+        start: ms("2026-10-20T17:00:00.000Z"), end: ms("2026-10-20T19:00:00.000Z"), [maja, bo], weeks: 3, cph)
+    #expect(weeks.map(\.cant) == [[], ["Maja"], []], "a block Bo skips anyway doesn't count")
+}
+
+@Test func slotsAreRankedByTheWeeksThatWork() {
+    // Tuesdays clash every other week for Maja; Wednesdays never.
+    let busy = (0..<4).map { k in
+        BusyInterval(
+            start: isoString(weekLater(ms("2026-11-03T17:00:00.000Z"), 2 * k, cph)),
+            end: isoString(weekLater(ms("2026-11-03T19:00:00.000Z"), 2 * k, cph)))
+    }
+    let maja = Participant(profileId: "m", name: "Maja", busy: busy)
+    let tuesday = FoundDate(slot: TimeSlot(start: "2026-11-10T17:00:00.000Z", end: "2026-11-10T19:00:00.000Z"), conflicts: [])
+    let wednesday = FoundDate(slot: TimeSlot(start: "2026-11-11T17:00:00.000Z", end: "2026-11-11T19:00:00.000Z"), conflicts: [])
+    let tuesdayAgain = FoundDate(slot: TimeSlot(start: "2026-11-17T17:00:00.000Z", end: "2026-11-17T19:00:00.000Z"), conflicts: [])
+    let ranked = rankWeekly(
+        [tuesday, wednesday, tuesdayAgain], [maja], EventSettings(kind: .single, durationMinutes: 120, startHour: 18), cph)
+    #expect(ranked.map(\.date) == [wednesday, tuesday], "one per weekday and time, the best first")
+    #expect(ranked.map(\.fits) == [8, 5])
+}
+
+@Test func aSeriesKeepsTheNextFourWeeksNotYetOver() {
+    let weeks = seriesWeeks(
+        start: ms("2026-10-20T17:00:00.000Z"), end: ms("2026-10-20T19:00:00.000Z"),
+        now: ms("2026-11-03T18:00:00.000Z"), cph)
+    #expect(weeks.map { isoString($0.start) } == [
+        "2026-11-03T18:00:00.000Z", "2026-11-10T18:00:00.000Z", "2026-11-17T18:00:00.000Z", "2026-11-24T18:00:00.000Z",
+    ])
+}

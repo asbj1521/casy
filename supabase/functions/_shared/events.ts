@@ -54,6 +54,16 @@ export function isStartWindow(value: unknown): boolean {
   return step(from) && step(to) && from < to;
 }
 
+/**
+ * A meeting that repeats every week (#94), as src/lib/eventSearch.ts's
+ * isRepeatSettings says: what a week someone can't make does, "meet" or "cancel".
+ */
+export function isRepeatSettings(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  return r.every === "week" && (r.clash === "meet" || r.clash === "cancel");
+}
+
 export function isEventSettings(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const s = value as Record<string, unknown>;
@@ -68,7 +78,8 @@ export function isEventSettings(value: unknown): boolean {
         (s.allowedDays === undefined ||
           (Array.isArray(s.allowedDays) &&
             s.allowedDays.length <= 7 &&
-            s.allowedDays.every((d) => int(d, 0, 6))))
+            s.allowedDays.every((d) => int(d, 0, 6)))) &&
+        (s.repeat === undefined || isRepeatSettings(s.repeat))
       );
     case "trip": {
       const shape = s.shape as Record<string, unknown> | undefined;

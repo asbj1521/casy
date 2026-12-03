@@ -89,6 +89,23 @@ export interface PeopleSettings {
   atLeast?: number;
 }
 
+/**
+ * A meeting that repeats (#94): every week from the agreed date, at the same
+ * local time. `clash` is what a week someone can't make does: "meet" keeps it
+ * (the week is flagged), "cancel" calls it off when too few can come.
+ */
+interface RepeatSettings {
+  every: "week";
+  clash: "meet" | "cancel";
+}
+
+/** True if `value` is a meeting's repeat (#94), as the server checks it. */
+function isRepeatSettings(value: unknown): value is RepeatSettings {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  return r.every === "week" && (r.clash === "meet" || r.clash === "cancel");
+}
+
 export type EventSettings = (
   | {
       kind: "single";
@@ -108,6 +125,8 @@ export type EventSettings = (
       startWindow?: StartWindow;
       /** Local days of week to search (0 = Sun … 6 = Sat); omitted = every day. */
       allowedDays?: number[];
+      /** Every week at the agreed date's weekday and time (#94); omitted = once. */
+      repeat?: RepeatSettings;
     }
   | { kind: "trip"; shape: WeeklySpanShape }
   | { kind: "vacation"; days: number }
@@ -237,7 +256,8 @@ export function isEventSettings(value: unknown): value is EventSettings {
         (s.anyTime === undefined || typeof s.anyTime === "boolean") &&
         (s.startWindow === undefined || isStartWindow(s.startWindow)) &&
         (s.allowedDays === undefined ||
-          (Array.isArray(s.allowedDays) && s.allowedDays.every((d) => int(d, 0, 6))))
+          (Array.isArray(s.allowedDays) && s.allowedDays.every((d) => int(d, 0, 6)))) &&
+        (s.repeat === undefined || isRepeatSettings(s.repeat))
       );
     case "trip": {
       const shape = s.shape as Record<string, unknown> | undefined;

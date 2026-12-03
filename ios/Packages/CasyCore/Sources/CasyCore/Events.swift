@@ -65,6 +65,8 @@ public struct EventSettings: Codable, Sendable, Equatable {
     public var shape: WeeklySpanShape?
     public var days: Int?
     public var people: PeopleSettings?
+    /// Every week from the agreed date, at the same local time (#94); nil = once.
+    public var `repeat`: RepeatSettings?
 
     public init(
         kind: EventKind, durationMinutes: Int? = nil, startHour: Double? = nil, days: Int? = nil,
@@ -75,6 +77,19 @@ public struct EventSettings: Codable, Sendable, Equatable {
         self.startHour = startHour
         self.days = days
         self.people = people
+    }
+}
+
+/// A meeting that repeats every week (#94): what a week someone can't make
+/// does, `meet` (kept, flagged) or `cancel` (called off when too few can come).
+public struct RepeatSettings: Codable, Sendable, Equatable {
+    public enum Clash: String, Codable, Sendable { case meet, cancel }
+    public var every: String
+    public var clash: Clash
+
+    public init(clash: Clash) {
+        every = "week"
+        self.clash = clash
     }
 }
 
