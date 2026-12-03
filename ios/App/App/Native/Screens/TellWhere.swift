@@ -133,6 +133,8 @@ struct TellTargetSheet: View {
             .casySheetBar(CasyStrings.tellSaveIn, close: CasyStrings.done) { dismiss() }
         }
         .nativeSheetLook(NativePreferences.shared)
+        // Below full height, so iOS 26 draws it in glass, as the app's sheets.
+        .presentationDetents([.fraction(0.85)])
         .accessibilityIdentifier("tell.targets")
     }
 
@@ -179,6 +181,8 @@ struct TellEntrySheet: View {
             .casySheetBar(entry.label, close: CasyStrings.done) { dismiss() }
         }
         .nativeSheetLook(NativePreferences.shared)
+        // Below full height, so iOS 26 draws it in glass, as the app's sheets.
+        .presentationDetents([.fraction(0.85)])
         .accessibilityIdentifier("tell.entry")
     }
 }
