@@ -58,6 +58,7 @@ import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { langOf } from "../_shared/i18n.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { listEvents } from "./list.ts";
+import { seriesWeeks } from "../_shared/series.ts";
 import { eventDetails, invitedMembers, storeMatchScores } from "./suggest.ts";
 
 serve("events", async (req, body) => {
@@ -456,7 +457,7 @@ serve("events", async (req, body) => {
       if (
         event.status !== "scheduled" ||
         !event.currentDate ||
-        Date.parse(event.currentDate.end) <= Date.now()
+        Date.parse(seriesEnd(event)) <= Date.now()
       ) {
         throw new HttpError(409, "Only upcoming events everyone has accepted can be added.");
       }
@@ -495,6 +496,15 @@ serve("events", async (req, body) => {
           kind: event.settings?.kind ?? "single",
           start: event.currentDate.start,
           end: event.currentDate.end,
+          // Weekly (#94): repeating to its last rolling week, without the weeks off.
+          ...(event.settings?.repeat
+            ? {
+                repeat: {
+                  until: seriesUntil(event),
+                  off: (event.seriesWeeks ?? []).filter((w) => w.cancelled).map((w) => w.start),
+                },
+              }
+            : {}),
         },
         langOf(req),
       );
@@ -505,3 +515,27 @@ serve("events", async (req, body) => {
       throw new HttpError(400, `Unknown action "${action}"`);
   }
 });
+
+/** A listed event's date, and whether it repeats weekly (#94). */
+interface Dated {
+  currentDate: { start: string; end: string } | null;
+  settings?: { repeat?: unknown } | null;
+}
+
+/** A weekly event's rolling weeks (#94), from its first date. */
+function weeksOf(e: Dated) {
+  return seriesWeeks(Date.parse(e.currentDate!.start), Date.parse(e.currentDate!.end), Date.now());
+}
+
+/** When an event is over: its end, or a weekly one's last rolling week's (#94). */
+function seriesEnd(e: Dated): string {
+  if (!e.settings?.repeat) return e.currentDate!.end;
+  const weeks = weeksOf(e);
+  return new Date(weeks[weeks.length - 1].end).toISOString();
+}
+
+/** A weekly event's last rolling week's start (#94), where its repeating entry ends. */
+function seriesUntil(e: Dated): string {
+  const weeks = weeksOf(e);
+  return new Date(weeks[weeks.length - 1].start).toISOString();
+}

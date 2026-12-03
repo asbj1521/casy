@@ -44,6 +44,12 @@ export interface PhoneEntry {
   /** Whole-day events: Danish dates, end exclusive ("2026-10-12"). */
   startDay?: string;
   endDay?: string;
+  /**
+   * A weekly event (#94): every week at the same Copenhagen time, the last
+   * starting at `repeatUntil`, without the weeks starting at `off`.
+   */
+  repeatUntil?: string;
+  off?: string[];
 }
 
 /**
@@ -91,6 +97,7 @@ export function phoneEntry(event: AgreedEvent, lang: Lang): PhoneEntry {
     ...(allDay
       ? { startDay: dashed(localDate(event.start)), endDay: dashed(localDate(event.end)) }
       : {}),
+    ...(event.repeat && !allDay ? { repeatUntil: event.repeat.until, off: event.repeat.off } : {}),
   };
 }
 
@@ -260,7 +267,7 @@ export async function phoneWork(
   ]);
   const eventOf = (proposalId: string) => {
     const p = proposalById.get(proposalId);
-    return p ? { status: p.status, end: p.current?.ends_at ?? null } : null;
+    return p ? { status: p.status, end: p.until } : null;
   };
 
   const tasks: PhoneTask[] = [];

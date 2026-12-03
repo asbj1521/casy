@@ -22,6 +22,7 @@ const SERIES_BATCH = 50;
 interface SeriesRow {
   id: string;
   group_id: string;
+  series_checked_at: string | null;
   settings: {
     repeat?: { clash?: "meet" | "cancel" };
     people?: { optional?: string[]; atLeast?: number };
@@ -43,7 +44,7 @@ export async function watchSeries(db: Db, now = Date.now()): Promise<number> {
   const { data, error } = await db
     .from("event_proposals")
     .select(
-      "id, group_id, settings, event_proposal_dates(id, starts_at, ends_at, declined_at, created_at, chosen_at), event_invitees(profile_id)",
+      "id, group_id, settings, series_checked_at, event_proposal_dates(id, starts_at, ends_at, declined_at, created_at, chosen_at), event_invitees(profile_id)",
     )
     .eq("status", "scheduled")
     .not("settings->repeat", "is", null)
@@ -102,6 +103,17 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
     ]),
   );
 
+  // The rolling weeks moved on since the last check, or a week is called off
+  // below: the repeating entries in calendars are written again (#94).
+  const lastWeeks = series.series_checked_at
+    ? seriesWeeks(
+        Date.parse(date.starts_at),
+        Date.parse(date.ends_at),
+        Date.parse(series.series_checked_at),
+      )
+    : null;
+  let rewrite = lastWeeks !== null && lastWeeks[0].start !== weeks[0].start;
+
   for (const week of weeks) {
     const cant = required.filter((id) =>
       cantMake(((busy as Record<string, Block[]>)[id] ?? []) as Block[], week),
@@ -126,6 +138,7 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
       ...(news ? { told_at: new Date(now).toISOString() } : {}),
     });
     if (weekErr) throw weekErr;
+    if (news === "cancelled") rewrite = true;
     if (!news) continue;
     // Everyone invited hears of it; a week with a clash names who can't.
     const names = cant.map((id) => nameOf.get(id) || "").filter((n) => n);
@@ -141,6 +154,16 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
       })),
     );
     if (pushErr) throw pushErr;
+  }
+
+  if (rewrite) {
+    const { error: writeErr } = await db
+      .from("calendar_event_writes")
+      .update({ refresh: true, updated_at: new Date(now).toISOString() })
+      .eq("proposal_id", series.id)
+      .eq("wanted", true)
+      .eq("added", true);
+    if (writeErr) throw writeErr;
   }
 
   // Weeks gone by say nothing any more.

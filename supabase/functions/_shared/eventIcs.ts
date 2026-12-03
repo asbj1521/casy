@@ -9,6 +9,7 @@
  * src/i18n/da.tsx (Edge Functions can't import from src/).
  */
 import type { Lang } from "./i18n.ts";
+import { buildVtimezone, offsetMinutes } from "./timezones.ts";
 
 /** The zone the app reads local dates in (src/lib/zone.ts APP_TIME_ZONE). */
 const APP_TIME_ZONE = "Europe/Copenhagen";
@@ -41,6 +42,12 @@ export interface AgreedEvent {
   /** ISO instants; for a vacation, local midnight to local midnight. */
   start: string;
   end: string;
+  /**
+   * A weekly event (#94): every week from `start` at the same Copenhagen time,
+   * the last on `until` (the rolling weeks' last start), without the weeks
+   * called off (`off`, their starts). ISO instants.
+   */
+  repeat?: { until: string; off: string[] };
 }
 
 /** The event's title in the reader's language. */
@@ -126,6 +133,15 @@ function utcStamp(iso: string): string {
     .replace(/\.\d{3}/, "");
 }
 
+/** 20261020T190000: the wall-clock time in Copenhagen, for a TZID'd property. */
+function localStamp(iso: string): string {
+  const ms = Date.parse(iso);
+  return new Date(ms + offsetMinutes(APP_TIME_ZONE, ms) * 60_000)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "");
+}
+
 /** 20261002: the date in Copenhagen at that instant. */
 export function localDate(iso: string): string {
   // en-CA formats as 2026-10-02.
@@ -147,16 +163,34 @@ export function localDate(iso: string): string {
  */
 export function buildEventIcs(event: AgreedEvent, lang: Lang, now = new Date()): string {
   const allDay = event.kind === "vacation";
+  // Weekly (#94): written in Copenhagen time, so 18:00 stays 18:00 across summer time.
+  const weekly = !allDay ? event.repeat : undefined;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Casy//Casy//EN",
     "CALSCALE:GREGORIAN",
+    ...(weekly
+      ? buildVtimezone(APP_TIME_ZONE, new Date(event.start), new Date(weekly.until)).split("\r\n")
+      : []),
     "BEGIN:VEVENT",
     `UID:${eventUid(event.id)}`,
     `DTSTAMP:${utcStamp(now.toISOString())}`,
-    allDay ? `DTSTART;VALUE=DATE:${localDate(event.start)}` : `DTSTART:${utcStamp(event.start)}`,
-    allDay ? `DTEND;VALUE=DATE:${localDate(event.end)}` : `DTEND:${utcStamp(event.end)}`,
+    ...(weekly
+      ? [
+          `DTSTART;TZID=${APP_TIME_ZONE}:${localStamp(event.start)}`,
+          `DTEND;TZID=${APP_TIME_ZONE}:${localStamp(event.end)}`,
+          `RRULE:FREQ=WEEKLY;UNTIL=${utcStamp(weekly.until)}`,
+          ...(weekly.off.length > 0
+            ? [`EXDATE;TZID=${APP_TIME_ZONE}:${weekly.off.map(localStamp).join(",")}`]
+            : []),
+        ]
+      : [
+          allDay
+            ? `DTSTART;VALUE=DATE:${localDate(event.start)}`
+            : `DTSTART:${utcStamp(event.start)}`,
+          allDay ? `DTEND;VALUE=DATE:${localDate(event.end)}` : `DTEND:${utcStamp(event.end)}`,
+        ]),
     `SUMMARY:${escapeText(eventSummary(event, lang))}`,
     `DESCRIPTION:${escapeText(eventDescription(event, lang))}`,
     ...(event.place ? [`LOCATION:${escapeText(event.place)}`] : []),

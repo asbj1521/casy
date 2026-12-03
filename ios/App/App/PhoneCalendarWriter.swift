@@ -47,7 +47,9 @@ enum PhoneCalendarWriter {
                         event.calendar = calendar
                     }
                     try fill(event, entry: entry, url: url)
-                    try store.save(event, span: .thisEvent, commit: true)
+                    // A weekly event (#94) is saved whole, then its weeks off taken out.
+                    try store.save(event, span: event.hasRecurrenceRules ? .futureEvents : .thisEvent, commit: true)
+                    try removeWeeksOff(store, event, entry: entry, url: url)
                     found.remember(event, url: url)
                     reports.append([
                         "proposalId": proposalId,
@@ -56,7 +58,9 @@ enum PhoneCalendarWriter {
                     ])
                 case "remove":
                     if let existing {
-                        try store.remove(existing, span: .thisEvent, commit: true)
+                        // A weekly event (#94) goes whole.
+                        try store.remove(
+                            existing, span: existing.hasRecurrenceRules ? .futureEvents : .thisEvent, commit: true)
                         found.forget(url: url)
                     }
                     reports.append(["proposalId": proposalId, "outcome": "removed"])
@@ -141,6 +145,33 @@ enum PhoneCalendarWriter {
             event.isAllDay = false
             event.startDate = start
             event.endDate = end
+        }
+        // Weekly (#94): in Copenhagen time, so 18:00 stays 18:00 across summer time.
+        if let until = instant(entry["repeatUntil"]), !event.isAllDay {
+            event.timeZone = TimeZone(identifier: "Europe/Copenhagen")
+            event.recurrenceRules = [
+                EKRecurrenceRule(
+                    recurrenceWith: .weekly, interval: 1,
+                    end: EKRecurrenceEnd(end: until.addingTimeInterval(60)))
+            ]
+        } else if event.hasRecurrenceRules {
+            event.recurrenceRules = nil
+        }
+    }
+
+    /// A weekly event's weeks called off (#94), taken out one by one.
+    private static func removeWeeksOff(_ store: EKEventStore, _ event: EKEvent, entry: [String: Any], url: String)
+        throws
+    {
+        let off = (entry["off"] as? [String] ?? []).compactMap { instant($0) }
+        guard event.hasRecurrenceRules, !off.isEmpty, let calendar = event.calendar else { return }
+        for start in off {
+            let predicate = store.predicateForEvents(
+                withStart: start.addingTimeInterval(-60), end: start.addingTimeInterval(60), calendars: [calendar])
+            for week in store.events(matching: predicate)
+            where week.url?.absoluteString == url && abs(week.startDate.timeIntervalSince(start)) < 1 {
+                try store.remove(week, span: .thisEvent, commit: true)
+            }
         }
     }
 }

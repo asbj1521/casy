@@ -110,3 +110,27 @@ Deno.test("the UIDs in a document are found, folded or not, whatever else is in 
   assertEquals(eventUids("BEGIN:VEVENT\nUID;X-PARAM=1:with-param\nEND:VEVENT"), ["with-param"]);
   assertEquals(eventUids("no events here"), []);
 });
+
+Deno.test(
+  "a weekly event repeats in Copenhagen time until its last rolling week, without weeks off (#94)",
+  () => {
+    const ics = buildEventIcs(
+      {
+        id: "e1",
+        title: "Træning",
+        groupName: "Fodbold",
+        others: [],
+        kind: "single",
+        start: "2026-10-20T17:00:00.000Z",
+        end: "2026-10-20T19:00:00.000Z",
+        repeat: { until: "2026-11-10T18:00:00.000Z", off: ["2026-10-27T18:00:00.000Z"] },
+      },
+      "da",
+      new Date("2026-10-01T00:00:00Z"),
+    );
+    assert(ics.includes("DTSTART;TZID=Europe/Copenhagen:20261020T190000"), ics);
+    assert(ics.includes("RRULE:FREQ=WEEKLY;UNTIL=20261110T180000Z"), ics);
+    assert(ics.includes("EXDATE;TZID=Europe/Copenhagen:20261027T190000"), ics);
+    assert(ics.includes("BEGIN:VTIMEZONE"), ics);
+  },
+);

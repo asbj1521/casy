@@ -35,6 +35,7 @@ import {
   putEvent,
 } from "./caldav.ts";
 import { type AgreedEvent, buildEventIcs, eventResourceName, eventUid } from "./eventIcs.ts";
+import { seriesWeeks } from "./series.ts";
 import { currentDate } from "./events.ts";
 import { type Lang, NO_NAME } from "./i18n.ts";
 import { decryptSecret } from "./secretBox.ts";
@@ -408,7 +409,7 @@ export async function loadWriteContext(
   const sourceIds = [...new Set(rows.map((r) => r.source_id).filter((id): id is string => !!id))];
   const profileIds = [...new Set(rows.map((r) => r.profile_id))];
 
-  const [proposals, sources, langs, invitees] = await Promise.all([
+  const [proposals, sources, langs, invitees, weeksOff] = await Promise.all([
     db
       .from("event_proposals")
       .select(
@@ -423,8 +424,18 @@ export async function loadWriteContext(
       : Promise.resolve({ data: [], error: null }),
     db.from("primary_calendars").select("profile_id, lang").in("profile_id", profileIds),
     db.from("event_invitees").select("proposal_id, profile_id").in("proposal_id", proposalIds),
+    // Weekly events' weeks called off (#94): left out of the repeating entry.
+    db
+      .from("event_series_weeks")
+      .select("proposal_id, starts_at")
+      .in("proposal_id", proposalIds)
+      .eq("cancelled", true),
   ]);
-  for (const r of [proposals, sources, langs, invitees]) if (r.error) throw r.error;
+  for (const r of [proposals, sources, langs, invitees, weeksOff]) if (r.error) throw r.error;
+  const offOf = new Map<string, string[]>();
+  for (const w of (weeksOff.data ?? []) as { proposal_id: string; starts_at: string }[]) {
+    offOf.set(w.proposal_id, [...(offOf.get(w.proposal_id) ?? []), w.starts_at]);
+  }
 
   type ProposalRow = {
     id: string;
@@ -432,7 +443,7 @@ export async function loadWriteContext(
     place: string | null;
     note: string | null;
     status: string;
-    settings: { kind?: string } | null;
+    settings: { kind?: string; repeat?: unknown } | null;
     friend_groups: { name: string } | null;
     event_proposal_dates: {
       starts_at: string;
@@ -442,10 +453,20 @@ export async function loadWriteContext(
       chosen_at: string | null;
     }[];
   };
+  /**
+   * When an entry is over: the event's end, or for a weekly one (#94) the end
+   * of its last rolling week, so a series whose first week is past is still written.
+   */
+  const untilOf = (p: ProposalRow): string | null => {
+    const date = currentDate(p.event_proposal_dates);
+    if (!date || !p.settings?.repeat) return date?.ends_at ?? null;
+    const weeks = seriesWeeks(Date.parse(date.starts_at), Date.parse(date.ends_at), Date.now());
+    return new Date(weeks[weeks.length - 1].end).toISOString();
+  };
   const proposalById = new Map(
     ((proposals.data ?? []) as unknown as ProposalRow[]).map((p) => [
       p.id,
-      { ...p, current: currentDate(p.event_proposal_dates) },
+      { ...p, current: currentDate(p.event_proposal_dates), until: untilOf(p) },
     ]),
   );
   type SourceRow = {
@@ -489,6 +510,15 @@ export async function loadWriteContext(
       kind: proposal.settings?.kind ?? "single",
       start: proposal.current!.starts_at,
       end: proposal.current!.ends_at,
+      ...(proposal.settings?.repeat ? { repeat: repeatOf(proposal.id, proposal.current!) } : {}),
+    };
+  };
+  /** A weekly event's repeat (#94): to the last of its rolling weeks, without those off. */
+  const repeatOf = (id: string, date: { starts_at: string; ends_at: string }) => {
+    const weeks = seriesWeeks(Date.parse(date.starts_at), Date.parse(date.ends_at), Date.now());
+    return {
+      until: new Date(weeks[weeks.length - 1].start).toISOString(),
+      off: (offOf.get(id) ?? []).map((iso) => new Date(iso).toISOString()).sort(),
     };
   };
   return { proposalById, sourceById, langOf, agreedEventFor };
@@ -542,7 +572,7 @@ export async function processWrites(
         ...row,
         source_id: source?.calendar_connections.provider === "apple" ? row.source_id : null,
       },
-      proposal ? { status: proposal.status, end: proposal.current?.ends_at ?? null } : null,
+      proposal ? { status: proposal.status, end: proposal.until } : null,
       now,
     );
     try {
