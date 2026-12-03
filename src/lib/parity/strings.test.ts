@@ -1299,6 +1299,46 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "plan.withFailed": {
     da: "Vi kunne ikke planlægge med dem. Prøv igen.",
     en: "We couldn't plan with them. Try again.",
+  "tell.questionTitle": { da: "Vi mangler lige en ting", en: "We just need one thing" },
+  "tell.answerPlaceholder": { da: "Skriv dit svar", en: "Write your answer" },
+  "day.otherPhoneNote": {
+    da: "Den kommer fra kalenderen på din anden telefon. Slet den der, så forsvinder den også her.",
+    en: "It comes from the calendar on your other phone. Delete it there, and it goes from here too.",
+  },
+  "tell.saveIn": { da: "Gem i", en: "Save in" },
+  "tell.onlyInApp": { da: "Kun i appen", en: "Only in the app" },
+  "tell.saveInNote": {
+    da: "I appen tæller det, når vi finder en dag, og kun du ser det. I en kalender på telefonen bliver det en rigtig aftale, og kalenderens kategori og prioritet gælder.",
+    en: "In the app it counts when we find a day, and only you see it. In a calendar on your phone it becomes a real event, and that calendar's category and priority apply.",
+  },
+  "tell.phoneCalendars": { da: "Kalendere på telefonen", en: "Calendars on your phone" },
+  "tell.category": { da: "Kategori", en: "Category" },
+  "tell.priority": { da: "Prioritet", en: "Priority" },
+  "tell.phoneFailed": {
+    da: "Vi kunne ikke lægge det i kalenderen. Prøv igen.",
+    en: "We couldn't put it in the calendar. Try again.",
+  },
+  "day.delete": { da: "Slet", en: "Delete" },
+  "day.deleteEntryAsk": {
+    da: "Slet den? Den er kun i appen, så den forsvinder helt.",
+    en: "Delete it? It's only in the app, so it's gone for good.",
+  },
+  "day.deletePhoneAsk": {
+    da: "Slet den fra %@? Den forsvinder også på dine andre enheder.",
+    en: "Delete it from %@? It goes from your other devices too.",
+  },
+  "day.deleteFailed": {
+    da: "Vi kunne ikke slette den. Prøv igen.",
+    en: "We couldn't delete it. Try again.",
+  },
+  "day.deleteGone": { da: "Den findes ikke længere.", en: "It's no longer there." },
+  "day.readOnlyNote": {
+    da: "Kalenderen kan kun læses, så den kan ikke slettes herfra.",
+    en: "Its calendar can only be read, so it can't be deleted from here.",
+  },
+  "day.elsewhereNote": {
+    da: "Slet den i den kalender, den kommer fra. Vi ser kun, hvornår du er optaget.",
+    en: "Delete it in the calendar it comes from. We only see when you're busy.",
   },
   "pictures.library": { da: "Fotobibliotek", en: "Photo Library" },
   "pictures.camera": { da: "Tag billede", en: "Take Photo" },

@@ -441,7 +441,7 @@ struct DayOfCalendar {
                     cancelled: $0.timing.cancelled, declined: $0.timing.declined,
                     start: $0.timing.start.map { Int64($0) }, end: $0.timing.end.map { Int64($0) },
                     startDay: $0.timing.startDay, endDay: $0.timing.endDay),
-                title: $0.title, location: $0.location, notes: $0.notes)
+                title: $0.title, location: $0.location, notes: $0.notes, ref: $0.ref)
         }
         var own: [String: String] = [:]
         for (external, id) in serverIdOf {

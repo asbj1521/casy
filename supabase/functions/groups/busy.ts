@@ -89,13 +89,15 @@ export async function groupBusy(db: Db, memberIds: string[], from: Date, to: Dat
   }
 
   // What members told Casy that is in no calendar (#116): their own busy
-  // time. A stretch away is never skipped, trips included, like a calendar
-  // set to "never"; busy time at set hours is an ordinary block. Like a
-  // calendar's blocks, only the times cross over, never the label.
+  // time, tagged as a calendar's blocks are (#283): its category when work
+  // or school, its priority when it has one. Without one, a stretch away is
+  // never skipped, trips included, like a calendar set to "never"; busy time
+  // at set hours is an ordinary block. Like a calendar's blocks, only the
+  // times cross over, never the label.
   const entryOwners = new Set<string>();
   const { data: entries, error: entriesErr } = await db
     .from("casy_entries")
-    .select("profile_id, kind, start_at, end_at")
+    .select("profile_id, kind, start_at, end_at, purpose, priority")
     .in("profile_id", memberIds)
     .lt("start_at", to.toISOString())
     .gt("end_at", from.toISOString())
@@ -103,10 +105,12 @@ export async function groupBusy(db: Db, memberIds: string[], from: Date, to: Dat
   if (entriesErr) throw entriesErr;
   for (const e of entries) {
     entryOwners.add(e.profile_id);
+    const priority = e.priority ?? (e.kind === "away" ? "never" : "normal");
     busyByMember.get(e.profile_id)?.push({
       start: e.start_at,
       end: e.end_at,
-      ...(e.kind === "away" ? { priority: "never" } : {}),
+      ...(e.purpose === "work" || e.purpose === "school" ? { category: e.purpose } : {}),
+      ...(priority === "skip" || priority === "never" ? { priority } : {}),
     });
   }
 

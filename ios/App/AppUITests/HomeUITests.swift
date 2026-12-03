@@ -184,6 +184,9 @@ final class HomeUITests: XCTestCase {
         let sheet = app.navigationBars["Torsdag 15. oktober"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["event.sheet"].staticTexts["Arbejde"].exists)
+        // A calendar the server reads: deleted where it lives, and said so (#279).
+        XCTAssertTrue(app.descendants(matching: .any)["event.cantDelete"].exists)
+        XCTAssertFalse(app.buttons["event.delete"].exists)
         shot("home-event")
         sheet.buttons["Færdig"].tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
@@ -353,5 +356,49 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 10))
         app.buttons["weakPassword.dismiss"].tap()
         XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+    }
+}
+
+
+/// Something told to the app is deleted from its day (#279): the event sheet's
+/// last row, red and asked first.
+final class HomeDeleteUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(
+            #"{"entries":[{"id":"entry-1","kind":"busy","label":"Tandlæge","start":"2026-10-14T08:00:00.000Z","end":"2026-10-14T09:00:00.000Z","allDay":false}]}"#
+                .utf8)
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    func testAnEntryIsDeletedFromItsDay() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend,
+            "-casyNativeHome", "YES",
+            "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let day = app.buttons["day.2026-10-14"]
+        XCTAssertTrue(day.waitForExistence(timeout: 20))
+        day.tap()
+        let entry = app.otherElements["column.2026-10-14"].buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Tandlæge")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
+        let delete = app.buttons["event.delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        shot("home-event-delete")
+        delete.tap()
+        // Asked first, its yes red.
+        let yes = app.buttons.matching(NSPredicate(format: "label == %@", "Slet")).allElementsBoundByIndex
+            .last { $0.isHittable }
+        XCTAssertNotNil(yes)
+        yes?.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["event.sheet"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 10))
     }
 }

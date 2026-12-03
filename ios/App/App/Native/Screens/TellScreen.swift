@@ -45,9 +45,21 @@ struct TellScreen: View {
     @State private var deleting: String?
     @State private var deleteFailure: String?
     @State private var asking: (() -> Void)?
+    /// Where it is kept (#283): only in the app, or a calendar on the phone.
+    @State private var target: TellTarget = .app
+    @State private var choosingTarget = false
+    /// The phone's calendars that can be written to; none without access.
+    @State private var phoneCalendars: [PhoneCalendars.Account] = []
+    /// The entry whose category and priority are open (#283).
+    @State private var editing: Int?
 
     /// What the server takes as earlier descriptions, at most.
     private static let maxEarlier = 4
+    /// AI answers left today below which the count is shown.
+    private static let fewLeft = 10
+
+    /// The AI's message is a question to answer (it ends in one).
+    private var asked: Bool { message?.trimmingCharacters(in: .whitespaces).hasSuffix("?") == true }
 
     private var started: Bool { !texts.isEmpty }
     /// Our reading on screen, waiting to be kept: the sheet's main button.
@@ -73,12 +85,29 @@ struct TellScreen: View {
                     if !entries.isEmpty {
                         CardList(CasyStrings.tellUnderstood, spaced: false) {
                             ForEach(Array(entries.enumerated()), id: \.offset) { i, entry in
-                                EntryRow(entry: entry, lang: lang) {
+                                EntryRow(entry: entry, lang: lang, tagged: target == .app) {
                                     RowIconButton(icon: "x", label: CasyStrings.tellLeaveOut(entry.label)) {
                                         entries.remove(at: i)
                                     }
                                     .disabled(pending || saving)
                                 }
+                                // Kept in the app, a tap opens its category and priority.
+                                .contentShape(Rectangle())
+                                .onTapGesture { if target == .app, !pending, !saving { editing = i } }
+                                .accessibilityAction(named: CasyStrings.tellCategory) {
+                                    if target == .app { editing = i }
+                                }
+                            }
+                            // Where it goes, the list's last row: one card, not two (#283).
+                            if !phoneCalendars.isEmpty, !pending {
+                                Button {
+                                    choosingTarget = true
+                                } label: {
+                                    CardRow(CasyStrings.tellSaveIn, value: target.name, chevron: true)
+                                }
+                                .buttonStyle(.cardRow)
+                                .disabled(saving)
+                                .accessibilityIdentifier("tell.saveIn")
                             }
                         }
                     } else if message == nil {
@@ -87,18 +116,20 @@ struct TellScreen: View {
                             .foregroundStyle(Theme.mutedForeground.color)
                             .padding(.horizontal, 4)
                     }
-                    if let message { Notice(message, tone: .info) }
+                    if let message { AiMessage(text: message) }
                     if pending {
                         thinking
-                    } else if adding || entries.isEmpty {
+                    } else if adding || entries.isEmpty || asked {
+                        // Asked something: the box is there to answer in, no tap first.
                         Composer(
-                            initial: failedText, big: false, placeholder: CasyStrings.tellMorePlaceholder,
+                            initial: failedText, big: false,
+                            placeholder: asked ? CasyStrings.tellAnswerPlaceholder : CasyStrings.tellMorePlaceholder,
                             sendLabel: CasyStrings.tellUpdate,
                             send: { text in
                                 describe(text)
                                 adding = false
                             },
-                            cancel: entries.isEmpty ? nil : { adding = false }
+                            cancel: entries.isEmpty || asked ? nil : { adding = false }
                         )
                         .id("more-\(failedText)")
                     } else {
@@ -115,7 +146,8 @@ struct TellScreen: View {
                 }
                 if let failure { Notice(failure, tone: .error) }
                 if let saveFailure { Notice(saveFailure, tone: .error) }
-                if let left {
+                // Only once it matters: a few answers left today.
+                if let left, left <= Self.fewLeft {
                     Text(CasyStrings.aiLeft(left) + ".")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
@@ -160,7 +192,19 @@ struct TellScreen: View {
         }
         .aiConsentGate($asking, leave: leave)
         .pageLinks(leave: leave)
-        .task { if calendars.data == nil { await calendars.load() } }
+        .task {
+            phoneCalendars = PhoneCalendars.writable()
+            target = phoneCalendars.isEmpty ? .app : TellTarget.remembered
+            if calendars.data == nil { await calendars.load() }
+        }
+        .sheet(isPresented: $choosingTarget) {
+            TellTargetSheet(target: $target, accounts: phoneCalendars)
+        }
+        .sheet(item: Binding(get: { editing.map(EditingEntry.init) }, set: { editing = $0?.id })) { open in
+            if entries.indices.contains(open.id) {
+                TellEntrySheet(entry: $entries[open.id])
+            }
+        }
     }
 
     /// The web's Thinking: a 16 point spinner and 15 point muted words.
@@ -219,9 +263,21 @@ struct TellScreen: View {
             defer { saving = false }
             do {
                 guard let api = await Native.api() else { throw APIError.failed(status: 401, message: CasyStrings.tellSaveFailed) }
-                let saved = try await api.saveEntries(entries, errorMessage: CasyStrings.tellSaveFailed)
+                let first: String?
+                if case .phone(let id, _) = target {
+                    // Real events in that calendar, and nothing kept in the app (#283).
+                    do {
+                        try PhoneCalendars.write(entries, into: id)
+                    } catch {
+                        throw APIError.failed(status: 0, message: CasyStrings.tellPhoneFailed)
+                    }
+                    await HomeModel.shared.load()
+                    first = entries.map(\.start).min()
+                } else {
+                    let saved = try await api.saveEntries(entries, errorMessage: CasyStrings.tellSaveFailed)
+                    first = saved.map(\.start).min() ?? entries.map(\.start).min()
+                }
                 // The month glides to the first day added, to show it landed.
-                let first = saved.map(\.start).min() ?? entries.map(\.start).min()
                 if let first { leave(.added(first)) } else { closeSheet() }
             } catch {
                 saveFailure = error.localizedDescription
@@ -245,21 +301,70 @@ struct TellScreen: View {
     }
 }
 
+/// What the AI says back (#283): a question as one, "Vi mangler lige en
+/// ting" over it, a remark as plain words; in a card with its sparkles, so it
+/// reads as said to you, not as small print.
+private struct AiMessage: View {
+    let text: String
+
+    private var question: Bool { text.trimmingCharacters(in: .whitespaces).hasSuffix("?") }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            LucideIcon("sparkles", size: 18)
+                .foregroundStyle(Theme.primary.color)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                if question {
+                    Text(CasyStrings.tellQuestionTitle)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.primary.color)
+                }
+                Text(text)
+                    .font(.system(size: 16, weight: question ? .semibold : .regular))
+                    .foregroundStyle(Theme.foreground.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.primary.color.opacity(0.35), lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("tell.message")
+    }
+}
+
 /// One entry as a row (the web's EntryRow): plane or clock, what it is
 /// called, what kind and when, and its button at the end.
 private struct EntryRow<Action: View>: View {
     let entry: CasyEntry
     let lang: Lang
+    /// With its category and priority (#283): when it is kept in the app.
+    var tagged = false
     @ViewBuilder let action: () -> Action
 
     var body: some View {
         CardRow(
             entry.label, icon: entry.kind == "away" ? "plane" : "clock",
-            detail: "\(CasyStrings.tellKind(entry.kind)) · \(entryWhen(entry, lang))"
+            detail: ([CasyStrings.tellKind(entry.kind), entryWhen(entry, lang)] + tags).joined(separator: " · ")
         ) {
             action()
         }
     }
+
+    private var tags: [String] {
+        guard tagged else { return [] }
+        return (entry.purpose.map { [CasyStrings.category($0)] } ?? [])
+            + [CasyStrings.priorityLevel(entry.effectivePriority)]
+    }
+}
+
+/// The open entry's place in the list, for `.sheet(item:)`.
+private struct EditingEntry: Identifiable {
+    let id: Int
 }
 
 /// A row's 36 point round button at its end (`-mr-2`), its 16 point icon muted.

@@ -98,6 +98,8 @@ createServer((request, response) => {
         aiConsent?: boolean;
         outdated?: boolean;
         phoneCalendar?: { externalId: string; name: string };
+        /** Kept entries (#279): what the person told the app, already there. */
+        entries?: typeof backend.world.entries;
       };
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
@@ -107,6 +109,7 @@ createServer((request, response) => {
       if (seed.reviews) addReviews(backend.world);
       if (seed.aiConsent === false) backend.world.aiConsent = false;
       if (seed.outdated) backend.world.minAppVersion = "999.0.0";
+      if (seed.entries) backend.world.entries = seed.entries;
       // The app's own labels test (#282, TestPhone.swift): a calendar it made on the
       // simulator, listed as this phone's under its EventKit id.
       if (seed.phoneCalendar) {
