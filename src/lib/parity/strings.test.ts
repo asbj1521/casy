@@ -1299,6 +1299,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "plan.withFailed": {
     da: "Vi kunne ikke planlægge med dem. Prøv igen.",
     en: "We couldn't plan with them. Try again.",
+  },
   "tell.questionTitle": { da: "Vi mangler lige en ting", en: "We just need one thing" },
   "tell.answerPlaceholder": { da: "Skriv dit svar", en: "Write your answer" },
   "day.otherPhoneNote": {
