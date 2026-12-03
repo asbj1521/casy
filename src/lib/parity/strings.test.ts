@@ -1283,9 +1283,15 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "plan.whoTitle": { da: "Hvem skal med", en: "Who's coming" },
+  "plan.picked": { da: "Valgt", en: "Picked" },
+  "plan.pickHint": { da: "Tryk på en gruppe eller på venner", en: "Tap a group or friends" },
+  "plan.groupsTab": { da: "Grupper", en: "Groups" },
+  "plan.withNames": { da: "Planlæg med %@", en: "Plan with %@" },
+  "plan.pickSomeone": { da: "Vælg, hvem der skal med", en: "Pick who's coming" },
+  "plan.unpick": { da: "Fjern %@", en: "Remove %@" },
   "plan.swipeToFind": { da: "Swipe for at finde en dag", en: "Swipe to find a day" },
   "plan.friendsTitle": { da: "Venner", en: "Friends" },
-  "plan.withThem": { da: "Planlæg med dem", en: "Plan with them" },
   "plan.friendsNote": {
     da: "Dem, du har været i en gruppe med. Vælg en eller flere, så får de afstemningen, når du sender den.",
     en: "People you've shared a group with. Pick one or more, and they get the vote when you send it.",

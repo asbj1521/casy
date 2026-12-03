@@ -237,22 +237,41 @@ final class PlanWithFriendsUITests: XCTestCase {
         let group = app.buttons["plan.group"]
         XCTAssertTrue(group.waitForExistence(timeout: 20))
         group.tap()
-        let sara = app.buttons["plan.friend.Sara"]
+        XCTAssertTrue(app.navigationBars["Hvem skal med"].waitForExistence(timeout: 5))
+        // The plan's group to begin with: its members up top.
+        XCTAssertTrue(app.buttons["who.group.Fredagsbar"].isSelected)
+        app.buttons["who.tab.friends"].tap()
+        let sara = app.buttons["who.friend.Sara"]
         XCTAssertTrue(sara.waitForExistence(timeout: 5))
+        // A group's members go back as a friend is picked over them.
+        for picked in app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "who.picked.")).allElementsBoundByIndex.reversed() {
+            picked.tap()
+        }
         sara.tap()
-        app.buttons["plan.friend.Jonas"].tap()
-        shot("plan-friends")
-        app.buttons["plan.withThem"].tap()
+        app.buttons["who.friend.Jonas"].tap()
+        XCTAssertTrue(app.buttons["who.picked.Sara"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["who.picked.Jonas"].exists)
+        shot("plan-who")
+        let done = app.buttons["who.done"]
+        XCTAssertTrue(done.label.contains("Sara og Jonas"), done.label)
+        done.tap()
+        XCTAssertTrue(app.navigationBars["Hvem skal med"].waitForNonExistence(timeout: 10))
         // The row is the friends now, you left out.
         let named = NSPredicate(format: "label CONTAINS %@", "Sara og Jonas")
         expectation(for: named, evaluatedWith: group)
         waitForExpectations(timeout: 10)
         XCTAssertTrue(app.buttons["plan.find"].isEnabled)
-        // Opened again, the two are still ticked and the plan's group is no group to pick.
+        // Back to a group: its members fly up, and the plan is for it.
         group.tap()
-        XCTAssertTrue(app.buttons["plan.friend.Sara"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["plan.friend.Sara"].isSelected)
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mia, Sara")).firstMatch.exists)
+        XCTAssertTrue(app.buttons["who.picked.Sara"].waitForExistence(timeout: 5))
+        app.buttons["who.tab.groups"].tap()
+        app.buttons["who.group.Fredagsbar"].tap()
+        // Everyone in it, also those not picked before.
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "who.picked.")).count >= 3)
+        XCTAssertTrue(app.buttons["who.done"].label.contains("Fredagsbar"))
+        app.buttons["who.done"].tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Fredagsbar"), evaluatedWith: group)
+        waitForExpectations(timeout: 10)
     }
 }
 
