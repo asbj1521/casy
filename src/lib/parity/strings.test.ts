@@ -1283,9 +1283,11 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "plan.clearPicked": { da: "Fjern alle", en: "Remove all" },
+  "plan.pickGroupHint": { da: "Tryk på en gruppe", en: "Tap a group" },
   "plan.whoTitle": { da: "Hvem skal med", en: "Who's coming" },
   "plan.picked": { da: "Valgt", en: "Picked" },
-  "plan.pickHint": { da: "Tryk på en gruppe eller på venner", en: "Tap a group or friends" },
+  "plan.pickHint": { da: "Tryk på de venner, der skal med", en: "Tap the friends who are coming" },
   "plan.groupsTab": { da: "Grupper", en: "Groups" },
   "plan.withNames": { da: "Planlæg med %@", en: "Plan with %@" },
   "plan.pickSomeone": { da: "Vælg, hvem der skal med", en: "Pick who's coming" },

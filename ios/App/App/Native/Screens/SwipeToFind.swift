@@ -10,6 +10,7 @@ import SwiftUI
 struct SwipeToFind: View {
     let label: String
     let accessibilityTitle: String
+    var identifier = "plan.find"
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -31,7 +32,7 @@ struct SwipeToFind: View {
     var body: some View {
         if voiceOver || switchControl {
             FlowButton(action: action) { Text(accessibilityTitle) }
-                .accessibilityIdentifier("plan.find")
+                .accessibilityIdentifier(identifier)
         } else {
             track
         }
@@ -69,17 +70,13 @@ struct SwipeToFind: View {
             .simultaneousGesture(TapGesture().onEnded { nudge() })
         }
         .frame(height: height)
-        // Solid underneath (#284): pinned over the sheet, clear glass let the
-        // controls scrolling under it show through (the orange of Hvor mange).
-        .background(Capsule().fill(Theme.card.color))
-        .overlay(Capsule().strokeBorder(Theme.border.color, lineWidth: 1))
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+        .casyGlass(in: Capsule(), clear: true)
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { action() }
-        .accessibilityIdentifier("plan.find")
+        .accessibilityIdentifier(identifier)
         .onDisappear { reset() }
     }
 
@@ -174,5 +171,21 @@ private struct Shimmer: View {
         guard active else { return }
         phase = -0.5
         withAnimation(.linear(duration: 2.2).repeatForever(autoreverses: false)) { phase = 1.1 }
+    }
+}
+
+extension View {
+    /// A main action pinned along a scrolling sheet's bottom (#284): on iOS 26
+    /// a bar with the system's scroll edge effect, which fades and
+    /// blurs what scrolls under it, so clear glass over the sheet's controls
+    /// stays clear (hard: a firmer shade, so an orange control under it never
+    /// shows through, #284); before 26 the plain inset.
+    @ViewBuilder func swipeBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .bottom, content: bar)
+                .scrollEdgeEffectStyle(.hard, for: .bottom)
+        } else {
+            safeAreaInset(edge: .bottom, content: bar)
+        }
     }
 }

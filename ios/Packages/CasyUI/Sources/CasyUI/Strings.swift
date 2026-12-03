@@ -970,6 +970,8 @@ public enum CasyStrings {
     public static var dayObservedDay: String { text("calendarView.observedDay") }
     public static var dayDenmark: String { text("calendarView.denmark") }
     public static var dayCasyPill: String { text("calendarView.casyPill") }
+    public static var planClearPicked: String { text("plan.clearPicked") }
+    public static var planPickGroupHint: String { text("plan.pickGroupHint") }
     public static var planWhoTitle: String { text("plan.whoTitle") }
     public static var planPicked: String { text("plan.picked") }
     public static var planPickHint: String { text("plan.pickHint") }

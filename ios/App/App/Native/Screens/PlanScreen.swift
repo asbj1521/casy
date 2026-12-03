@@ -76,6 +76,13 @@ struct PlanScreen: View {
                         .accessibilityIdentifier("plan.againName")
                 } else {
                     PlanGroupRow(shortcuts: { path.append(.shortcuts) })
+                    if let failure = model.planWithFailure {
+                        Text(failure)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.red600.color)
+                            .padding(.horizontal, 4)
+                            .padding(.top, 6)
+                    }
                     PlanNameField(onAsk: askAi).padding(.top, 16)
                 }
                 Group {
@@ -106,10 +113,10 @@ struct PlanScreen: View {
                 ? SheetIconAction(icon: "rotate-ccw", label: CasyStrings.planReset) { model.startOver() } : nil,
             action: closeSheet
         )
-        .safeAreaInset(edge: .bottom) {
+        .swipeBar {
             // The search starts with a swipe (#284): its own small moment.
             SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
-                .disabled(model.activeGroup == nil)
+                .disabled(model.activeGroup == nil || model.planningWith)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
         }
@@ -171,7 +178,10 @@ struct PlanGroupRow: View {
         HStack(alignment: .top, spacing: 12) {
             Button { picking = true } label: {
                 CardList(spaced: false) {
-                    CardRow(model.activeGroup.map { planLabel($0, lang) } ?? CasyStrings.planGroup, chevron: true) {
+                    CardRow(
+                        model.pendingNames ?? model.activeGroup.map { planLabel($0, lang) } ?? CasyStrings.planGroup,
+                        chevron: !model.planningWith
+                    ) {
                         if let group = model.activeGroup, group.pictureUrl != nil || !group.members.isEmpty {
                             GroupBubbles(
                                 members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
@@ -181,6 +191,9 @@ struct PlanGroupRow: View {
             }
             .buttonStyle(.cardRow)
             .accessibilityLabel("\(CasyStrings.planGroup) \(model.activeGroup.map { planLabel($0, lang) } ?? "")")
+            .overlay(alignment: .trailing) {
+                if model.planningWith { ProgressView().controlSize(.small).padding(.trailing, 16) }
+            }
             .accessibilityIdentifier("plan.group")
             // Who it is for (#285): groups and friends in a sheet of their own.
             .sheet(isPresented: $picking) {

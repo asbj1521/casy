@@ -3,20 +3,21 @@ import CasyCore
 import CasyUI
 import SwiftUI
 
-/// Who the plan is for (#285), as its own sheet: at the top the people picked,
-/// as faces; under them Grupper and Venner side by side. A friend tapped flies
-/// up into the picked row, a group sends all its members up at once, and a face
-/// tapped up there goes back. Exactly one group's members plan for that group;
-/// anyone else picked plans with those friends (their hidden group).
+/// Who the plan is for (#285), as its own sheet: Grupper and Venner side by
+/// side, each with its own pick, shown in the box at the top. Grupper: the
+/// group picked, its picture and name. Venner: the friends picked, their faces
+/// flying up out of the list (the name stays behind), tapped up there to send
+/// them back; "Fjern alle" clears the box. What the open tab holds is the plan.
 struct PlanWhoSheet: View {
     let done: () -> Void
 
     private let model = PlanModel.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var flight
-    /// The people picked, in the order they came.
-    @State private var picked: [Person] = []
     @State private var tab: Tab = .groups
+    @State private var pickedGroup: CasyAPI.Group?
+    /// The friends picked, in the order they came.
+    @State private var picked: [Person] = []
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
@@ -32,7 +33,7 @@ struct PlanWhoSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                pickedRow
+                pickedBox
                     .padding(.horizontal, 16)
                     .padding(.bottom, 12)
                 TabChoice(tab: $tab)
@@ -52,20 +53,11 @@ struct PlanWhoSheet: View {
             }
             .casySheetBar(CasyStrings.planWhoTitle, close: CasyStrings.cancel) { done() }
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    if let failure = model.planWithFailure {
-                        Text(failure)
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.red600.color)
-                    }
-                    FlowButton(busy: model.planningWith, action: commit) {
-                        Text(commitLabel)
-                    }
-                    .disabled(picked.isEmpty)
+                FlowButton(action: commit) { Text(commitLabel) }
+                    .disabled(nothingPicked)
                     .accessibilityIdentifier("who.done")
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
             }
         }
         .nativeSheetLook(NativePreferences.shared)
@@ -73,48 +65,30 @@ struct PlanWhoSheet: View {
         .onAppear(perform: begin)
     }
 
-    // MARK: Picked
+    private var nothingPicked: Bool { tab == .groups ? pickedGroup == nil : picked.isEmpty }
 
-    private var pickedRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(CasyStrings.planPicked.uppercased())
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.mutedForeground.color)
-                .padding(.horizontal, 4)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    if picked.isEmpty {
-                        Text(CasyStrings.planPickHint)
-                            .font(.system(size: 15))
-                            .foregroundStyle(Theme.mutedForeground.color)
-                            .frame(height: 64)
-                    }
-                    ForEach(picked) { person in
-                        Button { unpick(person) } label: {
-                            VStack(spacing: 4) {
-                                face(person, size: .large)
-                                    .overlay(alignment: .topTrailing) {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .font(.system(size: 16))
-                                            .foregroundStyle(Theme.mutedForeground.color, Theme.card.color)
-                                            .offset(x: 4, y: -4)
-                                    }
-                                Text(firstName(person.name))
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.foreground.color)
-                                    .lineLimit(1)
-                                    .frame(maxWidth: 56)
-                            }
-                        }
+    // MARK: The box
+
+    private var pickedBox: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(CasyStrings.planPicked.uppercased())
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.mutedForeground.color)
+                Spacer()
+                if !nothingPicked {
+                    Button(CasyStrings.planClearPicked) { clear() }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.primary.color)
                         .buttonStyle(.plain)
-                        .accessibilityLabel(CasyStrings.planUnpick(person.name))
-                        .accessibilityIdentifier("who.picked.\(person.name)")
-                    }
+                        .accessibilityIdentifier("who.clear")
                 }
-                .padding(.vertical, 6)
-                .padding(.horizontal, 4)
             }
-            .frame(height: 76)
+            .padding(.horizontal, 4)
+            Group {
+                if tab == .groups { groupBox } else { friendBox }
+            }
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
             .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.border.color, lineWidth: 1)
@@ -122,16 +96,72 @@ struct PlanWhoSheet: View {
         }
     }
 
+    @ViewBuilder private var groupBox: some View {
+        if let group = pickedGroup {
+            HStack(spacing: 10) {
+                GroupBubbles(members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
+                    .matchedGeometryEffect(id: "group-\(group.id)", in: flight)
+                Text(group.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.foreground.color)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            .transition(.opacity)
+            .accessibilityIdentifier("who.picked.group")
+        } else {
+            hint
+        }
+    }
+
+    @ViewBuilder private var friendBox: some View {
+        if picked.isEmpty {
+            hint
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(picked) { person in
+                        Button { unpick(person) } label: {
+                            VStack(spacing: 3) {
+                                face(person, size: .medium)
+                                Text(firstName(person.name))
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Theme.foreground.color)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: 48)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(CasyStrings.planUnpick(person.name))
+                        .accessibilityIdentifier("who.picked.\(person.name)")
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            }
+        }
+    }
+
+    private var hint: some View {
+        Text(tab == .groups ? CasyStrings.planPickGroupHint : CasyStrings.planPickHint)
+            .font(.system(size: 15))
+            .foregroundStyle(Theme.mutedForeground.color)
+            .padding(.horizontal, 14)
+    }
+
     // MARK: The lists
 
     private var groupList: some View {
         CardList(spaced: false) {
             ForEach(model.visibleGroups, id: \.id) { group in
-                PickRow(
-                    label: group.name, detail: detail(group), picked: isExactly(group),
-                    action: { pick(group) }
-                ) {
-                    GroupBubbles(members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
+                let isPicked = pickedGroup?.id == group.id
+                PickRow(label: group.name, detail: detail(group), picked: isPicked, action: { pick(group) }) {
+                    if isPicked {
+                        Circle().fill(Theme.secondary.color).frame(width: 40, height: 40)
+                    } else {
+                        GroupBubbles(members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
+                            .matchedGeometryEffect(id: "group-\(group.id)", in: flight)
+                    }
                 }
                 .accessibilityIdentifier("who.group.\(group.name)")
             }
@@ -144,7 +174,7 @@ struct PlanWhoSheet: View {
             ForEach(friends) { person in
                 let isPicked = picked.contains(person)
                 PickRow(label: person.name, picked: isPicked, action: { toggle(person) }) {
-                    // Flies up while picked: an empty place is left behind.
+                    // Flies up while picked: an empty place is left behind, the name stays.
                     if isPicked {
                         Circle().fill(Theme.secondary.color).frame(width: 40, height: 40)
                     } else {
@@ -162,42 +192,28 @@ struct PlanWhoSheet: View {
             .matchedGeometryEffect(id: person.id, in: flight)
     }
 
-    // MARK: What it means
+    // MARK: Who
 
     /// Everyone who can be picked: your friends, and anyone else in your groups.
     private var friends: [Person] {
         var seen = Set<String>()
-        var people: [Person] = []
+        var people: [(id: String, name: String, url: String?)] = []
         for f in model.friends ?? [] where seen.insert(f.profileId).inserted {
-            people.append(Person(id: f.profileId, name: f.name, avatarUrl: f.avatarUrl, index: people.count))
+            people.append((f.profileId, f.name, f.avatarUrl))
         }
         for g in model.visibleGroups {
             for m in g.members where !m.isYou && seen.insert(m.profileId).inserted {
-                people.append(Person(id: m.profileId, name: m.name, avatarUrl: m.avatarUrl, index: people.count))
+                people.append((m.profileId, m.name, m.avatarUrl))
             }
         }
         return people.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            .enumerated().map { Person(id: $1.id, name: $1.name, avatarUrl: $1.url, index: $0) }
     }
-
-    private func others(_ group: CasyAPI.Group) -> [Person] {
-        group.members.filter { !$0.isYou }.map { m in
-            friends.first { $0.id == m.profileId }
-                ?? Person(id: m.profileId, name: m.name, avatarUrl: m.avatarUrl, index: 0)
-        }
-    }
-
-    /// The group whose members are exactly those picked, if one is.
-    private var exactGroup: CasyAPI.Group? {
-        let ids = Set(picked.map(\.id))
-        return (model.groups ?? []).first { group in
-            Set(group.members.filter { !$0.isYou }.map(\.profileId)) == ids
-        }
-    }
-
-    private func isExactly(_ group: CasyAPI.Group) -> Bool { exactGroup?.id == group.id && !picked.isEmpty }
 
     private var commitLabel: String {
-        if let group = exactGroup, !group.isHidden { return CasyStrings.planWithNames(group.name) }
+        if tab == .groups {
+            return pickedGroup.map { CasyStrings.planWithNames($0.name) } ?? CasyStrings.planPickSomeone
+        }
         if picked.isEmpty { return CasyStrings.planPickSomeone }
         return CasyStrings.planWithNames(nameList(picked.map { firstName($0.name) }, lang))
     }
@@ -210,8 +226,14 @@ struct PlanWhoSheet: View {
 
     private func begin() {
         guard let group = model.activeGroup else { return }
-        picked = others(group)
-        tab = group.isHidden ? .friends : .groups
+        if group.isHidden {
+            let ids = Set(group.members.filter { !$0.isYou }.map(\.profileId))
+            picked = friends.filter { ids.contains($0.id) }
+            tab = .friends
+        } else {
+            pickedGroup = group
+            tab = .groups
+        }
     }
 
     private func toggle(_ person: Person) {
@@ -221,31 +243,33 @@ struct PlanWhoSheet: View {
         }
     }
 
-    /// A group's members fly up together, a little after one another.
     private func pick(_ group: CasyAPI.Group) {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        let members = others(group)
-        withAnimation(flightAnimation) { picked = [] }
-        for (i, person) in members.enumerated() {
-            let delay = reduceMotion ? 0 : Double(i) * 0.05
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                withAnimation(flightAnimation) { if !picked.contains(person) { picked.append(person) } }
-            }
-        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(flightAnimation) { pickedGroup = pickedGroup?.id == group.id ? nil : group }
     }
 
     private func unpick(_ person: Person) {
         withAnimation(flightAnimation) { picked.removeAll { $0 == person } }
     }
 
+    private func clear() {
+        withAnimation(flightAnimation) {
+            if tab == .groups { pickedGroup = nil } else { picked = [] }
+        }
+    }
+
+    /// Grupper: that group. Venner: the friends' own plan, said in the row at
+    /// once while their group is made (the first time takes a moment).
     private func commit() {
-        if let group = exactGroup {
-            model.select(group)
+        if tab == .groups {
+            if let group = pickedGroup { model.select(group) }
             done()
             return
         }
         let ids = picked.map(\.id)
-        Task { if await model.planWith(ids) { done() } }
+        let names = nameList(picked.map(\.name), lang)
+        done()
+        Task { _ = await model.planWith(ids, names: names) }
     }
 
     private func detail(_ group: CasyAPI.Group) -> String {

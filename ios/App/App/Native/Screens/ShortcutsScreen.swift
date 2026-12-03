@@ -122,11 +122,14 @@ struct ShortcutsScreen: View {
         }
         .accessibilityIdentifier("shortcuts.screen")
         .casyPushedBar(CasyStrings.shortcutsTitle, close: CasyStrings.cancel, action: closeSheet)
-        .safeAreaInset(edge: .bottom) {
+        .swipeBar {
             if selected != nil {
-                FlowButton(action: run) { Text(CasyStrings.planFindDate) }
+                // A genvej runs with the same swipe as Planlæg (#284).
+                SwipeToFind(
+                    label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate,
+                    identifier: "shortcuts.find", action: run
+                )
                     .disabled(plan.activeGroup == nil)
-                    .accessibilityIdentifier("shortcuts.find")
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
             }
