@@ -21267,6 +21267,23 @@
           }
         }
       }
+    },
+    "plan.swipeToFind": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe for at finde en dag"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe to find a day"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

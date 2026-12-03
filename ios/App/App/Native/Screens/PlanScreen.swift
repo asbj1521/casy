@@ -107,9 +107,9 @@ struct PlanScreen: View {
             action: closeSheet
         )
         .safeAreaInset(edge: .bottom) {
-            FlowButton(action: onFind) { Text(CasyStrings.planFindDate) }
+            // The search starts with a swipe (#284): its own small moment.
+            SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
                 .disabled(model.activeGroup == nil)
-                .accessibilityIdentifier("plan.find")
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
         }

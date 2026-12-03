@@ -28,3 +28,13 @@ extension XCUIApplication {
         return pages.firstMatch
     }
 }
+
+extension XCUIElement {
+    /// Planlæg's swipe to find the day (#284): the handle from the left end
+    /// dragged all the way across, as a thumb would.
+    func swipeAcross() {
+        let from = coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+        let to = coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
+    }
+}

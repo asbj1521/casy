@@ -1324,6 +1324,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Slet den i den kalender, den kommer fra. Vi ser kun, hvornår du er optaget.",
     en: "Delete it in the calendar it comes from. We only see when you're busy.",
   },
+  "plan.swipeToFind": { da: "Swipe for at finde en dag", en: "Swipe to find a day" },
   "plan.friendsTitle": { da: "Venner", en: "Friends" },
   "plan.withThem": { da: "Planlæg med dem", en: "Plan with them" },
   "plan.friendsNote": {
