@@ -120,16 +120,17 @@ struct PlanScreen: View {
         )
         .safeAreaInset(edge: .bottom) {
             // The search starts with a swipe (#284): its own small moment. Not
-            // while typing: it would sit on the keyboard, out of reach of use.
-            if !keyboardUp {
-                SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
-                    .disabled(model.activeGroup == nil || model.planningWith)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-            }
+            // while typing: hidden, never taken out, so nothing moves as it
+            // goes or comes back.
+            SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
+                .disabled(model.activeGroup == nil || model.planningWith)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+                .opacity(keyboardUp ? 0 : 1)
+                .allowsHitTesting(!keyboardUp)
+                .accessibilityHidden(keyboardUp)
         }
-        // Gone at once as the keyboard comes (faded, it was carried up with the
-        // keyboard's own movement and seemed to fly off); back once it has gone.
+        // Gone at once as the keyboard comes; back once it has gone.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             var now = Transaction()
             now.disablesAnimations = true
