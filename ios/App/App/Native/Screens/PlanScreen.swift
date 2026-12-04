@@ -1082,6 +1082,7 @@ private struct PlanNameField: View {
     @State private var before = ""
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 48
     @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
+    @State private var fieldFrame: CGRect = .zero
 
     private var written: Bool { !model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var lit: Bool { focused || model.composing || speech.listening || model.lit == .name }
@@ -1115,7 +1116,11 @@ private struct PlanNameField: View {
                 .disabled(model.filling)
                 .accessibilityLabel(CasyStrings.planName)
                 .accessibilityIdentifier("plan.name")
-                if model.aiOn { aiButton.padding(.trailing, 6) }
+                // While the bar is out, its own icon is the one seen (this one's
+                // own way in slipped past the hiding).
+                if model.aiOn {
+                    if model.composing { Color.clear.frame(width: 44, height: 44).padding(.trailing, 6) } else { aiButton.padding(.trailing, 6) }
+                }
             }
             .padding(.leading, 14)
             .padding(.trailing, model.aiOn ? 0 : 14)
@@ -1131,8 +1136,11 @@ private struct PlanNameField: View {
                     .padding(-2)
             }
             .contentShape(Rectangle())
-            // Written in the bar on the keyboard (PlanComposer): the sheet stays still.
-            .onTapGesture { if !model.filling { PlanComposer.shared.open(ask: ask) } }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fieldFrame = $0 }
+            // Written in the bar on the keyboard (PlanComposer): this field itself
+            // goes down onto the keyboard and back, so the sheet stays still.
+            .opacity(model.composing ? 0 : 1)
+            .onTapGesture { if !model.filling { PlanComposer.shared.open(from: fieldFrame, ask: ask) } }
             if let failure = speech.failure {
                 Text(failure).font(.system(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)
             }

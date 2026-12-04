@@ -3,56 +3,129 @@ import CasyUI
 import SwiftUI
 import UIKit
 
-/// "Hvad skal I" written in a bar of its own on the keyboard, as Messages does:
-/// typed inside the Planlæg sheet, iOS lifts the sheet for the keyboard, draws
-/// it solid, and drops it back with a jolt at its bottom edge (recorded frame by
-/// frame on the phone, Dec 2026). The bar lives in a window over everything, so
-/// the sheet never moves; what is typed is the sheet's own field's text.
-@MainActor final class PlanComposer {
+/// "Hvad skal I" written on the keyboard, as Messages does: typed inside the
+/// Planlæg sheet, iOS lifts the sheet for the keyboard, draws it solid and drops
+/// it back with a jolt at its bottom edge (recorded frame by frame on the phone,
+/// Dec 2026). So the field itself goes down onto the keyboard, in a window over
+/// everything, and back into its place: one field, and the sheet never moves.
+@MainActor final class PlanComposer: NSObject {
     static let shared = PlanComposer()
     private var window: UIWindow?
+    /// The field, moved as a view (UIKit), never laid out anew while it moves:
+    /// redrawn on every step, typed letters went missing.
+    private var bar: UIView?
+    private var from: CGRect = .zero
+    private var ask: () -> Void = {}
+    private var leaving = false
 
-    /// Opens the bar, the keyboard with it; `ask` sends what is written to the AI.
-    func open(ask: @escaping () -> Void) {
-        guard window == nil,
+    /// The field, from where it stands in the sheet (`from`, on screen), onto
+    /// the keyboard; `ask` sends what is written to the AI.
+    func open(from: CGRect, ask: @escaping () -> Void) {
+        guard window == nil, from.width > 0,
             let scene = UIApplication.shared.connectedScenes
                 .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive })
         else { return }
+        self.from = from
+        self.ask = ask
+        leaving = false
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .normal + 5
         window.backgroundColor = .clear
+        let root = UIViewController()
+        root.view.backgroundColor = .clear
+        // A tap anywhere else puts it away.
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tappedBeside))
+        root.view.addGestureRecognizer(tap)
         let host = UIHostingController(
             rootView: PlanComposerView(
-                close: { [weak self] in self?.close() },
-                ask: { [weak self] in
-                    self?.close()
-                    ask()
-                }))
+                send: { [weak self] in self?.send() }, leave: { [weak self] in self?.leave() }))
         host.view.backgroundColor = .clear
-        window.rootViewController = host
+        // The bar is moved by hand: no safe area or keyboard room inside it.
+        host.safeAreaRegions = []
+        root.addChild(host)
+        host.view.frame = from
+        root.view.addSubview(host.view)
+        host.didMove(toParent: root)
+        window.rootViewController = root
         // Casy's own light or dark, as the sheet under it.
         window.overrideUserInterfaceStyle = scene.windows.first { $0.isKeyWindow }?.overrideUserInterfaceStyle ?? .unspecified
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(keyboardShows(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
+        center.addObserver(self, selector: #selector(keyboardHides(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+        PlanModel.shared.composing = true
         window.makeKeyAndVisible()
         self.window = window
-        PlanModel.shared.composing = true
+        bar = host.view
     }
 
-    /// Puts the keyboard away; the bar goes down with it, then is gone.
+    /// Gone at once (Planlæg closing).
     func close() {
         guard let window else { return }
-        self.window = nil
-        PlanModel.shared.composing = false
         window.endEditing(true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { window.isHidden = true }
+        finish()
+    }
+
+    @objc private func tappedBeside(_ tap: UITapGestureRecognizer) {
+        guard let bar, !bar.frame.contains(tap.location(in: tap.view)) else { return }
+        leave()
+    }
+
+    private func send() {
+        leave()
+        ask()
+    }
+
+    /// Back up into its place as the keyboard goes down: together, at its pace.
+    private func leave() {
+        guard window != nil, !leaving else { return }
+        leaving = true
+        move(to: from.minY, duration: 0.3, curve: 7) { [weak self] in self?.finish() }
+        window?.endEditing(true)
+    }
+
+    @objc private func keyboardShows(_ note: Notification) {
+        guard !leaving else { return }
+        let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+        move(to: end.minY - from.height - 10, duration: Self.duration(note), curve: Self.curve(note)) {}
+    }
+
+    @objc private func keyboardHides(_ note: Notification) {
+        // Put away some other way (swiped down): back up the same.
+        leave()
+    }
+
+    private func move(to y: CGFloat, duration: Double, curve: UInt, then: @escaping () -> Void) {
+        guard let bar else { return }
+        UIView.animate(
+            withDuration: duration, delay: 0,
+            options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState]
+        ) {
+            bar.frame.origin.y = y
+        } completion: { _ in then() }
+    }
+
+    private func finish() {
+        NotificationCenter.default.removeObserver(self)
+        window?.isHidden = true
+        window = nil
+        bar = nil
+        PlanModel.shared.composing = false
+    }
+
+    private static func duration(_ note: Notification) -> Double {
+        note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+    }
+
+    private static func curve(_ note: Notification) -> UInt {
+        note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? 7
     }
 }
 
 private struct PlanComposerView: View {
-    let close: () -> Void
-    let ask: () -> Void
+    let send: () -> Void
+    let leave: () -> Void
     @Bindable private var model = PlanModel.shared
     @FocusState private var focused: Bool
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 48
     @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
 
     private var written: Bool { !model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -60,54 +133,59 @@ private struct PlanComposerView: View {
     private var sends: Bool { model.aiOn && written }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            // A tap anywhere else puts it away.
-            Color.black.opacity(0.001)
-                .ignoresSafeArea()
-                .onTapGesture { close() }
-                .accessibilityHidden(true)
-            HStack(spacing: 0) {
-                TextField(
-                    "", text: Binding(get: { model.name }, set: { model.name = String($0.prefix(limit)) }),
-                    prompt: Text(CasyStrings.planNamePlaceholder).foregroundStyle(Theme.mutedForeground.color)
-                )
-                .font(.system(size: textSize))
-                .foregroundStyle(Theme.foreground.color)
-                .textFieldStyle(.plain)
-                .focused($focused)
-                // Fixed while typing (a key that changes reloads the keyboard).
-                .submitLabel(model.aiOn ? .go : .done)
-                .onSubmit { sends ? ask() : close() }
-                .accessibilityLabel(CasyStrings.planName)
-                .accessibilityIdentifier("plan.compose")
-                if sends {
-                    Button(action: ask) {
-                        LucideIcon("sparkles", size: 20)
-                            .foregroundStyle(Theme.primary.color)
-                            .frame(width: 36, height: 36)
-                            .background(Theme.primary.color.opacity(0.1), in: Circle())
-                            .frame(width: 44, height: 44)
-                            .contentShape(Circle())
+        field
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear { focused = true }
+    }
+
+    /// The sheet's field as it looks lit: same size, same words, ✨ to send.
+    private var field: some View {
+        HStack(spacing: 0) {
+            TextField(
+                "", text: Binding(get: { model.name }, set: { model.name = String($0.prefix(limit)) }),
+                prompt: Text(CasyStrings.planNamePlaceholder).foregroundStyle(Theme.mutedForeground.color)
+            )
+            .font(.system(size: textSize))
+            .foregroundStyle(Theme.foreground.color)
+            .textFieldStyle(.plain)
+            .focused($focused)
+            // Fixed while typing (a key that changes reloads the keyboard).
+            .submitLabel(model.aiOn ? .go : .done)
+            .onSubmit { sends ? send() : leave() }
+            .accessibilityLabel(CasyStrings.planName)
+            .accessibilityIdentifier("plan.compose")
+            if model.aiOn {
+                Group {
+                    if sends {
+                        Button(action: send) {
+                            LucideIcon("sparkles", size: 20)
+                                .foregroundStyle(Theme.primary.color)
+                                .frame(width: 36, height: 36)
+                                .background(Theme.primary.color.opacity(0.1), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(CasyStrings.aiStart)
+                        .accessibilityIdentifier("plan.compose.ai")
+                    } else {
+                        // As the sheet's field shows it; speaking is from the sheet.
+                        LucideIcon("mic", size: 20).foregroundStyle(Theme.primary.color).frame(width: 36, height: 36)
+                            .accessibilityHidden(true)
                     }
-                    .buttonStyle(.plain)
-                    .transition(.scale(scale: 0.4).combined(with: .opacity))
-                    .accessibilityLabel(CasyStrings.aiStart)
-                    .accessibilityIdentifier("plan.compose.ai")
                 }
+                .frame(width: 44, height: 44)
+                .padding(.trailing, 6)
             }
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: sends)
-            .padding(.leading, 14)
-            .padding(.trailing, sends ? 4 : 14)
-            .frame(minHeight: height)
-            // The sheet's field, as it looks lit.
-            .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.primary.color, lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.25), radius: 12, y: 2)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
         }
-        .onAppear { focused = true }
+        .padding(.leading, 14)
+        .padding(.trailing, model.aiOn ? 0 : 14)
+        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.primary.color, lineWidth: 1)
+        }
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Theme.primary.color.opacity(0.2))
+                .padding(-2)
+        }
     }
 }

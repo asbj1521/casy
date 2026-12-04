@@ -251,6 +251,10 @@ final class PlanUITests: XCTestCase {
         app.staticTexts["Planlæg"].firstMatch.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "a tap beside didn't put it away")
         XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+        _ = XCTWaiter.wait(for: [expectation(description: "back")], timeout: 1)
+        shot("compose-closed")
+        XCTAssertEqual(app.textFields.matching(identifier: "plan.compose").count, 0, "the bar is still there")
+        XCTAssertFalse(app.buttons["plan.compose.ai"].exists, "the bar's ✨ is still there")
         XCTAssertEqual(row.frame, before, "the sheet moved as the keyboard went")
         XCTAssertEqual(field.value as? String, "bytur")
         // Return with nothing written just puts it away.
