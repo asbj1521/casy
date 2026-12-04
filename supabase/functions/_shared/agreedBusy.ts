@@ -7,15 +7,15 @@
  * calendar is then there twice, which the search's merging makes one.
  */
 import { currentDate } from "./events.ts";
-import { weekLater } from "./series.ts";
+import { repeatAt, repeatKeeps, ruleOf } from "./series.ts";
 
-/** At most this many weeks of a weekly event are counted: a year and a bit. */
-const MAX_WEEKS = 60;
+/** At most this many times of a repeating event are counted: a daily one's two years. */
+const MAX_TIMES = 800;
 
 export interface AgreedInvite {
   profile_id: string;
   event_proposals: {
-    /** A weekly event (#94) is busy every week from its agreed date. */
+    /** A repeating event (#94) is busy every time from its agreed date. */
     settings?: { repeat?: unknown; timeZone?: string } | null;
     event_proposal_dates: {
       id: string;
@@ -45,11 +45,13 @@ export function agreedBusy(
     if (declined.has(`${date.id}:${invite.profile_id}`)) continue;
     const start = Date.parse(date.starts_at);
     const length = Date.parse(date.ends_at) - start;
-    const weeks = invite.event_proposals.settings?.repeat ? MAX_WEEKS : 1;
+    const settings = invite.event_proposals.settings;
+    const rule = settings?.repeat ? ruleOf(settings.repeat) : null;
     const blocks = busy.get(invite.profile_id) ?? [];
-    for (let k = 0; k < weeks; k++) {
-      const s = k === 0 ? start : weekLater(start, k, invite.event_proposals.settings?.timeZone);
+    for (let k = 0; k < (rule ? MAX_TIMES : 1); k++) {
+      const s = k === 0 ? start : repeatAt(start, k, rule!, settings?.timeZone);
       if (s >= to.getTime()) break;
+      if (k > 0 && !repeatKeeps(start, s, rule!, settings?.timeZone)) continue;
       if (s + length <= from.getTime()) continue;
       blocks.push(
         k === 0

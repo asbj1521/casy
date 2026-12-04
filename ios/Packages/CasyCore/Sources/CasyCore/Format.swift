@@ -266,7 +266,7 @@ func dayAndMonth(_ ms: Int64, _ lang: Lang, short: Bool) -> String {
 /// or holiday's days, "Vi ses fredag 9. oktober til søndag 11. oktober".
 /// A weekly meeting (#94) is its weekday: "Vi ses hver tirsdag kl. 18".
 public func seeYouMessage(
-    _ kind: EventKind, start: String, end: String, _ lang: Lang, weekly: Bool = false
+    _ kind: EventKind, start: String, end: String, _ lang: Lang, repeating rule: RepeatRule? = nil
 ) -> String {
     let when: String
     switch kind {
@@ -278,12 +278,97 @@ public func seeYouMessage(
         let hour = Int(time.prefix(2)) ?? 0
         let minutes = time.suffix(2)
         let clock = lang == .da ? (minutes == "00" ? "kl. \(hour)" : "kl. \(hour).\(minutes)") : "at \(time)"
-        if weekly, let ms = parseInstant(start) {
-            when = "\(lang == .da ? "hver" : "every") \(weekdayName(ms, lang)) \(clock)"
+        if let rule, let ms = parseInstant(start) {
+            let every = describeRepeat(rule, at: ms, lang)
+            when = "\(every.prefix(1).lowercased() + every.dropFirst()) \(clock)"
         } else {
             when = "\(formatLongDate(start, lang)) \(clock)"
         }
     }
     let day = lang == .da ? when.prefix(1).lowercased() + when.dropFirst() : when
     return lang == .da ? "Vi ses \(day)" : "See you \(day)"
+}
+
+// MARK: How a series repeats (#94)
+
+/// "anden", "tredje", "fjerde", else "5."; neuter ("år") says "andet".
+private func danishEvery(_ n: Int, neuter: Bool = false) -> String {
+    switch n {
+    case 2: neuter ? "andet" : "anden"
+    case 3: "tredje"
+    case 4: "fjerde"
+    default: "\(n)."
+    }
+}
+
+private func ordinalDa(_ n: Int) -> String {
+    ["første", "anden", "tredje", "fjerde"][min(max(n, 1), 4) - 1]
+}
+
+private func ordinalEn(_ n: Int) -> String {
+    ["first", "second", "third", "fourth"][min(max(n, 1), 4) - 1]
+}
+
+/// How a rule repeats with no date yet (Planlæg's Gentag row): "Hver uge",
+/// "Hver anden uge", "Hver 5. dag", "Hvert år"; "Every other week".
+public func describeRepeat(_ rule: RepeatRule, _ lang: Lang) -> String {
+    let n = rule.interval
+    if lang == .en {
+        let unit = rule.every.rawValue
+        if n == 1 { return "Every \(unit)" }
+        return n == 2 ? "Every other \(unit)" : "Every \(n) \(unit)s"
+    }
+    let neuter = rule.every == .year
+    let unit = ["day": "dag", "week": "uge", "month": "måned", "year": "år"][rule.every.rawValue]!
+    let each = neuter ? "Hvert" : "Hver"
+    return n == 1 ? "\(each) \(unit)" : "\(each) \(danishEvery(n, neuter: neuter)) \(unit)"
+}
+
+/// How an agreed series repeats, from its first time `ms` (in Danish time):
+/// "Hver fredag", "Hver anden fredag", "Hverdage", "Første fredag i
+/// måneden", "Den 12. hver måned", "Hvert år 24. december".
+public func describeRepeat(_ rule: RepeatRule, at ms: Int64, _ lang: Lang, _ timeZone: String = appTimeZone) -> String {
+    let d = localDate(ms, timeZone)
+    let n = names(lang)
+    let day = n.weekdays[d.dow]
+    let interval = rule.interval
+    switch rule.every {
+    case .day:
+        if let days = rule.days {
+            if days == [1, 2, 3, 4, 5] { return lang == .da ? "Hverdage" : "Weekdays" }
+            if days == [0, 6] { return lang == .da ? "Weekender" : "Weekends" }
+            let list = days.sorted { ($0 + 6) % 7 < ($1 + 6) % 7 }.map { n.weekdaysShort[$0] }
+            let joined = list.dropLast().joined(separator: ", ") + (lang == .da ? " og " : " and ") + list.last!
+            return lang == .da ? "Hver \(joined)" : "Every \(joined)"
+        }
+        return describeRepeat(rule, lang)
+    case .week:
+        if lang == .en {
+            return interval == 1 ? "Every \(day)" : interval == 2 ? "Every other \(day)" : "Every \(interval) weeks on \(day)"
+        }
+        return interval == 1 ? "Hver \(day)" : "Hver \(danishEvery(interval)) \(day)"
+    case .month:
+        let months = interval == 1
+            ? (lang == .da ? "i måneden" : "of the month")
+            : (lang == .da ? "hver \(danishEvery(interval)) måned" : interval == 2 ? "every other month" : "every \(interval) months")
+        if rule.monthBy == .date {
+            if lang == .en {
+                return interval == 1 ? "Day \(d.day) of every month" : "Day \(d.day), \(months)"
+            }
+            return interval == 1 ? "Den \(d.day). hver måned" : "Den \(d.day). \(months)"
+        }
+        let nth = (d.day - 1) / 7 + 1
+        if lang == .en {
+            let place = nth >= 5 ? "Last" : ordinalEn(nth).prefix(1).uppercased() + ordinalEn(nth).dropFirst()
+            return "\(place) \(day) \(months)"
+        }
+        let place = nth >= 5 ? "Sidste" : ordinalDa(nth).prefix(1).uppercased() + ordinalDa(nth).dropFirst()
+        return "\(place) \(day) \(months)"
+    case .year:
+        let date = lang == .da ? "\(d.day). \(n.months[d.month])" : "\(d.day) \(n.months[d.month])"
+        if lang == .en {
+            return interval == 1 ? "Every year on \(date)" : interval == 2 ? "Every other year on \(date)" : "Every \(interval) years on \(date)"
+        }
+        return interval == 1 ? "Hvert år \(date)" : "Hvert \(danishEvery(interval, neuter: true)) år \(date)"
+    }
 }

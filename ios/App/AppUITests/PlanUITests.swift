@@ -210,7 +210,7 @@ final class PlanUITests: XCTestCase {
         app.buttons["plan.find"].swipeAcross()
         let send = app.buttons["pile.send"]
         XCTAssertTrue(send.waitForExistence(timeout: 40), "the list never finished")
-        let fit = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "af 8 uger")).firstMatch
+        let fit = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "af 8 gange")).firstMatch
         XCTAssertTrue(fit.waitForExistence(timeout: 5), app.debugDescription)
         shot("weekly-pile")
         send.tap()
@@ -218,6 +218,40 @@ final class PlanUITests: XCTestCase {
     }
 
     /// A date the evening before a critical exam of yours (#114, the home test's made-up
+    /// Any repeat (#94): monthly asks which day of the month; Tilpasset's
+    /// wheels say any other, in the list's own place.
+    func testAnyRepeatIsPicked() {
+        let app = launch()
+        let row = app.buttons["plan.row.repeatEvery"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        row.tap()
+        app.buttons["Hver måned"].tap()
+        XCTAssertTrue(NSPredicate(format: "label CONTAINS %@", "Hver måned").evaluate(with: row), row.label)
+        let monthBy = app.buttons["plan.row.monthBy"]
+        XCTAssertTrue(monthBy.waitForExistence(timeout: 5))
+        XCTAssertTrue(monthBy.label.contains("Samme ugedag"), monthBy.label)
+        monthBy.tap()
+        app.buttons["Samme dato, fx den 12."].tap()
+        XCTAssertTrue(monthBy.label.contains("Samme dato"), monthBy.label)
+        // Tilpasset: every 3 weeks; the month's row steps aside.
+        row.tap()
+        app.buttons["Tilpasset…"].tap()
+        let interval = app.pickerWheels.element(boundBy: 0)
+        XCTAssertTrue(interval.waitForExistence(timeout: 5))
+        interval.adjust(toPickerWheelValue: "3")
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "uge")
+        XCTAssertTrue(app.staticTexts["Hver tredje uge"].waitForExistence(timeout: 5))
+        shot("repeat-custom")
+        app.navigationBars["Planlæg"].tap()
+        XCTAssertTrue(NSPredicate(format: "label CONTAINS %@", "Hver tredje uge").evaluate(with: row), row.label)
+        XCTAssertFalse(app.buttons["plan.row.monthBy"].exists)
+        app.buttons["plan.find"].swipeAcross()
+        let send = app.buttons["pile.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 40), "the list never finished")
+        let fit = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "af 8 gange")).firstMatch
+        XCTAssertTrue(fit.waitForExistence(timeout: 5))
+    }
+
     /// exam on the morning of 15 October): warned under it in the pile's list.
     func testThePileWarnsOfYourImportantEvent() {
         let app = launch(["-casyNativeHome", "YES", "-casyImportant", "YES"])

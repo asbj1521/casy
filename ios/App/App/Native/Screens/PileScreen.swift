@@ -694,7 +694,7 @@ final class PileModel {
             !either.contains { $0.slot.start == d.slot.start } && d.conflicts.isEmpty
                 && !bigOnNewYearsDay(profile, start: d.slot.start, end: d.slot.end, search, zone)
         }
-        // Every week (#94): weekly slots instead, most weeks that work first;
+        // Repeating (#94): repeating slots instead, most times that work first;
         // the vote offers the best of them.
         let weekly = search.repeat == nil ? nil : rankWeekly([first] + pool, participants, search, zone)
         let weeklyChosen = Set(
@@ -752,7 +752,7 @@ final class PileModel {
             checks += notes.map { ($0.text, $0.notable) }
             if let fit {
                 checks.append(
-                    (CasyStrings.pileWeeksFit(String(fit.fits), String(repeatWeeksSearched)), fit.fits < repeatWeeksSearched))
+                    (CasyStrings.pileWeeksFit(String(fit.fits), String(fit.weeks.count)), fit.fits < fit.weeks.count))
                 let missed = fit.weeks.filter { !$0.cant.isEmpty }.prefix(3).map {
                     "\(names($0.cant)) (\(formatDate(isoString($0.start), lang)))"
                 }
@@ -777,12 +777,14 @@ final class PileModel {
                 date: date, day: startOfDay(parseInstant(start) ?? 0, zone), chosen: isChosen,
                 checks: checks.map { (found: $0.0, notable: $0.1) },
                 facts: RankedFacts(
-                    // A weekly slot (#94) is ranked by the weeks that don't work, then as picked.
+                    // A repeating slot (#94) is ranked by the times that don't work, then as picked.
                     pickedAt: pickedAt,
-                    conflicts: fit.map { repeatWeeksSearched - $0.fits } ?? date.conflicts.count + absent.count,
+                    conflicts: fit.map { $0.weeks.count - $0.fits } ?? date.conflicts.count + absent.count,
                     cost: fit == nil ? comfort?.cost ?? 0 : 0,
                     warnings: warnings?.count ?? 0, start: parseInstant(start) ?? 0),
-                yours: yours.first, weeks: fit.map { $0.weeks.map(\.cant.isEmpty) })
+                yours: yours.first,
+                // A dot a time, when there is more than one to show (a yearly slot is just its date).
+                weeks: fit.flatMap { $0.weeks.count > 1 ? $0.weeks.map(\.cant.isEmpty) : nil })
         }
     }
 
@@ -1259,7 +1261,7 @@ private struct DateRow: View {
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .cssLineHeight(19.5, size: 13)
                         }
-                        // Every week (#94): a dot a week, lit where everyone can.
+                        // Repeating (#94): a dot a time, lit where everyone can.
                         if let weeks = item.weeks {
                             HStack(spacing: 4) {
                                 ForEach(weeks.indices, id: \.self) { i in

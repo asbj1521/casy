@@ -82,19 +82,31 @@ public struct EventSettings: Codable, Sendable, Equatable {
     }
 }
 
-/// A meeting that repeats every week (#94): what a week someone can't make
+/// A meeting that repeats (#94): how often (`RepeatRule`, the server's
+/// `_shared/series.ts` reads the same), and what a time someone can't make
 /// does, `meet` (kept, flagged) or `cancel` (called off when too few can come).
 public struct RepeatSettings: Codable, Sendable, Equatable {
     public enum Clash: String, Codable, Sendable { case meet, cancel }
-    public var every: String
+    public var every: RepeatRule.Unit
+    public var interval: Int?
+    public var monthBy: RepeatRule.MonthBy?
+    public var days: [Int]?
     public var clash: Clash
-    /// With `cancel`: how many must be able for a week to go ahead (else the vote's own count).
+    /// With `cancel`: how many must be able for a time to go ahead (else the vote's own count).
     public var atLeast: Int?
 
-    public init(clash: Clash, atLeast: Int? = nil) {
-        every = "week"
+    public init(_ rule: RepeatRule = .weekly, clash: Clash, atLeast: Int? = nil) {
+        every = rule.every
+        interval = rule.interval > 1 ? rule.interval : nil
+        monthBy = rule.every == .month ? rule.monthBy : nil
+        days = rule.days
         self.clash = clash
         self.atLeast = clash == .cancel ? atLeast : nil
+    }
+
+    /// How often, as the server reads it (`ruleOf`).
+    public var rule: RepeatRule {
+        RepeatRule(every, interval: interval ?? 1, monthBy: monthBy ?? .weekday, days: days)
     }
 }
 

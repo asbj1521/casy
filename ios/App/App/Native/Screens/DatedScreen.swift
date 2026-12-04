@@ -157,11 +157,11 @@ struct DatedScreen: View {
                     .foregroundStyle(Theme.mutedForeground.color)
                     .accessibilityIdentifier("event.zoneTimes")
                 }
-                // Every week (#94): the weekday it comes back on.
-                if event.settings.repeat != nil, let start = parseInstant(date.start) {
+                // Repeating (#94): how it comes back, "Hver fredag", "Første fredag i måneden".
+                if let rule = event.settings.repeat?.rule, let start = parseInstant(date.start) {
                     HStack(spacing: 4) {
                         LucideIcon("refresh-cw", size: 12)
-                        Text(CasyStrings.eventsEveryWeek(weekdayName(start, lang)))
+                        Text(describeRepeat(rule, at: start, lang))
                     }
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.primary.color)
@@ -187,7 +187,9 @@ struct DatedScreen: View {
         let weeks: [(start: Int64, end: Int64)] =
             event.currentDate.flatMap { d in
                 parseInstant(d.start).flatMap { s in
-                    parseInstant(d.end).map { e in seriesWeeks(start: s, end: e, now: Native.now, appTimeZone) }
+                    parseInstant(d.end).map { e in
+                        seriesWeeks(start: s, end: e, now: Native.now, appTimeZone, rule: event.settings.repeat?.rule ?? .weekly)
+                    }
                 }
             } ?? []
         return CardList(CasyStrings.eventsNextWeeks, spaced: false) {

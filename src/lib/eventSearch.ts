@@ -95,7 +95,13 @@ export interface PeopleSettings {
  * (the week is flagged), "cancel" calls it off when too few can come.
  */
 interface RepeatSettings {
-  every: "week";
+  /** Every `interval` days, weeks, months or years (1 when left out). */
+  every: "day" | "week" | "month" | "year";
+  interval?: number;
+  /** A monthly one: the same weekday of the month ("første fredag") or the same date. */
+  monthBy?: "weekday" | "date";
+  /** A daily one on these weekdays only (0 is Sunday): "hverdage". */
+  days?: number[];
   clash: "meet" | "cancel";
   /** With "cancel": how many must be able for a week to go ahead. */
   atLeast?: number;
@@ -105,8 +111,14 @@ interface RepeatSettings {
 function isRepeatSettings(value: unknown): value is RepeatSettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
+  const int = (v: unknown, min: number, max: number) =>
+    typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
   return (
-    r.every === "week" &&
+    (r.every === "day" || r.every === "week" || r.every === "month" || r.every === "year") &&
+    (r.interval === undefined || int(r.interval, 1, 99)) &&
+    (r.monthBy === undefined || r.monthBy === "weekday" || r.monthBy === "date") &&
+    (r.days === undefined ||
+      (Array.isArray(r.days) && r.days.length <= 7 && r.days.every((d) => int(d, 0, 6)))) &&
     (r.clash === "meet" || r.clash === "cancel") &&
     (r.atLeast === undefined ||
       (typeof r.atLeast === "number" &&

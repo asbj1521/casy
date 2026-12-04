@@ -146,18 +146,40 @@ enum PhoneCalendarWriter {
             event.startDate = start
             event.endDate = end
         }
-        // Weekly (#94): in Copenhagen time, so 18:00 stays 18:00 across summer time.
+        // Repeating (#94): in its zone's time, so 18:00 stays 18:00 across summer time.
         if let until = instant(entry["repeatUntil"]), !event.isAllDay {
             // The group's home zone (#94), else Copenhagen.
             event.timeZone = TimeZone(identifier: entry["zone"] as? String ?? "Europe/Copenhagen")
             event.recurrenceRules = [
-                EKRecurrenceRule(
-                    recurrenceWith: .weekly, interval: 1,
-                    end: EKRecurrenceEnd(end: until.addingTimeInterval(60)))
+                recurrenceRule(entry["recurrence"] as? [String: Any], end: until.addingTimeInterval(60))
             ]
         } else if event.hasRecurrenceRules {
             event.recurrenceRules = nil
         }
+    }
+
+    /// The server's word for how it repeats (_shared/series.ts `recurrenceOf`)
+    /// as EventKit says it; weekly when there is none (a server before it).
+    private static func recurrenceRule(_ r: [String: Any]?, end: Date) -> EKRecurrenceRule {
+        let frequency: EKRecurrenceFrequency =
+            switch r?["freq"] as? String {
+            case "daily": .daily
+            case "monthly": .monthly
+            case "yearly": .yearly
+            default: .weekly
+            }
+        let days = (r?["byDay"] as? [[String: Any]] ?? []).compactMap { d -> EKRecurrenceDayOfWeek? in
+            // EventKit counts the week from Sunday = 1; the server from Sunday = 0.
+            guard let dow = d["dow"] as? Int, let day = EKWeekday(rawValue: dow + 1) else { return nil }
+            if let nth = d["nth"] as? Int { return EKRecurrenceDayOfWeek(day, weekNumber: nth) }
+            return EKRecurrenceDayOfWeek(day)
+        }
+        let monthDay = (r?["byMonthDay"] as? Int).map { [NSNumber(value: $0)] }
+        return EKRecurrenceRule(
+            recurrenceWith: frequency, interval: max(1, r?["interval"] as? Int ?? 1),
+            daysOfTheWeek: days.isEmpty ? nil : days, daysOfTheMonth: monthDay,
+            monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil,
+            end: EKRecurrenceEnd(end: end))
     }
 
     /// A weekly event's weeks called off (#94), taken out one by one.

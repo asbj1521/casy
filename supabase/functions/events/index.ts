@@ -58,7 +58,7 @@ import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { langOf } from "../_shared/i18n.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { listEvents } from "./list.ts";
-import { seriesWeeks } from "../_shared/series.ts";
+import { ruleOf, seriesTimes } from "../_shared/series.ts";
 import { eventDetails, invitedMembers, storeMatchScores } from "./suggest.ts";
 
 serve("events", async (req, body) => {
@@ -502,6 +502,7 @@ serve("events", async (req, body) => {
                 repeat: {
                   until: seriesUntil(event),
                   zone: event.settings.timeZone,
+                  rule: ruleOf(event.settings.repeat),
                   off: (event.seriesWeeks ?? []).filter((w) => w.cancelled).map((w) => w.start),
                 },
               }
@@ -525,11 +526,12 @@ interface Dated {
 
 /** A weekly event's rolling weeks (#94), from its first date. */
 function weeksOf(e: Dated) {
-  return seriesWeeks(
+  return seriesTimes(
     Date.parse(e.currentDate!.start),
     Date.parse(e.currentDate!.end),
     Date.now(),
     e.settings?.timeZone,
+    ruleOf(e.settings?.repeat),
   );
 }
 

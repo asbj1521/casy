@@ -239,7 +239,7 @@ struct PlanTimeRows: View {
     @Bindable private var model = PlanModel.shared
     @State private var open: Open?
 
-    private enum Open { case time, days, startDay, repeatEvery, clash }
+    private enum Open { case time, days, startDay, repeatEvery, monthBy, clash }
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
     private var settings: SchedulerSettings { model.shownSettings }
@@ -289,6 +289,13 @@ struct PlanTimeRows: View {
                     // Every week (#94): a vote on weekly slots, kept going once agreed.
                     if model.again == nil {
                         pickerRow(CasyStrings.planRepeat, icon: "refresh-cw", id: .repeatEvery, value: repeatValue)
+                        // Monthly: the same weekday ("første fredag") or the same date, the group's pick.
+                        if model.repeatClash != nil, model.repeatRule.every == .month {
+                            pickerRow(
+                                CasyStrings.planMonthBy, icon: "calendar-range", id: .monthBy,
+                                value: model.repeatRule.monthBy == .date
+                                    ? CasyStrings.planMonthByDateShort : CasyStrings.planMonthByWeekdayShort)
+                        }
                         if let clash = model.repeatClash {
                             pickerRow(
                                 CasyStrings.planClash, icon: "user-x", id: .clash,
@@ -351,20 +358,21 @@ struct PlanTimeRows: View {
         .accessibilityIdentifier("plan.row.\(id)")
         .popover(
             isPresented: Binding(get: { shownOpen == id }, set: { if !$0, open == id { open = nil } }),
-            attachmentAnchor: .rect(.bounds), arrowEdge: .top
+            // Gentag's list is tall and its row low in the sheet: over the row, where there is room.
+            attachmentAnchor: .rect(.bounds), arrowEdge: id == .repeatEvery ? .bottom : .top
         ) {
             Group {
                 switch id {
                 case .time: TimePicker()
                 case .days: DaysPicker()
                 case .startDay: StartDayPicker(done: { open = nil })
-                case .repeatEvery:
-                    // Weekly on the days the Dage row picks: "Hver fredag".
+                case .repeatEvery: RepeatPicker(close: { open = nil })
+                case .monthBy:
                     choices([
-                        (CasyStrings.planRepeatNever, model.repeatClash == nil, { model.repeatClash = nil }),
-                        (CasyStrings.planRepeatWeekly, model.repeatClash != nil, {
-                            if model.repeatClash == nil { model.repeatClash = .meet }
+                        (CasyStrings.planMonthByWeekday, model.repeatRule.monthBy == .weekday, {
+                            model.repeatRule.monthBy = .weekday
                         }),
+                        (CasyStrings.planMonthByDate, model.repeatRule.monthBy == .date, { model.repeatRule.monthBy = .date }),
                     ])
                 case .clash:
                     choices([
@@ -382,7 +390,7 @@ struct PlanTimeRows: View {
         case .time: .time
         case .days: .days
         case .startDay: .startDay
-        case .repeatEvery, .clash: nil
+        case .repeatEvery, .monthBy, .clash: nil
         }
     }
 
@@ -413,9 +421,14 @@ struct PlanTimeRows: View {
         return "\(start), \(CasyStrings.planLength(settings.durationMinutes))"
     }
 
-    /// Weekly on the Dage row's days: "Hver fredag", "Hver uge" (any day), "Hver uge · Fre, Lør".
+    /// How often, with the Dage row's days where they say more: "Hver fredag"
+    /// (weekly, one day), "Hverdage" (daily, Man-Fre), "Hver anden uge", "Hver måned".
     private var repeatValue: String {
         guard model.repeatClash != nil else { return CasyStrings.planRepeatNever }
+        let rule = model.repeatRuleSearched
+        let lang: Lang = CasyStrings.language == "en" ? .en : .da
+        if rule.every == .day { return describeRepeat(rule, at: Native.now, lang) }
+        if rule.every != .week || rule.interval > 1 { return describeRepeat(rule, lang) }
         let dows = settings.dows
         if dows.count == 1 {
             let day = weekdayLong(dows[0])
@@ -604,6 +617,99 @@ private struct WeekdayChips: View {
             model.update { $0.dows = selected.filter { $0 != d } }
         } else {
             model.update { $0.dows = selected + [d] }
+        }
+    }
+}
+
+/// Gentag (#94): the usual repeats as rows, closed by a pick, and Tilpasset…
+/// with two wheels for any other ("Hver 3. uge", "Hver anden måned"). The
+/// wheels take the list's own place, so the picker never changes size.
+private struct RepeatPicker: View {
+    @Bindable private var model = PlanModel.shared
+    let close: () -> Void
+    @State private var custom = false
+
+    private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
+    private var on: Bool { model.repeatClash != nil }
+    private var presets: [RepeatRule] {
+        let monthBy = model.repeatRule.monthBy
+        return [RepeatRule(.day), .weekly, RepeatRule(.week, interval: 2), RepeatRule(.month, monthBy: monthBy), RepeatRule(.year)]
+    }
+    private var isPreset: Bool { presets.contains(model.repeatRule) }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            CardList(spaced: false) {
+                PickRow(CasyStrings.planRepeatNever, picked: !on) {
+                    model.repeatClash = nil
+                    close()
+                }
+                ForEach(presets, id: \.self) { rule in
+                    PickRow(describeRepeat(rule, lang), picked: on && model.repeatRule == rule) { pick(rule) }
+                }
+                PickRow(CasyStrings.planRepeatCustom, picked: on && !isPreset) {
+                    if !on { model.repeatClash = .meet }
+                    custom = true
+                }
+            }
+            .opacity(custom ? 0 : 1)
+            .allowsHitTesting(!custom)
+            .accessibilityHidden(custom)
+            // Always there, shown only for Tilpasset: a picker that grows or
+            // changes what it holds while open is closed by iOS.
+            wheels
+                .frame(maxHeight: .infinity)
+                .opacity(custom ? 1 : 0)
+                .allowsHitTesting(custom)
+                .accessibilityHidden(!custom)
+        }
+        .padding(8)
+        .frame(width: 300)
+    }
+
+    private func pick(_ rule: RepeatRule) {
+        model.repeatRule = rule
+        if model.repeatClash == nil { model.repeatClash = .meet }
+        close()
+    }
+
+    /// "Hver [3] [uge]", with how it reads under the wheels.
+    private var wheels: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 0) {
+                Text(CasyStrings.planRepeatEveryWord)
+                    .font(.system(size: 17, weight: .medium))
+                    .padding(.leading, 12)
+                Picker("", selection: Binding(get: { model.repeatRule.interval }, set: { n in
+                    model.repeatRule = RepeatRule(model.repeatRule.every, interval: n, monthBy: model.repeatRule.monthBy)
+                })) {
+                    ForEach(1...30, id: \.self) { Text("\($0)").tag($0) }
+                }
+                .accessibilityIdentifier("plan.repeat.interval")
+                Picker("", selection: Binding(get: { model.repeatRule.every }, set: { unit in
+                    model.repeatRule = RepeatRule(unit, interval: model.repeatRule.interval, monthBy: model.repeatRule.monthBy)
+                })) {
+                    ForEach(RepeatRule.Unit.allCases, id: \.self) { Text(unitName($0)).tag($0) }
+                }
+                .accessibilityIdentifier("plan.repeat.unit")
+            }
+            .pickerStyle(.wheel)
+            .frame(height: 180)
+            Text(describeRepeat(model.repeatRule, lang))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.primary.color)
+                .accessibilityIdentifier("plan.repeat.custom")
+        }
+        .padding(.top, 8)
+    }
+
+    private func unitName(_ unit: RepeatRule.Unit) -> String {
+        let many = model.repeatRule.interval > 1
+        return switch unit {
+        case .day: many ? CasyStrings.planUnitDays : CasyStrings.planUnitDay
+        case .week: many ? CasyStrings.planUnitWeeks : CasyStrings.planUnitWeek
+        case .month: many ? CasyStrings.planUnitMonths : CasyStrings.planUnitMonth
+        case .year: many ? CasyStrings.planUnitYears : CasyStrings.planUnitYear
         }
     }
 }

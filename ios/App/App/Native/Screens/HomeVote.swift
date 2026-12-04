@@ -742,11 +742,11 @@ struct VoteCardFace: View {
                     .foregroundStyle(Theme.mutedForeground.color)
                     .accessibilityIdentifier("event.zoneTimes")
                 }
-                // Every week (#94): the answer is for the weekday, from this date on.
-                if event.settings.repeat != nil, let start = parseInstant(date.start) {
+                // Repeating (#94): the answer is for every time, from this date on.
+                if let rule = event.settings.repeat?.rule, let start = parseInstant(date.start) {
                     HStack(spacing: 4) {
                         LucideIcon("refresh-cw", size: 13)
-                        Text(CasyStrings.eventsEveryWeek(weekdayName(start, lang)))
+                        Text(describeRepeat(rule, at: start, lang))
                     }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)

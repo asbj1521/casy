@@ -10,6 +10,7 @@
  */
 import type { Lang } from "./i18n.ts";
 import { buildVtimezone, offsetMinutes } from "./timezones.ts";
+import { recurrenceOf, rruleOf, type RepeatRule } from "./series.ts";
 
 /** The zone the app reads local dates in (src/lib/zone.ts APP_TIME_ZONE). */
 const APP_TIME_ZONE = "Europe/Copenhagen";
@@ -47,7 +48,7 @@ export interface AgreedEvent {
    * the last on `until` (the rolling weeks' last start), without the weeks
    * called off (`off`, their starts). ISO instants.
    */
-  repeat?: { until: string; off: string[]; zone?: string };
+  repeat?: { until: string; off: string[]; zone?: string; rule?: RepeatRule };
 }
 
 /** The event's title in the reader's language. */
@@ -163,7 +164,7 @@ export function localDate(iso: string): string {
  */
 export function buildEventIcs(event: AgreedEvent, lang: Lang, now = new Date()): string {
   const allDay = event.kind === "vacation";
-  // Weekly (#94): written in Copenhagen time, so 18:00 stays 18:00 across summer time.
+  // Repeating (#94): written in its zone's time, so 18:00 stays 18:00 across summer time.
   const weekly = !allDay ? event.repeat : undefined;
   const zone = weekly?.zone ?? APP_TIME_ZONE;
   const lines = [
@@ -181,7 +182,10 @@ export function buildEventIcs(event: AgreedEvent, lang: Lang, now = new Date()):
       ? [
           `DTSTART;TZID=${zone}:${localStamp(event.start, zone)}`,
           `DTEND;TZID=${zone}:${localStamp(event.end, zone)}`,
-          `RRULE:FREQ=WEEKLY;UNTIL=${utcStamp(weekly.until)}`,
+          `RRULE:${rruleOf(
+            recurrenceOf(weekly.rule ?? { every: "week" }, Date.parse(event.start), zone),
+            utcStamp(weekly.until),
+          )}`,
           ...(weekly.off.length > 0
             ? [`EXDATE;TZID=${zone}:${weekly.off.map((o) => localStamp(o, zone)).join(",")}`]
             : []),

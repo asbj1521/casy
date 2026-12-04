@@ -20,7 +20,7 @@ struct ChatBack: View {
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
     private var message: String? {
-        event.currentDate.map { seeYouMessage(event.settings.kind, start: $0.start, end: $0.end, lang, weekly: event.settings.repeat != nil) }
+        event.currentDate.map { seeYouMessage(event.settings.kind, start: $0.start, end: $0.end, lang, repeating: event.settings.repeat?.rule) }
     }
 
     var body: some View {

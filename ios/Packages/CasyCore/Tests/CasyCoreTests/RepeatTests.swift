@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import CasyCore
@@ -84,4 +85,49 @@ private func agreed(_ start: String, _ end: String, repeats: Bool) -> SuggestedE
     let starts = expandSeries([series], now: ms("2026-11-03T20:00:00.000Z"), cph).map { $0.currentDate!.start }
     #expect(!starts.contains("2026-11-17T18:00:00.000Z"))
     #expect(starts.count == 3)
+}
+
+// Any repeat (#94): the same cases as the server's series_test.ts.
+private func iso(_ ms: Int64) -> String { isoString(ms) }
+private func at(_ s: String) -> Int64 { parseInstant(s)! }
+private func times(_ start: String, _ end: String, _ now: String, _ rule: RepeatRule) -> [String] {
+    seriesWeeks(start: at(start), end: at(end), now: at(now), "Europe/Copenhagen", rule: rule).map { iso($0.start) }
+}
+
+@Test func everyOtherWeekSkipsAWeek() {
+    #expect(iso(repeatAt(at("2026-10-20T17:00:00.000Z"), 1, RepeatRule(.week, interval: 2), "Europe/Copenhagen"))
+        == "2026-11-03T18:00:00.000Z")
+}
+
+@Test func aMonthlyWeekdayIsItsPlaceInTheMonthTheFifthTheLast() {
+    let third = RepeatRule(.month)
+    #expect(iso(repeatAt(at("2026-10-20T17:00:00.000Z"), 1, third, "Europe/Copenhagen")) == "2026-11-17T18:00:00.000Z")
+    #expect(iso(repeatAt(at("2026-10-20T17:00:00.000Z"), 2, third, "Europe/Copenhagen")) == "2026-12-15T18:00:00.000Z")
+    #expect(iso(repeatAt(at("2026-10-30T17:00:00.000Z"), 1, third, "Europe/Copenhagen")) == "2026-11-27T17:00:00.000Z")
+}
+
+@Test func aMonthlyDateSkipsAMonthWithoutIt() {
+    #expect(
+        times("2027-01-31T17:00:00.000Z", "2027-01-31T19:00:00.000Z", "2027-01-01T00:00:00.000Z", RepeatRule(.month, monthBy: .date))
+            == ["2027-01-31T17:00:00.000Z", "2027-03-31T16:00:00.000Z", "2027-05-31T16:00:00.000Z", "2027-07-31T16:00:00.000Z"])
+}
+
+@Test func aDailySeriesOnWeekdaysKeepsFourWeeksAhead() {
+    let days = times(
+        "2026-11-02T07:00:00.000Z", "2026-11-02T08:00:00.000Z", "2026-11-02T06:00:00.000Z",
+        RepeatRule(.day, days: [1, 2, 3, 4, 5]))
+    #expect(days.count == 20)
+    #expect(days[5] == "2026-11-09T07:00:00.000Z")
+}
+
+@Test func aYearlySeriesKeepsOnlyItsNextTime() {
+    #expect(
+        times("2026-12-24T17:00:00.000Z", "2026-12-24T22:00:00.000Z", "2027-01-05T00:00:00.000Z", RepeatRule(.year))
+            == ["2027-12-24T17:00:00.000Z"])
+}
+
+@Test func anUnknownUnitReadsAsWeekly() throws {
+    let json = #"{"every":"fortnight","clash":"meet"}"#
+    let settings = try JSONDecoder().decode(RepeatSettings.self, from: Data(json.utf8))
+    #expect(settings.rule == .weekly)
 }

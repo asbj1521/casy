@@ -261,6 +261,12 @@ Deno.test("isEventSettings takes a weekly repeat on a meeting (#94), as the page
   const dinner = { kind: "single", durationMinutes: 120, startHour: 18 };
   assertEquals(isEventSettings({ ...dinner, repeat: { every: "week", clash: "meet" } }), true);
   assertEquals(isEventSettings({ ...dinner, repeat: { every: "week", clash: "cancel" } }), true);
-  assertEquals(isEventSettings({ ...dinner, repeat: { every: "day", clash: "meet" } }), false);
+  const monthly = { every: "month", interval: 2, monthBy: "weekday", clash: "meet" };
+  assertEquals(isEventSettings({ ...dinner, repeat: monthly }), true);
+  const weekdays = { every: "day", days: [1, 2, 3, 4, 5], clash: "meet" };
+  assertEquals(isEventSettings({ ...dinner, repeat: weekdays }), true);
+  assertEquals(isEventSettings({ ...dinner, repeat: { every: "hour", clash: "meet" } }), false);
+  assertEquals(isEventSettings({ ...dinner, repeat: { ...monthly, interval: 0 } }), false);
+  assertEquals(isEventSettings({ ...dinner, repeat: { ...weekdays, days: [7] } }), false);
   assertEquals(isEventSettings({ ...dinner, repeat: { every: "week" } }), false);
 });

@@ -62,8 +62,14 @@ export function isStartWindow(value: unknown): boolean {
 export function isRepeatSettings(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
+  const int = (v: unknown, min: number, max: number) =>
+    typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
   return (
-    r.every === "week" &&
+    (r.every === "day" || r.every === "week" || r.every === "month" || r.every === "year") &&
+    (r.interval === undefined || int(r.interval, 1, 99)) &&
+    (r.monthBy === undefined || r.monthBy === "weekday" || r.monthBy === "date") &&
+    (r.days === undefined ||
+      (Array.isArray(r.days) && r.days.length <= 7 && r.days.every((d) => int(d, 0, 6)))) &&
     (r.clash === "meet" || r.clash === "cancel") &&
     (r.atLeast === undefined ||
       (typeof r.atLeast === "number" &&

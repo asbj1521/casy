@@ -971,6 +971,21 @@ public enum CasyStrings {
     public static var dayObservedDay: String { text("calendarView.observedDay") }
     public static var dayDenmark: String { text("calendarView.denmark") }
     public static var dayCasyPill: String { text("calendarView.casyPill") }
+    public static var planRepeatCustom: String { text("plan.repeatCustom") }
+    public static var planRepeatEveryWord: String { text("plan.repeatEveryWord") }
+    public static var planUnitDay: String { text("plan.unit.day") }
+    public static var planUnitWeek: String { text("plan.unit.week") }
+    public static var planUnitMonth: String { text("plan.unit.month") }
+    public static var planUnitYear: String { text("plan.unit.year") }
+    public static var planUnitDays: String { text("plan.unit.days") }
+    public static var planUnitWeeks: String { text("plan.unit.weeks") }
+    public static var planUnitMonths: String { text("plan.unit.months") }
+    public static var planUnitYears: String { text("plan.unit.years") }
+    public static var planMonthBy: String { text("plan.monthBy") }
+    public static var planMonthByWeekday: String { text("plan.monthByWeekday") }
+    public static var planMonthByDate: String { text("plan.monthByDate") }
+    public static var planMonthByWeekdayShort: String { text("plan.monthByWeekdayShort") }
+    public static var planMonthByDateShort: String { text("plan.monthByDateShort") }
     public static var planCancelBelow: String { text("plan.cancelBelow") }
     public static var planCancelBelowLess: String { text("plan.cancelBelowLess") }
     public static var planCancelBelowMore: String { text("plan.cancelBelowMore") }

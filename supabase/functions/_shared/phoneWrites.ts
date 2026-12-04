@@ -22,6 +22,7 @@ import {
 import { type AgreedEvent, eventDescription, eventSummary, localDate } from "./eventIcs.ts";
 import { HttpError, type Body } from "./http.ts";
 import type { Lang } from "./i18n.ts";
+import { recurrenceOf, type Recurrence } from "./series.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
 /** Rows handed to the phone per ask; the rest come on the next. */
@@ -45,10 +46,12 @@ export interface PhoneEntry {
   startDay?: string;
   endDay?: string;
   /**
-   * A weekly event (#94): every week at the same Copenhagen time, the last
-   * starting at `repeatUntil`, without the weeks starting at `off`.
+   * A repeating event (#94): at the same local time as `recurrence` says
+   * (weekly when it is missing), the last starting at `repeatUntil`, without
+   * the times starting at `off`.
    */
   repeatUntil?: string;
+  recurrence?: Recurrence;
   off?: string[];
   /** The group's home zone the weeks keep their time in (#94); omitted = Copenhagen. */
   zone?: string;
@@ -102,6 +105,11 @@ export function phoneEntry(event: AgreedEvent, lang: Lang): PhoneEntry {
     ...(event.repeat && !allDay
       ? {
           repeatUntil: event.repeat.until,
+          recurrence: recurrenceOf(
+            event.repeat.rule ?? { every: "week" },
+            Date.parse(event.start),
+            event.repeat.zone,
+          ),
           off: event.repeat.off,
           ...(event.repeat.zone ? { zone: event.repeat.zone } : {}),
         }

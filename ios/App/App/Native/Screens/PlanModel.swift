@@ -79,6 +79,7 @@ final class PlanModel {
         name = ""
         extras = .defaults
         repeatClash = nil
+        repeatRule = .weekly
         repeatAtLeast = nil
         settings = Self.randomSettings()
         peopleChoices = [:]
@@ -272,15 +273,27 @@ final class PlanModel {
     var search: EventSettings {
         var search = settingsToSearch(settings, people: peopleFromChoice(members, peopleChoice, meeting: !settings.multiDay))
         if !settings.multiDay, again == nil, let repeatClash {
-            search.repeat = RepeatSettings(clash: repeatClash, atLeast: repeatAtLeast.map { _ in cancelBelow })
+            search.repeat = RepeatSettings(repeatRuleSearched, clash: repeatClash, atLeast: repeatAtLeast.map { _ in cancelBelow })
         }
         if zone != appTimeZone { search.timeZone = zone }
         return search
     }
 
-    /// Every week (#94), and what a week someone can't make does; nil = once.
+    /// Repeating (#94), and what a time someone can't make does; nil = once.
     var repeatClash: RepeatSettings.Clash? {
         didSet { if repeatClash != oldValue { restart() } }
+    }
+
+    /// How often, while `repeatClash` says it repeats: every day, week, month
+    /// or year, or every few. A daily one keeps to the Dage row's days
+    /// (`repeatRuleSearched`): Man-Fre is "hverdage".
+    var repeatRule: RepeatRule = .weekly {
+        didSet { if repeatRule != oldValue { restart() } }
+    }
+
+    var repeatRuleSearched: RepeatRule {
+        guard repeatRule.every == .day else { return repeatRule }
+        return RepeatRule(.day, interval: repeatRule.interval, days: settings.dows)
     }
 
     /// With "Aflys, hvis for få kan": how many must be able for a week to go

@@ -35,7 +35,7 @@ import {
   putEvent,
 } from "./caldav.ts";
 import { type AgreedEvent, buildEventIcs, eventResourceName, eventUid } from "./eventIcs.ts";
-import { seriesWeeks } from "./series.ts";
+import { ruleOf, seriesTimes, type RepeatRule } from "./series.ts";
 import { currentDate } from "./events.ts";
 import { type Lang, NO_NAME } from "./i18n.ts";
 import { decryptSecret } from "./secretBox.ts";
@@ -460,11 +460,12 @@ export async function loadWriteContext(
   const untilOf = (p: ProposalRow): string | null => {
     const date = currentDate(p.event_proposal_dates);
     if (!date || !p.settings?.repeat) return date?.ends_at ?? null;
-    const weeks = seriesWeeks(
+    const weeks = seriesTimes(
       Date.parse(date.starts_at),
       Date.parse(date.ends_at),
       Date.now(),
       p.settings.timeZone,
+      ruleOf(p.settings.repeat),
     );
     return new Date(weeks[weeks.length - 1].end).toISOString();
   };
@@ -516,20 +517,34 @@ export async function loadWriteContext(
       start: proposal.current!.starts_at,
       end: proposal.current!.ends_at,
       ...(proposal.settings?.repeat
-        ? { repeat: repeatOf(proposal.id, proposal.current!, proposal.settings.timeZone) }
+        ? {
+            repeat: repeatOf(
+              proposal.id,
+              proposal.current!,
+              proposal.settings.timeZone,
+              ruleOf(proposal.settings.repeat),
+            ),
+          }
         : {}),
     };
   };
-  /** A weekly event's repeat (#94): to the last of its rolling weeks, without those off. */
-  const repeatOf = (id: string, date: { starts_at: string; ends_at: string }, zone?: string) => {
-    const weeks = seriesWeeks(
+  /** A repeating event's repeat (#94): to the last of its coming times, without those off. */
+  const repeatOf = (
+    id: string,
+    date: { starts_at: string; ends_at: string },
+    zone: string | undefined,
+    rule: RepeatRule,
+  ) => {
+    const weeks = seriesTimes(
       Date.parse(date.starts_at),
       Date.parse(date.ends_at),
       Date.now(),
       zone,
+      rule,
     );
     return {
       zone,
+      rule,
       until: new Date(weeks[weeks.length - 1].start).toISOString(),
       off: (offOf.get(id) ?? []).map((iso) => new Date(iso).toISOString()).sort(),
     };

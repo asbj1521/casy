@@ -11,7 +11,8 @@ import {
   cantMake,
   judgeWeek,
   SERIES_CHECK_EVERY_MS,
-  seriesWeeks,
+  ruleOf,
+  seriesTimes,
   type Block,
 } from "../_shared/series.ts";
 import type { Db } from "../_shared/supabaseAdmin.ts";
@@ -83,7 +84,8 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
   }
 
   const zone = series.settings.timeZone ?? DEFAULT_ZONE;
-  const weeks = seriesWeeks(Date.parse(date.starts_at), Date.parse(date.ends_at), now, zone);
+  const rule = ruleOf(series.settings.repeat);
+  const weeks = seriesTimes(Date.parse(date.starts_at), Date.parse(date.ends_at), now, zone, rule);
   const from = new Date(weeks[0].start);
   const to = new Date(weeks[weeks.length - 1].end);
   const [{ busy }, profiles, known] = await Promise.all([
@@ -109,11 +111,12 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
   // The rolling weeks moved on since the last check, or a week is called off
   // below: the repeating entries in calendars are written again (#94).
   const lastWeeks = series.series_checked_at
-    ? seriesWeeks(
+    ? seriesTimes(
         Date.parse(date.starts_at),
         Date.parse(date.ends_at),
         Date.parse(series.series_checked_at),
         zone,
+        rule,
       )
     : null;
   let rewrite = lastWeeks !== null && lastWeeks[0].start !== weeks[0].start;

@@ -1284,6 +1284,24 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "plan.repeatCustom": { da: "Tilpasset…", en: "Custom…" },
+  "plan.repeatEveryWord": { da: "Hver", en: "Every" },
+  "plan.unit.day": { da: "dag", en: "day" },
+  "plan.unit.week": { da: "uge", en: "week" },
+  "plan.unit.month": { da: "måned", en: "month" },
+  "plan.unit.year": { da: "år", en: "year" },
+  "plan.unit.days": { da: "dag", en: "days" },
+  "plan.unit.weeks": { da: "uge", en: "weeks" },
+  "plan.unit.months": { da: "måned", en: "months" },
+  "plan.unit.years": { da: "år", en: "years" },
+  "plan.monthBy": { da: "Dag i måneden", en: "Day of the month" },
+  "plan.monthByWeekday": {
+    da: "Samme ugedag, fx første fredag",
+    en: "Same weekday, like the first Friday",
+  },
+  "plan.monthByDate": { da: "Samme dato, fx den 12.", en: "Same date, like the 12th" },
+  "plan.monthByWeekdayShort": { da: "Samme ugedag", en: "Same weekday" },
+  "plan.monthByDateShort": { da: "Samme dato", en: "Same date" },
   "plan.cancelBelow": { da: "Aflys under", en: "Cancel below" },
   "plan.cancelBelowLess": { da: "Aflys ved færre", en: "Cancel at fewer" },
   "plan.cancelBelowMore": { da: "Aflys ved flere", en: "Cancel at more" },
@@ -1307,7 +1325,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "events.weekCant": { da: "%@ kan ikke", en: "%@ can't" },
   "events.weekOff": { da: "Aflyst, for få kan", en: "Off, too few can" },
   "events.everyWeek": { da: "Hver %@", en: "Every %@" },
-  "pile.weeksFit": { da: "Passer %@ af %@ uger", en: "Works %@ of %@ weeks" },
+  "pile.weeksFit": { da: "Passer %@ af %@ gange", en: "Works %@ of %@ times" },
   "pile.weeksCant": { da: "Kan ikke: %@", en: "Can't: %@" },
   "plan.repeat": { da: "Gentag", en: "Repeat" },
   "plan.repeatNever": { da: "Aldrig", en: "Never" },
