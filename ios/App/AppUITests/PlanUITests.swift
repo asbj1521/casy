@@ -168,17 +168,18 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["pile.screen"].waitForNonExistence(timeout: 15))
     }
 
-    /// Every week (#94): Gentag asks what a week someone can't make does, the
+    /// Fast aftale (#94), its own tab: a plain meeting has no repeat rows;
+    /// weekly is the start, it asks what a week someone can't make does, the
     /// pile's slots say how many of eight weeks work, and the vote is sent.
     func testAWeeklyPlanIsVotedOnAsWeeklySlots() {
         let app = launch()
         let row = app.buttons["plan.row.repeatEvery"]
-        XCTAssertTrue(row.waitForExistence(timeout: 15))
-        XCTAssertTrue(row.label.contains("Aldrig"), row.label)
-        row.tap()
-        app.buttons["Hver uge"].tap()
-        // Hver uge closes the picker; the days stay in the Dage row, in their place.
-        XCTAssertTrue(app.buttons["Aldrig"].waitForNonExistence(timeout: 5), "the picker stayed open")
+        XCTAssertTrue(app.buttons["plan.row.time"].waitForExistence(timeout: 15))
+        XCTAssertFalse(row.exists, "a plain meeting doesn't ask")
+        app.buttons["plan.kind.repeating"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Hver uge"), row.label)
+        // The days stay in the Dage row, in their place.
         let days = app.buttons["plan.row.days"]
         XCTAssertTrue(days.exists, "the Dage row stays")
         days.tap()
@@ -196,7 +197,7 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(clash.label.contains("Vi ses alligevel"), clash.label)
         clash.tap()
         app.buttons["Aflys, hvis for få kan"].tap()
-        XCTAssertTrue(clash.label.contains("Aflys, hvis for få kan"), clash.label)
+        XCTAssertTrue(clash.label.contains("Aflys"), clash.label)
         // How few are too few: one fewer than everyone.
         let below = app.descendants(matching: .any)["plan.row.cancelBelow"]
         XCTAssertTrue(below.waitForExistence(timeout: 5))
@@ -222,8 +223,10 @@ final class PlanUITests: XCTestCase {
     /// wheels say any other, in the list's own place.
     func testAnyRepeatIsPicked() {
         let app = launch()
+        XCTAssertTrue(app.buttons["plan.kind.repeating"].waitForExistence(timeout: 15))
+        app.buttons["plan.kind.repeating"].tap()
         let row = app.buttons["plan.row.repeatEvery"]
-        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         app.buttons["Hver måned"].tap()
         XCTAssertTrue(NSPredicate(format: "label CONTAINS %@", "Hver måned").evaluate(with: row), row.label)

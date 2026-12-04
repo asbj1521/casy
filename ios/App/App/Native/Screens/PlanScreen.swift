@@ -245,12 +245,23 @@ struct PlanTimeRows: View {
     private var settings: SchedulerSettings { model.shownSettings }
     private var flex: Int? { flexOf(settings) }
     private var fixedStart: Bool { !settings.anyTime && flex != nil }
+    private var kind: PlanKind {
+        settings.multiDay ? .trip : model.again == nil && model.repeatClash != nil ? .repeating : .meeting
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // A vote searched again (#264) stays the kind it is.
             if model.again == nil {
-                KindChoice(multiDay: settings.multiDay) { value in model.update { $0.multiDay = value } }
+                // Aftale | Fast aftale | Tur / ferie: repeating has its own tab (#94),
+                // so a plain meeting stays as simple as it was.
+                KindChoice(kind: kind) { pick in
+                    switch pick {
+                    case .meeting, .trip: model.repeatClash = nil
+                    case .repeating: if model.repeatClash == nil { model.repeatClash = .meet }
+                    }
+                    if settings.multiDay != (pick == .trip) { model.update { $0.multiDay = pick == .trip } }
+                }
                     .litRing(model.lit == .kind, radius: 12)
                     .padding(.bottom, 12)
             }
@@ -286,11 +297,11 @@ struct PlanTimeRows: View {
                         .litRow(model.lit == .flex)
                     }
                     pickerRow(CasyStrings.planDayLabel, icon: "calendar-days", id: .days, value: daysLabel)
-                    // Every week (#94): a vote on weekly slots, kept going once agreed.
-                    if model.again == nil {
-                        pickerRow(CasyStrings.planRepeat, icon: "refresh-cw", id: .repeatEvery, value: repeatValue)
+                    // Fast aftale (#94): how often, and what a time someone can't make does.
+                    if kind == .repeating {
+                        pickerRow(CasyStrings.planHowOften, icon: "refresh-cw", id: .repeatEvery, value: repeatValue)
                         // Monthly: the same weekday ("første fredag") or the same date, the group's pick.
-                        if model.repeatClash != nil, model.repeatRule.every == .month {
+                        if model.repeatRule.every == .month {
                             pickerRow(
                                 CasyStrings.planMonthBy, icon: "calendar-range", id: .monthBy,
                                 value: model.repeatRule.monthBy == .date
@@ -299,7 +310,7 @@ struct PlanTimeRows: View {
                         if let clash = model.repeatClash {
                             pickerRow(
                                 CasyStrings.planClash, icon: "user-x", id: .clash,
-                                value: clash == .meet ? CasyStrings.planClashMeet : CasyStrings.planClashCancel)
+                                value: clash == .meet ? CasyStrings.planClashMeet : CasyStrings.planClashCancelShort)
                             if clash == .cancel, coming >= 2 {
                                 // How few are too few: a week under this many is called off.
                                 CardRow(CasyStrings.planCancelBelow, icon: "users") {
@@ -314,7 +325,7 @@ struct PlanTimeRows: View {
                         }
                     }
                 }
-                if model.again == nil, model.repeatClash == .cancel, coming >= 2 {
+                if kind == .repeating, model.repeatClash == .cancel, coming >= 2 {
                     Text(CasyStrings.planCancelBelowFootnote(String(model.cancelBelow)))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
@@ -424,7 +435,6 @@ struct PlanTimeRows: View {
     /// How often, with the Dage row's days where they say more: "Hver fredag"
     /// (weekly, one day), "Hverdage" (daily, Man-Fre), "Hver anden uge", "Hver måned".
     private var repeatValue: String {
-        guard model.repeatClash != nil else { return CasyStrings.planRepeatNever }
         let rule = model.repeatRuleSearched
         let lang: Lang = CasyStrings.language == "en" ? .en : .da
         if rule.every == .day { return describeRepeat(rule, at: Native.now, lang) }
@@ -621,7 +631,7 @@ private struct WeekdayChips: View {
     }
 }
 
-/// Gentag (#94): the usual repeats as rows, closed by a pick, and Tilpasset…
+/// Hvor tit (#94, Fast aftale): the usual repeats as rows, closed by a pick, and Tilpasset…
 /// with two wheels for any other ("Hver 3. uge", "Hver anden måned"). The
 /// wheels take the list's own place, so the picker never changes size.
 private struct RepeatPicker: View {
@@ -640,10 +650,6 @@ private struct RepeatPicker: View {
     var body: some View {
         ZStack(alignment: .top) {
             CardList(spaced: false) {
-                PickRow(CasyStrings.planRepeatNever, picked: !on) {
-                    model.repeatClash = nil
-                    close()
-                }
                 ForEach(presets, id: \.self) { rule in
                     PickRow(describeRepeat(rule, lang), picked: on && model.repeatRule == rule) { pick(rule) }
                 }
@@ -738,20 +744,26 @@ private struct StartDayPicker: View {
 // MARK: - Pieces
 
 /// Aftale | Tur / ferie: two equal halves in a track (`KindChoice` with `fill`).
+/// What is planned: a meeting, a recurring one (#94) or a trip.
+private enum PlanKind: CaseIterable { case meeting, repeating, trip }
+
+/// Aftale | Fast aftale | Tur / ferie: three equal parts in a track.
 private struct KindChoice: View {
-    let multiDay: Bool
-    let onChange: (Bool) -> Void
+    let kind: PlanKind
+    let onChange: (PlanKind) -> Void
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach([false, true], id: \.self) { value in
+            ForEach(PlanKind.allCases, id: \.self) { value in
                 Button { onChange(value) } label: {
-                    Text(value ? CasyStrings.planTrip : CasyStrings.planMeeting)
+                    Text(label(value))
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(multiDay == value ? Theme.foreground.color : Theme.mutedForeground.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(kind == value ? Theme.foreground.color : Theme.mutedForeground.color)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background {
-                            if multiDay == value {
+                            if kind == value {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .fill(Theme.card.color)
                                     .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
@@ -760,8 +772,8 @@ private struct KindChoice: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(multiDay == value ? .isSelected : [])
-                .accessibilityIdentifier(value ? "plan.kind.trip" : "plan.kind.meeting")
+                .accessibilityAddTraits(kind == value ? .isSelected : [])
+                .accessibilityIdentifier(id(value))
             }
         }
         .padding(4)
@@ -770,6 +782,22 @@ private struct KindChoice: View {
         .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.border.color, lineWidth: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(CasyStrings.planKind)
+    }
+
+    private func label(_ kind: PlanKind) -> String {
+        switch kind {
+        case .meeting: CasyStrings.planMeeting
+        case .repeating: CasyStrings.planKindRepeating
+        case .trip: CasyStrings.planTrip
+        }
+    }
+
+    private func id(_ kind: PlanKind) -> String {
+        switch kind {
+        case .meeting: "plan.kind.meeting"
+        case .repeating: "plan.kind.repeating"
+        case .trip: "plan.kind.trip"
+        }
     }
 }
 

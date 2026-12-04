@@ -1284,6 +1284,9 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "plan.clashCancelShort": { da: "Aflys", en: "Cancel" },
+  "plan.kindRepeating": { da: "Fast aftale", en: "Recurring" },
+  "plan.howOften": { da: "Hvor tit", en: "How often" },
   "plan.repeatCustom": { da: "Tilpasset…", en: "Custom…" },
   "plan.repeatEveryWord": { da: "Hver", en: "Every" },
   "plan.unit.day": { da: "dag", en: "day" },
@@ -1327,8 +1330,6 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "events.everyWeek": { da: "Hver %@", en: "Every %@" },
   "pile.weeksFit": { da: "Passer %@ af %@ gange", en: "Works %@ of %@ times" },
   "pile.weeksCant": { da: "Kan ikke: %@", en: "Can't: %@" },
-  "plan.repeat": { da: "Gentag", en: "Repeat" },
-  "plan.repeatNever": { da: "Aldrig", en: "Never" },
   "plan.repeatWeekly": { da: "Hver uge", en: "Every week" },
   "plan.clash": { da: "Hvis nogen ikke kan", en: "If someone can't" },
   "plan.clashMeet": { da: "Vi ses alligevel", en: "Meet anyway" },
