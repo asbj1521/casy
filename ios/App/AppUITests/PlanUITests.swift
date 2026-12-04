@@ -234,7 +234,7 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         _ = XCTWaiter.wait(for: [expectation(description: "settled")], timeout: 1)
         shot("type-keyboard")
-        XCTAssertFalse(app.buttons["plan.find"].exists, "the swipe rides on the keyboard")
+        XCTAssertFalse(app.buttons["plan.find"].isHittable, "the swipe rides on the keyboard")
         // Nothing written: return puts the keyboard away, and the swipe is back.
         field.typeText("\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard stayed")

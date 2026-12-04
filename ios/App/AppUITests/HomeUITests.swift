@@ -27,6 +27,7 @@ final class HomeUITests: XCTestCase {
         return app
     }
 
+
     private func title(_ app: XCUIApplication) -> XCUIElement { app.staticTexts["home.title"] }
 
     private func pressed(_ app: XCUIApplication) -> String {

@@ -45,7 +45,6 @@ struct PlanScreen: View {
     @State private var asking = false
     /// The keyboard is up: the swipe to find steps aside rather than ride on it.
     @State private var keyboardUp = false
-    @State private var swipeHeight: CGFloat = 0
     @State private var before: PlanState?
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
@@ -120,19 +119,21 @@ struct PlanScreen: View {
         )
         .safeAreaInset(edge: .bottom) {
             // The search starts with a swipe (#284): its own small moment. Not
-            // while typing: an empty space as tall stands in, so nothing moves
-            // as it goes or comes back (kept but hidden, its animation still
-            // ran under the keyboard and typed letters went missing).
-            if keyboardUp {
-                Color.clear.frame(height: swipeHeight)
-            } else {
-                SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
-                    .disabled(model.activeGroup == nil || model.planningWith)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { swipeHeight = $0 }
-            }
+            // while typing: always there, only see-through, so it goes down with
+            // the keyboard unseen and only fades back in place (put back, its
+            // place was animated too and it slid; recorded frame by frame).
+            SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
+                .disabled(model.activeGroup == nil || model.planningWith)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+                .opacity(keyboardUp ? 0 : 1)
+                .animation(keyboardUp ? nil : .easeOut(duration: 0.2), value: keyboardUp)
+                .allowsHitTesting(!keyboardUp)
+                .accessibilityHidden(keyboardUp)
         }
+        // The swipe keeps its place under the keyboard instead of riding up
+        // with it: it had to come back down after, and slid as it faded in.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         // Gone at once as the keyboard comes; back once it has gone.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             var now = Transaction()
@@ -140,7 +141,9 @@ struct PlanScreen: View {
             withTransaction(now) { keyboardUp = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
-            withAnimation(.easeOut(duration: 0.2)) { keyboardUp = false }
+            // The sheet keeps shrinking back for a moment after the keyboard has
+            // gone (measured ~0.25 s): the swipe fades in once it stands still.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { keyboardUp = false }
         }
         .task {
             ShortcutsModel.shared.loadAhead()
