@@ -198,79 +198,88 @@ final class HomeModel {
     func load() async {
         guard let api = await Native.api() else { return }
         loadedAt = page.dataAt
-        loading = months.isEmpty
-        defer { loading = false }
         let from = startOfMonth(Native.now, appTimeZone)
         let to = startOfMonth(from, appTimeZone, Self.monthCount)
+        // Opened again: the calendar as it was last read, at once, while the
+        // server is asked; the answer then quietly takes its place.
+        if months.isEmpty, let kept = HomeKept.read(userId, from: from) { await show(kept, from: from, to: to, fresh: false) }
+        loading = months.isEmpty
+        defer { loading = false }
         do {
             let data = try await api.calendarBusy(
                 from: isoString(from), to: isoString(to), errorMessage: CasyStrings.loadCalendarsFailed)
-            let lang = CasyStrings.language == "en" ? Lang.en : Lang.da
-            let (items, palette, blocks, cut, missing) = await Task.detached(priority: .userInitiated) {
-                let (blocks, phoneColors) = DayOfCalendar.phoneDrawn(data, from: from, to: to)
-                // Calendars from a phone, none of them read here: this one's weren't readable yet.
-                let missing = phoneColors.isEmpty && data.calendars.contains { $0.externalId != nil }
-                let included = Set(data.calendars.filter(\.included).map(\.id))
-                // What you told Casy has no tick: it always counts, so it is always drawn.
-                let counted =
-                    blocks.filter { included.contains($0.calendarId) }
-                    + (data.entries ?? []).map {
-                        OverviewBlock(
-                            calendarId: casyCalendarId, start: $0.start, end: $0.end,
-                            details: EventDetails(title: $0.label, location: "", notes: "", ref: "entry:\($0.id)"))
-                    }
-                let names = Dictionary(data.calendars.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-                // A holiday by its own name ("Juledag"), not its calendar's ("Helligdage i Danmark").
-                let years = localDate(from, appTimeZone).year...localDate(to, appTimeZone).year
-                let holidayNames = Dictionary(
-                    years.flatMap { danishHolidays($0, appTimeZone) }.map { ($0.date, lang == .da ? $0.name : $0.englishName) },
-                    uniquingKeysWith: { a, b in "\(a), \(b)" })
-                // A holiday calendar of your own (the iPhone's "Helligdage i Danmark") whose
-                // titles didn't come (read off the server, not the phone): named by the day too,
-                // and left out where Casy's own holidays already name the day.
-                let oursShown = data.calendars.first { $0.id == holidayCalendarId }?.included == true
-                let holidayish = Set(
-                    data.calendars.filter {
-                        let n = $0.name.lowercased()
-                        return $0.id != holidayCalendarId && (n.contains("helligdag") || n.contains("holiday"))
-                    }.map(\.id))
-                let items = calendarItems(counted, names: names, from: from, to: to, appTimeZone, lang).compactMap { item -> MonthItem? in
-                    let named = holidayNames[startOfDay(item.start, appTimeZone)]
-                    if item.calendarId == holidayCalendarId, let named {
-                        var item = item
-                        item.label = named
-                        return item
-                    }
-                    guard holidayish.contains(item.calendarId), let named else { return item }
-                    if oursShown { return nil }
-                    guard item.label == names[item.calendarId] else { return item }
+            HomeKept.write(data, userId, from: from)
+            await show(data, from: from, to: to)
+        } catch {
+            if months.isEmpty { failure = error.localizedDescription }
+        }
+    }
+
+    /// The calendar as `data` has it, drawn.
+    private func show(_ data: OverviewData, from: Int64, to: Int64, fresh: Bool = true) async {
+        let lang = CasyStrings.language == "en" ? Lang.en : Lang.da
+        let (items, palette, blocks, cut, missing) = await Task.detached(priority: .userInitiated) {
+            let (blocks, phoneColors) = DayOfCalendar.phoneDrawn(data, from: from, to: to)
+            // Calendars from a phone, none of them read here: this one's weren't readable yet.
+            let missing = phoneColors.isEmpty && data.calendars.contains { $0.externalId != nil }
+            let included = Set(data.calendars.filter(\.included).map(\.id))
+            // What you told Casy has no tick: it always counts, so it is always drawn.
+            let counted =
+                blocks.filter { included.contains($0.calendarId) }
+                + (data.entries ?? []).map {
+                    OverviewBlock(
+                        calendarId: casyCalendarId, start: $0.start, end: $0.end,
+                        details: EventDetails(title: $0.label, location: "", notes: "", ref: "entry:\($0.id)"))
+                }
+            let names = Dictionary(data.calendars.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            // A holiday by its own name ("Juledag"), not its calendar's ("Helligdage i Danmark").
+            let years = localDate(from, appTimeZone).year...localDate(to, appTimeZone).year
+            let holidayNames = Dictionary(
+                years.flatMap { danishHolidays($0, appTimeZone) }.map { ($0.date, lang == .da ? $0.name : $0.englishName) },
+                uniquingKeysWith: { a, b in "\(a), \(b)" })
+            // A holiday calendar of your own (the iPhone's "Helligdage i Danmark") whose
+            // titles didn't come (read off the server, not the phone): named by the day too,
+            // and left out where Casy's own holidays already name the day.
+            let oursShown = data.calendars.first { $0.id == holidayCalendarId }?.included == true
+            let holidayish = Set(
+                data.calendars.filter {
+                    let n = $0.name.lowercased()
+                    return $0.id != holidayCalendarId && (n.contains("helligdag") || n.contains("holiday"))
+                }.map(\.id))
+            let items = calendarItems(counted, names: names, from: from, to: to, appTimeZone, lang).compactMap { item -> MonthItem? in
+                let named = holidayNames[startOfDay(item.start, appTimeZone)]
+                if item.calendarId == holidayCalendarId, let named {
                     var item = item
                     item.label = named
                     return item
                 }
-                return (
-                    items,
-                    calendarColors(data.calendars, own: phoneColors),
-                    counted,
-                    segmentByDay(counted, from: from, to: to, appTimeZone),
-                    missing
-                )
-            }.value
-            readAt = Date()
-            phoneMissing = missing
-            own = items
-            counted = blocks
-            byDay = cut
-            calendars = data.calendars
-            names = Dictionary(data.calendars.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-            dayCache = [:]
-            colors = palette
-            failure = nil
-            if HomeTrips.on { HomeTrips.shared.calendarChanged() }
-            layOut()
-        } catch {
-            if months.isEmpty { failure = error.localizedDescription }
-        }
+                guard holidayish.contains(item.calendarId), let named else { return item }
+                if oursShown { return nil }
+                guard item.label == names[item.calendarId] else { return item }
+                var item = item
+                item.label = named
+                return item
+            }
+            return (
+                items,
+                calendarColors(data.calendars, own: phoneColors),
+                counted,
+                segmentByDay(counted, from: from, to: to, appTimeZone),
+                missing
+            )
+        }.value
+        if fresh { readAt = Date() }
+        phoneMissing = missing
+        own = items
+        counted = blocks
+        byDay = cut
+        calendars = data.calendars
+        names = Dictionary(data.calendars.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        dayCache = [:]
+        colors = palette
+        failure = nil
+        if HomeTrips.on { HomeTrips.shared.calendarChanged() }
+        layOut()
     }
 
     /// An agreed date being said and flown in: its chip waits on the month until it lands.
@@ -502,6 +511,8 @@ final class HomeModel {
 
     func signedIn(_ userId: String?) {
         self.userId = userId
+        // Signed out: nobody's calendar is kept on the phone.
+        if userId == nil { HomeKept.forgetAll() }
         tourSeen = userId.flatMap { UserDefaults.standard.stringArray(forKey: Self.tourKey($0)) }.map(Set.init) ?? []
     }
 
@@ -543,4 +554,48 @@ struct HomeDay {
     let calendar: DayOfCalendar
     let extras: [MonthItem]
     let placed: [PlacedBlock]
+}
+
+/// The home calendar as last read from the server, kept on this phone for
+/// the one signed in (Caches, so iOS may clear it), so the month is drawn at
+/// once when the app opens rather than after the network (#202). Only ever
+/// the signed-in person's own; forgotten when they sign out.
+enum HomeKept {
+    private struct Saved: Codable {
+        var from: Int64
+        var data: OverviewData
+    }
+
+    private static var folder: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("home-calendar", isDirectory: true)
+    }
+
+    private static func file(_ userId: String) -> URL? {
+        // The id is a uuid; anything else is never made a path.
+        guard userId.allSatisfy({ $0.isHexDigit || $0 == "-" }) else { return nil }
+        return folder?.appendingPathComponent("\(userId).json")
+    }
+
+    static func read(_ userId: String?, from: Int64) -> OverviewData? {
+        guard let userId, let url = file(userId), let bytes = try? Data(contentsOf: url),
+            let saved = try? JSONDecoder().decode(Saved.self, from: bytes), saved.from == from
+        else { return nil }
+        return saved.data
+    }
+
+    static func write(_ data: OverviewData, _ userId: String?, from: Int64) {
+        guard let userId, let folder, let url = file(userId) else { return }
+        let saved = Saved(from: from, data: data)
+        Task.detached(priority: .utility) {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard let bytes = try? JSONEncoder().encode(saved) else { return }
+            try? bytes.write(to: url, options: [.atomic, .completeFileProtection])
+        }
+    }
+
+    static func forgetAll() {
+        guard let folder else { return }
+        try? FileManager.default.removeItem(at: folder)
+    }
 }

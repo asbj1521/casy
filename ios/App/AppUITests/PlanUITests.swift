@@ -219,6 +219,23 @@ final class PlanUITests: XCTestCase {
     }
 
     /// A date the evening before a critical exam of yours (#114, the home test's made-up
+    /// Typing what you plan keeps the sheet as it is, and the swipe to find
+    /// steps aside for the keyboard rather than riding on it.
+    func testTypingKeepsTheSheet() {
+        let app = launch()
+        let field = app.textFields["plan.name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        shot("type-before")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        _ = XCTWaiter.wait(for: [expectation(description: "settled")], timeout: 1)
+        shot("type-keyboard")
+        XCTAssertFalse(app.buttons["plan.find"].exists, "the swipe rides on the keyboard")
+        // Done typing: back again.
+        app.keyboards.buttons.element(boundBy: app.keyboards.buttons.count - 1).tap()
+        XCTAssertTrue(app.buttons["plan.find"].waitForExistence(timeout: 5))
+    }
+
     /// Any repeat (#94): monthly asks which day of the month; Tilpasset's
     /// wheels say any other, in the list's own place.
     func testAnyRepeatIsPicked() {

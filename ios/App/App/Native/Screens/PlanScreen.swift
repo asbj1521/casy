@@ -2,6 +2,7 @@ import CasyAPI
 import CasyCore
 import CasyUI
 import SwiftUI
+import UIKit
 
 /// Planlæg, opened as its own sheet (#282).
 struct PlanSheet: View {
@@ -42,6 +43,8 @@ struct PlanScreen: View {
     @State private var consent: (() -> Void)?
     /// The AI's questions open, the sheet held as it was until they are answered.
     @State private var asking = false
+    /// The keyboard is up: the swipe to find steps aside rather than ride on it.
+    @State private var keyboardUp = false
     @State private var before: PlanState?
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
@@ -114,11 +117,21 @@ struct PlanScreen: View {
             action: closeSheet
         )
         .safeAreaInset(edge: .bottom) {
-            // The search starts with a swipe (#284): its own small moment.
-            SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
-                .disabled(model.activeGroup == nil || model.planningWith)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+            // The search starts with a swipe (#284): its own small moment. Not
+            // while typing: it would sit on the keyboard, out of reach of use.
+            if !keyboardUp {
+                SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
+                    .disabled(model.activeGroup == nil || model.planningWith)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                    .transition(.opacity)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.15)) { keyboardUp = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboardUp = false }
         }
         .task {
             ShortcutsModel.shared.loadAhead()
@@ -744,10 +757,60 @@ private struct StartDayPicker: View {
 // MARK: - Pieces
 
 /// Aftale | Tur / ferie: two equal halves in a track (`KindChoice` with `fill`).
+/// A tab's small calendar: three weeks of seven days, the planned days lit in
+/// orange. Picked, they light one after another in the order they're read
+/// (down the weeks for Fast aftale, along the days for a trip).
+private struct KindGlyph: View {
+    let kind: PlanKind
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let cell: CGFloat = 5
+    private static let gap: CGFloat = 2
+
+    /// The lit days as (week, day), in the order they light.
+    private var days: [(Int, Int)] {
+        switch kind {
+        case .meeting: [(1, 4)]
+        case .repeating: [(0, 4), (1, 4), (2, 4)]
+        case .trip: [(1, 3), (1, 4), (1, 5), (1, 6)]
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: Self.gap) {
+            ForEach(0..<3, id: \.self) { week in
+                HStack(spacing: Self.gap) {
+                    ForEach(0..<7, id: \.self) { day in
+                        let order = days.firstIndex { $0 == (week, day) }
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(
+                                order == nil
+                                    ? Theme.mutedForeground.color.opacity(0.18)
+                                    : on ? Theme.primary.color : Theme.mutedForeground.color.opacity(0.6))
+                            .frame(width: Self.cell, height: Self.cell)
+                            .scaleEffect(order != nil && on ? 1.12 : 1)
+                            // Each lit day in turn as the tab is picked.
+                            .animation(
+                                reduceMotion
+                                    ? nil
+                                    : .spring(response: 0.3, dampingFraction: 0.55)
+                                        .delay(on ? 0.08 * Double(order ?? 0) : 0),
+                                value: on)
+                    }
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// What is planned: a meeting, a recurring one (#94) or a trip.
 private enum PlanKind: CaseIterable { case meeting, repeating, trip }
 
-/// Aftale | Fast aftale | Tur / ferie: three equal parts in a track.
+/// Aftale | Fast aftale | Tur / ferie: three equal parts in a track, each
+/// with a small calendar showing what it plans (`KindGlyph`): one day, the
+/// same day week after week, days in a row.
 private struct KindChoice: View {
     let kind: PlanKind
     let onChange: (PlanKind) -> Void
@@ -756,11 +819,14 @@ private struct KindChoice: View {
         HStack(spacing: 4) {
             ForEach(PlanKind.allCases, id: \.self) { value in
                 Button { onChange(value) } label: {
-                    Text(label(value))
-                        .font(.system(size: 16, weight: .bold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .foregroundStyle(kind == value ? Theme.foreground.color : Theme.mutedForeground.color)
+                    VStack(spacing: 6) {
+                        KindGlyph(kind: value, on: kind == value)
+                        Text(label(value))
+                            .font(.system(size: 15, weight: .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(kind == value ? Theme.foreground.color : Theme.mutedForeground.color)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background {
                             if kind == value {
@@ -777,7 +843,7 @@ private struct KindChoice: View {
             }
         }
         .padding(4)
-        .frame(height: 48)
+        .frame(height: 72)
         .background(Theme.secondary.color.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.border.color, lineWidth: 1) }
         .accessibilityElement(children: .contain)
