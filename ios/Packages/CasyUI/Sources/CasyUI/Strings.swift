@@ -971,7 +971,6 @@ public enum CasyStrings {
     public static var dayObservedDay: String { text("calendarView.observedDay") }
     public static var dayDenmark: String { text("calendarView.denmark") }
     public static var dayCasyPill: String { text("calendarView.casyPill") }
-    public static var planRepeatDays: String { text("plan.repeatDays") }
     public static var planCancelBelow: String { text("plan.cancelBelow") }
     public static var planCancelBelowLess: String { text("plan.cancelBelowLess") }
     public static var planCancelBelowMore: String { text("plan.cancelBelowMore") }

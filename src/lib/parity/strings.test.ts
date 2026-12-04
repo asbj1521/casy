@@ -1284,7 +1284,6 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
-  "plan.repeatDays": { da: "Hvilke dage", en: "Which days" },
   "plan.cancelBelow": { da: "Aflys under", en: "Cancel below" },
   "plan.cancelBelowLess": { da: "Aflys ved færre", en: "Cancel at fewer" },
   "plan.cancelBelowMore": { da: "Aflys ved flere", en: "Cancel at more" },

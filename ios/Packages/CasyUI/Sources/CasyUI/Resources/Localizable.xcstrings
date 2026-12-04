@@ -21727,23 +21727,6 @@
         }
       }
     },
-    "plan.repeatDays": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hvilke dage"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Which days"
-          }
-        }
-      }
-    },
     "plan.cancelBelow": {
       "extractionState": "manual",
       "localizations": {

@@ -177,9 +177,13 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Aldrig"), row.label)
         row.tap()
         app.buttons["Hver uge"].tap()
-        // Hver uge stays open on the days: Fridays only.
-        XCTAssertTrue(app.staticTexts["HVILKE DAGE"].waitForExistence(timeout: 5) || app.staticTexts["Hvilke dage"].exists)
+        // Hver uge closes the picker; the days stay in the Dage row, in their place.
+        XCTAssertTrue(app.buttons["Aldrig"].waitForNonExistence(timeout: 5), "the picker stayed open")
+        let days = app.buttons["plan.row.days"]
+        XCTAssertTrue(days.exists, "the Dage row stays")
+        days.tap()
         let fri = app.buttons["Fre"]
+        XCTAssertTrue(fri.waitForExistence(timeout: 5))
         if !fri.isSelected { fri.tap() }
         for day in ["Man", "Tir", "Ons", "Tor", "Lør", "Søn"] where app.buttons[day].isSelected {
             app.buttons[day].tap()
@@ -187,7 +191,6 @@ final class PlanUITests: XCTestCase {
         app.navigationBars["Planlæg"].tap()
         XCTAssertTrue(
             NSPredicate(format: "label CONTAINS %@", "Hver fredag").evaluate(with: row), row.label)
-        XCTAssertFalse(app.buttons["plan.row.days"].exists, "the days are in Gentag")
         let clash = app.buttons["plan.row.clash"]
         XCTAssertTrue(clash.waitForExistence(timeout: 5))
         XCTAssertTrue(clash.label.contains("Vi ses alligevel"), clash.label)

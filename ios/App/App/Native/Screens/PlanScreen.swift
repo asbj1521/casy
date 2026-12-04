@@ -285,10 +285,7 @@ struct PlanTimeRows: View {
                         }
                         .litRow(model.lit == .flex)
                     }
-                    // Weekly, the days are picked in Gentag: "Hver fredag".
-                    if !weekly {
-                        pickerRow(CasyStrings.planDayLabel, icon: "calendar-days", id: .days, value: daysLabel)
-                    }
+                    pickerRow(CasyStrings.planDayLabel, icon: "calendar-days", id: .days, value: daysLabel)
                     // Every week (#94): a vote on weekly slots, kept going once agreed.
                     if model.again == nil {
                         pickerRow(CasyStrings.planRepeat, icon: "refresh-cw", id: .repeatEvery, value: repeatValue)
@@ -361,7 +358,14 @@ struct PlanTimeRows: View {
                 case .time: TimePicker()
                 case .days: DaysPicker()
                 case .startDay: StartDayPicker(done: { open = nil })
-                case .repeatEvery: RepeatPicker(close: { open = nil })
+                case .repeatEvery:
+                    // Weekly on the days the Dage row picks: "Hver fredag".
+                    choices([
+                        (CasyStrings.planRepeatNever, model.repeatClash == nil, { model.repeatClash = nil }),
+                        (CasyStrings.planRepeatWeekly, model.repeatClash != nil, {
+                            if model.repeatClash == nil { model.repeatClash = .meet }
+                        }),
+                    ])
                 case .clash:
                     choices([
                         (CasyStrings.planClashMeet, model.repeatClash == .meet, { model.repeatClash = .meet }),
@@ -409,8 +413,7 @@ struct PlanTimeRows: View {
         return "\(start), \(CasyStrings.planLength(settings.durationMinutes))"
     }
 
-    /// Weekly on the days picked: "Hver fredag", "Hver uge" (any day), "Hver uge · Fre, Lør".
-    private var weekly: Bool { model.again == nil && model.repeatClash != nil }
+    /// Weekly on the Dage row's days: "Hver fredag", "Hver uge" (any day), "Hver uge · Fre, Lør".
     private var repeatValue: String {
         guard model.repeatClash != nil else { return CasyStrings.planRepeatNever }
         let dows = settings.dows
@@ -602,39 +605,6 @@ private struct WeekdayChips: View {
         } else {
             model.update { $0.dows = selected + [d] }
         }
-    }
-}
-
-/// Gentag (#94): Aldrig closes it; Hver uge stays open on the days to meet,
-/// so "every week, but Fridays" is picked in one place.
-private struct RepeatPicker: View {
-    @Bindable private var model = PlanModel.shared
-    let close: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            CardList(spaced: false) {
-                PickRow(CasyStrings.planRepeatNever, picked: model.repeatClash == nil) {
-                    model.repeatClash = nil
-                    close()
-                }
-                PickRow(CasyStrings.planRepeatWeekly, picked: model.repeatClash != nil) {
-                    if model.repeatClash == nil { model.repeatClash = .meet }
-                }
-            }
-            if model.repeatClash != nil {
-                Text(CasyStrings.planRepeatDays)
-                    .textCase(.uppercase)
-                    .font(.system(size: 12, weight: .medium))
-                    .tracking(0.3)
-                    .foregroundStyle(Theme.mutedForeground.color)
-                    .padding(.horizontal, 4)
-                WeekdayChips()
-            }
-        }
-        .padding(8)
-        .frame(width: 320)
-        .animation(.snappy(duration: 0.25), value: model.repeatClash != nil)
     }
 }
 
