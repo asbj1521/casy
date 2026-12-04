@@ -45,6 +45,7 @@ struct PlanScreen: View {
     @State private var asking = false
     /// The keyboard is up: the swipe to find steps aside rather than ride on it.
     @State private var keyboardUp = false
+    @State private var swipeHeight: CGFloat = 0
     @State private var before: PlanState?
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
@@ -119,15 +120,18 @@ struct PlanScreen: View {
         )
         .safeAreaInset(edge: .bottom) {
             // The search starts with a swipe (#284): its own small moment. Not
-            // while typing: hidden, never taken out, so nothing moves as it
-            // goes or comes back.
-            SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
-                .disabled(model.activeGroup == nil || model.planningWith)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
-                .opacity(keyboardUp ? 0 : 1)
-                .allowsHitTesting(!keyboardUp)
-                .accessibilityHidden(keyboardUp)
+            // while typing: an empty space as tall stands in, so nothing moves
+            // as it goes or comes back (kept but hidden, its animation still
+            // ran under the keyboard and typed letters went missing).
+            if keyboardUp {
+                Color.clear.frame(height: swipeHeight)
+            } else {
+                SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
+                    .disabled(model.activeGroup == nil || model.planningWith)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { swipeHeight = $0 }
+            }
         }
         // Gone at once as the keyboard comes; back once it has gone.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
