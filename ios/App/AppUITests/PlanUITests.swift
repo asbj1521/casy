@@ -231,9 +231,16 @@ final class PlanUITests: XCTestCase {
         _ = XCTWaiter.wait(for: [expectation(description: "settled")], timeout: 1)
         shot("type-keyboard")
         XCTAssertFalse(app.buttons["plan.find"].exists, "the swipe rides on the keyboard")
-        // Done typing: back again.
-        app.keyboards.buttons.element(boundBy: app.keyboards.buttons.count - 1).tap()
+        // Nothing written: return puts the keyboard away, and the swipe is back.
+        field.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard stayed")
         XCTAssertTrue(app.buttons["plan.find"].waitForExistence(timeout: 5))
+        // A tap on the sheet's empty space does the same.
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.buttons["plan.kind.meeting"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
+            .withOffset(CGVector(dx: 0, dy: 10)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "a tap beside didn't put it away")
     }
 
     /// Any repeat (#94): monthly asks which day of the month; Tilpasset's

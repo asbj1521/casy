@@ -466,6 +466,11 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             let stacked = UISheetPresentationController.Detent.custom(identifier: Self.stacked) { context in
                 min(context.maximumDetentValue, height * 0.85)
             }
+            // With the keyboard up iOS lifts the sheet, smoothly, and draws it
+            // solid near the top. Measured frame by frame (Dec 2026), every way
+            // of giving the keyboard's height back made it jump instead, so iOS
+            // keeps its way; a tap beside a field puts the keyboard away.
+            KeyboardHeight.shared.watch(host)
             host.sheetPresentationController?.detents = screen == "tell" ? [.medium(), stacked] : [stacked]
         }
         // A trip's sheet, as the web's BottomSheet: as tall as what is in it,
@@ -1178,4 +1183,58 @@ final class SheetFit {
 /// clock and battery over it drawn dark.
 final class DarkStatusHost: UIHostingController<AnyView> {
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+}
+
+/// Whether the keyboard is up, for the stacked sheets (#202): a tap anywhere
+/// in one but a text field puts it away.
+@MainActor final class KeyboardHeight {
+    static let shared = KeyboardHeight()
+    private(set) var value: CGFloat = 0
+
+    private init() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { note in
+            let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+            MainActor.assumeIsolated { KeyboardHeight.shared.changed(frame.height) }
+        }
+        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { KeyboardHeight.shared.changed(0) }
+        }
+    }
+
+    func watch(_ host: UIViewController) {
+        // A tap anywhere in the sheet but a text field puts the keyboard away;
+        // the tap still reaches whatever it was on.
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tappedBeside(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self.tapRule
+        host.view.addGestureRecognizer(tap)
+    }
+
+    private let tapRule = TapBesideText()
+
+    @objc private func tappedBeside(_ tap: UITapGestureRecognizer) {
+        guard value > 0 else { return }
+        tap.view?.endEditing(true)
+    }
+
+    private func changed(_ height: CGFloat) {
+        value = height
+    }
+}
+
+/// Taps on a text field (or inside one) are its own: they never put the keyboard away.
+private final class TapBesideText: NSObject, UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var view = touch.view
+        while let v = view {
+            if v is UITextField || v is UITextView { return false }
+            view = v.superview
+        }
+        return true
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
 }

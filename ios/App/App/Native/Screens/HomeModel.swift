@@ -81,6 +81,8 @@ final class HomeModel {
     private(set) var colors: [String: String] = [:]
     private(set) var failure: String?
     private(set) var loading = false
+    @ObservationIgnored private var reading = false
+    @ObservationIgnored private var readAgainAfter = false
     private(set) var page = HomeFromPage()
 
     /// The last press, under a UI test, where it can read it.
@@ -196,13 +198,27 @@ final class HomeModel {
     }
 
     func load() async {
+        // One read at a time: asked again meanwhile, it reads once more after.
+        if reading {
+            readAgainAfter = true
+            return
+        }
+        reading = true
+        defer {
+            reading = false
+            if readAgainAfter {
+                readAgainAfter = false
+                Task { await load() }
+            }
+        }
         guard let api = await Native.api() else { return }
         loadedAt = page.dataAt
         let from = startOfMonth(Native.now, appTimeZone)
         let to = startOfMonth(from, appTimeZone, Self.monthCount)
         // Opened again: the calendar as it was last read, at once, while the
         // server is asked; the answer then quietly takes its place.
-        if months.isEmpty, let kept = HomeKept.read(userId, from: from) { await show(kept, from: from, to: to, fresh: false) }
+        // (The months are laid out before anything is read: nothing read yet is no calendars.)
+        if calendars.isEmpty, let kept = HomeKept.read(userId, from: from) { await show(kept, from: from, to: to, fresh: false) }
         loading = months.isEmpty
         defer { loading = false }
         do {
@@ -599,3 +615,4 @@ enum HomeKept {
         try? FileManager.default.removeItem(at: folder)
     }
 }
+
