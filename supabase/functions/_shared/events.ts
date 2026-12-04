@@ -56,12 +56,21 @@ export function isStartWindow(value: unknown): boolean {
 
 /**
  * A meeting that repeats every week (#94), as src/lib/eventSearch.ts's
- * isRepeatSettings says: what a week someone can't make does, "meet" or "cancel".
+ * isRepeatSettings says: what a week someone can't make does, "meet" or "cancel",
+ * and with "cancel" how many must be able for a week to go ahead (`atLeast`).
  */
 export function isRepeatSettings(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
-  return r.every === "week" && (r.clash === "meet" || r.clash === "cancel");
+  return (
+    r.every === "week" &&
+    (r.clash === "meet" || r.clash === "cancel") &&
+    (r.atLeast === undefined ||
+      (typeof r.atLeast === "number" &&
+        Number.isInteger(r.atLeast) &&
+        r.atLeast >= 1 &&
+        r.atLeast <= 100))
+  );
 }
 
 /** A zone's name as an IANA id looks ("Europe/London", "UTC"), as the page checks it (#94). */

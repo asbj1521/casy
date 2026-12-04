@@ -1284,6 +1284,14 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  "plan.repeatDays": { da: "Hvilke dage", en: "Which days" },
+  "plan.cancelBelow": { da: "Aflys under", en: "Cancel below" },
+  "plan.cancelBelowLess": { da: "Aflys ved færre", en: "Cancel at fewer" },
+  "plan.cancelBelowMore": { da: "Aflys ved flere", en: "Cancel at more" },
+  "plan.cancelBelowFootnote": {
+    da: "En uge, hvor færre end %@ kan, bliver aflyst, og alle får besked.",
+    en: "A week fewer than %@ can make is called off, and everyone is told.",
+  },
   "group.timeZone": { da: "Tidszone", en: "Time zone" },
   "group.timeZoneFootnote": {
     da: "Gruppens planer findes og vises i den tid.",

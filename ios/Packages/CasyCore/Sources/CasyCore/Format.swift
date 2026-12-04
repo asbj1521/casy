@@ -264,7 +264,10 @@ func dayAndMonth(_ ms: Int64, _ lang: Lang, short: Bool) -> String {
 /// What goes back to the group chat once a date is agreed (#274): "Vi ses
 /// fredag 14. marts kl. 19", "See you Friday 14 March at 19:30", or a trip's
 /// or holiday's days, "Vi ses fredag 9. oktober til søndag 11. oktober".
-public func seeYouMessage(_ kind: EventKind, start: String, end: String, _ lang: Lang) -> String {
+/// A weekly meeting (#94) is its weekday: "Vi ses hver tirsdag kl. 18".
+public func seeYouMessage(
+    _ kind: EventKind, start: String, end: String, _ lang: Lang, weekly: Bool = false
+) -> String {
     let when: String
     switch kind {
     case .vacation, .trip:
@@ -275,7 +278,11 @@ public func seeYouMessage(_ kind: EventKind, start: String, end: String, _ lang:
         let hour = Int(time.prefix(2)) ?? 0
         let minutes = time.suffix(2)
         let clock = lang == .da ? (minutes == "00" ? "kl. \(hour)" : "kl. \(hour).\(minutes)") : "at \(time)"
-        when = "\(formatLongDate(start, lang)) \(clock)"
+        if weekly, let ms = parseInstant(start) {
+            when = "\(lang == .da ? "hver" : "every") \(weekdayName(ms, lang)) \(clock)"
+        } else {
+            when = "\(formatLongDate(start, lang)) \(clock)"
+        }
     }
     let day = lang == .da ? when.prefix(1).lowercased() + when.dropFirst() : when
     return lang == .da ? "Vi ses \(day)" : "See you \(day)"

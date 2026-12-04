@@ -88,10 +88,13 @@ public struct RepeatSettings: Codable, Sendable, Equatable {
     public enum Clash: String, Codable, Sendable { case meet, cancel }
     public var every: String
     public var clash: Clash
+    /// With `cancel`: how many must be able for a week to go ahead (else the vote's own count).
+    public var atLeast: Int?
 
-    public init(clash: Clash) {
+    public init(clash: Clash, atLeast: Int? = nil) {
         every = "week"
         self.clash = clash
+        self.atLeast = clash == .cancel ? atLeast : nil
     }
 }
 

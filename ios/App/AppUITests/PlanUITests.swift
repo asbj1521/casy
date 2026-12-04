@@ -177,13 +177,33 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Aldrig"), row.label)
         row.tap()
         app.buttons["Hver uge"].tap()
-        XCTAssertTrue(row.label.contains("Hver uge"), row.label)
+        // Hver uge stays open on the days: Fridays only.
+        XCTAssertTrue(app.staticTexts["HVILKE DAGE"].waitForExistence(timeout: 5) || app.staticTexts["Hvilke dage"].exists)
+        let fri = app.buttons["Fre"]
+        if !fri.isSelected { fri.tap() }
+        for day in ["Man", "Tir", "Ons", "Tor", "Lør", "Søn"] where app.buttons[day].isSelected {
+            app.buttons[day].tap()
+        }
+        app.navigationBars["Planlæg"].tap()
+        XCTAssertTrue(
+            NSPredicate(format: "label CONTAINS %@", "Hver fredag").evaluate(with: row), row.label)
+        XCTAssertFalse(app.buttons["plan.row.days"].exists, "the days are in Gentag")
         let clash = app.buttons["plan.row.clash"]
         XCTAssertTrue(clash.waitForExistence(timeout: 5))
         XCTAssertTrue(clash.label.contains("Vi ses alligevel"), clash.label)
         clash.tap()
         app.buttons["Aflys, hvis for få kan"].tap()
         XCTAssertTrue(clash.label.contains("Aflys, hvis for få kan"), clash.label)
+        // How few are too few: one fewer than everyone.
+        let below = app.descendants(matching: .any)["plan.row.cancelBelow"]
+        XCTAssertTrue(below.waitForExistence(timeout: 5))
+        let all = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^(\\d+) af \\1$")).firstMatch
+        XCTAssertTrue(all.exists, "starts at everyone")
+        app.buttons["Aflys ved færre"].tap()
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "En uge, hvor færre end")).firstMatch
+                .exists)
+        shot("weekly-plan")
         app.buttons["plan.find"].swipeAcross()
         let send = app.buttons["pile.send"]
         XCTAssertTrue(send.waitForExistence(timeout: 40), "the list never finished")

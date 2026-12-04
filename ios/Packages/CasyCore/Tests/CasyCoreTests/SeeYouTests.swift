@@ -28,3 +28,12 @@ import Testing
         seeYouMessage(.trip, start: "2026-10-08T22:00:00.000Z", end: "2026-10-11T22:00:00.000Z", .da)
             == "Vi ses fredag 9. oktober til søndag 11. oktober")
 }
+
+@Test func aWeeklyMeetingIsItsWeekday() {
+    #expect(
+        seeYouMessage(.single, start: "2027-03-09T17:00:00.000Z", end: "2027-03-09T19:00:00.000Z", .da, weekly: true)
+            == "Vi ses hver tirsdag kl. 18")
+    #expect(
+        seeYouMessage(.single, start: "2027-03-09T17:00:00.000Z", end: "2027-03-09T19:00:00.000Z", .en, weekly: true)
+            == "See you every Tuesday at 18:00")
+}

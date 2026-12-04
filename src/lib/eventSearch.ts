@@ -97,13 +97,23 @@ export interface PeopleSettings {
 interface RepeatSettings {
   every: "week";
   clash: "meet" | "cancel";
+  /** With "cancel": how many must be able for a week to go ahead. */
+  atLeast?: number;
 }
 
 /** True if `value` is a meeting's repeat (#94), as the server checks it. */
 function isRepeatSettings(value: unknown): value is RepeatSettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
-  return r.every === "week" && (r.clash === "meet" || r.clash === "cancel");
+  return (
+    r.every === "week" &&
+    (r.clash === "meet" || r.clash === "cancel") &&
+    (r.atLeast === undefined ||
+      (typeof r.atLeast === "number" &&
+        Number.isInteger(r.atLeast) &&
+        r.atLeast >= 1 &&
+        r.atLeast <= 100))
+  );
 }
 
 export type EventSettings = (

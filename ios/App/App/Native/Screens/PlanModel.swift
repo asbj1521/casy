@@ -79,6 +79,7 @@ final class PlanModel {
         name = ""
         extras = .defaults
         repeatClash = nil
+        repeatAtLeast = nil
         settings = Self.randomSettings()
         peopleChoices = [:]
         steps = .restart()
@@ -270,7 +271,9 @@ final class PlanModel {
     /// What is searched, as the sheet's settings and the people choice make it.
     var search: EventSettings {
         var search = settingsToSearch(settings, people: peopleFromChoice(members, peopleChoice, meeting: !settings.multiDay))
-        if !settings.multiDay, again == nil, let repeatClash { search.repeat = RepeatSettings(clash: repeatClash) }
+        if !settings.multiDay, again == nil, let repeatClash {
+            search.repeat = RepeatSettings(clash: repeatClash, atLeast: repeatAtLeast.map { _ in cancelBelow })
+        }
         if zone != appTimeZone { search.timeZone = zone }
         return search
     }
@@ -278,6 +281,18 @@ final class PlanModel {
     /// Every week (#94), and what a week someone can't make does; nil = once.
     var repeatClash: RepeatSettings.Clash? {
         didSet { if repeatClash != oldValue { restart() } }
+    }
+
+    /// With "Aflys, hvis for få kan": how many must be able for a week to go
+    /// ahead, as picked; nil = as many as must be able to find the date.
+    /// The dates found are the same either way, so nothing is searched again.
+    var repeatAtLeast: Int?
+
+    /// The week's "too few" line as it stands: what was picked, else the
+    /// vote's own count, never more than those coming.
+    var cancelBelow: Int {
+        let of = requiredCount(members, peopleChoice)
+        return max(1, min(repeatAtLeast ?? peopleChoice.atLeast ?? of, of))
     }
 
     /// The months to search, else the whole year from today.

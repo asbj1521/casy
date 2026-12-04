@@ -132,11 +132,12 @@ describe("the association file", () => {
     expect(detail.appIDs).toEqual([`${team}.${bundle}`]);
   });
 
-  it("lists only what the app opens: the invite links, /app, and auth emails' links", () => {
+  it("lists only what the app opens: the invite links, /app, an event's link, and auth emails' links", () => {
     expect(detail.components.map((c) => c["/"])).toEqual([
       "/join/*",
       "/friend/*",
       "/app",
+      "/events/*",
       "/sign-in",
     ]);
   });

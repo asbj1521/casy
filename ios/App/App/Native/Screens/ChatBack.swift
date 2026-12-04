@@ -6,10 +6,10 @@ import UIKit
 
 /// The agreed date sent back to the chat it started in (#274): the message
 /// as it will look there, a sent bubble ("Vi ses fredag 14. marts kl. 19")
-/// typed in as it appears, with the group its link leads to under the words. A tap opens the
-/// share sheet with the words and the link, so the chat gets the date and
-/// anyone in it not yet in the group can join. A plan with friends (a hidden
-/// group, #285) has no invite link: the app's own link goes instead.
+/// typed in as it appears, with the event its link leads to under the words.
+/// A tap opens the share sheet with the words and the event's link: everyone
+/// in the chat is in the group already, so the link opens the event itself
+/// in the app (`/events/<id>`, in the association file).
 struct ChatBack: View {
     let event: SuggestedEvent
 
@@ -20,7 +20,7 @@ struct ChatBack: View {
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
     private var message: String? {
-        event.currentDate.map { seeYouMessage(event.settings.kind, start: $0.start, end: $0.end, lang) }
+        event.currentDate.map { seeYouMessage(event.settings.kind, start: $0.start, end: $0.end, lang, weekly: event.settings.repeat != nil) }
     }
 
     var body: some View {
@@ -89,10 +89,10 @@ struct ChatBack: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-            // The link that goes with it: to the group, for anyone in the chat not in it yet.
+            // The link that goes with it: to the event.
             HStack(spacing: 4) {
                 LucideIcon("link-2", size: 11)
-                Text(verbatim: event.group.name).lineLimit(1)
+                Text(verbatim: event.title).lineLimit(1)
             }
             .font(.system(size: 12))
             .foregroundStyle(.white.opacity(0.8))
@@ -112,7 +112,7 @@ struct ChatBack: View {
         sharing = true
         Task {
             defer { sharing = false }
-            let link = await link()
+            let link = Self.link(event.id)
             #if DEBUG
                 if TestLaunch.isActive { HomeModel.shared.testAction = "chatBack \(message) \(link)" }
             #endif
@@ -124,9 +124,9 @@ struct ChatBack: View {
         }
     }
 
-    /// The group's invite link, or the app's own where there is none to make.
-    private func link() async -> String {
-        (try? await GroupsModel.shared.makeLink(event.group.id))?.url ?? "https://vifinderligeendag.dk/app"
+    /// The event's own link: it opens the event in the app.
+    static func link(_ id: String) -> String {
+        "https://vifinderligeendag.dk/events/\(id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id)"
     }
 
     private static func top() -> UIViewController? {

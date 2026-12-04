@@ -21726,6 +21726,91 @@
           }
         }
       }
+    },
+    "plan.repeatDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hvilke dage"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which days"
+          }
+        }
+      }
+    },
+    "plan.cancelBelow": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aflys under"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel below"
+          }
+        }
+      }
+    },
+    "plan.cancelBelowLess": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aflys ved færre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel at fewer"
+          }
+        }
+      }
+    },
+    "plan.cancelBelowMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aflys ved flere"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel at more"
+          }
+        }
+      }
+    },
+    "plan.cancelBelowFootnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En uge, hvor færre end %@ kan, bliver aflyst, og alle får besked."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A week fewer than %@ can make is called off, and everyone is told."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -971,6 +971,11 @@ public enum CasyStrings {
     public static var dayObservedDay: String { text("calendarView.observedDay") }
     public static var dayDenmark: String { text("calendarView.denmark") }
     public static var dayCasyPill: String { text("calendarView.casyPill") }
+    public static var planRepeatDays: String { text("plan.repeatDays") }
+    public static var planCancelBelow: String { text("plan.cancelBelow") }
+    public static var planCancelBelowLess: String { text("plan.cancelBelowLess") }
+    public static var planCancelBelowMore: String { text("plan.cancelBelowMore") }
+    public static func planCancelBelowFootnote(_ value: String) -> String { String(format: text("plan.cancelBelowFootnote"), value) }
     public static var groupTimeZone: String { text("group.timeZone") }
     public static var groupTimeZoneFootnote: String { text("group.timeZoneFootnote") }
     public static var groupTimeZoneFailed: String { text("group.timeZoneFailed") }

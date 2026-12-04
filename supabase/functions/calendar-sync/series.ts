@@ -25,7 +25,7 @@ interface SeriesRow {
   group_id: string;
   series_checked_at: string | null;
   settings: {
-    repeat?: { clash?: "meet" | "cancel" };
+    repeat?: { clash?: "meet" | "cancel"; atLeast?: number };
     timeZone?: string;
     people?: { optional?: string[]; atLeast?: number };
   };
@@ -126,7 +126,8 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
     const { cancelled, news } = judgeWeek(
       cant,
       required.length,
-      series.settings.people?.atLeast,
+      // The series' own "too few" (#94), else the vote's count.
+      series.settings.repeat?.atLeast ?? series.settings.people?.atLeast,
       clash,
       before,
     );
