@@ -1202,13 +1202,31 @@ final class DarkStatusHost: UIHostingController<AnyView> {
         }
     }
 
+    /// The sheets a tap beside a field may close the keyboard in; the tap is
+    /// listened for only while the keyboard is up, so it never stands in the
+    /// way of a swipe or a press otherwise.
+    private var sheets: [WeakSheet] = []
+    private struct WeakSheet { weak var host: UIViewController? }
+    private var taps: [UITapGestureRecognizer] = []
+
     func watch(_ host: UIViewController) {
-        // A tap anywhere in the sheet but a text field puts the keyboard away;
-        // the tap still reaches whatever it was on.
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tappedBeside(_:)))
-        tap.cancelsTouchesInView = false
-        tap.delegate = self.tapRule
-        host.view.addGestureRecognizer(tap)
+        sheets.removeAll { $0.host == nil }
+        sheets.append(WeakSheet(host: host))
+    }
+
+    private func listen(_ on: Bool) {
+        for tap in taps { tap.view?.removeGestureRecognizer(tap) }
+        taps = []
+        guard on else { return }
+        sheets.removeAll { $0.host == nil }
+        for sheet in sheets {
+            guard let view = sheet.host?.view else { continue }
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tappedBeside(_:)))
+            tap.cancelsTouchesInView = false
+            tap.delegate = tapRule
+            view.addGestureRecognizer(tap)
+            taps.append(tap)
+        }
     }
 
     private let tapRule = TapBesideText()
@@ -1220,6 +1238,7 @@ final class DarkStatusHost: UIHostingController<AnyView> {
 
     private func changed(_ height: CGFloat) {
         value = height
+        listen(height > 0)
     }
 }
 

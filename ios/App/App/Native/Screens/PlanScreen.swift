@@ -45,7 +45,6 @@ struct PlanScreen: View {
     @State private var asking = false
     /// The keyboard is up: the swipe to find steps aside rather than ride on it.
     @State private var keyboardUp = false
-    @FocusState private var nameFocused: Bool
     @State private var before: PlanState?
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
@@ -87,7 +86,7 @@ struct PlanScreen: View {
                             .padding(.horizontal, 4)
                             .padding(.top, 6)
                     }
-                    PlanNameField(onAsk: askAi, focused: $nameFocused).padding(.top, 16)
+                    PlanNameField(onAsk: askAi).padding(.top, 16)
                 }
                 Group {
                     PlanTimeRows()
@@ -1056,7 +1055,7 @@ struct PlanMonths: View {
 /// Without the AI it is the plain name field, as long as a title may be.
 private struct PlanNameField: View {
     let onAsk: () -> Void
-    var focused: FocusState<Bool>.Binding
+    @FocusState private var focused: Bool
     @Bindable private var model = PlanModel.shared
     @State private var speech = SpeechInput()
     /// What was typed before the microphone went on; speech is added after it.
@@ -1065,7 +1064,7 @@ private struct PlanNameField: View {
     @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
 
     private var written: Bool { !model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var lit: Bool { focused.wrappedValue || speech.listening || model.lit == .name }
+    private var lit: Bool { focused || speech.listening || model.lit == .name }
     private var limit: Int { model.aiOn ? PlanModel.maxDescription : PlanModel.maxName }
 
     var body: some View {
@@ -1087,10 +1086,11 @@ private struct PlanNameField: View {
                 .font(.system(size: textSize))
                 .foregroundStyle(Theme.foreground.color)
                 .textFieldStyle(.plain)
-                .focused(focused)
-                .submitLabel(model.aiOn && written ? .go : .done)
+                .focused($focused)
+                // Fixed while typing (a key that changes reloads the keyboard).
+                .submitLabel(model.aiOn ? .go : .done)
                 // Nothing written: return just puts the keyboard away.
-                .onSubmit { if model.aiOn && written { ask() } else { focused.wrappedValue = false } }
+                .onSubmit { if model.aiOn && written { ask() } else { focused = false } }
                 .disabled(model.filling)
                 .accessibilityLabel(CasyStrings.planName)
                 .accessibilityIdentifier("plan.name")
@@ -1110,7 +1110,7 @@ private struct PlanNameField: View {
                     .padding(-2)
             }
             .contentShape(Rectangle())
-            .onTapGesture { focused.wrappedValue = true }
+            .onTapGesture { focused = true }
             if let failure = speech.failure {
                 Text(failure).font(.system(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)
             }
@@ -1178,7 +1178,7 @@ private struct PlanNameField: View {
 
     private func ask() {
         Task { await speech.stop() }
-        focused.wrappedValue = false
+        focused = false
         if written, !model.aiPending { onAsk() }
     }
 }

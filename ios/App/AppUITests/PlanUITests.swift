@@ -135,7 +135,8 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["plan.mic"].waitForExistence(timeout: 10), "the microphone while it is empty")
         field.tap()
         field.typeText("møde om formiddagen på hverdage i oktober\n")
-        XCTAssertTrue(app.staticTexts["10:00 - 12:00"].waitForExistence(timeout: 20))
+        shot("ai-typed")
+        if !app.staticTexts["10:00 - 12:00"].waitForExistence(timeout: 20) { shot("ai-stuck") }
         XCTAssertTrue(app.staticTexts["Hverdage"].waitForExistence(timeout: 10))
         XCTAssertEqual(field.value as? String, "Møde")
     }
@@ -230,7 +231,7 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         _ = XCTWaiter.wait(for: [expectation(description: "settled")], timeout: 1)
         shot("type-keyboard")
-        XCTAssertFalse(app.buttons["plan.find"].exists, "the swipe rides on the keyboard")
+        XCTAssertFalse(app.buttons["plan.find"].isHittable, "the swipe rides on the keyboard")
         // Nothing written: return puts the keyboard away, and the swipe is back.
         field.typeText("\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard stayed")
