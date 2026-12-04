@@ -527,8 +527,12 @@ final class HomeModel {
 
     func signedIn(_ userId: String?) {
         self.userId = userId
+        PhoneKept.userId = userId
         // Signed out: nobody's calendar is kept on the phone.
-        if userId == nil { HomeKept.forgetAll() }
+        if userId == nil {
+            HomeKept.forgetAll()
+            PhoneKept.forgetAll()
+        }
         tourSeen = userId.flatMap { UserDefaults.standard.stringArray(forKey: Self.tourKey($0)) }.map(Set.init) ?? []
     }
 
@@ -588,6 +592,10 @@ enum HomeKept {
     }
 
     private static func file(_ userId: String) -> URL? {
+        // A test's made-up worlds share one login: nothing is carried between them.
+        #if DEBUG
+            if TestLaunch.isActive { return nil }
+        #endif
         // The id is a uuid; anything else is never made a path.
         guard userId.allSatisfy({ $0.isHexDigit || $0 == "-" }) else { return nil }
         return folder?.appendingPathComponent("\(userId).json")
@@ -616,3 +624,44 @@ enum HomeKept {
     }
 }
 
+
+/// What else opens at once from the last time, kept on this phone for the one
+/// signed in (Caches; forgotten on sign-out), as `HomeKept` keeps the calendar:
+/// Planlæg's groups and friends and whether the AI is on, so its sheet is whole
+/// from the first frame instead of filling in as the server answers.
+enum PhoneKept {
+    @MainActor static var userId: String?
+
+    private static var folder: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("kept", isDirectory: true)
+    }
+
+    private static func file(_ name: String, _ userId: String?) -> URL? {
+        #if DEBUG
+            if TestLaunch.isActive { return nil }
+        #endif
+        guard let userId, userId.allSatisfy({ $0.isHexDigit || $0 == "-" }) else { return nil }
+        return folder?.appendingPathComponent(userId, isDirectory: true).appendingPathComponent("\(name).json")
+    }
+
+    @MainActor static func read<T: Decodable>(_ name: String, as type: T.Type) -> T? {
+        guard let url = file(name, userId), let bytes = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: bytes)
+    }
+
+    @MainActor static func write<T: Encodable & Sendable>(_ name: String, _ value: T) {
+        guard let url = file(name, userId) else { return }
+        Task.detached(priority: .utility) {
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            guard let bytes = try? JSONEncoder().encode(value) else { return }
+            try? bytes.write(to: url, options: [.atomic, .completeFileProtection])
+        }
+    }
+
+    static func forgetAll() {
+        guard let folder else { return }
+        try? FileManager.default.removeItem(at: folder)
+    }
+}

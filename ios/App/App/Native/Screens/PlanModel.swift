@@ -196,15 +196,24 @@ final class PlanModel {
     func closed() { closedAt = Date() }
 
     func loadGroups() async {
+        // Opened again: the groups and friends as last read, at once, so the
+        // sheet is whole from the first frame; the server's answer follows.
+        if groups == nil, let kept = PhoneKept.read("groups", as: [CasyAPI.Group].self) { groups = kept }
+        if friends == nil, let kept = PhoneKept.read("friends", as: [Friend].self) { friends = kept }
         guard let api = await Native.api() else { return }
         async let friendsRead = try? api.friends()
         do {
-            groups = try await api.groups(errorMessage: CasyStrings.groupsLoadFailed)
+            let read = try await api.groups(errorMessage: CasyStrings.groupsLoadFailed)
+            groups = read
             groupsFailed = false
+            PhoneKept.write("groups", read)
         } catch {
             if groups == nil { groupsFailed = true }
         }
-        if let read = await friendsRead { friends = read }
+        if let read = await friendsRead {
+            friends = read
+            PhoneKept.write("friends", read)
+        }
         await loadBusy()
     }
 
@@ -300,6 +309,9 @@ final class PlanModel {
     /// ahead, as picked; nil = as many as must be able to find the date.
     /// The dates found are the same either way, so nothing is searched again.
     var repeatAtLeast: Int?
+
+    /// "Hvad skal I" is being written in the bar on the keyboard (PlanComposer).
+    var composing = false
 
     /// The week's "too few" line as it stands: what was picked, else the
     /// vote's own count, never more than those coming.
@@ -542,8 +554,12 @@ final class PlanModel {
 
     func loadAi() async {
         let profile = ProfileModel.shared
+        // As last time at once (the field's ✨ and microphone), then as it is.
+        if profile.whoAmI == nil, let kept = PhoneKept.read("aiOn", as: Bool.self) { aiOn = kept }
         if profile.whoAmI == nil { await profile.load() }
-        aiOn = profile.whoAmI?.aiAllowed == true
+        guard let whoAmI = profile.whoAmI else { return }
+        aiOn = whoAmI.aiAllowed == true
+        PhoneKept.write("aiOn", aiOn)
     }
 
     /// The plan as it stands, for the fill to play back from.

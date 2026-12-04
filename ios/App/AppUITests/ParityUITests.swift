@@ -1036,7 +1036,10 @@ final class ParityUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 30), "the name field never showed")
         _ = XCTWaiter.wait(for: [expectation(description: "still")], timeout: 2)
         field.tap()
-        field.typeText("møde om formiddagen på hverdage i oktober\n")
+        // The app writes in a bar on the keyboard (PlanComposer); the web in the field.
+        let typing = mode == "web" ? field : app.textFields["plan.compose"]
+        XCTAssertTrue(typing.waitForExistence(timeout: 5))
+        typing.typeText("møde om formiddagen på hverdage i oktober\n")
         _ = XCTWaiter.wait(for: [expectation(description: "fill")], timeout: 9)
         shoot(app, "plan-ai-light", when: "Hverdage", native: "plan.screen")
     }

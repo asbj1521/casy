@@ -134,10 +134,12 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["plan.mic"].waitForExistence(timeout: 10), "the microphone while it is empty")
         field.tap()
-        // A word first: the microphone turns to ✨ as the field fills, and a
-        // letter typed at test speed in that moment can go missing.
-        field.typeText("møde ")
-        field.typeText("om formiddagen på hverdage i oktober\n")
+        // Written in the bar on the keyboard; a word first: ✨ comes as the
+        // bar fills, and a letter typed at test speed then can go missing.
+        let bar = app.textFields["plan.compose"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.typeText("møde ")
+        bar.typeText("om formiddagen på hverdage i oktober\n")
         XCTAssertTrue(app.staticTexts["10:00 - 12:00"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Hverdage"].waitForExistence(timeout: 10))
         XCTAssertEqual(field.value as? String, "Møde")
@@ -149,8 +151,10 @@ final class PlanUITests: XCTestCase {
         let field = app.textFields["plan.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
-        field.typeText("mange ")
-        field.typeText("spørgsmål\n")
+        let bar = app.textFields["plan.compose"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.typeText("mange ")
+        bar.typeText("spørgsmål\n")
         XCTAssertTrue(app.staticTexts["Hvornår?"].waitForExistence(timeout: 20))
         app.buttons.matching(identifier: "Om aftenen").element(boundBy: 0).tap()
         app.buttons.matching(identifier: "Om aftenen").element(boundBy: 1).tap()
@@ -223,28 +227,37 @@ final class PlanUITests: XCTestCase {
     }
 
     /// A date the evening before a critical exam of yours (#114, the home test's made-up
-    /// Typing what you plan keeps the sheet as it is, and the swipe to find
-    /// steps aside for the keyboard rather than riding on it.
-    func testTypingKeepsTheSheet() {
+    /// "Hvad skal I" is written in a bar on the keyboard (PlanComposer): the
+    /// sheet doesn't move, the words are the sheet's own, and a tap beside or
+    /// return with nothing written puts the keyboard away.
+    func testWritingOpensTheBarOnTheKeyboard() {
         let app = launch()
         let field = app.textFields["plan.name"]
+        let row = app.buttons["plan.row.time"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
-        shot("type-before")
-        field.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
         _ = XCTWaiter.wait(for: [expectation(description: "settled")], timeout: 1)
-        shot("type-keyboard")
-        XCTAssertFalse(app.buttons["plan.find"].isHittable, "the swipe rides on the keyboard")
-        // Nothing written: return puts the keyboard away, and the swipe is back.
-        field.typeText("\n")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard stayed")
-        XCTAssertTrue(app.buttons["plan.find"].waitForExistence(timeout: 5))
-        // A tap on the sheet's empty space does the same.
+        let before = row.frame
         field.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        app.buttons["plan.kind.meeting"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
-            .withOffset(CGVector(dx: 0, dy: 10)).tap()
+        let bar = app.textFields["plan.compose"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "no bar")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "no keyboard")
+        _ = XCTWaiter.wait(for: [expectation(description: "open")], timeout: 1)
+        shot("compose-open")
+        XCTAssertEqual(row.frame, before, "the sheet moved for the keyboard")
+        bar.typeText("bytur")
+        XCTAssertEqual(field.value as? String, "bytur")
+        // A tap beside puts it away; the words stay in the sheet.
+        app.staticTexts["Planlæg"].firstMatch.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "a tap beside didn't put it away")
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(row.frame, before, "the sheet moved as the keyboard went")
+        XCTAssertEqual(field.value as? String, "bytur")
+        // Return with nothing written just puts it away.
+        field.tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard stayed")
     }
 
     /// Any repeat (#94): monthly asks which day of the month; Tilpasset's

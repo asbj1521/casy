@@ -43,8 +43,15 @@ struct PlanScreen: View {
     @State private var consent: (() -> Void)?
     /// The AI's questions open, the sheet held as it was until they are answered.
     @State private var asking = false
-    /// The keyboard is up: the swipe to find steps aside rather than ride on it.
+    /// The keyboard is up (Genveje waits for it to go; the swipe keeps its place).
     @State private var keyboardUp = false
+    @State private var swipeHeight: CGFloat = 0
+    /// Where the swipe stands, from the sheet's top, as it was with no keyboard.
+    @State private var swipeTop: CGFloat = 0
+    /// From the keyboard coming until the sheet has stood still again after it
+    /// went (it keeps changing size ~0.25 s): no new place for the swipe then.
+    @State private var settling = false
+    private static let root = "plan.root"
     @State private var before: PlanState?
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
@@ -118,32 +125,38 @@ struct PlanScreen: View {
             action: closeSheet
         )
         .safeAreaInset(edge: .bottom) {
-            // The search starts with a swipe (#284): its own small moment. Not
-            // while typing: always there, only see-through, so it goes down with
-            // the keyboard unseen and only fades back in place (put back, its
-            // place was animated too and it slid; recorded frame by frame).
+            // The swipe's room at the bottom; the swipe itself is laid over it
+            // (below), held from the sheet's top.
+            Color.clear
+                .frame(height: swipeHeight)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.root)).minY } action: { y in
+                    if !keyboardUp && !settling { swipeTop = y }
+                }
+        }
+        // The search starts with a swipe (#284): its own small moment. While
+        // typing it stays where it is, under the keyboard, and is there as the
+        // keyboard goes. Held from the sheet's top: iOS makes the sheet taller
+        // for the keyboard and shorter again after, so its bottom edge dips
+        // and rises while its top glides evenly (recorded frame by frame; riding
+        // the keyboard, or hidden and shown again, it jumped or swapped too).
+        .overlay(alignment: .topLeading) {
             SwipeToFind(label: CasyStrings.planSwipeToFind, accessibilityTitle: CasyStrings.planFindDate, action: onFind)
                 .disabled(model.activeGroup == nil || model.planningWith)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
-                .opacity(keyboardUp ? 0 : 1)
-                .animation(keyboardUp ? nil : .easeOut(duration: 0.2), value: keyboardUp)
-                .allowsHitTesting(!keyboardUp)
-                .accessibilityHidden(keyboardUp)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { swipeHeight = $0 }
+                .offset(y: swipeTop)
+                .opacity(swipeTop > 0 ? 1 : 0)
         }
-        // The swipe keeps its place under the keyboard instead of riding up
-        // with it: it had to come back down after, and slid as it faded in.
+        .coordinateSpace(.named(Self.root))
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        // Gone at once as the keyboard comes; back once it has gone.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            var now = Transaction()
-            now.disablesAnimations = true
-            withTransaction(now) { keyboardUp = true }
+            keyboardUp = true
+            settling = true
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
-            // The sheet keeps shrinking back for a moment after the keyboard has
-            // gone (measured ~0.25 s): the swipe fades in once it stands still.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { keyboardUp = false }
+            keyboardUp = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if !keyboardUp { settling = false } }
         }
         .task {
             ShortcutsModel.shared.loadAhead()
@@ -1071,7 +1084,7 @@ private struct PlanNameField: View {
     @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
 
     private var written: Bool { !model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var lit: Bool { focused || speech.listening || model.lit == .name }
+    private var lit: Bool { focused || model.composing || speech.listening || model.lit == .name }
     private var limit: Int { model.aiOn ? PlanModel.maxDescription : PlanModel.maxName }
 
     var body: some View {
@@ -1094,6 +1107,7 @@ private struct PlanNameField: View {
                 .foregroundStyle(Theme.foreground.color)
                 .textFieldStyle(.plain)
                 .focused($focused)
+                .allowsHitTesting(false)
                 // Fixed while typing (a key that changes reloads the keyboard).
                 .submitLabel(model.aiOn ? .go : .done)
                 // Nothing written: return just puts the keyboard away.
@@ -1117,7 +1131,8 @@ private struct PlanNameField: View {
                     .padding(-2)
             }
             .contentShape(Rectangle())
-            .onTapGesture { focused = true }
+            // Written in the bar on the keyboard (PlanComposer): the sheet stays still.
+            .onTapGesture { if !model.filling { PlanComposer.shared.open(ask: ask) } }
             if let failure = speech.failure {
                 Text(failure).font(.system(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)
             }
@@ -1130,7 +1145,10 @@ private struct PlanNameField: View {
                 model.name = String((before.isEmpty ? heard : "\(before) \(heard)").prefix(limit))
             }
         }
-        .onDisappear { Task { await speech.stop() } }
+        .onDisappear {
+            Task { await speech.stop() }
+            PlanComposer.shared.close()
+        }
     }
 
     /// A spinner while the AI thinks, ✨ once something is written, else the microphone.
