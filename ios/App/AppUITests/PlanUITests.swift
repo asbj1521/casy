@@ -134,9 +134,11 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["plan.mic"].waitForExistence(timeout: 10), "the microphone while it is empty")
         field.tap()
-        field.typeText("møde om formiddagen på hverdage i oktober\n")
-        shot("ai-typed")
-        if !app.staticTexts["10:00 - 12:00"].waitForExistence(timeout: 20) { shot("ai-stuck") }
+        // A word first: the microphone turns to ✨ as the field fills, and a
+        // letter typed at test speed in that moment can go missing.
+        field.typeText("møde ")
+        field.typeText("om formiddagen på hverdage i oktober\n")
+        XCTAssertTrue(app.staticTexts["10:00 - 12:00"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Hverdage"].waitForExistence(timeout: 10))
         XCTAssertEqual(field.value as? String, "Møde")
     }
@@ -147,7 +149,8 @@ final class PlanUITests: XCTestCase {
         let field = app.textFields["plan.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
-        field.typeText("mange spørgsmål\n")
+        field.typeText("mange ")
+        field.typeText("spørgsmål\n")
         XCTAssertTrue(app.staticTexts["Hvornår?"].waitForExistence(timeout: 20))
         app.buttons.matching(identifier: "Om aftenen").element(boundBy: 0).tap()
         app.buttons.matching(identifier: "Om aftenen").element(boundBy: 1).tap()
