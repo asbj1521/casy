@@ -1087,6 +1087,7 @@ private struct PlanNameField: View {
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 48
     @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
     @State private var fieldFrame: CGRect = .zero
+    @State private var fieldWidth: CGFloat = 0
 
     private var written: Bool { !model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var lit: Bool { focused || model.composing || speech.listening || model.lit == .name }
@@ -1141,10 +1142,14 @@ private struct PlanNameField: View {
             }
             .contentShape(Rectangle())
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fieldFrame = $0 }
+            // Its own width too: the sheet is drawn a little smaller than it is
+            // laid out, and the bar on the keyboard is drawn to match.
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { fieldWidth = $0 }
             // Written in the bar on the keyboard (PlanComposer): this field itself
             // goes down onto the keyboard and back, so the sheet stays still.
             .opacity(model.composing ? 0 : 1)
-            .onTapGesture { if !model.filling { PlanComposer.shared.open(from: fieldFrame, ask: ask) } }
+            .onTapGesture { if !model.filling { PlanComposer.shared.open(
+                        from: fieldFrame, scale: fieldWidth > 0 ? fieldFrame.width / fieldWidth : 1, ask: ask) } }
             if let failure = speech.failure {
                 Text(failure).font(.system(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)
             }

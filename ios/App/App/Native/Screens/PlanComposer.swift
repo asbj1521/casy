@@ -17,6 +17,7 @@ import UIKit
     private var from: CGRect = .zero
     private var ask: () -> Void = {}
     private var leaving = false
+    private var scale: CGFloat = 1
     /// Lit (orange) while written in; fading back as it flies home, so it lands
     /// looking just like the sheet's own field.
     private let look = ComposerLook()
@@ -26,7 +27,7 @@ import UIKit
 
     /// The field, from where it stands in the sheet (`from`, on screen), onto
     /// the keyboard; `ask` sends what is written to the AI.
-    func open(from: CGRect, ask: @escaping () -> Void) {
+    func open(from: CGRect, scale: CGFloat = 1, ask: @escaping () -> Void) {
         guard window == nil, from.width > 0,
             let scene = UIApplication.shared.connectedScenes
                 .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive })
@@ -53,7 +54,13 @@ import UIKit
         // The bar is moved by hand: no safe area or keyboard room inside it.
         host.safeAreaRegions = []
         root.addChild(host)
-        host.view.frame = from
+        // Laid out at the field's own size and drawn at the sheet's scale, so
+        // its words are exactly the size they are in the sheet.
+        self.scale = scale
+        host.view.frame = CGRect(x: from.minX, y: from.minY, width: from.width / scale, height: from.height / scale)
+        host.view.layer.anchorPoint = .zero
+        host.view.layer.position = from.origin
+        host.view.transform = CGAffineTransform(scaleX: scale, y: scale)
         root.view.addSubview(host.view)
         host.didMove(toParent: root)
         window.rootViewController = root
@@ -127,16 +134,20 @@ import UIKit
             // Moved, not laid out anew: a frame change re-laid the field out
             // and the move happened in one frame.
             bar.transform = CGAffineTransform(translationX: 0, y: y - self.from.minY)
+                .scaledBy(x: self.scale, y: self.scale)
         } completion: { _ in then() }
     }
 
     private func finish() {
         NotificationCenter.default.removeObserver(self)
-        window?.isHidden = true
-        window = nil
-        before?.makeKey()
-        bar = nil
+        // The sheet's own field shown first, under the landed bar; the bar goes
+        // once that is drawn (gone the same moment, a frame showed neither).
         PlanModel.shared.composing = false
+        let window = window
+        self.window = nil
+        bar = nil
+        before?.makeKey()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { window?.isHidden = true }
     }
 
     private static func duration(_ note: Notification) -> Double {
