@@ -17,6 +17,12 @@ import UIKit
     private var from: CGRect = .zero
     private var ask: () -> Void = {}
     private var leaving = false
+    /// Lit (orange) while written in; fading back as it flies home, so it lands
+    /// looking just like the sheet's own field.
+    private let look = ComposerLook()
+    /// The window that had the keys before: it gets them back, or the sheet
+    /// can't open its pickers (the AI's filling-in turns the wheels in them).
+    private weak var before: UIWindow?
 
     /// The field, from where it stands in the sheet (`from`, on screen), onto
     /// the keyboard; `ask` sends what is written to the AI.
@@ -28,6 +34,8 @@ import UIKit
         self.from = from
         self.ask = ask
         leaving = false
+        look.lit = true
+        before = scene.windows.first { $0.isKeyWindow }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .normal + 5
         window.backgroundColor = .clear
@@ -38,6 +46,7 @@ import UIKit
         root.view.addGestureRecognizer(tap)
         let host = UIHostingController(
             rootView: PlanComposerView(
+                look: look,
                 send: { [weak self] in self?.send() }, leave: { [weak self] in self?.leave() },
                 focusLost: { [weak self] in self?.focusLost() }))
         host.view.backgroundColor = .clear
@@ -71,16 +80,22 @@ import UIKit
         leave()
     }
 
+    /// To the AI once the field is home: its filling-in plays in the sheet.
     private func send() {
-        leave()
-        ask()
+        let ask = ask
+        leave(then: ask)
     }
 
-    /// Back up into its place as the keyboard goes down: together, at its pace.
-    private func leave() {
+    /// Back up into its place as the keyboard goes down, its orange fading on
+    /// the way: one motion, landing as the sheet's own field.
+    private func leave(then: @escaping () -> Void = {}) {
         guard window != nil, !leaving else { return }
         leaving = true
-        move(to: from.minY, duration: 0.3, curve: 7) { [weak self] in self?.finish() }
+        withAnimation(.easeOut(duration: 0.3)) { look.lit = false }
+        move(to: from.minY, duration: 0.3, curve: 7) { [weak self] in
+            self?.finish()
+            then()
+        }
         window?.endEditing(true)
     }
 
@@ -100,7 +115,8 @@ import UIKit
     }
 
     /// The field let go of the keyboard (return, ✨, a tap beside, swiped away).
-    private func focusLost() { leave() }
+    /// A beat later: return (send) is heard first when it was what let go.
+    private func focusLost() { DispatchQueue.main.async { [weak self] in self?.leave() } }
 
     private func move(to y: CGFloat, duration: Double, curve: UInt, then: @escaping () -> Void) {
         guard let bar else { return }
@@ -118,6 +134,7 @@ import UIKit
         NotificationCenter.default.removeObserver(self)
         window?.isHidden = true
         window = nil
+        before?.makeKey()
         bar = nil
         PlanModel.shared.composing = false
     }
@@ -131,7 +148,12 @@ import UIKit
     }
 }
 
+@Observable final class ComposerLook {
+    var lit = true
+}
+
 private struct PlanComposerView: View {
+    let look: ComposerLook
     let send: () -> Void
     let leave: () -> Void
     let focusLost: () -> Void
@@ -192,11 +214,12 @@ private struct PlanComposerView: View {
         .padding(.trailing, model.aiOn ? 0 : 14)
         .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.primary.color, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(look.lit ? Theme.primary.color : Theme.border.color, lineWidth: 1)
         }
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Theme.primary.color.opacity(0.2))
+                .fill(Theme.primary.color.opacity(look.lit ? 0.2 : 0))
                 .padding(-2)
         }
     }

@@ -64,6 +64,10 @@ final class SpeechInput {
     }
 
     func stop() async {
+        // Never on: nothing to stop. Touching the microphone's input wakes the
+        // audio hardware and held the screen still for half a second (as the
+        // AI was asked, between the writing bar landing and the spinner).
+        guard listening || stopping != nil || audio.isRunning else { return }
         releaseMicrophone()
         let finish = stopping
         stopping = nil
