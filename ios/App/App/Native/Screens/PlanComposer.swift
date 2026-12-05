@@ -38,7 +38,8 @@ import UIKit
         root.view.addGestureRecognizer(tap)
         let host = UIHostingController(
             rootView: PlanComposerView(
-                send: { [weak self] in self?.send() }, leave: { [weak self] in self?.leave() }))
+                send: { [weak self] in self?.send() }, leave: { [weak self] in self?.leave() },
+                focusLost: { [weak self] in self?.focusLost() }))
         host.view.backgroundColor = .clear
         // The bar is moved by hand: no safe area or keyboard room inside it.
         host.safeAreaRegions = []
@@ -66,7 +67,7 @@ import UIKit
     }
 
     @objc private func tappedBeside(_ tap: UITapGestureRecognizer) {
-        guard let bar, !bar.frame.contains(tap.location(in: tap.view)) else { return }
+        guard let bar, !bar.frame.contains(tap.location(in: tap.view)) else { return }  // frame includes the transform
         leave()
     }
 
@@ -89,10 +90,17 @@ import UIKit
         move(to: end.minY - from.height - 10, duration: Self.duration(note), curve: Self.curve(note)) {}
     }
 
+    /// The keyboard can go while the field still has it in mind (another
+    /// keyboard, dictation, a hardware one): the field then waits at the
+    /// bottom. It goes back only when it is done with (`focusLost`).
     @objc private func keyboardHides(_ note: Notification) {
-        // Put away some other way (swiped down): back up the same.
-        leave()
+        guard !leaving, let window else { return }
+        let bottom = window.bounds.height - window.safeAreaInsets.bottom
+        move(to: bottom - from.height - 10, duration: Self.duration(note), curve: Self.curve(note)) {}
     }
+
+    /// The field let go of the keyboard (return, ✨, a tap beside, swiped away).
+    private func focusLost() { leave() }
 
     private func move(to y: CGFloat, duration: Double, curve: UInt, then: @escaping () -> Void) {
         guard let bar else { return }
@@ -100,7 +108,9 @@ import UIKit
             withDuration: duration, delay: 0,
             options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState]
         ) {
-            bar.frame.origin.y = y
+            // Moved, not laid out anew: a frame change re-laid the field out
+            // and the move happened in one frame.
+            bar.transform = CGAffineTransform(translationX: 0, y: y - self.from.minY)
         } completion: { _ in then() }
     }
 
@@ -124,6 +134,7 @@ import UIKit
 private struct PlanComposerView: View {
     let send: () -> Void
     let leave: () -> Void
+    let focusLost: () -> Void
     @Bindable private var model = PlanModel.shared
     @FocusState private var focused: Bool
     @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
@@ -136,6 +147,7 @@ private struct PlanComposerView: View {
         field
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear { focused = true }
+            .onChange(of: focused) { _, now in if !now { focusLost() } }
     }
 
     /// The sheet's field as it looks lit: same size, same words, ✨ to send.

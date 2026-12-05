@@ -163,7 +163,11 @@ struct PlanScreen: View {
             await model.open()
             await model.loadAi()
         }
-        .onDisappear { model.closed() }
+        .onDisappear {
+            model.closed()
+            // Planlæg gone: the writing bar with it (not when its field redraws).
+            PlanComposer.shared.close()
+        }
         .aiConsentGate($consent, leave: leave)
         .sheet(isPresented: $asking, onDismiss: questionsDone) {
             PlanQuestionsSheet(done: { asking = false })
@@ -1153,10 +1157,7 @@ private struct PlanNameField: View {
                 model.name = String((before.isEmpty ? heard : "\(before) \(heard)").prefix(limit))
             }
         }
-        .onDisappear {
-            Task { await speech.stop() }
-            PlanComposer.shared.close()
-        }
+        .onDisappear { Task { await speech.stop() } }
     }
 
     /// A spinner while the AI thinks, ✨ once something is written, else the microphone.

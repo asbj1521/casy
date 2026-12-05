@@ -227,11 +227,28 @@ final class PlanUITests: XCTestCase {
     }
 
     /// A date the evening before a critical exam of yours (#114, the home test's made-up
+    /// Opened and put away with a tap beside while the keyboard is up, as by hand
+    /// (no typing, which in a test swaps the keyboard for the Mac's): the field
+    /// goes down with the keyboard and back up with it.
+    func testTheBarGoesBackWithTheKeyboard() {
+        let app = launch(["-casyMotion", "YES"])
+        let field = app.textFields["plan.name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        _ = XCTWaiter.wait(for: [expectation(description: "settled")], timeout: 1.5)
+        field.tap()
+        XCTAssertTrue(app.textFields["plan.compose"].waitForExistence(timeout: 5))
+        _ = XCTWaiter.wait(for: [expectation(description: "open")], timeout: 1.5)
+        app.staticTexts["Planlæg"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["plan.compose"].waitForNonExistence(timeout: 5))
+        _ = XCTWaiter.wait(for: [expectation(description: "back")], timeout: 1.5)
+    }
+
     /// "Hvad skal I" is written in a bar on the keyboard (PlanComposer): the
     /// sheet doesn't move, the words are the sheet's own, and a tap beside or
     /// return with nothing written puts the keyboard away.
     func testWritingOpensTheBarOnTheKeyboard() {
-        let app = launch()
+        // With motion, as on a phone: the field travels with the keyboard.
+        let app = launch(["-casyMotion", "YES"])
         let field = app.textFields["plan.name"]
         let row = app.buttons["plan.row.time"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
@@ -246,7 +263,8 @@ final class PlanUITests: XCTestCase {
         shot("compose-open")
         XCTAssertEqual(row.frame, before, "the sheet moved for the keyboard")
         bar.typeText("bytur")
-        XCTAssertEqual(field.value as? String, "bytur")
+        shot("compose-typed")
+        XCTAssertEqual(bar.value as? String, "bytur", "the bar itself")
         // A tap beside puts it away; the words stay in the sheet.
         app.staticTexts["Planlæg"].firstMatch.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "a tap beside didn't put it away")
