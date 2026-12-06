@@ -4,6 +4,11 @@
 import CasyCore
 import Foundation
 
+private struct RulesSet: Encodable, Sendable {
+    let action = "rules-set"
+    let rules: [PersonalRule]
+}
+
 private struct Action: Encodable, Sendable {
     let action: String
 }
@@ -614,6 +619,20 @@ extension EdgeFunctions {
         let answer: PushKindsOff = try await call(
             "account", body: PushSet(kind: kind, on: on), errorMessage: errorMessage)
         return answer.off
+    }
+
+    /// Your personal rules (#66).
+    public func personalRules(errorMessage: String? = nil) async throws -> [PersonalRule] {
+        let answer: PersonalRules = try await call(
+            "account", body: Action(action: "rules"), errorMessage: errorMessage)
+        return answer.rules
+    }
+
+    /// Your personal rules replaced by `rules`, checked whole; answers them as kept.
+    public func savePersonalRules(_ rules: [PersonalRule], errorMessage: String? = nil) async throws -> [PersonalRule] {
+        let answer: PersonalRules = try await call(
+            "account", body: RulesSet(rules: rules), errorMessage: errorMessage)
+        return answer.rules
     }
 
     public func whoAmI(errorMessage: String? = nil) async throws -> WhoAmI {

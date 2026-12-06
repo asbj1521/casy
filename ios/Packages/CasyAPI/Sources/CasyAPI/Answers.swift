@@ -544,6 +544,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var toldCasy: Count
     public var groupPictures: Count?
     public var shortcuts: Shortcuts
+    /// Personal rules (#66); missing from an older function.
+    public var personalRules: Count?
     public var safety: Safety
     public var friends: Count?
     public var ai: AI
@@ -784,4 +786,81 @@ public struct SyncAnswer: Codable, Sendable, Equatable {
 public struct AppVersionInfo: Codable, Sendable, Equatable {
     public var minVersion: String?
     public var storeUrl: String?
+}
+
+/// A personal rule (#66): something said once about your own time, turned into
+/// busy time by the server in every group search (`_shared/personalRules.ts`,
+/// which checks it). One flat shape for every kind; only the kind's fields are sent.
+public struct PersonalRule: Codable, Sendable, Equatable, Identifiable, Hashable {
+    public enum Kind: String, Codable, Sendable, CaseIterable {
+        case notBefore, notAfter, dayFree, quiet, buffer, earlyStart, perWeek, restAfterLate
+    }
+
+    public enum Strength: String, Codable, Sendable {
+        case never, rather
+    }
+
+    public var id: String
+    public var kind: Kind
+    public var strength: Strength
+    /// "10:00": notBefore and notAfter.
+    public var time: String?
+    /// ISO weekdays, 1 Monday to 7 Sunday: notBefore, notAfter, dayFree.
+    public var days: [Int]?
+    /// "2026-12-01", both included: quiet.
+    public var from: String?
+    public var to: String?
+    /// quiet: only the evenings (17:00 into the night) instead of whole days.
+    public var evenings: Bool?
+    /// buffer: minutes before and after.
+    public var minutes: Int?
+    /// perWeek: the most plans in a week.
+    public var max: Int?
+
+    public init(
+        id: String = UUID().uuidString.lowercased(), kind: Kind, strength: Strength = .never,
+        time: String? = nil, days: [Int]? = nil, from: String? = nil, to: String? = nil,
+        evenings: Bool? = nil, minutes: Int? = nil, max: Int? = nil
+    ) {
+        self.id = id
+        self.kind = kind
+        self.strength = strength
+        self.time = time
+        self.days = days
+        self.from = from
+        self.to = to
+        self.evenings = evenings
+        self.minutes = minutes
+        self.max = max
+    }
+
+    /// Only the fields its kind has, as the server checks them.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(strength, forKey: .strength)
+        switch kind {
+        case .notBefore, .notAfter:
+            try c.encode(time ?? "10:00", forKey: .time)
+            try c.encode(days ?? [6, 7], forKey: .days)
+        case .dayFree:
+            try c.encode(days ?? [7], forKey: .days)
+        case .quiet:
+            try c.encodeIfPresent(from, forKey: .from)
+            try c.encodeIfPresent(to, forKey: .to)
+            try c.encode(evenings ?? false, forKey: .evenings)
+        case .buffer:
+            try c.encode(minutes ?? 30, forKey: .minutes)
+        case .perWeek:
+            try c.encode(max ?? 2, forKey: .max)
+        case .earlyStart, .restAfterLate:
+            break
+        }
+    }
+}
+
+/// The account function's answer about rules: the list as kept.
+public struct PersonalRules: Codable, Sendable {
+    public var rules: [PersonalRule]
 }

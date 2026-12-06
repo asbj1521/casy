@@ -260,6 +260,11 @@ struct ProfileScreen: View {
                         link(FriendsScreen()) {
                             CardRow(CasyStrings.profileFriends, icon: "contact", chevron: true)
                         }
+                        // Personal rules (#66): the app's own, no web row beside it.
+                        link(RulesScreen()) {
+                            CardRow(CasyStrings.rulesTitle, icon: "hand", chevron: true)
+                        }
+                        .accessibilityIdentifier("profile.rules")
                     }
                     CardList {
                         link(SecurityScreen(email: model.email ?? "", name: name, signedOutEverywhere: onDone)) {

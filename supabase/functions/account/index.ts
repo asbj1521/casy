@@ -17,6 +17,8 @@
  * - push-unregister: forgets the phone's `token` (signing out).
  * - push-settings: which notification kinds are switched off, and for how many
  *   phones; push-set: one `kind` switched on or off (`on`).
+ * - rules: their personal rules (#66); rules-set: the whole list replaced by
+ *   `rules`, checked whole (_shared/personalRules.ts), answered as saved.
  * - delete: deletes the account and everything it owns, after the page has
  *   asked them to type a word to confirm (sent as `confirm: true`, so a stray
  *   call can't do it). See _shared/accounts.ts for what goes and what stays.
@@ -35,6 +37,7 @@ import {
   unregisterDevice,
 } from "../_shared/push.ts";
 import { exportMyData, readMyData } from "../_shared/myData.ts";
+import { cleanRules, storedRules } from "../_shared/personalRules.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -84,6 +87,24 @@ serve("account", async (req, body) => {
       return await readPushSettings(db, profileId);
     case "push-set":
       return { off: await setPushKind(db, profileId, body.kind, body.on) };
+    case "rules": {
+      const { data, error } = await db
+        .from("personal_rules")
+        .select("rules")
+        .eq("profile_id", profileId)
+        .maybeSingle();
+      if (error) throw error;
+      return { rules: storedRules(data?.rules) };
+    }
+    case "rules-set": {
+      const rules = cleanRules(body.rules);
+      if (!rules) throw new HttpError(400, "Those rules can't be saved.");
+      const { error } = await db
+        .from("personal_rules")
+        .upsert({ profile_id: profileId, rules, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      return { rules };
+    }
     case "delete": {
       if (body.confirm !== true) throw new HttpError(400, "confirm must be true");
       const { leftGroups, deletedGroups } = await deleteAccount(db, profileId);

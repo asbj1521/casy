@@ -67,6 +67,9 @@
   "groupPictures": {
     "count": 0
   },
+  "personalRules": {
+    "count": 0
+  },
   "safety": {
     "blocked": 0,
     "reportsSent": 0

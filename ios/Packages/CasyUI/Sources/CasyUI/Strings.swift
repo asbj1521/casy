@@ -1348,4 +1348,44 @@ public enum CasyStrings {
     public static func eventTitle(_ stored: String) -> String {
         storedTitles[stored].map { text("eventTypes.\($0)") } ?? stored
     }
+
+    // Personal rules (#66): the app's own screen, no web page to match.
+    public static var rulesTitle: String { text("rules.title") }
+    public static var rulesAdd: String { text("rules.add") }
+    public static var rulesNew: String { text("rules.new") }
+    public static var rulesFootnote: String { text("rules.footnote") }
+    /// A kind's name and its example line, by the kind's stored name ("notBefore").
+    public static func rulesKind(_ kind: String) -> String { text("rules.kind.\(kind)") }
+    public static func rulesKindDetail(_ kind: String) -> String { text("rules.kind.\(kind).detail") }
+    public static func rulesSayNotBefore(_ time: String) -> String { String(format: text("rules.say.notBefore"), time) }
+    public static func rulesSayNotAfter(_ time: String) -> String { String(format: text("rules.say.notAfter"), time) }
+    public static func rulesSayDayFree(_ days: String) -> String { String(format: text("rules.say.dayFree"), days) }
+    public static func rulesSayQuiet(_ from: String, _ to: String, evenings: Bool) -> String {
+        String(format: text(evenings ? "rules.say.quietEvenings" : "rules.say.quiet"), from, to)
+    }
+    public static var rulesSayEarlyStart: String { text("rules.say.earlyStart") }
+    public static func rulesSayBuffer(_ minutes: Int) -> String { String(format: text("rules.say.buffer"), minutes) }
+    public static func rulesSayPerWeek(_ max: Int) -> String {
+        max == 1 ? text("rules.say.perWeekOne") : String(format: text("rules.say.perWeek"), max)
+    }
+    public static var rulesAnd: String { text("rules.and") }
+    public static var rulesStrength: String { text("rules.strength") }
+    public static var rulesNever: String { text("rules.never") }
+    public static var rulesNeverDetail: String { text("rules.never.detail") }
+    public static var rulesRather: String { text("rules.rather") }
+    public static var rulesRatherDetail: String { text("rules.rather.detail") }
+    public static var rulesTime: String { text("rules.time") }
+    public static var rulesDays: String { text("rules.days") }
+    public static var rulesFrom: String { text("rules.from") }
+    public static var rulesTo: String { text("rules.to") }
+    public static var rulesEveningsOnly: String { text("rules.eveningsOnly") }
+    public static var rulesEveningsOnlyDetail: String { text("rules.eveningsOnly.detail") }
+    public static var rulesRoom: String { text("rules.room") }
+    public static func rulesMinutes(_ minutes: Int) -> String { String(format: text("rules.minutes"), minutes) }
+    public static var rulesPerWeekRow: String { text("rules.perWeekRow") }
+    public static var rulesDelete: String { text("rules.delete") }
+    public static var rulesDeleteAsk: String { text("rules.deleteAsk") }
+    public static var rulesDeleteConfirm: String { text("rules.deleteConfirm") }
+    public static var rulesSaveFailed: String { text("rules.saveFailed") }
+    public static var rulesLoadFailed: String { text("rules.loadFailed") }
 }

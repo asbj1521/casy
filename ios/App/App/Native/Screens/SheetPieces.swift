@@ -10,12 +10,14 @@ struct PickRow<Leading: View>: View {
     var detail: String?
     let picked: Bool
     var value: String?
+    /// The detail over several lines instead of cut short.
+    var wrap = false
     let action: () -> Void
     @ViewBuilder let leading: () -> Leading
 
     var body: some View {
         Button(action: action) {
-            CardRow(label, detail: detail, value: value, leading: leading) {
+            CardRow(label, detail: detail, value: value, wrap: wrap, leading: leading) {
                 if value == nil {
                     LucideIcon("check", size: 20)
                         .foregroundStyle(Theme.primary.color)

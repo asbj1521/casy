@@ -564,6 +564,8 @@ export interface World {
   aiShare: boolean;
   /** Notification kinds switched off (#139). */
   pushOff: string[];
+  /** Personal rules (#66), as the account function keeps them; none by default. */
+  rules: unknown[];
   /** The corrections sent to Casy, as admin mode lists them (#122). */
   corrections: { id: string; kind: "label" | "plan"; data: unknown; createdAt: string }[];
   /**
@@ -623,6 +625,7 @@ export function makeWorld(options: WorldOptions): World {
     dateScores: {},
     aiShare: true,
     pushOff: [],
+    rules: [],
     corrections: [],
     admin: false,
     testers: new Set(),
@@ -733,6 +736,7 @@ export function myData(world: World): MyData {
       pictures: world.presets.filter((p) => p.pictureUrl).length,
     },
     groupPictures: { count: 0 },
+    personalRules: { count: world.rules.length },
     safety: { blocked: world.blocked.length, reportsSent: world.reports.length },
     friends: { count: world.friends.length },
     ai: {

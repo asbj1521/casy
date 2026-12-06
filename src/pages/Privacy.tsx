@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 3. december 2026",
+  updated: "Senest opdateret 6. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -126,6 +126,13 @@ const da: LegalCopy = {
               navnet, tidspunkterne, dagene, længden, stedet, noten og svarfristen, og et billede,
               hvis du vælger et, lavet som dit profilbillede. Kun du kan se dem, og de gemmes, til
               du sletter dem.
+            </li>
+            <li>
+              <Term>Dine regler:</Term> de regler, du har sat for din tid i appen, som &quot;ikke
+              før kl. 10 i weekenden&quot; eller &quot;højst to aftaler om ugen&quot;, og om hver er
+              &quot;aldrig&quot; eller &quot;helst ikke&quot;. Dine grupper kan se, at du ikke kan i
+              de tidsrum, reglerne giver, men aldrig selve reglerne. De gemmes, til du ændrer eller
+              sletter dem.
             </li>
             <li>
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
@@ -541,7 +548,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 3 December 2026",
+  updated: "Last updated 6 December 2026",
   sections: [
     {
       title: "In short",
@@ -643,6 +650,13 @@ const en: LegalCopy = {
               times, the days, the length, the place, the note and the deadline, and a picture if
               you choose one, made like your profile picture. Only you can see them, and they are
               kept until you delete them.
+            </li>
+            <li>
+              <Term>Your rules:</Term> the rules you set for your time in the app, like &quot;not
+              before 10:00 at weekends&quot; or &quot;at most two plans a week&quot;, and whether
+              each is &quot;never&quot; or &quot;rather not&quot;. Your groups can see that you
+              can&apos;t make the times the rules give, but never the rules themselves. They are
+              kept until you change or delete them.
             </li>
             <li>
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version

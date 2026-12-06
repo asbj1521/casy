@@ -429,6 +429,10 @@ struct MyDataScreen: View {
             if let weeks = data.events.weeksCant, weeks > 0 { fact(CasyStrings.myDataWeeksCant, "\(weeks)") }
             fact(CasyStrings.myDataShortcuts, "\(data.shortcuts.count)")
             fact(CasyStrings.myDataShortcutPictures, "\(data.shortcuts.pictures ?? 0)")
+            // Personal rules (#66): only the app sets them, so only it says how many.
+            if let rules = data.personalRules, rules.count > 0 {
+                fact(CasyStrings.rulesTitle, "\(rules.count)")
+            }
             fact(CasyStrings.myDataGroupPictures, "\(data.groupPictures?.count ?? 0)")
         }
         CardList(CasyStrings.myDataEntries) {

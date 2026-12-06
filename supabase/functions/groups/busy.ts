@@ -1,6 +1,7 @@
 /** A group's busy time, as the groups function's `busy` action sends it (#160, split out of index.ts). */
 import { type AgreedInvite, agreedBusy } from "../_shared/agreedBusy.ts";
-import { withoutRepeats } from "../_shared/busyBlocks.ts";
+import { type SentBlock, withoutRepeats } from "../_shared/busyBlocks.ts";
+import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 
 export const PAGE_SIZE = 1000; // PostgREST's default row cap per request
@@ -15,7 +16,19 @@ export const MAX_PAGES = 20; // a whole group's year, bounded
  */
 export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
 
-export async function groupBusy(db: Db, memberIds: string[], from: Date, to: Date) {
+/**
+ * Each member's busy time in [from, to). `rules: false` leaves out their
+ * personal rules (#66): the repeat watcher (calendar-sync/series.ts) asks who
+ * can't make an agreed time, and a rule built from agreed plans ("at most two
+ * a week") would count the plan against itself.
+ */
+export async function groupBusy(
+  db: Db,
+  memberIds: string[],
+  from: Date,
+  to: Date,
+  { rules = true }: { rules?: boolean } = {},
+) {
   const { data: sources, error: sourcesErr } = await db
     .from("calendar_sources")
     .select("id, purpose, priority, calendar_connections!inner(profile_id, status, last_synced_at)")
@@ -51,9 +64,7 @@ export async function groupBusy(db: Db, memberIds: string[], from: Date, to: Dat
     ]),
   );
 
-  const busyByMember = new Map<string, { start: string; end: string }[]>(
-    memberIds.map((id) => [id, []]),
-  );
+  const busyByMember = new Map<string, SentBlock[]>(memberIds.map((id) => [id, []]));
   const sourceIds = [...sourceById.keys()];
   let truncated = false;
   if (sourceIds.length > 0) {
@@ -143,16 +154,37 @@ export async function groupBusy(db: Db, memberIds: string[], from: Date, to: Dat
       (n: { date_id: string; profile_id: string }) => `${n.date_id}:${n.profile_id}`,
     ),
   );
-  for (const [member, blocks] of agreedBusy(invites, declined, from, to)) {
+  const agreedByMember = agreedBusy(invites, declined, from, to);
+  for (const [member, blocks] of agreedByMember) {
     busyByMember.get(member)?.push(...blocks);
+  }
+
+  // Personal rules (#66): busy time each member's own rules make, built from
+  // the rest of their time (a buffer goes around it, an early start comes from
+  // it, plans agreed are counted). Last, so it sees everything above.
+  const ruleOwners = new Set<string>();
+  if (rules) {
+    const { data: ruleRows, error: rulesErr } = await db
+      .from("personal_rules")
+      .select("profile_id, rules")
+      .in("profile_id", memberIds);
+    if (rulesErr) throw rulesErr;
+    for (const row of ruleRows ?? []) {
+      const own = busyByMember.get(row.profile_id);
+      const theirs = storedRules(row.rules);
+      if (!own || theirs.length === 0) continue;
+      ruleOwners.add(row.profile_id);
+      own.push(...ruleBlocks(theirs, [...own], agreedByMember.get(row.profile_id) ?? [], from, to));
+    }
   }
 
   // Who has actually linked something: a member with no calendar reads as
   // free all year, which the page must be able to say out loud rather than
   // quietly counting them as available. Someone who has told Casy their own
-  // time has told it what it knows, so they are searched too.
+  // time, or set rules for it (#66), has told it what it knows, so they are
+  // searched too.
   const hasCalendar = new Set(
-    [...sourceById.values()].map((s) => s.owner).concat([...entryOwners]),
+    [...sourceById.values()].map((s) => s.owner).concat([...entryOwners], [...ruleOwners]),
   );
 
   // Whose calendars are outdated, and since when: each member's least

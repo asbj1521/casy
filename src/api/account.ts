@@ -175,6 +175,8 @@ export interface MyData {
   groupPictures?: { count: number };
   /** Genveje (#175): how many plans you saved to run again. */
   shortcuts: { count: number; pictures?: number };
+  /** Personal rules for your time (#66, set in the iPhone app); missing from an older function. */
+  personalRules?: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
   safety: { blocked: number; reportsSent: number };
   /** People you have shared a group with (#222); missing from an older function. */

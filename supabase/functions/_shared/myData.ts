@@ -13,6 +13,7 @@ import type { Caller } from "./auth.ts";
 import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
 import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./entries.ts";
+import { type PersonalRule, storedRules } from "./personalRules.ts";
 import { PRESET_COLUMNS, type PresetRow, presetFrom, type StoredPreset } from "./presets.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
@@ -99,6 +100,8 @@ export interface MyData {
   groupPictures: { count: number };
   /** Genveje (#175): how many plans you saved to run again, and how many have a picture (#186). */
   shortcuts: { count: number; pictures: number };
+  /** Your personal rules for your time (#66): how many you have. */
+  personalRules: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
   safety: { blocked: number; reportsSent: number };
   /** People you have shared a group with (#222), who can invite you again. */
@@ -124,6 +127,8 @@ export interface MyDataExport extends MyData {
   toldCasyEntries: StoredEntry[];
   /** Every genvej you saved (#175): its name, its group's id, and the plan as the app keeps it. */
   shortcutsSaved: StoredPreset[];
+  /** Your personal rules (#66), as the app keeps them. */
+  personalRulesSaved: PersonalRule[];
   /** Who you blocked (#142), by the name they go by, and when. */
   blockedPeople: { name: string | null; since: string }[];
   /** People you have shared a group with (#222), by the name they go by, and since when. */
@@ -310,6 +315,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     groupPictures,
     shortcuts,
     shortcutPictures,
+    rulesRow,
     blockedCount,
     reportsCount,
     friendsCount,
@@ -387,13 +393,14 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
         .eq("profile_id", me)
         .not("picture_path", "is", null),
     ),
+    db.from("personal_rules").select("rules").eq("profile_id", me).maybeSingle(),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
     count(db.from("friends").select("friend_id", head).eq("profile_id", me)),
     count(db.from("apple_sign_ins").select("profile_id", head).eq("profile_id", me)),
     readPushSettings(db, me),
   ]);
-  for (const r of [first, last, next, consent]) if (r?.error) throw r.error;
+  for (const r of [first, last, next, consent, rulesRow]) if (r?.error) throw r.error;
   const consentRow = consent.data as {
     version: number;
     given_at: string;
@@ -455,6 +462,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     toldCasy: { count: toldCasy },
     groupPictures: { count: groupPictures },
     shortcuts: { count: shortcuts, pictures: shortcutPictures },
+    personalRules: { count: storedRules(rulesRow.data?.rules).length },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
     ai: {
@@ -469,6 +477,17 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       },
     },
   };
+}
+
+/** Their personal rules (#66) as kept, for the download. */
+async function savedRules(db: Db, me: string): Promise<PersonalRule[]> {
+  const { data, error } = await db
+    .from("personal_rules")
+    .select("rules")
+    .eq("profile_id", me)
+    .maybeSingle();
+  if (error) throw error;
+  return storedRules(data?.rules);
 }
 
 /** The most rows the database hands back at once. */
@@ -560,6 +579,7 @@ export async function exportMyData(
     busyTimes,
     toldCasyEntries: (told as EntryRow[]).map(storedFrom),
     shortcutsSaved: (presets as PresetRow[]).map(presetFrom),
+    personalRulesSaved: data.personalRules.count > 0 ? await savedRules(db, caller.id) : [],
     blockedPeople: blocked.map((b) => ({ name: b.name, since: b.blockedAt })),
     friendsFromGroups: friendRows.map((f) => ({
       name: friendNameOf.get(f.friend_id as string) ?? null,

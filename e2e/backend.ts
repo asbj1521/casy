@@ -292,6 +292,13 @@ export class FakeBackend {
         if (action === "push-register") return ok({ outcome: "registered" });
         if (action === "push-unregister") return ok({ outcome: "unregistered" });
         if (action === "push-settings") return ok({ off: w.pushOff, devices: 1 });
+        // Personal rules (#66): kept as sent; the real function checks them whole.
+        if (action === "rules") return ok({ rules: w.rules });
+        if (action === "rules-set") {
+          if (!Array.isArray(body.rules)) return fail(400, "Those rules can't be saved.");
+          w.rules = body.rules;
+          return ok({ rules: w.rules });
+        }
         if (action === "push-set") {
           w.pushOff =
             body.on === true
