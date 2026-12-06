@@ -17,8 +17,12 @@ struct HomeScreen: View {
     /// The months whose weeks have reached the header (their short names gone under it),
     /// of those drawn: the last is the big title's.
     @State private var reached: Set<Int64> = []
-    /// How far the header reaches into the months (their scroll view's top inset).
-    @State private var headerHeight: CGFloat = 0
+    /// The header's bottom edge on screen (global points): where a month's weeks go
+    /// under it and the big title takes their month (#286). Measured on the header
+    /// itself: the scroll view's top inset, compared in its own coordinates, put the
+    /// edge about 150 points below the header, so the title changed while the last
+    /// week of the month before was still in full view.
+    @State private var headerBottom: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
     /// The day open in the day view, and whether it has zoomed out of its cell.
     @State private var shownDay: Int64?
@@ -175,7 +179,7 @@ struct HomeScreen: View {
                 MonthList(
                     months: model.months, column: column, today: startOfDay(Native.now, appTimeZone),
                     starred: model.starred, lang: lang, dark: scheme == .dark, color: model.color,
-                    headerHeight: headerHeight, pick: pick,
+                    headerBottom: headerBottom, pick: pick,
                     reach: { month, now in
                         if now { reached.insert(month) } else { reached.remove(month) }
                     }
@@ -183,9 +187,6 @@ struct HomeScreen: View {
                 .equatable()
             }
             .scrollPosition(id: $position, anchor: .top)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, top in
-                headerHeight = top
-            }
             .onChange(of: model.months.first?.id, initial: true) { _, first in
                 // Opened on this month's first week, once the months are there.
                 if position == nil, let first { position = first }
@@ -645,11 +646,9 @@ struct HomeScreen: View {
 
     // MARK: The header
 
-    /// The month on screen, as the web's `track`: the last whose first week has
-    /// reached the header. A month's name row at the top (id -month) means its
-    /// weeks haven't yet, so the title still names the month before.
-    /// The last month whose weeks have reached the header: the moment its short name
-    /// (MonthLabel, just above them) goes under it, by the same measure.
+    /// The month on screen: the last whose short name (MonthLabel, the row just above
+    /// its weeks) has reached the header's bottom edge, the moment that name goes
+    /// under it, by the same measure (#286).
     private var titleMonth: Int64 {
         reached.max() ?? model.months.first?.id ?? startOfMonth(Native.now, appTimeZone)
     }
@@ -691,6 +690,7 @@ struct HomeScreen: View {
             .padding(.bottom, 6)
             .accessibilityHidden(true)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { headerBottom = $0 }
     }
 
     /// The web's count, 4 points outside the button's top right corner; none for 0.
@@ -795,14 +795,15 @@ private struct MonthList: View, Equatable {
     let lang: Lang
     let dark: Bool
     let color: (String) -> String
-    let headerHeight: CGFloat
+    /// The header's bottom edge on screen (global points).
+    let headerBottom: CGFloat
     let pick: (Int64, CGRect?) -> Void
     /// A month's weeks reaching the header (true) or leaving it, or no longer drawn (false).
     let reach: (Int64, Bool) -> Void
 
     nonisolated static func == (a: MonthList, b: MonthList) -> Bool {
         a.months == b.months && a.column == b.column && a.today == b.today && a.starred == b.starred
-            && a.lang == b.lang && a.dark == b.dark && a.headerHeight == b.headerHeight
+            && a.lang == b.lang && a.dark == b.dark && a.headerBottom == b.headerBottom
     }
 
     var body: some View {
@@ -811,17 +812,18 @@ private struct MonthList: View, Equatable {
                 if row.label {
                     MonthLabel(
                         month: row.month.id, firstColumn: row.month.firstColumn, column: column, lang: lang,
-                        headerHeight: headerHeight)
+                        headerBottom: headerBottom)
                 } else {
                     MonthBlock(
                         month: row.month, column: column, today: today, starred: starred, lang: lang, dark: dark,
                         color: color, pick: pick
                     )
                     .equatable()
-                    // Its weeks at or past the header's bottom edge: the title's month (MonthLabel
-                    // goes by the same edge). Only a crossing calls back, however fast it scrolls.
-                    .onGeometryChange(for: Bool.self) { [headerHeight] proxy in
-                        proxy.frame(in: .scrollView).minY - headerHeight <= 0.5
+                    // Its short name (the 28 point row just above its weeks) at or past the header's
+                    // bottom edge: the title's month, the instant MonthLabel goes by the same edge
+                    // (#286). Only a crossing calls back, however fast it scrolls.
+                    .onGeometryChange(for: Bool.self) { [headerBottom] proxy in
+                        proxy.frame(in: .global).minY - 28 - headerBottom <= 0.5
                     } action: { now in
                         reach(row.month.id, now)
                     }
@@ -842,8 +844,8 @@ private struct MonthRow: Identifiable {
 
 /// A month's short name ("Nov"), 17 bold, over the column of its first day,
 /// in a 28 point row (MONTH_LABEL_PX). It is there until it goes under the
-/// header, and gone the instant it does, as the big title takes its month (the
-/// same edge as MonthList's, where its weeks start): iOS 26's soft scroll edge only
+/// header, and gone the instant its top touches it, as the big title takes its
+/// month (MonthList measures the same edge, #286): iOS 26's soft scroll edge only
 /// softens what is under the header, and it showed through the weekdays (18 Nov
 /// 2026); faded out by its own measure, it disagreed with the title (25 Nov).
 private struct MonthLabel: View {
@@ -851,7 +853,7 @@ private struct MonthLabel: View {
     let firstColumn: Int
     let column: CGFloat
     let lang: Lang
-    let headerHeight: CGFloat
+    let headerBottom: CGFloat
 
     var body: some View {
         Text(verbatim: capitalize(monthShortName(month, lang)).replacingOccurrences(of: ".", with: ""))
@@ -862,10 +864,11 @@ private struct MonthLabel: View {
             .offset(x: column * CGFloat(firstColumn))
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 28, alignment: .top)
-            .visualEffect { [headerHeight] content, proxy in
-                // There while its bottom is below the header, gone the instant it goes under
-                // and the big title takes its month (MonthList, by the same edge), never fading.
-                let below = proxy.frame(in: .scrollView).minY - headerHeight + 28
+            .visualEffect { [headerBottom] content, proxy in
+                // There while its top is below the header, gone the instant it touches it and
+                // the big title takes its month (MonthList, by the same edge), never fading:
+                // gone by its row's bottom, the name slid over the weekdays first (#286).
+                let below = proxy.frame(in: .global).minY - headerBottom
                 return content.opacity(below > 0.5 ? 1 : 0)
             }
             .accessibilityHidden(true)
