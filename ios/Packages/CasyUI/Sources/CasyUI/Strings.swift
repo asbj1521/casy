@@ -1350,6 +1350,7 @@ public enum CasyStrings {
     }
 
     // Personal rules (#66): the app's own screen, no web page to match.
+    public static func rulesPreview(_ key: String) -> String { text("rules.preview.\(key)") }
     public static var rulesTitle: String { text("rules.title") }
     public static var rulesAdd: String { text("rules.add") }
     public static var rulesNew: String { text("rules.new") }

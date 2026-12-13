@@ -227,6 +227,7 @@ private struct RuleEditor: View {
                     Notice(failure, tone: .error, bare: true).padding(.bottom, 12)
                 }
                 settings
+                RulePreview(rule: rule)
                 CardList(CasyStrings.rulesStrength) {
                     PickRow(
                         label: CasyStrings.rulesNever, detail: CasyStrings.rulesNeverDetail, picked: rule.strength == .never,
@@ -314,10 +315,21 @@ private struct RuleEditor: View {
             }
         case .buffer:
             CardList(CasyStrings.rulesRoom, spaced: false) {
-                ForEach([15, 30, 45, 60, 90, 120], id: \.self) { m in
-                    PickRow(CasyStrings.rulesMinutes(m), picked: rule.minutes == m) { rule.minutes = m }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 88))], spacing: 8) {
+                    ForEach([15, 30, 45, 60, 90, 120], id: \.self) { m in
+                        let picked = rule.minutes == m
+                        Button { rule.minutes = m } label: {
+                            Text(CasyStrings.rulesMinutes(m))
+                                .font(.subheadline.weight(.medium))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(picked ? Color.white : Color.primary)
+                                .background(picked ? Theme.primary.color : Color.secondary.opacity(0.09), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(picked ? .isSelected : [])
                         .accessibilityIdentifier("rules.minutes.\(m)")
-                }
+                    }
+                }.padding(10)
             }
         case .perWeek:
             CardList(spaced: false) {
@@ -454,6 +466,70 @@ private struct DateRow: View {
                         .opacity(0.02)
                         .accessibilityIdentifier(id)
                 }
+        }
+    }
+}
+
+/// Illustrations use sample times only, including when a saved rule is reopened.
+private struct RulePreview: View {
+    let rule: PersonalRule
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var minutes: Int { rule.minutes ?? 30 }
+
+    private func clock(_ total: Int) -> String {
+        String(format: "%02d:%02d", total / 60, total % 60)
+    }
+
+    var body: some View {
+        switch rule.kind {
+        case .notBefore, .dayFree:
+            EmptyView()
+        default:
+            VStack(spacing: 8) {
+                if rule.kind == .buffer {
+                    GeometryReader { geo in
+                        let unit = geo.size.width / 300
+                        ZStack {
+                            Capsule().fill(.secondary.opacity(0.1))
+                            Capsule().fill(Theme.primary.color.opacity(0.24))
+                                .frame(width: unit * CGFloat(60 + 2 * minutes))
+                            Image(systemName: "calendar").accessibilityLabel(CasyStrings.rulesPreview("plan"))
+                                .font(.footnote.bold())
+                                .frame(width: unit * 60, height: 34)
+                                .background(.background, in: Capsule())
+                        }
+                        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: minutes)
+                    }
+                    .frame(height: 42)
+                    HStack {
+                        Text(clock(840 - minutes))
+                        Spacer()
+                        Text("14:00 – 15:00")
+                        Spacer()
+                        Text(clock(900 + minutes))
+                    }
+                    .font(.footnote.monospacedDigit())
+                }
+                if rule.kind == .earlyStart || rule.kind == .restAfterLate {
+                    HStack {
+                        Text(rule.kind == .earlyStart ? "22:00" : "17:00")
+                        Capsule().fill(.secondary.opacity(0.25)).frame(height: 2)
+                        Image(systemName: "moon.stars.fill").foregroundStyle(Theme.primary.color)
+                        Capsule().fill(.secondary.opacity(0.25)).frame(height: 2)
+                        Text(rule.kind == .earlyStart ? "08:00" : "05:00")
+                    }
+                    .font(.subheadline.monospacedDigit())
+                }
+                Text(CasyStrings.rulesPreview(rule.kind.rawValue))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("rules.preview")
         }
     }
 }

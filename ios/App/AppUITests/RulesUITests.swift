@@ -93,8 +93,14 @@ final class RulesUITests: XCTestCase {
             app.buttons["rules.kind.\(kind)"].tap()
             sleep(1)
             shot("rules-\(kind)")
-            XCTAssertTrue(app.otherElements[shows].firstMatch.waitForExistence(timeout: 5)
-                || app.buttons[shows].exists || app.steppers[shows].exists || app.datePickers[shows].exists, kind)
+            XCTAssertTrue(app.descendants(matching: .any)[shows].firstMatch.waitForExistence(timeout: 5), kind)
+            if kind == "buffer" {
+                let preview = app.descendants(matching: .any)["rules.preview"]
+                XCTAssertTrue(preview.label.contains("13:30"), preview.label)
+                app.buttons["rules.minutes.45"].tap()
+                XCTAssertTrue(preview.label.contains("13:15"), preview.label)
+                XCTAssertTrue(preview.label.contains("15:45"), preview.label)
+            }
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(app.navigationBars["Ny regel"].waitForExistence(timeout: 10))
         }

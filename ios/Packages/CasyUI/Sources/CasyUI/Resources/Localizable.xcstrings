@@ -22067,6 +22067,125 @@
         }
       }
     },
+    "rules.preview.notAfter": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi ser på, hvornår aftalen slutter, også hvis den starter tidligere."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We check when the plan ends, even if it starts earlier."
+          }
+        }
+      }
+    },
+    "rules.preview.perWeek": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi tæller kun aftaler, I har aftalt her i appen, fra mandag til søndag."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We only count plans confirmed in the app, Monday to Sunday."
+          }
+        }
+      }
+    },
+    "rules.preview.quiet": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi tager begge datoer med."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We include both dates."
+          }
+        }
+      }
+    },
+    "rules.preview.buffer": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eksempel med en aftale kl. 14 til 15"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example with a plan from 14:00 to 15:00"
+          }
+        }
+      }
+    },
+    "rules.preview.earlyStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fx arbejde kl. 08"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Work at 08:00, for example"
+          }
+        }
+      }
+    },
+    "rules.preview.restAfterLate": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Næste aften"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next evening"
+          }
+        }
+      }
+    },
+    "rules.preview.plan": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aftale"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan"
+          }
+        }
+      }
+    },
     "rules.title": {
       "extractionState": "manual",
       "localizations": {
@@ -22294,13 +22413,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tid fri før og efter alt andet i din kalender"
+            "value": "Fx en halv time på hver side af en aftale"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time free before and after everything else in your calendar"
+            "value": "For example, half an hour either side of a plan"
           }
         }
       }
@@ -22736,13 +22855,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fra kl. 17. Ellers hele dagen."
+            "value": "Fra kl. 17 til kl. 05 næste morgen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "From 17:00. Otherwise all day."
+            "value": "From 17:00 until 05:00 the next morning"
           }
         }
       }
