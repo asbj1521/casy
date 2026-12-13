@@ -6,18 +6,19 @@
  *
  * This is the "mark them after what they are" step from the privacy design:
  * categories and priorities live on the calendar (calendar_sources.purpose
- * and .priority), never on individual events, and every busy block inherits
+ * and .priority). A single occurrence can override
  * its calendar's. The name is historical: it came before priorities.
  *
  * Only a calendar in one of the signed-in caller's own connections can be
  * changed.
  */
+import { levels } from "../_shared/eventPriority.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { HttpError, requireString, serve } from "../_shared/http.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 
 const PURPOSES: ReadonlySet<unknown> = new Set(["work", "school", "personal", "other"]);
-const PRIORITIES: ReadonlySet<unknown> = new Set(["skip", "normal", "never"]);
+const PRIORITIES: ReadonlySet<unknown> = levels;
 /** Matches the check on calendar_sources.custom_name. */
 const MAX_NAME_LENGTH = 60;
 /** Matches the check on calendar_sources.category_name. */
@@ -28,6 +29,38 @@ serve("calendar-set-purpose", async (req, body) => {
   const { id: profileId } = await requireCaller(req, db);
 
   const calendarId = requireString(body, "calendarId");
+  if (body.action === "event-priority") {
+    const { start, end, level } = body;
+    if (
+      typeof start !== "string" ||
+      typeof end !== "string" ||
+      !(Date.parse(end) > Date.parse(start)) ||
+      typeof level !== "string" ||
+      (level !== "inherit" && !levels.has(level))
+    ) {
+      throw new HttpError(400, "Invalid event priority");
+    }
+    const span = {
+      source_id: calendarId,
+      start_at: new Date(start).toISOString(),
+      end_at: new Date(end).toISOString(),
+    };
+    const { data, error } = await db
+      .from("calendar_busy_cache")
+      .select("id, calendar_sources!inner(calendar_connections!inner(profile_id))")
+      .eq("calendar_sources.calendar_connections.profile_id", profileId)
+      .match(span)
+      .limit(2);
+    if (error) throw error;
+    if (data.length !== 1) throw new HttpError(409, "Cannot identify a single calendar event");
+    const table = db.from("event_priorities");
+    const saved =
+      level === "inherit"
+        ? await table.delete().match(span)
+        : await table.upsert({ ...span, priority: level });
+    if (saved.error) throw saved.error;
+    return { level };
+  }
   const { purpose, categoryName, priority, included, name } = body;
   // Any field may be left out to keep it as it is, but not all of them.
   if (
@@ -43,7 +76,7 @@ serve("calendar-set-purpose", async (req, body) => {
     throw new HttpError(400, "purpose must be work, school, personal, other or null");
   }
   if (priority !== undefined && !PRIORITIES.has(priority)) {
-    throw new HttpError(400, "priority must be skip, normal or never");
+    throw new HttpError(400, "Invalid event priority");
   }
   if (included !== undefined && typeof included !== "boolean") {
     throw new HttpError(400, "included must be true or false");

@@ -44,12 +44,14 @@ export function busyFromCalendars(data: OverviewData): BusyInterval[] {
     const cal = byId.get(b.calendarId);
     // From a calendar no longer listed, or one its owner unticked.
     if (!cal?.included) continue;
+    const level: string = b.eventPriority ?? cal.priority;
+    if (level === "free") continue;
     busy.push({
       start: b.start,
       end: b.end,
       title: cal.name,
       category: cal.purpose ? CATEGORY_FOR_PURPOSE[cal.purpose] : undefined,
-      ...(cal.priority === "skip" || cal.priority === "never" ? { priority: cal.priority } : {}),
+      ...(level === "skip" || level === "never" ? { priority: level } : {}),
     });
   }
   return [...busy, ...entryBusy(data.entries ?? [])];

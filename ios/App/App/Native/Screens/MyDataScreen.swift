@@ -350,6 +350,9 @@ struct MyDataScreen: View {
             parts.append(c.purposeGuessed ? "\(name) (\(CasyStrings.guessed))" : name)
         }
         parts.append(CasyStrings.named("priority", c.priority))
+        if let n = c.eventPriorities?.count, n > 0 {
+            parts.append(CasyStrings.named("eventLevel", "exceptions") + " (\(n))")
+        }
         if !c.included { parts.append(CasyStrings.myDataNotCounted) }
         return parts.joined(separator: " · ")
     }

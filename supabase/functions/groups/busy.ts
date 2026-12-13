@@ -1,6 +1,12 @@
 /** A group's busy time, as the groups function's `busy` action sends it (#160, split out of index.ts). */
 import { agreedBusy, type AgreedInvite } from "../_shared/agreedBusy.ts";
 import { type SentBlock, withoutRepeats } from "../_shared/busyBlocks.ts";
+import {
+  duplicates,
+  overrides,
+  priorityFor,
+  type EventPriority,
+} from "../_shared/eventPriority.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 
@@ -31,7 +37,9 @@ export async function groupBusy(
 ) {
   const { data: sources, error: sourcesErr } = await db
     .from("calendar_sources")
-    .select("id, purpose, priority, calendar_connections!inner(profile_id, status, last_synced_at)")
+    .select(
+      "id, purpose, priority, event_priorities(start_at,end_at,priority), calendar_connections!inner(profile_id, status, last_synced_at)",
+    )
     .in("calendar_connections.profile_id", memberIds)
     .eq("calendar_connections.status", "connected")
     // A calendar its owner unticked on My calendar doesn't count at all.
@@ -42,6 +50,7 @@ export async function groupBusy(
     id: string;
     purpose: string | null;
     priority: string;
+    event_priorities: EventPriority[];
     calendar_connections: { profile_id: string; last_synced_at: string | null };
   };
   // What each block carries besides its times, from its calendar. Work and
@@ -56,9 +65,10 @@ export async function groupBusy(
       s.id,
       {
         owner: s.calendar_connections.profile_id,
+        choices: overrides(s.event_priorities ?? []),
+        priority: s.priority,
         tags: {
           ...(s.purpose === "work" || s.purpose === "school" ? { category: s.purpose } : {}),
-          ...(s.priority === "skip" || s.priority === "never" ? { priority: s.priority } : {}),
         },
       },
     ]),
@@ -101,12 +111,18 @@ export async function groupBusy(
     truncated = pagesNeeded > MAX_PAGES;
     const extraPages = Math.max(0, Math.min(pagesNeeded, MAX_PAGES) - 1);
     const rest = await Promise.all(Array.from({ length: extraPages }, (_, i) => fetchPage(i + 1)));
+    const repeated = duplicates([first, ...rest].flatMap((page) => page.data ?? []));
     for (const page of [first, ...rest]) {
       if (page.error) throw page.error;
       for (const r of page.data) {
         const source = sourceById.get(r.source_id);
         if (!source) continue;
+        const level =
+          priorityFor(r.source_id, r.start_at, r.end_at, source.choices, repeated) ??
+          source.priority;
+        if (level === "free") continue;
         collect(source.owner, {
+          ...(level === "skip" || level === "never" ? { priority: level } : {}),
           start: r.start_at,
           end: r.end_at,
           ...source.tags,

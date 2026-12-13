@@ -259,6 +259,11 @@ private struct AutoAdd: Encodable, Sendable {
 }
 
 /// One change to one calendar: its id with the change's own keys.
+private struct EventLevelUpdate: Encodable, Sendable {
+    let action = "event-priority"
+    let calendarId, start, end, level: String
+}
+
 private struct CalendarUpdate: Encodable, Sendable {
     let calendarId: String
     let change: CalendarChange
@@ -1082,6 +1087,13 @@ extension EdgeFunctions {
         let answer: PrimaryAnswer = try await call(
             "calendar-primary", body: AutoAdd(autoAdd: on), errorMessage: errorMessage)
         return answer.primary
+    }
+
+    public func setEventLevel(_ block: OverviewBlock, level: String, errorMessage: String) async throws {
+        let _: Ignored = try await call(
+            "calendar-set-purpose",
+            body: EventLevelUpdate(calendarId: block.calendarId, start: block.start, end: block.end, level: level),
+            errorMessage: errorMessage)
     }
 
     /// One change to one of your calendars: its category, priority, name, or whether it counts.

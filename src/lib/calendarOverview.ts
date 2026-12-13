@@ -68,6 +68,7 @@ export interface EventDetails {
 
 /** A busy block. `start` inclusive, `end` exclusive, ISO 8601 UTC. */
 export interface OverviewBlock {
+  eventPriority?: CalendarPriority | "free";
   calendarId: string;
   start: string;
   end: string;

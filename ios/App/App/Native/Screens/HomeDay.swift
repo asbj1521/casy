@@ -991,6 +991,15 @@ private struct EventSheet: View {
                 }
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
+                if let calendar, calendar.provider != "builtin", s.calendarId != casyCalendarId, holiday == nil {
+                    if let block = HomeModel.shared.occurrence(s) {
+                        EventPrioritySlider(block: block, inherited: calendar.priority)
+                            .padding(.horizontal, 16).padding(.bottom, 12)
+                    } else {
+                        Text(CasyStrings.named("eventLevel", "ambiguous"))
+                            .font(.footnote).foregroundStyle(.secondary).padding(12)
+                    }
+                }
                 deleting
                     .padding(.horizontal, 16)
                     .padding(.bottom, 12)
@@ -1055,5 +1064,133 @@ private struct EventSheet: View {
         if s.continuesBefore { return CasyStrings.dayContinuesBefore }
         if s.continuesAfter { return CasyStrings.dayContinuesAfter }
         return nil
+    }
+}
+
+/// Only the released stop is saved. Calendar inheritance is independent of
+/// the four levels, so changing the calendar later still does what it says.
+private struct EventPrioritySlider: View {
+    let block: OverviewBlock
+    let inherited: String
+    private let levels = ["free", "skip", "normal", "never"]
+    private let marks = ["checkmark", "forward.end.fill", "calendar", "lock.fill"]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var choice: String?
+    @State private var position: CGFloat
+    @State private var moving = false
+    @State private var saving = false
+    @State private var failed = false
+    @State private var run = 0
+
+    init(block: OverviewBlock, inherited: String) {
+        self.block = block
+        self.inherited = inherited
+        _choice = State(initialValue: block.eventPriority)
+        _position = State(initialValue: CGFloat(levels.firstIndex(of: block.eventPriority ?? inherited) ?? 2))
+    }
+
+    private func label(_ name: String) -> String { CasyStrings.named("eventLevel", name) }
+    private var index: Int { min(3, max(0, Int(position.rounded()))) }
+    private var tint: Color { index == 0 ? .green : Theme.primary.color }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(CasyStrings.tellPriority).font(.subheadline)
+                Spacer()
+                if saving { ProgressView().controlSize(.small) }
+                Text(label(levels[index])).font(.headline).foregroundStyle(tint)
+                    .contentTransition(.interpolate)
+            }
+            GeometryReader { box in
+                let step = max(1, (box.size.width - 44) / 3)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.secondary.opacity(0.18)).frame(height: 5).padding(.horizontal, 22)
+                    Capsule().fill(tint.opacity(0.45)).frame(width: step * position, height: 5).offset(x: 22)
+                    ForEach(0..<4, id: \.self) { i in
+                        ZStack {
+                            Circle().fill(Theme.card.color)
+                            Image(systemName: marks[i]).font(.subheadline.weight(.semibold))
+                        }.frame(width: 32, height: 32).offset(x: step * CGFloat(i) + 6)
+                    }
+                    ZStack {
+                        Circle().fill(tint).opacity(moving ? 0 : 1)
+                        Image(systemName: marks[index]).font(.body.bold()).foregroundStyle(.white).opacity(moving ? 0 : 1)
+                        Color.clear.casyGlass(in: Circle(), clear: true).opacity(moving ? 1 : 0)
+                    }
+                    .frame(width: 38, height: 38)
+                    .scaleEffect(moving && !reduceMotion ? 1.24 : 1)
+                    .offset(x: step * position + 3)
+                }
+                .frame(height: 56)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if !moving {
+                            run += 1
+                            withAnimation(reduceMotion ? nil : .spring(duration: 0.16)) { moving = true }
+                        }
+                        if abs(value.translation.width) > 2 {
+                            position = min(3, max(0, (value.location.x - 22) / step))
+                        }
+                    }
+                    .onEnded { value in
+                        let stop = min(3, max(0, Int(((value.location.x - 22) / step).rounded())))
+                        settle(levels[stop])
+                    })
+            }
+            .frame(height: 56)
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("event.priority")
+            .accessibilityLabel(CasyStrings.tellPriority)
+            .accessibilityValue(label(levels[index]))
+            .accessibilityAdjustableAction { direction in
+                settle(levels[min(3, max(0, index + (direction == .increment ? 1 : -1)))])
+            }
+            .sensoryFeedback(.selection, trigger: index)
+            HStack {
+                Text(choice == nil ? label("default") : label("hint")).font(.footnote).foregroundStyle(.secondary)
+                Spacer()
+                if choice != nil {
+                    Button(label("reset")) { settle(nil) }
+                        .accessibilityIdentifier("event.inherit").font(.subheadline.weight(.medium))
+                }
+            }.frame(minHeight: 44)
+            if failed { Text(label("failed")).font(.footnote).foregroundStyle(.red) }
+        }
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
+        .background(Theme.secondary.color, in: RoundedRectangle(cornerRadius: 18))
+        .disabled(saving)
+    }
+
+    private func settle(_ selection: String?) {
+        guard !saving else { return }
+        run += 1
+        let token = run
+        let target = CGFloat(levels.firstIndex(of: selection ?? inherited) ?? 2)
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.26)) {
+            position = target
+        } completion: {
+            if run == token { withAnimation(.easeOut(duration: 0.16)) { moving = false } }
+        }
+        guard selection != choice, selection != nil || choice != nil else { return }
+        if choice == nil && selection == inherited { return }
+        let previous = choice
+        choice = selection
+        failed = false
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                guard let api = await Native.api() else { throw URLError(.notConnectedToInternet) }
+                try await api.setEventLevel(block, level: selection ?? "inherit", errorMessage: label("failed"))
+                HomeModel.shared.changedLevel(selection, for: block)
+                await HomeModel.shared.load()
+            } catch {
+                choice = previous
+                position = CGFloat(levels.firstIndex(of: previous ?? inherited) ?? 2)
+                failed = true
+            }
+        }
     }
 }

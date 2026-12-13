@@ -13,6 +13,12 @@
  * calendar_secrets.
  */
 import { requireCaller } from "../_shared/auth.ts";
+import {
+  duplicates,
+  overrides,
+  priorityFor,
+  type EventPriority,
+} from "../_shared/eventPriority.ts";
 import { ENTRY_COLUMNS, type EntryRow, storedFrom } from "../_shared/entries.ts";
 import { readRange, serve } from "../_shared/http.ts";
 import { supabaseAdmin, type Db } from "../_shared/supabaseAdmin.ts";
@@ -28,6 +34,7 @@ interface SourceRow {
   purpose: string | null;
   purpose_source: "user" | "ai" | null;
   priority: string;
+  event_priorities: EventPriority[];
   included: boolean;
   /** Every block stored for it (the embedded count below). */
   calendar_busy_cache: { count: number }[];
@@ -53,7 +60,7 @@ serve(
       db
         .from("calendar_sources")
         .select(
-          "id, external_calendar_id, display_name, custom_name, writable, purpose, category_name, purpose_source, priority, included, calendar_busy_cache(count), calendar_connections!inner(id, provider, account_label)",
+          "id, external_calendar_id, display_name, custom_name, writable, purpose, category_name, purpose_source, priority, event_priorities(start_at,end_at,priority), included, calendar_busy_cache(count), calendar_connections!inner(id, provider, account_label)",
         )
         .eq("calendar_connections.profile_id", profileId)
         .eq("calendar_connections.status", "connected"),
@@ -111,7 +118,25 @@ serve(
           (a.originalName ?? a.name).localeCompare(b.originalName ?? b.name),
       );
 
-    return { calendars, ...blocks, entries: (entries.data as EntryRow[]).map(storedFrom) };
+    const choices = new Map(
+      (sources.data as unknown as SourceRow[]).map((s) => [
+        s.id,
+        overrides(s.event_priorities ?? []),
+      ]),
+    );
+    const repeated = duplicates(
+      blocks.blocks.map((b) => ({ source_id: b.calendarId, start_at: b.start, end_at: b.end })),
+    );
+    const visible = blocks.blocks.map((b) => ({
+      ...b,
+      eventPriority: priorityFor(b.calendarId, b.start, b.end, choices.get(b.calendarId), repeated),
+    }));
+    return {
+      calendars,
+      ...blocks,
+      blocks: visible,
+      entries: (entries.data as EntryRow[]).map(storedFrom),
+    };
   },
   "GET",
 );

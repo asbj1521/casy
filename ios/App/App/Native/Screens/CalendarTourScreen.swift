@@ -322,7 +322,7 @@ private struct CategoryChoice: View {
     }
 }
 
-/// A calendar's priority: a slider snapping to the four stops, the stop's name
+/// A calendar's priority: a slider snapping to the five stops, the stop's name
 /// under it, what each does behind the ?.
 private struct TourSlider: View {
     let stop: String
@@ -334,7 +334,7 @@ private struct TourSlider: View {
     }
 
     var body: some View {
-        let at = Double(tourStops.firstIndex(of: stop) ?? 2)
+        let at = Double(tourStops.firstIndex(of: stop) ?? 3)
         VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Text(CasyStrings.tourImportance)
@@ -371,20 +371,20 @@ private struct TourSlider: View {
                 value: Binding(
                     get: { at },
                     set: { value in
-                        let next = tourStops[min(3, max(0, Int(value.rounded())))]
+                        let next = tourStops[min(4, max(0, Int(value.rounded())))]
                         if next != stop { change(next) }
                     }),
-                in: 0...3, step: 1
+                in: 0...4, step: 1
             )
             .tint(Theme.primary.color)
-            // The four stops on the track, the thumb's half-width in from each end.
+            // The five stops on the track, the thumb's half-width in from each end.
             .background {
                 GeometryReader { box in
-                    ForEach(0..<4, id: \.self) { i in
+                    ForEach(tourStops.indices, id: \.self) { i in
                         Circle()
                             .fill(Double(i) <= at ? Theme.primary.color : Theme.mutedForeground.color.opacity(0.3))
                             .frame(width: 10, height: 10)
-                            .position(x: 18 + (box.size.width - 36) * Double(i) / 3, y: box.size.height / 2)
+                            .position(x: 18 + (box.size.width - 36) * Double(i) / 4, y: box.size.height / 2)
                     }
                 }
                 .accessibilityHidden(true)

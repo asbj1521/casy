@@ -1330,6 +1330,7 @@ export const en: Messages = {
     importance: "Priority",
     importanceHelp: "What does priority mean?",
     levels: {
+      free: "Free",
       skip: "Low priority",
       normal: "Normal priority",
       never: "High priority",
@@ -1425,6 +1426,7 @@ export const en: Messages = {
     notCounted: (n: number) => `Not counted (${n})`,
     priorityFor: (name: string) => `How much ${name} matters`,
     priorities: {
+      free: "Free",
       skip: "Can skip",
       normal: "Normal",
       never: "Never skip",

@@ -137,6 +137,9 @@ final class CalendarsUITests: XCTestCase {
         menu.tap()
         app.buttons["Høj prioritet"].firstMatch.tap()
         XCTAssertTrue(has(menu, "Høj prioritet"))
+        menu.tap()
+        app.buttons["Ledig"].firstMatch.tap()
+        XCTAssertTrue(has(menu, "Ledig"))
     }
 
     /// A new name is shown, with the original under it.

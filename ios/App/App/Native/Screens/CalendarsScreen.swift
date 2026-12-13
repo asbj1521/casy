@@ -616,7 +616,7 @@ private struct PriorityMenu: View {
                 CasyStrings.calendarsPriorityFor(calendar.name),
                 selection: Binding(get: { calendar.priority }, set: pick)
             ) {
-                ForEach(["skip", "normal", "never"], id: \.self) { Text(CasyStrings.priorityLevel($0)).tag($0) }
+                ForEach(["free", "skip", "normal", "never"], id: \.self) { Text(CasyStrings.priorityLevel($0)).tag($0) }
             }
             .pickerStyle(.inline)
         } label: {

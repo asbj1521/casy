@@ -72,9 +72,11 @@ const da: LegalCopy = {
               <Term>Forbundne kalendere:</Term> hvilke konti du har forbundet (for eksempel
               e-mailadressen på en Google-konto), navnene på deres kalendere og et navn, du selv
               giver en af dem, den kategori og prioritet, du giver hver af dem (arbejde, skole,
-              privat, andet eller et navn, du selv finder på, som kun du ser; kan springes over,
-              normal, spring aldrig over), om den tæller med, hvilken der er din primære kalender,
-              og om vi må tilføje aftaler automatisk.
+              privat, andet eller et navn, du selv finder på, som kun du ser; ledig, kan springes
+              over, normal, spring aldrig over), om den tæller med, hvilken der er din primære
+              kalender, og om vi må tilføje aftaler automatisk. Hvis du vælger en anden prioritet
+              for et tidsrum, gemmer vi kalenderen, start, slut og prioritet, til du nulstiller
+              valget eller fjerner kalenderen.
             </li>
             <li>
               <Term>Optagede tidsrum:</Term> start og slut på hvert tidsrum, hvor du er optaget, for
@@ -596,9 +598,10 @@ const en: LegalCopy = {
               <Term>Connected calendars:</Term> which accounts you connected (for example the email
               address of a Google account), the names of their calendars and any name you give one
               yourself, the category and priority you give each one (work, school, personal, other,
-              or a name of your own that only you see; can skip, normal, never skip), whether it
-              counts, which one is your primary calendar, and whether we may add events
-              automatically.
+              or a name of your own that only you see; free, can skip, normal, never skip), whether
+              it counts, which one is your primary calendar, and whether we may add events
+              automatically. If you change the priority of a time slot, we keep the calendar, start,
+              end and priority until you reset it or remove the calendar.
             </li>
             <li>
               <Term>Busy times:</Term> the start and end of each busy period, for roughly the next

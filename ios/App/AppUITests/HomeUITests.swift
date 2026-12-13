@@ -192,7 +192,20 @@ final class HomeUITests: XCTestCase {
         // A calendar the server reads: deleted where it lives, and said so (#279).
         XCTAssertTrue(app.descendants(matching: .any)["event.cantDelete"].exists)
         XCTAssertFalse(app.buttons["event.delete"].exists)
+        let slider = app.descendants(matching: .any)["event.priority"].firstMatch
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.66, dy: 0.5)).press(forDuration: 0.15,
+            thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)))
+        let inherit = app.buttons["event.inherit"]
+        XCTAssertTrue(inherit.waitForExistence(timeout: 5))
+        XCTAssertEqual(slider.value as? String, "Ledig alligevel")
         shot("home-event")
+        sheet.buttons["Færdig"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        work.tap()
+        XCTAssertTrue(inherit.waitForExistence(timeout: 5))
+        inherit.tap()
+        XCTAssertTrue(inherit.waitForNonExistence(timeout: 5))
         sheet.buttons["Færdig"].tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
         app.buttons["day.back"].tap()

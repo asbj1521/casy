@@ -157,8 +157,8 @@ extension CalendarChange: Codable {
 
 // MARK: - The guided setup (#221)
 
-/// The slider, lowest first: not counting, then the three priorities.
-public let tourStops = ["off", "skip", "normal", "never"]
+/// The slider, lowest first: not counting, then the four priorities.
+public let tourStops = ["off", "free", "skip", "normal", "never"]
 
 /// What a card says about one calendar.
 public struct TourChoice: Codable, Sendable, Equatable {

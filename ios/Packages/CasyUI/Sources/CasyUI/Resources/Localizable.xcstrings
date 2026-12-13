@@ -10898,6 +10898,210 @@
         }
       }
     },
+    "calendarTour.levels.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ledig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        }
+      }
+    },
+    "priority.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ledig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        }
+      }
+    },
+    "eventLevel.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ledig alligevel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free anyway"
+          }
+        }
+      }
+    },
+    "eventLevel.skip": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan springes over"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can skip"
+          }
+        }
+      }
+    },
+    "eventLevel.normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
+    "eventLevel.never": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spring aldrig over"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never skip"
+          }
+        }
+      }
+    },
+    "eventLevel.exceptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undtagelser"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exceptions"
+          }
+        }
+      }
+    },
+    "eventLevel.default": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Som kalenderen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar default"
+          }
+        }
+      }
+    },
+    "eventLevel.reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Følg kalenderen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use calendar default"
+          }
+        }
+      }
+    },
+    "eventLevel.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun denne aftale"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event only"
+          }
+        }
+      }
+    },
+    "eventLevel.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ændringen kunne ikke gemmes. Prøv igen, når kalenderen er synkroniseret."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save. Try again after the calendar syncs."
+          }
+        }
+      }
+    },
+    "eventLevel.ambiguous": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi kan ikke adskille overlappende aftaler i denne kalender."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We can’t separate overlapping events in this calendar."
+          }
+        }
+      }
+    },
     "calendarTour.levels.skip": {
       "extractionState": "manual",
       "localizations": {
@@ -10955,13 +11159,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lav prioritet: vi må lægge aftaler oven i den, hvis ingen dato inden for en uge passer uden. Normal prioritet: optaget, men til ture og ferier kan du tage fri fra arbejde og skole. Høj prioritet: optaget, også når der planlægges ture."
+            "value": "Ledig: vis aftalerne uden at blokere tiden. Lav prioritet: vi må lægge aftaler oven i den, hvis ingen dato inden for en uge passer uden. Normal prioritet: optaget, men til ture og ferier kan du tage fri fra arbejde og skole. Høj prioritet: optaget, også når der planlægges ture."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Low priority: we may put events on top of it if no date within a week works without. Normal priority: busy, but for trips and holidays you can take time off work and school. High priority: busy, also when trips are being planned."
+            "value": "Free: show events without blocking time. Low priority: we may put events on top of it if no date within a week works without. Normal priority: busy, but for trips and holidays you can take time off work and school. High priority: busy, also when trips are being planned."
           }
         }
       }

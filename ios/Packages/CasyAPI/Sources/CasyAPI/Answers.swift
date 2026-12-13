@@ -428,6 +428,7 @@ public struct MyData: Codable, Sendable, Equatable {
     }
 
     public struct Calendar: Codable, Sendable, Equatable {
+        public var eventPriorities: [[String: String]]?
         public var name: String?
         public var customName: String?
         public var purpose: String?

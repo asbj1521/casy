@@ -76,6 +76,14 @@ describe("busyFromCalendars", () => {
     expect(isHardBlock(withPriorities[1])).toBe(false);
   });
 
+  it("a free occurrence leaves the other events alone", () => {
+    const busy = busyFromCalendars({
+      ...DATA,
+      blocks: DATA.blocks.map((b, i) => (i === 0 ? { ...b, eventPriority: "free" } : b)),
+    });
+    expect(busy).toEqual(busyFromCalendars(DATA).slice(1));
+  });
+
   it("leaves out calendars you unticked", () => {
     const withUnticked = busyFromCalendars({
       ...DATA,

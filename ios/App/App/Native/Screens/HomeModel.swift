@@ -116,6 +116,40 @@ final class HomeModel {
     /// What they were made from, for a day's view: the counted blocks with
     /// their titles, places and notes, and your calendars.
     private var counted: [OverviewBlock] = []
+    private var eventLevels: [String: String] = [:]
+
+    private func key(_ id: String, _ start: Int64, _ end: Int64) -> String {
+        "\(id)/\(start)/\(end)"
+    }
+
+    /// Recover the full span even when the day only shows part of it.
+    func occurrence(_ segment: DaySegment) -> OverviewBlock? {
+        var match: OverviewBlock?
+        for block in counted where block.calendarId == segment.calendarId {
+            guard let start = parseInstant(block.start), let end = parseInstant(block.end),
+                segment.continuesBefore ? start < segment.start : start == segment.start,
+                segment.continuesAfter ? end > segment.end : end == segment.end else { continue }
+            if match != nil { return nil }
+            match = block
+            match?.eventPriority = eventLevels[key(segment.calendarId, start, end)]
+        }
+        // Phone sync merges overlapping and adjacent intervals. Never change
+        // a whole merged interval on behalf of only one of its events.
+        if let match, match.details != nil, let a = parseInstant(match.start), let b = parseInstant(match.end) {
+            for other in counted where other.calendarId == segment.calendarId && other != match {
+                if let x = parseInstant(other.start), let y = parseInstant(other.end), x <= b && y >= a {
+                    return nil
+                }
+            }
+        }
+        return match
+    }
+
+    func changedLevel(_ level: String?, for block: OverviewBlock) {
+        guard let start = parseInstant(block.start), let end = parseInstant(block.end) else { return }
+        eventLevels[key(block.calendarId, start, end)] = level
+        DayOfCalendar.forgetDays()
+    }
     private(set) var calendars: [OverviewCalendar] = []
     private var loadedAt: Double = -1
 
@@ -288,6 +322,12 @@ final class HomeModel {
         phoneMissing = missing
         own = items
         counted = blocks
+        eventLevels = [:]
+        for b in data.blocks where b.eventPriority != nil {
+            if let start = parseInstant(b.start), let end = parseInstant(b.end) {
+                eventLevels[key(b.calendarId, start, end)] = b.eventPriority
+            }
+        }
         byDay = cut
         calendars = data.calendars
         names = Dictionary(data.calendars.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
@@ -474,7 +514,8 @@ final class HomeModel {
         while day < end {
             let shown = laidOut(day)
             for s in byDay[dayKey(day, appTimeZone)] ?? [] where s.start < end && s.end > start {
-                hits.append((s, shown.calendar))
+                let base = calendars.first { $0.id == s.calendarId }?.priority
+                if (occurrence(s)?.eventPriority ?? base) != "free" { hits.append((s, shown.calendar)) }
             }
             day = addDays(day, 1, appTimeZone)
         }

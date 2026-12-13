@@ -131,6 +131,9 @@ export const DANISH: Record<string, string> = {
 
   // Calendars
   "Connection not found": "Forbindelsen blev ikke fundet",
+  "Invalid event priority": "Ugyldig prioritet",
+  "Cannot identify a single calendar event":
+    "Vi kan ikke skelne aftalen fra andre aftaler, eller kalenderen mangler at synkronisere.",
   "Calendar not found": "Kalenderen blev ikke fundet",
   "Keep the name to 60 characters.": "Navnet må højst være 60 tegn.",
   "Keep the category's name to 30 characters.": "Kategoriens navn må højst være 30 tegn.",

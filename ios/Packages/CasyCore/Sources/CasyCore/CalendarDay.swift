@@ -49,6 +49,7 @@ public struct EventDetails: Codable, Sendable, Equatable {
 
 /// A busy block: `start` inclusive, `end` exclusive, ISO 8601 UTC.
 public struct OverviewBlock: Codable, Sendable, Equatable {
+    public var eventPriority: String?
     public var calendarId: String
     public var start: String
     public var end: String

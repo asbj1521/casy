@@ -79,6 +79,7 @@ export class FakeBackend {
   readonly calls: FunctionCall[] = [];
 
   readonly world: World;
+  private eventLevels = new Map<string, string>();
 
   constructor(world: World) {
     this.world = world;
@@ -108,8 +109,18 @@ export class FakeBackend {
         return this.events(action, body);
       case "calendar-status":
         return ok({ connections: w.connections });
-      case "calendar-busy":
-        return ok(myOverview(w, params.get("from") ?? NOW, params.get("to") ?? NOW));
+      case "calendar-busy": {
+        const data = myOverview(w, params.get("from") ?? NOW, params.get("to") ?? NOW);
+        return ok({
+          ...data,
+          blocks: data.blocks.map((b) => ({
+            ...b,
+            eventPriority: this.eventLevels.get(
+              [b.calendarId, Date.parse(b.start), Date.parse(b.end)].join("/"),
+            ),
+          })),
+        });
+      }
       case "calendar-primary":
         if (action === "get") return ok({ primary: w.primary });
         if (action === "set") {
@@ -123,6 +134,16 @@ export class FakeBackend {
         }
         return undefined;
       case "calendar-set-purpose": {
+        if (action === "event-priority") {
+          const key = [
+            body.calendarId,
+            Date.parse(String(body.start)),
+            Date.parse(String(body.end)),
+          ].join("/");
+          if (body.level === "inherit") this.eventLevels.delete(key);
+          else this.eventLevels.set(key, String(body.level));
+          return ok({ level: body.level });
+        }
         // A category picked or cleared by hand is the owner's for good (#118).
         const source = w.connections
           .flatMap((c) => c.calendar_sources)

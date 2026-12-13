@@ -165,6 +165,7 @@ interface SourceRow {
   purpose_source: string | null;
   priority: string;
   included: boolean;
+  event_priorities?: { start_at: string; end_at: string; priority: string }[];
   calendar_busy_cache: { count: number }[];
 }
 
@@ -197,6 +198,7 @@ export function shapeCalendars(rows: ConnectionRow[]): MyData["calendars"] {
         categoryName: s.category_name,
         purposeGuessed: s.purpose_source === "ai" && s.purpose !== null,
         priority: s.priority,
+        ...(s.event_priorities?.length ? { eventPriorities: s.event_priorities } : {}),
         included: s.included,
         busyCount: s.calendar_busy_cache[0]?.count ?? 0,
       })),
@@ -258,7 +260,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       .select(
         "id, provider, account_label, status, created_at, last_synced_at, " +
           "calendar_secrets(connection_id), " +
-          "calendar_sources(id, display_name, custom_name, purpose, category_name, purpose_source, priority, included, calendar_busy_cache(count))",
+          "calendar_sources(id, display_name, custom_name, purpose, category_name, purpose_source, priority, event_priorities(start_at,end_at,priority), included, calendar_busy_cache(count))",
       )
       .eq("profile_id", me)
       .order("created_at", { ascending: true }),

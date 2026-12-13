@@ -128,3 +128,7 @@ The snapshots (`CasyUISnapshotTests`) check layout, colours and words on the pin
 ## Personal rules (#66)
 
 The iPhone-only rule editor in `RulesScreen.swift` illustrates a 14:00 appointment for buffers. Quiet periods use a two-tap calendar range across months. The weekly maximum is a single adjustable count, with one dot per plan. Tapping the evening or morning card edits its threshold. Existing evening-rest rules keep their original behaviour until the person switches to morning rest and saves. The cards use local times, never private calendar data.
+
+## Event priority (#66)
+
+The iPhone event sheet uses a four-stop slider. A solid selection swells into clear glass while travelling. Save once on release and restore the old level on failure. Reset follows the calendar again. The calendar tour also has a separate off position for hiding a calendar. A free calendar is still visible. The phone merges adjacent or overlapping busy spans during sync, so the sheet withholds individual controls for those ambiguous spans.

@@ -1389,6 +1389,7 @@ export const da = {
     importance: "Prioritet",
     importanceHelp: "Hvad betyder prioritet?",
     levels: {
+      free: "Ledig",
       skip: "Lav prioritet",
       normal: "Normal prioritet",
       never: "Høj prioritet",
@@ -1487,6 +1488,7 @@ export const da = {
     notCounted: (n: number) => `Tæller ikke med (${n})`,
     priorityFor: (name: string) => `Hvor vigtig er ${name}`,
     priorities: {
+      free: "Ledig",
       skip: "Kan springes over",
       normal: "Normal",
       never: "Spring aldrig over",
