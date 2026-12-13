@@ -115,39 +115,14 @@ final class HomeModel {
     private var own: [MonthItem] = []
     /// What they were made from, for a day's view: the counted blocks with
     /// their titles, places and notes, and your calendars.
-    private var counted: [OverviewBlock] = []
-    private var eventLevels: [String: String] = [:]
+    private var occurrences = EventOccurrences()
 
-    private func key(_ id: String, _ start: Int64, _ end: Int64) -> String {
-        "\(id)/\(start)/\(end)"
-    }
-
-    /// Recover the full span even when the day only shows part of it.
     func occurrence(_ segment: DaySegment) -> OverviewBlock? {
-        var match: OverviewBlock?
-        for block in counted where block.calendarId == segment.calendarId {
-            guard let start = parseInstant(block.start), let end = parseInstant(block.end),
-                segment.continuesBefore ? start < segment.start : start == segment.start,
-                segment.continuesAfter ? end > segment.end : end == segment.end else { continue }
-            if match != nil { return nil }
-            match = block
-            match?.eventPriority = eventLevels[key(segment.calendarId, start, end)]
-        }
-        // Phone sync merges overlapping and adjacent intervals. Never change
-        // a whole merged interval on behalf of only one of its events.
-        if let match, match.details != nil, let a = parseInstant(match.start), let b = parseInstant(match.end) {
-            for other in counted where other.calendarId == segment.calendarId && other != match {
-                if let x = parseInstant(other.start), let y = parseInstant(other.end), x <= b && y >= a {
-                    return nil
-                }
-            }
-        }
-        return match
+        occurrences.occurrence(segment)
     }
 
     func changedLevel(_ level: String?, for block: OverviewBlock) {
-        guard let start = parseInstant(block.start), let end = parseInstant(block.end) else { return }
-        eventLevels[key(block.calendarId, start, end)] = level
+        occurrences.set(level, for: block)
         DayOfCalendar.forgetDays()
     }
     private(set) var calendars: [OverviewCalendar] = []
@@ -248,6 +223,7 @@ final class HomeModel {
         guard let api = await Native.api() else { return }
         loadedAt = page.dataAt
         let from = startOfMonth(Native.now, appTimeZone)
+        DayHours.prepareDates(from: from)
         let to = startOfMonth(from, appTimeZone, Self.monthCount)
         // Opened again: the calendar as it was last read, at once, while the
         // server is asked; the answer then quietly takes its place.
@@ -268,7 +244,7 @@ final class HomeModel {
     /// The calendar as `data` has it, drawn.
     private func show(_ data: OverviewData, from: Int64, to: Int64, fresh: Bool = true) async {
         let lang = CasyStrings.language == "en" ? Lang.en : Lang.da
-        let (items, palette, blocks, cut, missing) = await Task.detached(priority: .userInitiated) {
+        let (items, palette, index, cut, missing) = await Task.detached(priority: .userInitiated) {
             let (blocks, phoneColors) = DayOfCalendar.phoneDrawn(data, from: from, to: to)
             // Calendars from a phone, none of them read here: this one's weren't readable yet.
             let missing = phoneColors.isEmpty && data.calendars.contains { $0.externalId != nil }
@@ -313,7 +289,7 @@ final class HomeModel {
             return (
                 items,
                 calendarColors(data.calendars, own: phoneColors),
-                counted,
+                EventOccurrences(displayed: counted, synced: data.blocks),
                 segmentByDay(counted, from: from, to: to, appTimeZone),
                 missing
             )
@@ -321,13 +297,7 @@ final class HomeModel {
         if fresh { readAt = Date() }
         phoneMissing = missing
         own = items
-        counted = blocks
-        eventLevels = [:]
-        for b in data.blocks where b.eventPriority != nil {
-            if let start = parseInstant(b.start), let end = parseInstant(b.end) {
-                eventLevels[key(b.calendarId, start, end)] = b.eventPriority
-            }
-        }
+        occurrences = index
         byDay = cut
         calendars = data.calendars
         names = Dictionary(data.calendars.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
@@ -598,7 +568,7 @@ final class HomeModel {
         HomeStars.shared.reset()
         months = []
         own = []
-        counted = []
+        occurrences = EventOccurrences()
         byDay = [:]
         names = [:]
         dayCache = [:]

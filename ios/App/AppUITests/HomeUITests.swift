@@ -231,6 +231,26 @@ final class HomeUITests: XCTestCase {
     }
 
     /// A swipe turns the day, the week row a week; two days side by side; I dag.
+    func testTwoDaySwipes() {
+        let app = launch(["-casyMotion", "YES"])
+        app.buttons["day.2026-10-12"].tap()
+        app.buttons["day.span"].tap()
+        let hours = app.scrollViews["day.hours"]
+        XCTAssertTrue(app.otherElements["column.2026-10-13"].waitForExistence(timeout: 5))
+        let picked = NSPredicate(format: "isSelected == true")
+        for day in ["14", "16", "14", "12"] {
+            if day == "16" || (day == "14" && app.buttons["week.2026-10-12"].isSelected) {
+                hours.swipeLeft()
+            } else {
+                hours.swipeRight()
+            }
+            expectation(for: picked, evaluatedWith: app.buttons["week.2026-10-" + day])
+            waitForExpectations(timeout: 6)
+        }
+        app.buttons["day.back"].tap()
+        XCTAssertTrue(hours.waitForNonExistence(timeout: 5))
+    }
+
     func testMovingThroughTheDays() {
         let app = launch()
         app.buttons["day.2026-10-15"].tap()

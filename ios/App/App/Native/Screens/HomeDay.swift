@@ -1,3 +1,4 @@
+import CasyAPI
 import CasyCore
 import CasyUI
 import SwiftUI
@@ -43,10 +44,29 @@ struct ShownEvent: Identifiable {
 @MainActor @Observable
 final class DayPager {
     /// The pager's scroll offset, and one page's width.
-    var x: CGFloat = 0
-    var width: CGFloat = 0
+    var x: CGFloat = 0 {
+        didSet { updatePage() }
+    }
+    var width: CGFloat = 0 {
+        didSet { updatePage() }
+    }
+    private(set) var page = 0
+
+    private func updatePage() {
+        guard width > 0 else { return }
+        let next = max(0, Int((x / width).rounded()))
+        if next != page { page = next }
+    }
     /// Each page's first day.
     var pages: [Int64] = []
+}
+
+/// Keep the frame-by-frame offset separate from building dates and all-day rows.
+private struct FollowHours: ViewModifier {
+    let pager: DayPager
+    func body(content: Content) -> some View {
+        content.offset(x: -pager.x)
+    }
 }
 
 /// A row's share of the days, sliding with the hours (the web's Track): the
@@ -59,14 +79,15 @@ private struct Track<Page: View>: View {
         GeometryReader { box in
             let w = pager.width
             if w > 0, !pager.pages.isEmpty {
-                let at = min(max(Int((pager.x / w).rounded(.down)), 0), pager.pages.count - 1)
+                let at = min(pager.page, pager.pages.count - 1)
                 ZStack(alignment: .topLeading) {
                     ForEach(max(0, at - 1)...min(pager.pages.count - 1, at + 2), id: \.self) { k in
                         page(pager.pages[k])
                             .frame(width: w, height: box.size.height, alignment: .topLeading)
-                            .offset(x: CGFloat(k) * w - pager.x)
+                            .offset(x: CGFloat(k) * w)
                     }
                 }
+                .modifier(FollowHours(pager: pager))
             }
         }
         .clipped()
@@ -461,7 +482,8 @@ struct DayHours: View {
     private static let reach = 120
 
     /// The pages, made once from where it opened (or jumped to), never in `body`.
-    @State private var pages: [Int64]
+    @State private var anchor: Int64
+    private var pages: [Int64] { Self.pages(from: anchor, span: span) }
     /// The day a sideways swipe just paged to: the hours stay where they are.
     @State private var paged: Int64?
     /// A jump is on its way (a number, a week, I dag): the pages it passes
@@ -483,23 +505,40 @@ struct DayHours: View {
         self.pageTap = pageTap
         self.open = open
         // There from the first frame, so the paging lands on the day at once.
-        _pages = State(initialValue: Self.pages(from: day.wrappedValue, span: span))
+        _anchor = State(initialValue: day.wrappedValue)
     }
 
-    /// Worked out once per first day and span, and kept: the view is made
-    /// afresh on every redraw, and the State keeps only its first value.
+    /// Build the dates for the visible year and the pager's margins off the
+    /// main thread. A two-day page still advances by local days across DST.
+    @MainActor private static var prepared: (origin: Int64, days: [Int64])?
+
+    @MainActor static func prepareDates(from first: Int64) {
+        guard prepared?.origin != first else { return }
+        let margin = 2 * reach
+        Task {
+            let days = await Task.detached(priority: .utility) {
+                (-margin...366 + margin).map { addDays(first, $0, appTimeZone) }
+            }.value
+            prepared = (first, days)
+        }
+    }
+
     @MainActor private static var made: [String: [Int64]] = [:]
 
     @MainActor private static func pages(from first: Int64, span: Int) -> [Int64] {
         let key = "\(first):\(span)"
         if let kept = made[key] { return kept }
-        if made.count > 16 { made = [:] }
-        let pages = (-reach...reach).map { addDays(first, $0 * span, appTimeZone) }
+        if made.count >= 16, let victim = made.keys.first { made.removeValue(forKey: victim) }
+        let pages: [Int64]
+        if let days = prepared?.days, let center = days.firstIndex(of: first),
+           center >= reach * span, center + reach * span < days.count {
+            pages = (-reach...reach).map { days[center + $0 * span] }
+        } else {
+            pages = (-reach...reach).map { addDays(first, $0 * span, appTimeZone) }
+        }
         made[key] = pages
         return pages
     }
-
-    private func pages(from first: Int64) -> [Int64] { Self.pages(from: first, span: span) }
 
     var body: some View {
         GeometryReader { box in
@@ -582,10 +621,10 @@ struct DayHours: View {
                         try? await Task.sleep(for: .milliseconds(700))
                         jumping = false
                     }
-                    if !pages.contains(new) { pages = pages(from: new) }
+                    if !pages.contains(new) { anchor = new }
                     open(height: box.size.height)
                 }
-                .onChange(of: span) { _, _ in pages = pages(from: day) }
+                .onChange(of: span) { _, _ in anchor = day }
                 // The vote's next date, or its card growing: brought into view above it.
                 .onChange(of: HomeModel.shared.voting?.current) { _, _ in
                     withAnimation(.timingCurve(0.6, 0, 0.1, 1, duration: 0.45)) { open(height: box.size.height) }
@@ -1079,7 +1118,7 @@ private struct EventPrioritySlider: View {
     @State private var position: CGFloat
     @State private var moving = false
     @State private var saving = false
-    @State private var failed = false
+    @State private var saveError: String?
     @State private var run = 0
 
     init(block: OverviewBlock, inherited: String) {
@@ -1096,7 +1135,7 @@ private struct EventPrioritySlider: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                Text(CasyStrings.tellPriority).font(.subheadline)
+                Text(label("scope")).font(.subheadline)
                 Spacer()
                 if saving { ProgressView().controlSize(.small) }
                 Text(label(levels[index])).font(.headline).foregroundStyle(tint)
@@ -1142,7 +1181,7 @@ private struct EventPrioritySlider: View {
             .frame(height: 56)
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("event.priority")
-            .accessibilityLabel(CasyStrings.tellPriority)
+            .accessibilityLabel(label("scope"))
             .accessibilityValue(label(levels[index]))
             .accessibilityAdjustableAction { direction in
                 settle(levels[min(3, max(0, index + (direction == .increment ? 1 : -1)))])
@@ -1156,7 +1195,7 @@ private struct EventPrioritySlider: View {
                         .accessibilityIdentifier("event.inherit").font(.subheadline.weight(.medium))
                 }
             }.frame(minHeight: 44)
-            if failed { Text(label("failed")).font(.footnote).foregroundStyle(.red) }
+            if let saveError { Text(saveError).font(.footnote).foregroundStyle(.red) }
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
         .background(Theme.secondary.color, in: RoundedRectangle(cornerRadius: 18))
@@ -1173,11 +1212,11 @@ private struct EventPrioritySlider: View {
         } completion: {
             if run == token { withAnimation(.easeOut(duration: 0.16)) { moving = false } }
         }
-        guard selection != choice, selection != nil || choice != nil else { return }
+        guard selection != choice else { return }
         if choice == nil && selection == inherited { return }
         let previous = choice
         choice = selection
-        failed = false
+        saveError = nil
         saving = true
         Task {
             defer { saving = false }
@@ -1189,7 +1228,11 @@ private struct EventPrioritySlider: View {
             } catch {
                 choice = previous
                 position = CGFloat(levels.firstIndex(of: previous ?? inherited) ?? 2)
-                failed = true
+                switch error {
+                case APIError.failed(status: 409, message: _): saveError = label("ambiguous")
+                case APIError.offline, APIError.timedOut, is URLError: saveError = label("offline")
+                default: saveError = label("failed")
+                }
             }
         }
     }

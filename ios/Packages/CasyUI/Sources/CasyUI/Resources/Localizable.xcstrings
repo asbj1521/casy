@@ -10932,6 +10932,40 @@
         }
       }
     },
+    "eventLevel.scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne aftale"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event"
+          }
+        }
+      }
+    },
+    "eventLevel.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen forbindelse. Prøv igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection lost. Try again."
+          }
+        }
+      }
+    },
     "eventLevel.free": {
       "extractionState": "manual",
       "localizations": {
@@ -10989,13 +11023,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spring aldrig over"
+            "value": "Må ikke springes over"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Never skip"
+            "value": "Can’t skip"
           }
         }
       }
@@ -11057,13 +11091,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kun denne aftale"
+            "value": "Eget valg"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This event only"
+            "value": "Custom priority"
           }
         }
       }
@@ -11074,13 +11108,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ændringen kunne ikke gemmes. Prøv igen, når kalenderen er synkroniseret."
+            "value": "Vi kunne ikke gemme valget for denne aftale. Prøv igen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t save. Try again after the calendar syncs."
+            "value": "We couldn’t save this event’s priority. Try again."
           }
         }
       }
