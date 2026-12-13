@@ -127,4 +127,4 @@ The snapshots (`CasyUISnapshotTests`) check layout, colours and words on the pin
 
 ## Personal rules (#66)
 
-The iPhone-only rule editor in `RulesScreen.swift` illustrates a sample 14:00 appointment with adjustable time on both sides. The early morning and late night examples show the overnight interval. Examples use no calendar data. Keep their times and the weekly count explanation aligned with `_shared/personalRules.ts`.
+The iPhone-only rule editor in `RulesScreen.swift` illustrates a sample 14:00 appointment with adjustable time on both sides. The quiet period shows the selected dates, switching from full days to evenings. The sample week fills to the selected limit. Early mornings pair the night before with work, while a late Friday plan protects Saturday evening. Examples use no calendar data. Keep their times and the weekly count explanation aligned with `_shared/personalRules.ts`.

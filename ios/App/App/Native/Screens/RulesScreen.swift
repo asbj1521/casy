@@ -510,19 +510,25 @@ private struct RulePreview: View {
                     }
                     .font(.footnote.monospacedDigit())
                 }
-                if rule.kind == .earlyStart || rule.kind == .restAfterLate {
-                    HStack {
-                        Text(rule.kind == .earlyStart ? "22:00" : "17:00")
-                        Capsule().fill(.secondary.opacity(0.25)).frame(height: 2)
-                        Image(systemName: "moon.stars.fill").foregroundStyle(Theme.primary.color)
-                        Capsule().fill(.secondary.opacity(0.25)).frame(height: 2)
-                        Text(rule.kind == .earlyStart ? "08:00" : "05:00")
+                switch rule.kind {
+                case .quiet: quietRange
+                case .perWeek: week
+                case .earlyStart:
+                    HStack(spacing: 10) {
+                        tile("moon.stars.fill", CasyStrings.rulesPreview("night"), "22:00", protected: true)
+                        Image(systemName: "arrow.right")
+                        tile("sunrise.fill", CasyStrings.rulesPreview("work"), "08:00")
                     }
-                    .font(.subheadline.monospacedDigit())
+                case .restAfterLate:
+                    VStack(spacing: 8) {
+                        evening(5, "calendar", CasyStrings.rulesPreview("end") + " 23:30")
+                        evening(6, "bed.double.fill", CasyStrings.rulesPreview("free") + " 17:00 – 05:00")
+                    }
+                default: EmptyView()
                 }
-                Text(CasyStrings.rulesPreview(rule.kind.rawValue))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Text(CasyStrings.rulesPreview(rule.kind == .quiet && rule.evenings == true ? "evenings" : rule.kind.rawValue))
+                    .font(rule.kind == .buffer ? .footnote : .subheadline)
+                    .foregroundStyle(Theme.mutedForeground.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
             }
@@ -531,5 +537,103 @@ private struct RulePreview: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("rules.preview")
         }
+    }
+
+    private var accent: Color { Theme.primary.color }
+
+    private func tile(_ icon: String, _ label: String, _ time: String, protected: Bool = false) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon).font(.title).foregroundStyle(accent)
+            Text(label).font(.subheadline)
+            Text(time).font(.title2.bold().monospacedDigit())
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(protected ? accent.opacity(0.14) : Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func evening(_ day: Int, _ icon: String, _ detail: String) -> some View {
+        HStack {
+            Image(systemName: icon).font(.title2).foregroundStyle(accent).frame(width: 32)
+            Text(weekday(day).capitalized)
+            Spacer()
+            Text(detail).bold().monospacedDigit()
+        }
+        .font(.body)
+        .padding(12)
+        .background(day == 6 ? accent.opacity(0.14) : Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var week: some View {
+        let count = rule.max ?? 2
+        // Distribute example plans across the week before adding a second on any day.
+        let order = [1, 4, 6, 2, 0, 5, 3]
+        return VStack(spacing: 12) {
+            HStack(spacing: 5) {
+                ForEach(0..<7, id: \.self) { day in
+                    VStack(spacing: 5) {
+                        Text(weekday(day + 1).prefix(1).uppercased()).font(.subheadline.bold())
+                        ForEach(0..<2, id: \.self) { row in
+                            let filled = order[day] + row * 7 < count
+                            Capsule().fill(filled ? accent : Color.secondary.opacity(0.15))
+                                .frame(height: 13)
+                                .overlay {
+                                    if filled { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.white) }
+                                }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .animation(reduceMotion ? nil : .smooth, value: count)
+            Text("\(count) / \(count) · " + CasyStrings.rulesPreview("full"))
+                .font(.headline.monospacedDigit())
+        }
+        .padding(14)
+        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var quietRange: some View {
+        let evenings = rule.evenings == true
+        let days = visibleDays
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 6) {
+            ForEach(days.indices, id: \.self) { i in
+                if let day = days[i] {
+                    VStack(spacing: 4) {
+                        Text(String(day)).font(.body.bold().monospacedDigit())
+                        Image(systemName: evenings ? "moon.fill" : "sun.max.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(accent)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(alignment: .bottom) {
+                        RoundedRectangle(cornerRadius: 10).fill(accent.opacity(0.16))
+                            .frame(height: evenings ? 26 : 58)
+                    }
+                } else {
+                    Text("…")
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .smooth, value: evenings)
+        .accessibilityHidden(true)
+    }
+
+    // Keep both ends visible even for a long break, without walking the whole range.
+    private var visibleDays: [Int?] {
+        guard let from = rule.from, let to = rule.to,
+              let start = parseInstant(noon(from)), let end = parseInstant(noon(to)), start <= end else { return [] }
+        func number(_ date: Int64) -> Int? { Int(dayKey(date, appTimeZone).suffix(2)) }
+        var result: [Int?] = []
+        for offset in 0..<14 {
+            let date = addDays(start, offset, appTimeZone)
+            if date > end { break }
+            result.append(number(date))
+        }
+        if addDays(start, 14, appTimeZone) <= end {
+            return Array(result.prefix(7)) + [nil] + (-5...0).map { number(addDays(end, $0, appTimeZone)) }
+        }
+        return result
     }
 }

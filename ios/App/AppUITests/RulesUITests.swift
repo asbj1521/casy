@@ -89,13 +89,27 @@ final class RulesUITests: XCTestCase {
         shot("rules-kinds")
         for (kind, shows) in [
             ("buffer", "rules.minutes.30"), ("perWeek", "rules.max"), ("quiet", "rules.from"),
+            ("earlyStart", "rules.preview"), ("restAfterLate", "rules.preview"),
         ] {
             app.buttons["rules.kind.\(kind)"].tap()
             sleep(1)
             shot("rules-\(kind)")
             XCTAssertTrue(app.descendants(matching: .any)[shows].firstMatch.waitForExistence(timeout: 5), kind)
-            if kind == "buffer" {
-                let preview = app.descendants(matching: .any)["rules.preview"]
+            let preview = app.descendants(matching: .any)["rules.preview"]
+            if kind == "quiet" {
+                XCTAssertTrue(preview.label.contains("eksamenslæsning"), preview.label)
+                app.switches["rules.evenings"].tap()
+                XCTAssertTrue(preview.label.contains("Dagene er stadig åbne"), preview.label)
+                shot("rules-evenings")
+            } else if kind == "perWeek" {
+                XCTAssertTrue(preview.label.contains("2 / 2"), preview.label)
+                app.steppers["rules.max"].buttons.element(boundBy: 1).tap()
+                XCTAssertTrue(preview.label.contains("3 / 3"), preview.label)
+            } else if kind == "earlyStart" {
+                XCTAssertTrue(preview.label.contains("22:00") && preview.label.contains("08:00"), preview.label)
+            } else if kind == "restAfterLate" {
+                XCTAssertTrue(preview.label.contains("23:30") && preview.label.contains("17:00"), preview.label)
+            } else if kind == "buffer" {
                 XCTAssertTrue(preview.label.contains("13:30"), preview.label)
                 app.buttons["rules.minutes.45"].tap()
                 XCTAssertTrue(preview.label.contains("13:15"), preview.label)

@@ -22090,13 +22090,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vi tæller kun aftaler, I har aftalt her i appen, fra mandag til søndag."
+            "value": "Når ugen er fyldt, undgår vi flere forslag. Kun aftaler bekræftet her i appen tæller."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We only count plans confirmed in the app, Monday to Sunday."
+            "value": "Once the week is full, we avoid more suggestions. Only plans confirmed in the app count."
           }
         }
       }
@@ -22107,13 +22107,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vi tager begge datoer med."
+            "value": "Fx til eksamenslæsning. Vi holder hele perioden fri, også første og sidste dag."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We include both dates."
+            "value": "For example, for exam revision. We keep the whole period clear, including the first and last day."
           }
         }
       }
@@ -22141,13 +22141,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fx arbejde kl. 08"
+            "value": "Skal du på arbejde kl. 08, holder vi fri fra kl. 22 aftenen før."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Work at 08:00, for example"
+            "value": "If work starts at 08:00, we keep the time clear from 22:00 the night before."
           }
         }
       }
@@ -22158,13 +22158,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Næste aften"
+            "value": "Slutter aftalen fredag kl. 23.30, holder vi lørdag aften fri."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next evening"
+            "value": "When a plan ends at 23:30 on Friday, we keep Saturday evening clear."
           }
         }
       }
@@ -22182,6 +22182,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan"
+          }
+        }
+      }
+    },
+    "rules.preview.evenings": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dagene er stadig åbne. Vi holder kun aftenerne fri, også den sidste aften."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daytimes stay open. We keep only the evenings clear, including the last one."
+          }
+        }
+      }
+    },
+    "rules.preview.full": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ugen er fyldt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week full"
+          }
+        }
+      }
+    },
+    "rules.preview.end": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slut"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends"
+          }
+        }
+      }
+    },
+    "rules.preview.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fri"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        }
+      }
+    },
+    "rules.preview.work": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arbejde"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Work"
+          }
+        }
+      }
+    },
+    "rules.preview.night": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aftenen før"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night before"
           }
         }
       }
