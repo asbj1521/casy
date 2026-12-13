@@ -814,6 +814,8 @@ public struct PersonalRule: Codable, Sendable, Equatable, Identifiable, Hashable
     public var evenings: Bool?
     /// buffer: minutes before and after.
     public var minutes: Int?
+    public var evening: String?
+    public var morning: String?
     /// perWeek: the most plans in a week.
     public var max: Int?
 
@@ -855,7 +857,8 @@ public struct PersonalRule: Codable, Sendable, Equatable, Identifiable, Hashable
         case .perWeek:
             try c.encode(max ?? 2, forKey: .max)
         case .earlyStart, .restAfterLate:
-            break
+            try c.encodeIfPresent(evening, forKey: .evening)
+            try c.encodeIfPresent(morning, forKey: .morning)
         }
     }
 }

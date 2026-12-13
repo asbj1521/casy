@@ -5,7 +5,7 @@ import CasyCore
 import Foundation
 
 private struct RulesSet: Encodable, Sendable {
-    let action = "rules-set"
+    let action: String
     let rules: [PersonalRule]
 }
 
@@ -631,7 +631,7 @@ extension EdgeFunctions {
     /// Your personal rules replaced by `rules`, checked whole; answers them as kept.
     public func savePersonalRules(_ rules: [PersonalRule], errorMessage: String? = nil) async throws -> [PersonalRule] {
         let answer: PersonalRules = try await call(
-            "account", body: RulesSet(rules: rules), errorMessage: errorMessage)
+            "account", body: RulesSet(action: rules.contains { $0.morning != nil } ? "rules-set-times" : "rules-set", rules: rules), errorMessage: errorMessage)
         return answer.rules
     }
 

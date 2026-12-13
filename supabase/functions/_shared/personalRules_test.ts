@@ -197,3 +197,55 @@ Deno.test("stored rules drop what is no longer valid", () => {
   );
   assertEquals(storedRules(null), []);
 });
+
+Deno.test("editable evening and morning thresholds use the local clock", () => {
+  const early: PersonalRule = {
+    id: "x",
+    strength: "never",
+    kind: "earlyStart",
+    evening: "21:45",
+    morning: "08:15",
+  };
+  assertEquals(cleanRules([early]), [early]);
+  assertEquals(cleanRules([{ ...early, morning: "08:16" }]), null);
+  assertEquals(cleanRules([{ ...early, evening: undefined }]), null);
+  assertEquals(
+    blocks(
+      [early],
+      [
+        {
+          start: "2026-11-10T07:14:00Z",
+          end: "2026-11-10T15:00:00Z",
+          category: "work",
+        },
+        {
+          start: "2026-11-11T07:15:00Z",
+          end: "2026-11-11T15:00:00Z",
+          category: "school",
+        },
+      ],
+    ),
+    [["2026-11-09T20:45:00.000Z", "2026-11-10T07:14:00.000Z", "never"]],
+  );
+  const rest: PersonalRule = {
+    ...early,
+    kind: "restAfterLate",
+    evening: "22:30",
+    morning: "11:15",
+  };
+  assertEquals(
+    blocks(
+      [rest],
+      [],
+      [
+        { start: "2026-11-13T19:00:00Z", end: "2026-11-14T00:30:00Z" },
+        { start: "2026-11-11T19:00:00Z", end: "2026-11-11T21:30:00Z" },
+        { start: "2026-11-10T19:00:00Z", end: "2026-11-10T21:29:00Z" },
+      ],
+    ),
+    [
+      ["2026-11-14T00:30:00.000Z", "2026-11-14T10:15:00.000Z", "never"],
+      ["2026-11-11T21:30:00.000Z", "2026-11-12T10:15:00.000Z", "never"],
+    ],
+  );
+});

@@ -89,6 +89,11 @@ private func ruleDetail(_ rule: PersonalRule) -> String {
     let firm = rule.strength == .never ? CasyStrings.rulesNever : CasyStrings.rulesRather
     switch rule.kind {
     case .notBefore, .notAfter: return capitalize(daysPhrase(rule.days ?? [])) + " · " + firm
+    case .earlyStart, .restAfterLate:
+        if let e = rule.evening, let m = rule.morning {
+            return e + " → " + m + " · " + firm
+        }
+        return firm
     default: return firm
     }
 }
@@ -118,7 +123,8 @@ private func fresh(_ kind: PersonalRule.Kind) -> PersonalRule {
             to: dayKey(addDays(startOfDay(Native.now, appTimeZone), 13, appTimeZone), appTimeZone), evenings: false)
     case .buffer: PersonalRule(kind: kind, minutes: 30)
     case .perWeek: PersonalRule(kind: kind, max: 2)
-    case .earlyStart, .restAfterLate: PersonalRule(kind: kind)
+    case .earlyStart, .restAfterLate:
+        timedRule(kind)
     }
 }
 
@@ -296,23 +302,7 @@ private struct RuleEditor: View {
         case .dayFree:
             CardList(CasyStrings.rulesDays, spaced: false) { DayChips(days: binding(\.days, [7])).padding(12) }
         case .quiet:
-            CardList(spaced: false) {
-                DateRow(label: CasyStrings.rulesFrom, day: binding(\.from, ""), id: "rules.from")
-                DateRow(label: CasyStrings.rulesTo, day: binding(\.to, ""), id: "rules.to")
-                CardRow(CasyStrings.rulesEveningsOnly, detail: CasyStrings.rulesEveningsOnlyDetail) {
-                    EmptyView()
-                } trailing: {
-                    Toggle("", isOn: binding(\.evenings, false))
-                        .labelsHidden()
-                        .tint(Theme.primary.color)
-                        .accessibilityLabel(CasyStrings.rulesEveningsOnly)
-                        .accessibilityIdentifier("rules.evenings")
-                }
-            }
-            .onChange(of: rule.from) { _, from in
-                // The end never before the start.
-                if let from, let to = rule.to, to < from { rule.to = from }
-            }
+            QuietCalendar(rule: $rule)
         case .buffer:
             CardList(CasyStrings.rulesRoom, spaced: false) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 88))], spacing: 8) {
@@ -332,20 +322,9 @@ private struct RuleEditor: View {
                 }.padding(10)
             }
         case .perWeek:
-            CardList(spaced: false) {
-                CardRow(CasyStrings.rulesPerWeekRow, value: "\(rule.max ?? 2)") {
-                    EmptyView()
-                } trailing: {
-                    Stepper("", value: binding(\.max, 2), in: 1...14).labelsHidden()
-                        .accessibilityIdentifier("rules.max")
-                }
-            }
+            WeeklyLimit(count: binding(\.max, 2))
         case .earlyStart, .restAfterLate:
-            Text(CasyStrings.rulesKindDetail(rule.kind.rawValue))
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.foreground.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 4)
+            NightRule(rule: $rule)
         }
     }
 
@@ -358,6 +337,7 @@ private struct RuleEditor: View {
 /// Hours and quarters on two wheels: "10:00" in and out.
 private struct TimeWheels: View {
     @Binding var time: String
+    var hours = 0..<24
 
     private var hour: Binding<Int> {
         Binding(get: { Int(time.prefix(2)) ?? 10 }, set: { time = String(format: "%02d:%02d", $0, minute.wrappedValue) })
@@ -371,7 +351,7 @@ private struct TimeWheels: View {
     var body: some View {
         HStack(spacing: 0) {
             Picker("", selection: hour) {
-                ForEach(0..<24, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
+                ForEach(hours, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
             }
             .accessibilityIdentifier("rules.hour")
             Picker("", selection: minute) {
@@ -419,57 +399,6 @@ private struct DayChips: View {
     }
 }
 
-/// A day ("2026-12-01") picked with iOS's own compact date picker, in Danish time.
-private struct DateRow: View {
-    let label: String
-    @Binding var day: String
-    let id: String
-
-    private static var calendar: Calendar {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: appTimeZone)!
-        return c
-    }
-
-    private var date: Binding<Date> {
-        Binding(
-            get: {
-                let parts = day.split(separator: "-").compactMap { Int($0) }
-                guard parts.count == 3 else { return Date() }
-                return Self.calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
-                    ?? Date()
-            },
-            set: {
-                let c = Self.calendar.dateComponents([.year, .month, .day], from: $0)
-                day = String(format: "%04d-%02d-%02d", c.year ?? 2026, c.month ?? 1, c.day ?? 1)
-            })
-    }
-
-    var body: some View {
-        CardRow(label) {
-            EmptyView()
-        } trailing: {
-            // The date in the app's own words, iOS's picker invisible over it so a
-            // tap still opens its calendar: iOS's own label wrote a date the app set
-            // as "19.12.2026" beside one it hadn't as "6. dec. 2026".
-            Text(formatDayMonthYear(noon(day), lang))
-                .font(.system(size: 17))
-                .foregroundStyle(Theme.foreground.color)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Theme.secondary.color, in: Capsule())
-                .overlay {
-                    DatePicker("", selection: date, displayedComponents: .date)
-                        .labelsHidden()
-                        .environment(\.timeZone, TimeZone(identifier: appTimeZone)!)
-                        .environment(\.locale, Locale(identifier: lang == .en ? "en_GB" : "da_DK"))
-                        .opacity(0.02)
-                        .accessibilityIdentifier(id)
-                }
-        }
-    }
-}
-
 /// Illustrations use sample times only, including when a saved rule is reopened.
 private struct RulePreview: View {
     let rule: PersonalRule
@@ -482,7 +411,7 @@ private struct RulePreview: View {
 
     var body: some View {
         switch rule.kind {
-        case .notBefore, .dayFree:
+        case .notBefore, .dayFree, .quiet, .earlyStart, .restAfterLate, .perWeek:
             EmptyView()
         default:
             VStack(spacing: 8) {
@@ -510,23 +439,7 @@ private struct RulePreview: View {
                     }
                     .font(.footnote.monospacedDigit())
                 }
-                switch rule.kind {
-                case .quiet: quietRange
-                case .perWeek: week
-                case .earlyStart:
-                    HStack(spacing: 10) {
-                        tile("moon.stars.fill", CasyStrings.rulesPreview("night"), "22:00", protected: true)
-                        Image(systemName: "arrow.right")
-                        tile("sunrise.fill", CasyStrings.rulesPreview("work"), "08:00")
-                    }
-                case .restAfterLate:
-                    VStack(spacing: 8) {
-                        evening(5, "calendar", CasyStrings.rulesPreview("end") + " 23:30")
-                        evening(6, "bed.double.fill", CasyStrings.rulesPreview("free") + " 17:00 – 05:00")
-                    }
-                default: EmptyView()
-                }
-                Text(CasyStrings.rulesPreview(rule.kind == .quiet && rule.evenings == true ? "evenings" : rule.kind.rawValue))
+                Text(CasyStrings.rulesPreview(rule.kind.rawValue))
                     .font(rule.kind == .buffer ? .footnote : .subheadline)
                     .foregroundStyle(Theme.mutedForeground.color)
                     .fixedSize(horizontal: false, vertical: true)
@@ -538,102 +451,228 @@ private struct RulePreview: View {
             .accessibilityIdentifier("rules.preview")
         }
     }
+}
 
-    private var accent: Color { Theme.primary.color }
+private func timedRule(_ kind: PersonalRule.Kind) -> PersonalRule {
+    var rule = PersonalRule(kind: kind)
+    rule.evening = kind == .earlyStart ? "22:00" : "23:00"
+    rule.morning = kind == .earlyStart ? "09:00" : "11:00"
+    return rule
+}
 
-    private func tile(_ icon: String, _ label: String, _ time: String, protected: Bool = false) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).font(.title).foregroundStyle(accent)
-            Text(label).font(.subheadline)
-            Text(time).font(.title2.bold().monospacedDigit())
+private func words(_ key: String) -> String { CasyStrings.rulesPreview(key) }
+
+private struct NightRule: View {
+    @Binding var rule: PersonalRule
+    @State private var active: Bool?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var early: Bool { rule.kind == .earlyStart }
+    private var evening: String { rule.evening ?? (early ? "22:00" : "23:00") }
+    private var morning: String { rule.morning ?? (early ? "09:00" : "11:00") }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if !early && rule.morning == nil {
+                Text(words("legacy"))
+                Button(words("convert")) {
+                    rule.evening = "23:00"
+                    rule.morning = "11:00"
+                }.frame(minHeight: 44)
+            } else {
+                HStack(spacing: 8) {
+                    tile(false)
+                    Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                    tile(true)
+                }
+                if let active {
+                    TimeWheels(time: Binding(get: { active ? morning : evening }, set: { value in
+                        rule.evening = active ? evening : value
+                        rule.morning = active ? value : morning
+                    }), hours: active ? 5..<15 : 16..<24)
+                    .id(active)
+                    .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16))
+                }
+                Text(words(rule.kind.rawValue)).font(.subheadline).foregroundStyle(Theme.mutedForeground.color)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .background(protected ? accent.opacity(0.14) : Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
+        .multilineTextAlignment(.center)
     }
 
-    private func evening(_ day: Int, _ icon: String, _ detail: String) -> some View {
-        HStack {
-            Image(systemName: icon).font(.title2).foregroundStyle(accent).frame(width: 32)
-            Text(weekday(day).capitalized)
-            Spacer()
-            Text(detail).bold().monospacedDigit()
+    private func tile(_ am: Bool) -> some View {
+        let open = active == am
+        let label = early ? (am ? "before" : "from") : (am ? "until" : "late")
+        return Button {
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { active = open ? nil : am }
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: am ? (early ? "sunrise.fill" : "bed.double.fill") : (early ? "moon.stars.fill" : "calendar"))
+                    .font(.title2).foregroundStyle(Theme.primary.color)
+                Text(words(am ? (early ? "work" : "then") : (early ? "night" : "plan"))).font(.headline)
+                Text(words(label)).font(.subheadline)
+                HStack(spacing: 4) {
+                    Text(am ? morning : evening).font(.title2.bold().monospacedDigit())
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption)
+                }.foregroundStyle(Theme.primary.color)
+            }
+            .frame(maxWidth: .infinity, minHeight: 130)
+            .padding(.vertical, 8)
+            .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.primary.color.opacity(open ? 1 : 0), lineWidth: 2))
         }
-        .font(.body)
-        .padding(12)
-        .background(day == 6 ? accent.opacity(0.14) : Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(am ? "rules.morning" : "rules.evening")
     }
+}
 
-    private var week: some View {
-        let count = rule.max ?? 2
-        // Distribute example plans across the week before adding a second on any day.
-        let order = [1, 4, 6, 2, 0, 5, 3]
-        return VStack(spacing: 12) {
-            HStack(spacing: 5) {
-                ForEach(0..<7, id: \.self) { day in
-                    VStack(spacing: 5) {
-                        Text(weekday(day + 1).prefix(1).uppercased()).font(.subheadline.bold())
-                        ForEach(0..<2, id: \.self) { row in
-                            let filled = order[day] + row * 7 < count
-                            Capsule().fill(filled ? accent : Color.secondary.opacity(0.15))
-                                .frame(height: 13)
-                                .overlay {
-                                    if filled { Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.white) }
-                                }
-                        }
+private struct WeeklyLimit: View {
+    @Binding var count: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                step(-1)
+                VStack {
+                    Text(String(count)).font(.system(size: 48, weight: .bold, design: .rounded))
+                        .contentTransition(.numericText())
+                        .accessibilityIdentifier("rules.max")
+                    Text(words(count == 1 ? "single" : "week")).font(.headline)
+                }.frame(maxWidth: .infinity)
+                step(1)
+            }
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    ForEach(1...14, id: \.self) { i in
+                        Circle().fill(i <= count ? Theme.primary.color : Color.secondary.opacity(0.18))
+                            .scaleEffect(i <= count ? 0.88 : 0.42)
+                            .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: .infinity)
+                }
+                .frame(height: 44)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                    count = min(14, max(1, Int(value.location.x / max(1, geo.size.width) * 14) + 1))
+                })
+            }
+            .frame(height: 44)
+            .accessibilityHidden(true)
+        }
+        .padding(16)
+        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 18))
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: count)
+        .sensoryFeedback(.selection, trigger: count)
+        Text(words("perWeek")).font(.subheadline).foregroundStyle(Theme.mutedForeground.color)
+            .multilineTextAlignment(.center).padding(10)
+    }
+
+    private func step(_ delta: Int) -> some View {
+        Button { count += delta } label: {
+            Image(systemName: delta > 0 ? "plus" : "minus").font(.title2.bold())
+                .frame(width: 48, height: 48).background(.secondary.opacity(0.12), in: Circle())
+        }
+        .accessibilityLabel(words(delta > 0 ? "more" : "less"))
+        .accessibilityIdentifier(delta > 0 ? "rules.plus" : "rules.minus")
+        .disabled(!(1...14).contains(count + delta))
+    }
+}
+
+private struct QuietCalendar: View {
+    @Binding var rule: PersonalRule
+    @State private var month: Int64
+    @State private var anchor: Int64?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(rule: Binding<PersonalRule>) {
+        _rule = rule
+        let date = parseInstant(noon(rule.wrappedValue.from ?? "")) ?? Native.now
+        _month = State(initialValue: startOfMonth(date, appTimeZone))
+    }
+
+    private var count: Int {
+        guard let a = parseInstant(noon(rule.from ?? "")), let b = parseInstant(noon(rule.to ?? "")) else { return 1 }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: appTimeZone)!
+        return 1 + (calendar.dateComponents([.day], from: Date(timeIntervalSince1970: Double(a) / 1000),
+                                            to: Date(timeIntervalSince1970: Double(b) / 1000)).day ?? 0)
+    }
+
+    var body: some View {
+        let offset = (dayOfWeek(month, appTimeZone) + 6) % 7
+        let last = localDate(addDays(startOfMonth(month, appTimeZone, 1), -1, appTimeZone), appTimeZone).day
+        VStack(spacing: 8) {
+            HStack {
+                arrow(-1)
+                Spacer()
+                Text(monthYear(month, lang).capitalized).font(.headline)
+                Spacer()
+                arrow(1)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
+                // One identity per cell, including weekday headings and empty cells.
+                ForEach(-(offset + 7)..<last, id: \.self) { index in
+                    if index < -offset {
+                        Text(CasyStrings.planWeekdayShort((index + offset + 8) % 7))
+                            .font(.caption.bold()).foregroundStyle(.secondary)
+                    } else if index < 0 {
+                        Color.clear.frame(height: 1)
+                    } else {
+                        dayButton(addDays(month, index, appTimeZone), index + 1)
+                    }
                 }
             }
-            .animation(reduceMotion ? nil : .smooth, value: count)
-            Text("\(count) / \(count) · " + CasyStrings.rulesPreview("full"))
-                .font(.headline.monospacedDigit())
+            Text(ruleSummary(rule)).font(.subheadline.weight(.medium))
+            Text(count == 1 ? words("one") : String(format: words("days"), count))
+                .font(.headline).foregroundStyle(Theme.primary.color)
+            Picker(CasyStrings.rulesTitle, selection: Binding(get: { rule.evenings == true }, set: { rule.evenings = $0 })) {
+                Text(words("whole")).tag(false)
+                Text(CasyStrings.rulesEveningsOnly).tag(true)
+            }.pickerStyle(.segmented)
+            Text(rule.evenings == true ? CasyStrings.rulesEveningsOnlyDetail : words("range"))
+                .font(.footnote).foregroundStyle(Theme.mutedForeground.color).multilineTextAlignment(.center)
         }
-        .padding(14)
-        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+        .padding(8)
+        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 18))
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: rule.evenings)
     }
 
-    private var quietRange: some View {
-        let evenings = rule.evenings == true
-        let days = visibleDays
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 6) {
-            ForEach(days.indices, id: \.self) { i in
-                if let day = days[i] {
-                    VStack(spacing: 4) {
-                        Text(String(day)).font(.body.bold().monospacedDigit())
-                        Image(systemName: evenings ? "moon.fill" : "sun.max.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(accent)
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    .background(alignment: .bottom) {
-                        RoundedRectangle(cornerRadius: 10).fill(accent.opacity(0.16))
-                            .frame(height: evenings ? 26 : 58)
-                    }
+    private func arrow(_ delta: Int) -> some View {
+        Button { month = startOfMonth(month, appTimeZone, delta) } label: {
+            Image(systemName: delta < 0 ? "chevron.left" : "chevron.right").frame(width: 44, height: 44)
+        }.accessibilityLabel(words(delta < 0 ? "prev" : "next"))
+        .accessibilityIdentifier(delta < 0 ? "rules.prev" : "rules.next")
+    }
+
+    private func dayButton(_ date: Int64, _ number: Int) -> some View {
+        let key = dayKey(date, appTimeZone)
+        let selected = key >= (rule.from ?? "") && key <= (rule.to ?? "")
+        let edge = key == rule.from || key == rule.to
+        let allowed = anchor.map { date >= addDays($0, -366, appTimeZone) && date <= addDays($0, 366, appTimeZone) } ?? true
+        return Button {
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) {
+                if let first = anchor {
+                    rule.from = dayKey(min(date, first), appTimeZone)
+                    rule.to = dayKey(max(date, first), appTimeZone)
+                    anchor = nil
                 } else {
-                    Text("…")
+                    rule.from = key
+                    rule.to = key
+                    anchor = date
                 }
             }
+        } label: {
+            VStack(spacing: 1) {
+                Text(String(number)).font(.body.weight(edge ? .bold : .regular))
+                if selected && rule.evenings == true { Image(systemName: "moon.fill").font(.caption2) }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .foregroundStyle(edge ? Theme.primaryForeground.color : Theme.foreground.color)
+            .background(Theme.primary.color.opacity(edge ? 1 : selected ? 0.18 : 0), in: RoundedRectangle(cornerRadius: edge ? 15 : 4))
+            .contentShape(Rectangle())
         }
-        .animation(reduceMotion ? nil : .smooth, value: evenings)
-        .accessibilityHidden(true)
-    }
-
-    // Keep both ends visible even for a long break, without walking the whole range.
-    private var visibleDays: [Int?] {
-        guard let from = rule.from, let to = rule.to,
-              let start = parseInstant(noon(from)), let end = parseInstant(noon(to)), start <= end else { return [] }
-        func number(_ date: Int64) -> Int? { Int(dayKey(date, appTimeZone).suffix(2)) }
-        var result: [Int?] = []
-        for offset in 0..<14 {
-            let date = addDays(start, offset, appTimeZone)
-            if date > end { break }
-            result.append(number(date))
-        }
-        if addDays(start, 14, appTimeZone) <= end {
-            return Array(result.prefix(7)) + [nil] + (-5...0).map { number(addDays(end, $0, appTimeZone)) }
-        }
-        return result
+        .buttonStyle(.plain)
+        .disabled(!allowed)
+        .accessibilityIdentifier("rules.date." + key)
+        .accessibilityLabel(formatDayMonthYear(noon(key), lang))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

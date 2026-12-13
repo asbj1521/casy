@@ -22090,13 +22090,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Når ugen er fyldt, undgår vi flere forslag. Kun aftaler bekræftet her i appen tæller."
+            "value": "Vi tæller kun aftaler bekræftet her i appen, fra mandag til søndag."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Once the week is full, we avoid more suggestions. Only plans confirmed in the app count."
+            "value": "We only count plans confirmed in the app, Monday to Sunday."
           }
         }
       }
@@ -22141,13 +22141,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skal du på arbejde kl. 08, holder vi fri fra kl. 22 aftenen før."
+            "value": "Vi ser på arbejde og skole i din kalender."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If work starts at 08:00, we keep the time clear from 22:00 the night before."
+            "value": "We check work and school in your calendar."
           }
         }
       }
@@ -22158,13 +22158,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slutter aftalen fredag kl. 23.30, holder vi lørdag aften fri."
+            "value": "Slutter en aftale her i appen efter midnat, gælder det samme morgen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When a plan ends at 23:30 on Friday, we keep Saturday evening clear."
+            "value": "If a plan made here ends after midnight, the rule applies that same morning."
           }
         }
       }
@@ -22284,6 +22284,295 @@
           "stringUnit": {
             "state": "translated",
             "value": "Night before"
+          }
+        }
+      }
+    },
+    "rules.preview.from": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fri fra"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free from"
+          }
+        }
+      }
+    },
+    "rules.preview.before": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starter før"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts before"
+          }
+        }
+      }
+    },
+    "rules.preview.late": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slutter fra kl."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends at or after"
+          }
+        }
+      }
+    },
+    "rules.preview.until": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fri indtil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free until"
+          }
+        }
+      }
+    },
+    "rules.preview.legacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi holder næste aften fri fra kl. 17 til 05, hvis aftalen slutter kl. 23 eller senere."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We keep the next evening free from 17:00 to 05:00 when a plan ends at 23:00 or later."
+          }
+        }
+      }
+    },
+    "rules.preview.convert": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skift til næste morgen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to next morning"
+          }
+        }
+      }
+    },
+    "rules.preview.whole": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hele dagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All day"
+          }
+        }
+      }
+    },
+    "rules.preview.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 dag"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 day"
+          }
+        }
+      }
+    },
+    "rules.preview.days": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d dage"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d days"
+          }
+        }
+      }
+    },
+    "rules.preview.range": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg første og sidste dag. Tryk to gange for én dag."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the first and last day. Tap twice for one day."
+          }
+        }
+      }
+    },
+    "rules.preview.prev": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forrige måned"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous month"
+          }
+        }
+      }
+    },
+    "rules.preview.next": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Næste måned"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next month"
+          }
+        }
+      }
+    },
+    "rules.preview.less": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En aftale mindre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One fewer plan"
+          }
+        }
+      }
+    },
+    "rules.preview.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En aftale mere"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One more plan"
+          }
+        }
+      }
+    },
+    "rules.preview.week": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aftaler om ugen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plans per week"
+          }
+        }
+      }
+    },
+    "rules.preview.single": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aftale om ugen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plan per week"
+          }
+        }
+      }
+    },
+    "rules.preview.then": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Næste morgen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next morning"
           }
         }
       }
@@ -22549,13 +22838,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Intet efter kl. 22, når arbejde eller skole starter før kl. 9"
+            "value": "Lad arbejde eller skole næste morgen bestemme, hvornår aftenen slutter"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing after 22:00 when work or school starts before 9:00"
+            "value": "Let work or school the next morning set the end of your evening"
           }
         }
       }
@@ -22617,13 +22906,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aftenen efter en aftale, der slutter kl. 23 eller senere, holdes fri"
+            "value": "Fx fri til kl. 11 efter en sen aftale"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The evening after a plan ending at 23:00 or later stays free"
+            "value": "For example, keep the morning clear until 11 after a late plan"
           }
         }
       }

@@ -1,5 +1,5 @@
 /** A group's busy time, as the groups function's `busy` action sends it (#160, split out of index.ts). */
-import { type AgreedInvite, agreedBusy } from "../_shared/agreedBusy.ts";
+import { agreedBusy, type AgreedInvite } from "../_shared/agreedBusy.ts";
 import { type SentBlock, withoutRepeats } from "../_shared/busyBlocks.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
@@ -65,6 +65,18 @@ export async function groupBusy(
   );
 
   const busyByMember = new Map<string, SentBlock[]>(memberIds.map((id) => [id, []]));
+  // A shift tomorrow can protect tonight. Keep lookahead private to the engine.
+  const lookahead = new Map<string, SentBlock[]>();
+  const horizon = rules ? new Date(to.getTime() + 26 * 3600_000) : to;
+  function collect(member: string, block: SentBlock) {
+    if (Date.parse(block.start) < to.getTime()) {
+      busyByMember.get(member)?.push(block);
+    } else if (block.category) {
+      const extra = lookahead.get(member) ?? [];
+      extra.push(block);
+      lookahead.set(member, extra);
+    }
+  }
   const sourceIds = [...sourceById.keys()];
   let truncated = false;
   if (sourceIds.length > 0) {
@@ -75,7 +87,7 @@ export async function groupBusy(
         .from("calendar_busy_cache")
         .select("source_id, start_at, end_at", withCount ? { count: "exact" } : undefined)
         .in("source_id", sourceIds)
-        .lt("start_at", to.toISOString())
+        .lt("start_at", horizon.toISOString())
         .gt("end_at", from.toISOString())
         .order("start_at", { ascending: true })
         .order("id", { ascending: true }) // stable paging when start times tie
@@ -94,7 +106,11 @@ export async function groupBusy(
       for (const r of page.data) {
         const source = sourceById.get(r.source_id);
         if (!source) continue;
-        busyByMember.get(source.owner)?.push({ start: r.start_at, end: r.end_at, ...source.tags });
+        collect(source.owner, {
+          start: r.start_at,
+          end: r.end_at,
+          ...source.tags,
+        });
       }
     }
   }
@@ -110,14 +126,14 @@ export async function groupBusy(
     .from("casy_entries")
     .select("profile_id, kind, start_at, end_at, purpose, priority")
     .in("profile_id", memberIds)
-    .lt("start_at", to.toISOString())
+    .lt("start_at", horizon.toISOString())
     .gt("end_at", from.toISOString())
     .limit(PAGE_SIZE);
   if (entriesErr) throw entriesErr;
   for (const e of entries) {
-    entryOwners.add(e.profile_id);
+    if (Date.parse(e.start_at) < to.getTime()) entryOwners.add(e.profile_id);
     const priority = e.priority ?? (e.kind === "away" ? "never" : "normal");
-    busyByMember.get(e.profile_id)?.push({
+    collect(e.profile_id, {
       start: e.start_at,
       end: e.end_at,
       ...(e.purpose === "work" || e.purpose === "school" ? { category: e.purpose } : {}),
@@ -169,12 +185,21 @@ export async function groupBusy(
       .select("profile_id, rules")
       .in("profile_id", memberIds);
     if (rulesErr) throw rulesErr;
+    // Include the complete weeks at both boundaries and the previous night.
+    const margin = 8 * 24 * 3600_000;
+    const context = agreedBusy(
+      invites,
+      declined,
+      new Date(from.getTime() - margin),
+      new Date(to.getTime() + margin),
+    );
     for (const row of ruleRows ?? []) {
       const own = busyByMember.get(row.profile_id);
       const theirs = storedRules(row.rules);
       if (!own || theirs.length === 0) continue;
       ruleOwners.add(row.profile_id);
-      own.push(...ruleBlocks(theirs, [...own], agreedByMember.get(row.profile_id) ?? [], from, to));
+      const inputs = [...own, ...(lookahead.get(row.profile_id) ?? [])];
+      own.push(...ruleBlocks(theirs, inputs, context.get(row.profile_id) ?? [], from, to));
     }
   }
 

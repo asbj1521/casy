@@ -22,9 +22,9 @@ export type PersonalRule = { id: string; strength: RuleStrength } & (
   | { kind: "dayFree"; days: number[] }
   | { kind: "quiet"; from: string; to: string; evenings: boolean }
   | { kind: "buffer"; minutes: number }
-  | { kind: "earlyStart" }
+  | { kind: "earlyStart"; evening?: string; morning?: string }
   | { kind: "perWeek"; max: number }
-  | { kind: "restAfterLate" }
+  | { kind: "restAfterLate"; evening?: string; morning?: string }
 );
 
 export type RuleKind = PersonalRule["kind"];
@@ -103,7 +103,22 @@ function cleanRule(value: unknown): PersonalRule | null {
         : null;
     case "earlyStart":
     case "restAfterLate":
-      return { ...base, kind: r.kind };
+      // No pair denotes an original rule, including the original next-evening rest.
+      if (r.evening === undefined && r.morning === undefined) {
+        return { ...base, kind: r.kind };
+      }
+      if (
+        typeof r.evening !== "string" ||
+        typeof r.morning !== "string" ||
+        !TIME.test(r.evening) ||
+        !TIME.test(r.morning) ||
+        r.evening < "16:00" ||
+        r.morning < "05:00" ||
+        r.morning >= "15:00" ||
+        ![r.evening, r.morning].every((t) => clock(t)[1] % 15 === 0)
+      )
+        return null;
+      return { ...base, kind: r.kind, evening: r.evening, morning: r.morning };
     default:
       return null;
   }
@@ -260,16 +275,20 @@ export function ruleBlocks(
       }
       case "earlyStart": {
         // Work or school starting early (from 03:00, so a night shift's end isn't one):
-        // the evening before is kept short, 22:00 until it starts.
+        // the evening before is kept short, from the chosen evening cutoff until it starts.
+        const [h, m] = rule.morning ? clock(rule.morning) : [EARLY_BEFORE, 0];
+        const [eh, em] = rule.evening ? clock(rule.evening) : [LATE_FROM, 0];
         const seen = new Set<string>();
         for (const b of own) {
           if (b.category !== "work" && b.category !== "school") continue;
           const s = Date.parse(b.start);
           const local = localAt(s, zone);
-          if (local.hour < 3 || local.hour >= EARLY_BEFORE) continue;
+          if (local.hour < 3 || local.hour * 60 + local.minute >= h * 60 + m) {
+            continue;
+          }
           if (seen.has(local.day.iso)) continue;
           seen.add(local.day.iso);
-          add(at(zone, addDays(local.day, -1), LATE_FROM), s);
+          add(at(zone, addDays(local.day, -1), eh, em), s);
         }
         break;
       }
@@ -294,6 +313,17 @@ export function ruleBlocks(
           const s = Date.parse(a.start);
           const e = Date.parse(a.end);
           const end = localAt(e, zone);
+          if (rule.morning && rule.evening) {
+            const [h, m] = clock(rule.evening);
+            const beforeDawn =
+              end.hour < NIGHT_UNTIL || (end.hour === NIGHT_UNTIL && end.minute === 0);
+            if (!beforeDawn && end.hour * 60 + end.minute < h * 60 + m) {
+              continue;
+            }
+            const morning = beforeDawn ? end.day : addDays(end.day, 1);
+            add(e, at(zone, morning, ...clock(rule.morning)));
+            continue;
+          }
           const startDay = localAt(s, zone).day;
           const late =
             end.day.iso > startDay.iso

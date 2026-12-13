@@ -88,8 +88,8 @@ final class RulesUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Ny regel"].waitForExistence(timeout: 10))
         shot("rules-kinds")
         for (kind, shows) in [
-            ("buffer", "rules.minutes.30"), ("perWeek", "rules.max"), ("quiet", "rules.from"),
-            ("earlyStart", "rules.preview"), ("restAfterLate", "rules.preview"),
+            ("buffer", "rules.minutes.30"), ("perWeek", "rules.max"), ("quiet", "rules.date.2026-10-07"),
+            ("earlyStart", "rules.morning"), ("restAfterLate", "rules.morning"),
         ] {
             app.buttons["rules.kind.\(kind)"].tap()
             sleep(1)
@@ -97,18 +97,22 @@ final class RulesUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)[shows].firstMatch.waitForExistence(timeout: 5), kind)
             let preview = app.descendants(matching: .any)["rules.preview"]
             if kind == "quiet" {
-                XCTAssertTrue(preview.label.contains("eksamenslæsning"), preview.label)
-                app.switches["rules.evenings"].tap()
-                XCTAssertTrue(preview.label.contains("Dagene er stadig åbne"), preview.label)
+                app.buttons["rules.date.2026-10-12"].tap()
+                app.buttons["rules.date.2026-10-14"].tap()
+                XCTAssertTrue(app.staticTexts["3 dage"].waitForExistence(timeout: 3))
+                app.buttons["Kun aftener"].tap()
+                XCTAssertTrue(app.staticTexts["Fra kl. 17 til kl. 05 næste morgen"].waitForExistence(timeout: 4))
                 shot("rules-evenings")
             } else if kind == "perWeek" {
-                XCTAssertTrue(preview.label.contains("2 / 2"), preview.label)
-                app.steppers["rules.max"].buttons.element(boundBy: 1).tap()
-                XCTAssertTrue(preview.label.contains("3 / 3"), preview.label)
-            } else if kind == "earlyStart" {
-                XCTAssertTrue(preview.label.contains("22:00") && preview.label.contains("08:00"), preview.label)
-            } else if kind == "restAfterLate" {
-                XCTAssertTrue(preview.label.contains("23:30") && preview.label.contains("17:00"), preview.label)
+                app.buttons["rules.plus"].tap()
+                XCTAssertEqual(app.staticTexts["rules.max"].label, "3")
+                app.buttons["rules.minus"].tap()
+                XCTAssertEqual(app.staticTexts["rules.max"].label, "2")
+            } else if kind == "earlyStart" || kind == "restAfterLate" {
+                app.buttons["rules.morning"].tap()
+                XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 3))
+                app.buttons["rules.evening"].tap()
+                XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 3))
             } else if kind == "buffer" {
                 XCTAssertTrue(preview.label.contains("13:30"), preview.label)
                 app.buttons["rules.minutes.45"].tap()
@@ -120,15 +124,22 @@ final class RulesUITests: XCTestCase {
         }
         // A quiet period, saved, says its dates.
         app.buttons["rules.kind.quiet"].tap()
-        XCTAssertTrue(app.staticTexts["7. okt. 2026"].waitForExistence(timeout: 5), "the first day, today")
+        app.buttons["rules.date.2026-10-30"].tap()
+        app.buttons["rules.next"].tap()
+        app.buttons["rules.date.2026-11-02"].tap()
+        XCTAssertTrue(app.staticTexts["4 dage"].waitForExistence(timeout: 3))
         app.buttons["rules.save"].tap()
-        XCTAssertTrue(row(app, "Rolig fra 7. okt. til 20. okt.").waitForExistence(timeout: 10))
+        XCTAssertTrue(row(app, "Rolig fra 30. okt. til 2. nov.").waitForExistence(timeout: 10))
         app.buttons["rules.add"].tap()
         XCTAssertTrue(app.navigationBars["Ny regel"].waitForExistence(timeout: 10))
-        // A rule with nothing to set says what it does.
+        // A late plan protects the following morning, including on reopening.
         app.buttons["rules.kind.restAfterLate"].tap()
-        XCTAssertTrue(app.staticTexts["Aftenen efter en aftale, der slutter kl. 23 eller senere, holdes fri"].waitForExistence(timeout: 5))
+        app.buttons["rules.morning"].tap()
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "12")
         app.buttons["rules.save"].tap()
         XCTAssertTrue(row(app, "Hvil efter en sen aften").waitForExistence(timeout: 10))
+        reopen(app)
+        row(app, "Hvil efter en sen aften").tap()
+        XCTAssertTrue(app.buttons["rules.morning"].label.contains("12:00"), app.buttons["rules.morning"].label)
     }
 }

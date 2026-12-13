@@ -96,9 +96,31 @@ serve("account", async (req, body) => {
       if (error) throw error;
       return { rules: storedRules(data?.rules) };
     }
-    case "rules-set": {
+    case "rules-set":
+    case "rules-set-times": {
       const rules = cleanRules(body.rules);
       if (!rules) throw new HttpError(400, "Those rules can't be saved.");
+      // Older clients omit the clock fields when saving unrelated edits.
+      if (
+        body.action === "rules-set" &&
+        rules.some((r) => r.kind === "earlyStart" || r.kind === "restAfterLate")
+      ) {
+        const { data, error } = await db
+          .from("personal_rules")
+          .select("rules")
+          .eq("profile_id", profileId)
+          .maybeSingle();
+        if (error) throw error;
+        const previous = storedRules(data?.rules);
+        for (const rule of rules) {
+          if (rule.kind !== "earlyStart" && rule.kind !== "restAfterLate") continue;
+          const old = previous.find((item) => item.id === rule.id);
+          if (old?.kind === rule.kind && old.morning && !rule.morning) {
+            rule.evening = old.evening;
+            rule.morning = old.morning;
+          }
+        }
+      }
       const { error } = await db
         .from("personal_rules")
         .upsert({ profile_id: profileId, rules, updated_at: new Date().toISOString() });
