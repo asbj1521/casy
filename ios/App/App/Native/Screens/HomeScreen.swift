@@ -25,7 +25,6 @@ struct HomeScreen: View {
     @State private var dayOpen = false
     /// The cell it zooms out of and back into; nil fades instead.
     @State private var cell: CGRect?
-    @State private var dayFrame: CGRect = .zero
     /// One day or two, kept on this phone as the web's toggle is.
     @AppStorage("casy.daySpan") private var span = 1
     /// The toolbar shows the day view's buttons: as the growing day reaches it
@@ -78,9 +77,15 @@ struct HomeScreen: View {
                         Theme.background.color
                             .frame(height: Self.toolbarRoom)
                             .opacity(dayOpen ? 1 : 0)
-                        dayContent(day)
+                        dayContent(day, dayFrame: CGRect(
+                            x: box.frame(in: .global).minX, y: box.frame(in: .global).minY + Self.toolbarRoom,
+                            width: box.size.width,
+                            height: max(0, box.size.height - Self.toolbarRoom + box.safeAreaInsets.bottom)))
                     }
-                    // Down to the screen's edge, so the month doesn't show under it once open.
+                    // Give the grid its final size before zooming. A transformed
+                    // child cannot reliably extend into the bottom safe area.
+                    .frame(width: box.size.width, height: box.size.height + box.safeAreaInsets.bottom, alignment: .top)
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .background(Theme.background.color.ignoresSafeArea().opacity(dayOpen ? 1 : 0))
                     .zIndex(1)
                 }
@@ -439,17 +444,14 @@ struct HomeScreen: View {
     /// 2026: the web shrinks into the whole cell, square, and fades). Faded in
     /// over the first 30 % of the way out and out over the last 30 % back.
     ///
-    /// Where it sits open is measured on a still layer beside it, never on the
-    /// view being scaled and moved: measured there, every frame of the zoom
-    /// moved its own target, and the zoom chased it, redrawing the screen.
-    private func dayContent(_ day: Int64) -> some View {
+    /// Use the parent geometry for the full frame, including the bottom inset,
+    /// so the first frame and the last use the same grid and scroll viewport.
+    private func dayContent(_ day: Int64, dayFrame: CGRect) -> some View {
         // The date's circle in its cell: 32 wide, under the row's 1 point line and 4.
         let from = cell.map { CGRect(x: $0.midX - 16, y: $0.minY + 5, width: 32, height: 32) } ?? .zero
         let zooms = cell != nil && dayFrame.width > 0
         let scale = zooms ? from.width / dayFrame.width : 1
         return ZStack(alignment: .topLeading) {
-            Color.clear
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dayFrame = $0 }
             HomeDayView(
                 day: Binding(get: { shownDay ?? day }, set: { shownDay = $0 }), span: span,
                 pageTap: { day in
@@ -463,8 +465,8 @@ struct HomeScreen: View {
                     }
                 }
             )
-            // Down to the screen's edge, so the month doesn't show under it.
-            .background(Theme.background.color.ignoresSafeArea(edges: .bottom))
+            .frame(width: dayFrame.width, height: dayFrame.height)
+            .background(Theme.background.color)
             // A finger on the week row or the hours folds a vote's card away.
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0).onChanged { _ in foldVote() },

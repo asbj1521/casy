@@ -17,6 +17,7 @@ struct HomeDayView: View {
     let pageTap: (Int64) -> Void
 
     @State private var event: ShownEvent?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pager = DayPager()
 
     var body: some View {
@@ -24,8 +25,15 @@ struct HomeDayView: View {
             WeekStrip(day: $day, span: span)
             Rectangle().fill(Theme.border.color).frame(height: 1)
             DayNames(pager: pager, span: span, day: day)
-            AllDayRows(pager: pager, span: span, day: day, open: { event = $0 }, pageTap: pageTap)
-            DayHours(day: $day, span: span, pager: pager, pageTap: pageTap, open: { event = $0 })
+            let height = AllDayRows.height(day: day, span: span)
+            VStack(spacing: 0) {
+                AllDayRows(pager: pager, span: span, open: { event = $0 }, pageTap: pageTap)
+                    .frame(height: height, alignment: .top)
+                    .clipped()
+                    .accessibilityHidden(height == 0)
+                DayHours(day: $day, span: span, pager: pager, pageTap: pageTap, open: { event = $0 })
+            }
+            .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: height)
         }
         .sheet(item: $event) { EventSheet(event: $0) }
     }
@@ -44,19 +52,11 @@ struct ShownEvent: Identifiable {
 @MainActor @Observable
 final class DayPager {
     /// The pager's scroll offset, and one page's width.
-    var x: CGFloat = 0 {
-        didSet { updatePage() }
-    }
-    var width: CGFloat = 0 {
-        didSet { updatePage() }
-    }
-    private(set) var page = 0
-
-    private func updatePage() {
-        guard width > 0 else { return }
-        let next = max(0, Int((x / width).rounded()))
-        if next != page { page = next }
-    }
+    var x: CGFloat = 0
+    var width: CGFloat = 0
+    // Keep the header pages fixed throughout a swipe too.
+    var page = DayHours.reach
+    @ObservationIgnored var tracking = false
     /// Each page's first day.
     var pages: [Int64] = []
 }
@@ -81,7 +81,7 @@ private struct Track<Page: View>: View {
             if w > 0, !pager.pages.isEmpty {
                 let at = min(pager.page, pager.pages.count - 1)
                 ZStack(alignment: .topLeading) {
-                    ForEach(max(0, at - 1)...min(pager.pages.count - 1, at + 2), id: \.self) { k in
+                    ForEach(max(0, at - 2)...min(pager.pages.count - 1, at + 2), id: \.self) { k in
                         page(pager.pages[k])
                             .frame(width: w, height: box.size.height, alignment: .topLeading)
                             .offset(x: CGFloat(k) * w)
@@ -352,7 +352,6 @@ private struct DayNames: View {
 private struct AllDayRows: View {
     let pager: DayPager
     let span: Int
-    let day: Int64
     let open: (ShownEvent) -> Void
     let pageTap: (Int64) -> Void
 
@@ -364,24 +363,25 @@ private struct AllDayRows: View {
         HomeModel.shared.day(midnight).extras.filter { $0.calendarId == casyCalendarId }
     }
 
-    var body: some View {
+    static func height(day: Int64, span: Int) -> CGFloat {
         let inView = (0..<span).map { addDays(day, $0, appTimeZone) }
         let most =
             inView.map { Self.trips($0).count + HomeModel.shared.day($0).calendar.segments.filter(\.allDay).count }.max() ?? 0
-        if most > 0 {
-            HStack(spacing: 0) {
-                Color.clear.frame(width: DayHours.gutter)
-                Track(pager: pager) { first in
-                    HStack(alignment: .top, spacing: 0) {
-                        ForEach(0..<span, id: \.self) { n in
-                            column(addDays(first, n, appTimeZone))
-                        }
+        return most == 0 ? 0 : CGFloat(min(most, Self.rows)) * 24 + 2
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: DayHours.gutter)
+            Track(pager: pager) { first in
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(0..<span, id: \.self) { n in
+                        column(addDays(first, n, appTimeZone))
                     }
                 }
             }
-            .frame(height: CGFloat(min(most, Self.rows)) * 24 + 2)
-            .overlay(alignment: .bottom) { Rectangle().fill(Theme.border.color).frame(height: 1) }
         }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border.color).frame(height: 1) }
     }
 
     private func column(_ midnight: Int64) -> some View {
@@ -479,18 +479,15 @@ struct DayHours: View {
     static let linePoints: Double = 22
     static let twoLines: CGFloat = 40
     /// Pages drawn either side of where it opened; a jump further starts again from there.
-    private static let reach = 120
+    fileprivate static let reach = 120
 
-    /// The pages, made once from where it opened (or jumped to), never in `body`.
+    /// Anchor the calendar dates independently of the visible selection.
     @State private var anchor: Int64
     private var pages: [Int64] { Self.pages(from: anchor, span: span) }
     /// The day a sideways swipe just paged to: the hours stay where they are.
     @State private var paged: Int64?
-    /// A jump is on its way (a number, a week, I dag): the pages it passes
-    /// aren't the day, so what the pager reports is ignored until it is there.
-    /// Taken as the day, they retargeted the jump, which reported again: the
-    /// pager and the day chased each other and the app froze (18 Nov 2026).
-    @State private var jumping = false
+    @State private var horizontal = ScrollPosition(edge: .leading)
+    @State private var center = Self.reach
     @State private var now = Native.now
     /// Where the hours are scrolled to, set to the web's opening (`openingOf`).
     @State private var vertical = ScrollPosition(edge: .top)
@@ -546,41 +543,7 @@ struct DayHours: View {
             ScrollView {
                     ZStack(alignment: .topLeading) {
                         HourLines(nowTop: nowTop)
-                        ScrollView(.horizontal) {
-                            LazyHStack(spacing: 0) {
-                                ForEach(pages, id: \.self) { first in
-                                    HStack(spacing: 0) {
-                                        ForEach(0..<span, id: \.self) { n in
-                                            DayColumn(
-                                                midnight: addDays(first, n, appTimeZone), now: now, pageTap: pageTap,
-                                                open: open)
-                                        }
-                                    }
-                                    .frame(width: width)
-                                    .id(first)
-                                }
-                            }
-                            .scrollTargetLayout()
-                        }
-                        .scrollTargetBehavior(.paging)
-                        .scrollIndicators(.hidden)
-                        .scrollPosition(
-                            id: Binding(
-                                get: { Optional(day) },
-                                set: {
-                                    guard let d = $0 else { return }
-                                    if jumping {
-                                        if d == day { jumping = false }
-                                        return
-                                    }
-                                    guard d != day else { return }
-                                    paged = d
-                                    day = d
-                                })
-                        )
-                        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in
-                            pager.x = x
-                        }
+                        horizontalHours(width: width)
                         .frame(width: width, height: Self.hourHeight * 24)
                         .offset(x: Self.gutter)
                         if let nowTop {
@@ -604,9 +567,13 @@ struct DayHours: View {
                 .onAppear {
                     pager.width = width
                     pager.pages = pages
+                    pager.x = CGFloat(center) * width
                     open(height: box.size.height)
                 }
-                .onChange(of: width) { _, w in pager.width = w }
+                .onChange(of: width) { _, w in
+                    pager.width = w
+                    jump(to: day, width: w)
+                }
                 .onChange(of: pages) { _, p in pager.pages = p }
                 .onChange(of: day) { _, new in
                     // Swiped to: the hours stay where they are, as on the web.
@@ -614,17 +581,10 @@ struct DayHours: View {
                         paged = nil
                         return
                     }
-                    // Jumped to (a number, a week, I dag): a day not among the pages starts them again.
-                    jumping = true
-                    Task { @MainActor in
-                        // However it goes, the pager answers again soon.
-                        try? await Task.sleep(for: .milliseconds(700))
-                        jumping = false
-                    }
-                    if !pages.contains(new) { anchor = new }
+                    jump(to: new, width: width)
                     open(height: box.size.height)
                 }
-                .onChange(of: span) { _, _ in anchor = day }
+                .onChange(of: span) { _, _ in jump(to: day, width: width) }
                 // The vote's next date, or its card growing: brought into view above it.
                 .onChange(of: HomeModel.shared.voting?.current) { _, _ in
                     withAnimation(.timingCurve(0.6, 0, 0.1, 1, duration: 0.45)) { open(height: box.size.height) }
@@ -633,14 +593,77 @@ struct DayHours: View {
                     if (new ?? 0) > (old ?? 0) { withAnimation(.easeOut(duration: 0.3)) { open(height: box.size.height) } }
                 }
         }
-        // Down to the screen's edge, under the home indicator, as the web's.
-        .ignoresSafeArea(.container, edges: .bottom)
         .task {
             // The time now moves on each minute.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 now = Native.now
             }
+        }
+    }
+
+    /// One native paging surface with a constant content extent. Nearby days
+    /// are already laid out when the finger lands. No selected-day binding,
+    /// view insertion or all-day height change during the drag or deceleration.
+    private func horizontalHours(width: CGFloat) -> some View {
+        let dates = pages
+        let range = max(0, center - 2)...min(center + 2, dates.count - 1)
+        return ScrollView(.horizontal) {
+            ZStack(alignment: .topLeading) {
+                ForEach(range, id: \.self) { i in
+                    HStack(spacing: 0) {
+                        ForEach(0..<span, id: \.self) { n in
+                            DayColumn(midnight: addDays(dates[i], n, appTimeZone), now: now,
+                                      pageTap: pageTap, open: open)
+                        }
+                    }
+                    .frame(width: width)
+                    .offset(x: CGFloat(i) * width)
+                }
+            }
+            .frame(width: CGFloat(dates.count) * width, alignment: .leading)
+        }
+        .defaultScrollAnchor(.center, for: .initialOffset)
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition($horizontal)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in
+            pager.x = x
+        }
+        .onScrollPhaseChange { _, phase, context in
+            guard width > 0 else { return }
+            let i = min(dates.count - 1, max(0, Int((context.geometry.contentOffset.x / width).rounded())))
+            if phase == .interacting {
+                pager.tracking = true
+                // A fresh fling can interrupt deceleration before an idle
+                // callback. Keep the two pages ahead ready for that fling.
+                if abs(i - center) >= 1 {
+                    center = i
+                    pager.page = i
+                }
+            }
+            guard phase == .idle, pager.tracking else { return }
+            pager.tracking = false
+            center = i
+            pager.page = i
+            guard dates[i] != day else { return }
+            paged = dates[i]
+            day = dates[i]
+        }
+    }
+
+    /// Keep a jump independent of the scroll view's own swipe callback.
+    private func jump(to date: Int64, width: CGFloat) {
+        pager.tracking = false
+        let target = pages.firstIndex(of: date)
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            if target == nil { anchor = date }
+            center = target ?? Self.reach
+            pager.page = center
+            pager.x = CGFloat(center) * width
+            horizontal.scrollTo(x: CGFloat(center) * width)
         }
     }
 
