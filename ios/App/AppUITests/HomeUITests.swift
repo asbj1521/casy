@@ -247,6 +247,13 @@ final class HomeUITests: XCTestCase {
             expectation(for: picked, evaluatedWith: app.buttons["week.2026-10-" + day])
             waitForExpectations(timeout: 6)
         }
+        app.buttons["week.2026-10-18"].tap()
+        hours.swipeLeft()
+        expectation(for: picked, evaluatedWith: app.buttons["week.2026-10-20"])
+        waitForExpectations(timeout: 6)
+        hours.swipeRight()
+        expectation(for: picked, evaluatedWith: app.buttons["week.2026-10-18"])
+        waitForExpectations(timeout: 6)
         app.buttons["day.back"].tap()
         XCTAssertTrue(hours.waitForNonExistence(timeout: 5))
     }

@@ -117,14 +117,70 @@ final class HomeModel {
     /// their titles, places and notes, and your calendars.
     private var occurrences = EventOccurrences()
 
-    func occurrence(_ segment: DaySegment) -> OverviewBlock? {
-        occurrences.occurrence(segment)
+    var levelError: String?
+    var eventPresented = false
+
+    private struct LevelKey: Hashable {
+        let calendar, start, end: String
+        init(_ block: OverviewBlock) {
+            calendar = block.calendarId
+            start = block.start
+            end = block.end
+        }
     }
 
-    func changedLevel(_ level: String?, for block: OverviewBlock) {
-        occurrences.set(level, for: block)
+    private struct PendingLevel {
+        let id: UUID
+        let level: String?
+        let task: Task<Void, Never>
+    }
+    private var pendingLevels: [LevelKey: PendingLevel] = [:]
+
+    func occurrence(_ segment: DaySegment) -> OverviewBlock? {
+        guard var block = occurrences.occurrence(segment) else { return nil }
+        if let pending = pendingLevels[LevelKey(block)] { block.eventPriority = pending.level }
+        return block
+    }
+
+    /// Show the last dismissed choice immediately. Reopening and editing the
+    /// same event while offline or on a slow connection must preserve write order.
+    func saveLevel(_ level: String?, for block: OverviewBlock) {
+        let key = LevelKey(block)
+        let previous = pendingLevels[key]?.task
+        let id = UUID()
+        let task = Task { [userId] in
+            await previous?.value
+            guard self.userId == userId, !Task.isCancelled else { return }
+            do {
+                guard let api = await Native.api(), self.userId == userId, !Task.isCancelled else {
+                    throw URLError(.notConnectedToInternet)
+                }
+                try await api.setEventLevel(block, level: level ?? "inherit",
+                                            errorMessage: CasyStrings.named("eventLevel", "failed"))
+                guard self.userId == userId, !Task.isCancelled else { return }
+                occurrences.set(level, for: block)
+                DayOfCalendar.forgetDays()
+                guard pendingLevels[key]?.id == id else { return }
+                await load()
+            } catch {
+                guard self.userId == userId, pendingLevels[key]?.id == id else { return }
+                let message: String
+                switch error {
+                case APIError.failed(status: 409, message: _): message = "ambiguous"
+                case APIError.offline, APIError.timedOut, is URLError: message = "offline"
+                default: message = "failed"
+                }
+                levelError = CasyStrings.named("eventLevel", message)
+            }
+            if pendingLevels[key]?.id == id {
+                pendingLevels[key] = nil
+                DayOfCalendar.forgetDays()
+            }
+        }
+        pendingLevels[key] = PendingLevel(id: id, level: level, task: task)
         DayOfCalendar.forgetDays()
     }
+
     private(set) var calendars: [OverviewCalendar] = []
     private var loadedAt: Double = -1
 
@@ -568,6 +624,10 @@ final class HomeModel {
         HomeStars.shared.reset()
         months = []
         own = []
+        for pending in pendingLevels.values { pending.task.cancel() }
+        pendingLevels = [:]
+        levelError = nil
+        eventPresented = false
         occurrences = EventOccurrences()
         byDay = [:]
         names = [:]

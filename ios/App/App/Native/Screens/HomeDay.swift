@@ -22,7 +22,7 @@ struct HomeDayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            WeekStrip(day: $day, span: span)
+            WeekStrip(day: $day, span: span, pager: pager)
             Rectangle().fill(Theme.border.color).frame(height: 1)
             DayNames(pager: pager, span: span, day: day)
             let height = AllDayRows.height(day: day, span: span)
@@ -56,7 +56,9 @@ final class DayPager {
     var width: CGFloat = 0
     // Keep the header pages fixed throughout a swipe too.
     var page = DayHours.reach
-    @ObservationIgnored var tracking = false
+    var tracking = false
+    @ObservationIgnored var origin = DayHours.reach
+    @ObservationIgnored var swipedTo: Int64?
     /// Each page's first day.
     var pages: [Int64] = []
 }
@@ -103,9 +105,53 @@ private struct Track<Page: View>: View {
 /// semibold; weekends muted), one capsule in the secondary colour under every
 /// day in view, 4 at the sides and 8 under. A sideways swipe of 40 points
 /// turns the week, the numbers sliding in with the web's spring (SLIDE).
+/// The number labels stay fixed in their week. Only the two offsets and
+/// the lens geometry depend on each sample of the hours scroll position.
+private struct MovingWeek<Numbers: View>: View {
+    let pager: DayPager
+    let start: Int
+    let span: Int
+    let week: Int
+    let column: CGFloat
+    let numbers: Numbers
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let pages = pager.x / max(1, pager.width) - CGFloat(pager.origin)
+        let lower = Int(floor(pages))
+        let fraction = pages - CGFloat(lower)
+        let from = start + lower * span
+        let to = from + span
+        let first = floor(CGFloat(from) / 7)
+        let last = floor(CGFloat(to) / 7)
+        let shift = first + (last - first) * fraction
+        // At Sunday/Monday the old lens leaves with its row and the new
+        // one enters with the next row. Never glide backwards across six dates.
+        let local = first == last ? CGFloat(from) + fraction * CGFloat(span)
+            : CGFloat(CGFloat(week) == first ? from : to)
+        let slot = local - CGFloat(week * 7)
+        ZStack(alignment: .topLeading) {
+            Capsule()
+                .fill(Theme.secondary.color)
+                .frame(width: column * max(0, min(CGFloat(span), 7 - slot)), height: 40)
+                .offset(x: slot * column)
+            numbers
+            Color.clear.frame(width: 36, height: 36)
+                .casyGlass(in: Circle(), clear: true)
+                .scaleEffect(reduceMotion ? 1 : 1.28)
+                .offset(x: column * slot + (column - 36) / 2, y: 2)
+        }
+        .offset(x: (CGFloat(week) - shift) * column * 7)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct WeekStrip: View {
     @Binding var day: Int64
     let span: Int
+
+    let pager: DayPager
 
     /// Which way the week last turned, for its slide.
     @State private var turn: CGFloat = 0
@@ -122,7 +168,8 @@ private struct WeekStrip: View {
     /// way there (so the new date's circle never shows before it arrives).
     @State private var settled: Int64
 
-    init(day: Binding<Int64>, span: Int) {
+    init(day: Binding<Int64>, span: Int, pager: DayPager) {
+        self.pager = pager
         _day = day
         self.span = span
         _settled = State(initialValue: day.wrappedValue)
@@ -152,11 +199,21 @@ private struct WeekStrip: View {
             }
             .accessibilityHidden(true)
             GeometryReader { box in
-                week(monday, column: box.size.width / 7)
-                    .id(monday)
-                    .transition(
-                        .asymmetric(
-                            insertion: .offset(x: turn * box.size.width), removal: .offset(x: -turn * box.size.width)))
+                if pager.tracking {
+                    let start = Int(column(day))
+                    let base = Int(floor(CGFloat(start + (pager.page - pager.origin) * span) / 7))
+                    ForEach((base - 1)...(base + 1), id: \.self) { offset in
+                        MovingWeek(pager: pager, start: start, span: span, week: offset,
+                                   column: box.size.width / 7,
+                                   numbers: numbers(addDays(monday, offset * 7, appTimeZone), moving: true))
+                    }
+                } else {
+                    week(monday, column: box.size.width / 7)
+                        .id(monday)
+                        .transition(
+                            .asymmetric(
+                                insertion: .offset(x: turn * box.size.width), removal: .offset(x: -turn * box.size.width)))
+                }
             }
             .frame(height: 40)
             // Clipped at the sides only, for the week's slide: the glass, swelling
@@ -174,6 +231,14 @@ private struct WeekStrip: View {
         .padding(.bottom, 8)
         .onChange(of: monday) { old, new in turn = new > old ? 1 : -1 }
         .onChange(of: day) { old, new in
+            if pager.swipedTo == new {
+                pager.swipedTo = nil
+                lensRun += 1
+                lensOn = false
+                lensUp = false
+                settled = new
+                return
+            }
             // Within the week the lens carries it; a week turned slides instead.
             if mondayOf(old) == mondayOf(new) {
                 glide(to: new, from: column(old))
@@ -218,7 +283,6 @@ private struct WeekStrip: View {
     }
 
     private func week(_ monday: Int64, column: CGFloat) -> some View {
-        let today = startOfDay(Native.now, appTimeZone)
         let shown = (0..<7).filter { c in
             let d = addDays(monday, c, appTimeZone)
             return d >= day && d < addDays(day, span, appTimeZone)
@@ -232,12 +296,7 @@ private struct WeekStrip: View {
                     .animation(Self.slide, value: first)
                     .animation(Self.slide, value: shown.count)
             }
-            HStack(spacing: 0) {
-                ForEach(0..<7, id: \.self) { c in
-                    let d = addDays(monday, c, appTimeZone)
-                    number(d, today: today, weekend: c >= 5)
-                }
-            }
+            numbers(monday, moving: false)
             // The day's circle turned to Apple's clear glass, over the numbers,
             // which show through it bent.
             Color.clear
@@ -252,9 +311,18 @@ private struct WeekStrip: View {
         }
     }
 
-    private func number(_ d: Int64, today: Int64, weekend: Bool) -> some View {
+    private func numbers(_ monday: Int64, moving: Bool) -> some View {
+        let today = startOfDay(Native.now, appTimeZone)
+        return HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { c in
+                number(addDays(monday, c, appTimeZone), today: today, weekend: c >= 5, moving: moving)
+            }
+        }
+    }
+
+    private func number(_ d: Int64, today: Int64, weekend: Bool, moving: Bool) -> some View {
         // The settled date's circle, hidden while it is glass.
-        let center = d == settled && !lensOn
+        let center = !moving && d == (pager.swipedTo ?? settled) && !lensOn
         let isToday = d == today
         // A vote's date on it (the web's `marked`): bold and orange.
         let marked = HomeModel.shared.votesOn(d)
@@ -634,6 +702,7 @@ struct DayHours: View {
             guard width > 0 else { return }
             let i = min(dates.count - 1, max(0, Int((context.geometry.contentOffset.x / width).rounded())))
             if phase == .interacting {
+                if !pager.tracking { pager.origin = center }
                 pager.tracking = true
                 // A fresh fling can interrupt deceleration before an idle
                 // callback. Keep the two pages ahead ready for that fling.
@@ -647,6 +716,7 @@ struct DayHours: View {
             center = i
             pager.page = i
             guard dates[i] != day else { return }
+            pager.swipedTo = dates[i]
             paged = dates[i]
             day = dates[i]
         }
@@ -953,6 +1023,7 @@ private struct EventSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var contentHeight: CGFloat = 80
+    @State private var draft: (block: OverviewBlock, level: String?)?
     /// What can be done with it (#279): read once, as the sheet opens.
     @State private var ability: PhoneEventDelete.Ability = .none
     @State private var asking = false
@@ -1055,7 +1126,9 @@ private struct EventSheet: View {
                 .padding(.horizontal, 16)
                 if let calendar, calendar.provider != "builtin", s.calendarId != casyCalendarId, holiday == nil {
                     if let block = HomeModel.shared.occurrence(s) {
-                        EventPrioritySlider(block: block, inherited: calendar.priority)
+                        EventPrioritySlider(block: block, inherited: calendar.priority) { choice in
+                            draft = (draft?.block ?? block, choice)
+                        }
                             .padding(.horizontal, 16).padding(.bottom, 12)
                     } else {
                         Text(CasyStrings.named("eventLevel", "ambiguous"))
@@ -1081,12 +1154,19 @@ private struct EventSheet: View {
                 isPresented: $asking
             ) {
                 try await PhoneEventDelete.delete(s)
+                draft = nil
                 dismiss()
             }
         }
         .sheetFits(contentHeight, chrome: 90)
         .nativeSheetLook(NativePreferences.shared)
         .task { ability = PhoneEventDelete.ability(s) }
+        .onAppear { HomeModel.shared.eventPresented = true }
+        .onDisappear {
+            HomeModel.shared.eventPresented = false
+            guard let draft, draft.level != draft.block.eventPriority else { return }
+            HomeModel.shared.saveLevel(draft.level, for: draft.block)
+        }
     }
 
     /// Deleting comes last, red and asked first (CLAUDE.md, rule 8); where it
@@ -1129,10 +1209,10 @@ private struct EventSheet: View {
     }
 }
 
-/// Only the released stop is saved. Calendar inheritance is independent of
+/// Stops are local until the sheet closes. Calendar inheritance is independent of
 /// the four levels, so changing the calendar later still does what it says.
 private struct EventPrioritySlider: View {
-    let block: OverviewBlock
+    let change: (String?) -> Void
     let inherited: String
     private let levels = ["free", "skip", "normal", "never"]
     private let marks = ["checkmark", "forward.end.fill", "calendar", "lock.fill"]
@@ -1140,12 +1220,10 @@ private struct EventPrioritySlider: View {
     @State private var choice: String?
     @State private var position: CGFloat
     @State private var moving = false
-    @State private var saving = false
-    @State private var saveError: String?
     @State private var run = 0
 
-    init(block: OverviewBlock, inherited: String) {
-        self.block = block
+    init(block: OverviewBlock, inherited: String, change: @escaping (String?) -> Void) {
+        self.change = change
         self.inherited = inherited
         _choice = State(initialValue: block.eventPriority)
         _position = State(initialValue: CGFloat(levels.firstIndex(of: block.eventPriority ?? inherited) ?? 2))
@@ -1160,7 +1238,6 @@ private struct EventPrioritySlider: View {
             HStack {
                 Text(label("scope")).font(.subheadline)
                 Spacer()
-                if saving { ProgressView().controlSize(.small) }
                 Text(label(levels[index])).font(.headline).foregroundStyle(tint)
                     .contentTransition(.interpolate)
             }
@@ -1218,15 +1295,12 @@ private struct EventPrioritySlider: View {
                         .accessibilityIdentifier("event.inherit").font(.subheadline.weight(.medium))
                 }
             }.frame(minHeight: 44)
-            if let saveError { Text(saveError).font(.footnote).foregroundStyle(.red) }
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
         .background(Theme.secondary.color, in: RoundedRectangle(cornerRadius: 18))
-        .disabled(saving)
     }
 
     private func settle(_ selection: String?) {
-        guard !saving else { return }
         run += 1
         let token = run
         let target = CGFloat(levels.firstIndex(of: selection ?? inherited) ?? 2)
@@ -1237,26 +1311,7 @@ private struct EventPrioritySlider: View {
         }
         guard selection != choice else { return }
         if choice == nil && selection == inherited { return }
-        let previous = choice
         choice = selection
-        saveError = nil
-        saving = true
-        Task {
-            defer { saving = false }
-            do {
-                guard let api = await Native.api() else { throw URLError(.notConnectedToInternet) }
-                try await api.setEventLevel(block, level: selection ?? "inherit", errorMessage: label("failed"))
-                HomeModel.shared.changedLevel(selection, for: block)
-                await HomeModel.shared.load()
-            } catch {
-                choice = previous
-                position = CGFloat(levels.firstIndex(of: previous ?? inherited) ?? 2)
-                switch error {
-                case APIError.failed(status: 409, message: _): saveError = label("ambiguous")
-                case APIError.offline, APIError.timedOut, is URLError: saveError = label("offline")
-                default: saveError = label("failed")
-                }
-            }
-        }
+        change(selection)
     }
 }

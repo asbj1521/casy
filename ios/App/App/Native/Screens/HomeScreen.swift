@@ -71,24 +71,25 @@ struct HomeScreen: View {
             let column = box.size.width / 7
             ZStack(alignment: .top) {
                 months(column, bottomSafe: box.safeAreaInsets.bottom)
-                if let day = shownDay {
-                    VStack(spacing: 0) {
-                        // The toolbar's room: it stays where it is, over the day growing in.
-                        Theme.background.color
-                            .frame(height: Self.toolbarRoom)
-                            .opacity(dayOpen ? 1 : 0)
-                        dayContent(day, dayFrame: CGRect(
-                            x: box.frame(in: .global).minX, y: box.frame(in: .global).minY + Self.toolbarRoom,
-                            width: box.size.width,
-                            height: max(0, box.size.height - Self.toolbarRoom + box.safeAreaInsets.bottom)))
+                    // The taller day must never participate in sizing the month or its bar.
+                    .overlay(alignment: .top) {
+                        if let day = shownDay {
+                            VStack(spacing: 0) {
+                                // The toolbar's room: it stays where it is, over the day growing in.
+                                Theme.background.color
+                                    .frame(height: Self.toolbarRoom)
+                                    .opacity(dayOpen ? 1 : 0)
+                                dayContent(day, dayFrame: CGRect(
+                                    x: box.frame(in: .global).minX, y: box.frame(in: .global).minY + Self.toolbarRoom,
+                                    width: box.size.width,
+                                    height: max(0, box.size.height - Self.toolbarRoom + box.safeAreaInsets.bottom)))
+                            }
+                            // Give the grid its final size before zooming. A transformed
+                            // child cannot reliably extend into the bottom safe area.
+                            .frame(width: box.size.width, height: box.size.height + box.safeAreaInsets.bottom, alignment: .top)
+                            .background(Theme.background.color.ignoresSafeArea().opacity(dayOpen ? 1 : 0))
+                        }
                     }
-                    // Give the grid its final size before zooming. A transformed
-                    // child cannot reliably extend into the bottom safe area.
-                    .frame(width: box.size.width, height: box.size.height + box.safeAreaInsets.bottom, alignment: .top)
-                    .ignoresSafeArea(.container, edges: .bottom)
-                    .background(Theme.background.color.ignoresSafeArea().opacity(dayOpen ? 1 : 0))
-                    .zIndex(1)
-                }
                 toolbar.zIndex(2)
                 if let agreed {
                     AgreedCard(event: agreed) { from in flyIn(agreed, from: from) }
@@ -115,6 +116,10 @@ struct HomeScreen: View {
             }
         }
         .background(Theme.background.color.ignoresSafeArea())
+        .alert(model.levelError ?? "", isPresented: Binding(
+            get: { model.levelError != nil && !model.eventPresented },
+            set: { if !$0 { model.levelError = nil } }
+        )) { Button("OK") { model.levelError = nil } }
         .task {
             if EventsModel.shared.events == nil { await EventsModel.shared.load() }
             // As the web's SHEETS_AFTER_MS: the home page settles before anything is said over it.
