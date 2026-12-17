@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 6. december 2026",
+  updated: "Senest opdateret 17. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -133,8 +133,10 @@ const da: LegalCopy = {
               <Term>Dine regler:</Term> de regler, du har sat for din tid i appen, som &quot;ikke
               før kl. 10 i weekenden&quot; eller &quot;højst to aftaler om ugen&quot;, og om hver er
               &quot;aldrig&quot; eller &quot;helst ikke&quot;. Dine grupper kan se, at du ikke kan i
-              de tidsrum, reglerne giver, men aldrig selve reglerne. De gemmes, til du ændrer eller
-              sletter dem.
+              de tidsrum, reglerne giver, men aldrig selve reglerne. Det samme gælder de tider, du
+              har sagt, du kan trods din kalender, som &quot;fredage i november fra kl. 17&quot;: i
+              dem tæller din kalender ikke med i dine gruppers søgninger. De gemmes, til du ændrer
+              eller sletter dem.
             </li>
             <li>
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
@@ -550,7 +552,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 6 December 2026",
+  updated: "Last updated 17 December 2026",
   sections: [
     {
       title: "In short",
@@ -658,8 +660,10 @@ const en: LegalCopy = {
               <Term>Your rules:</Term> the rules you set for your time in the app, like &quot;not
               before 10:00 at weekends&quot; or &quot;at most two plans a week&quot;, and whether
               each is &quot;never&quot; or &quot;rather not&quot;. Your groups can see that you
-              can&apos;t make the times the rules give, but never the rules themselves. They are
-              kept until you change or delete them.
+              can&apos;t make the times the rules give, but never the rules themselves. The same
+              goes for the times you said you can do despite your calendar, like &quot;Fridays in
+              November from 17:00&quot;: in them, your calendar doesn&apos;t count in your
+              groups&apos; searches. They are kept until you change or delete them.
             </li>
             <li>
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version

@@ -1,5 +1,6 @@
 /** A group's busy time, as the groups function's `busy` action sends it (#160, split out of index.ts). */
 import { agreedBusy, type AgreedInvite } from "../_shared/agreedBusy.ts";
+import { freeByWindows, storedWindows } from "../_shared/availableWindows.ts";
 import { type SentBlock, withoutRepeats } from "../_shared/busyBlocks.ts";
 import {
   duplicates,
@@ -75,6 +76,8 @@ export async function groupBusy(
   );
 
   const busyByMember = new Map<string, SentBlock[]>(memberIds.map((id) => [id, []]));
+  // Away entries: never freed by an available window (#66), however it is set.
+  const away = new WeakSet<SentBlock>();
   // A shift tomorrow can protect tonight. Keep lookahead private to the engine.
   const lookahead = new Map<string, SentBlock[]>();
   const horizon = rules ? new Date(to.getTime() + 26 * 3600_000) : to;
@@ -149,12 +152,35 @@ export async function groupBusy(
   for (const e of entries) {
     if (Date.parse(e.start_at) < to.getTime()) entryOwners.add(e.profile_id);
     const priority = e.priority ?? (e.kind === "away" ? "never" : "normal");
-    collect(e.profile_id, {
+    const block: SentBlock = {
       start: e.start_at,
       end: e.end_at,
       ...(e.purpose === "work" || e.purpose === "school" ? { category: e.purpose } : {}),
       ...(priority === "skip" || priority === "never" ? { priority } : {}),
-    });
+    };
+    if (e.kind === "away") away.add(block);
+    collect(e.profile_id, block);
+  }
+
+  // Each member's personal rules and available windows (#66), one row each.
+  const { data: ruleRows, error: rulesErr } = await db
+    .from("personal_rules")
+    .select("profile_id, rules, available")
+    .in("profile_id", memberIds);
+  if (rulesErr) throw rulesErr;
+
+  // Available windows: what a member says they can do despite their calendar
+  // is cut out of their calendars and own busy time, before plans Casy agreed
+  // and their rules are added, so neither is ever freed (a rule still wins).
+  // Also for the repeat watcher: a time they said they can do is one they can.
+  for (const row of ruleRows ?? []) {
+    const windows = storedWindows(row.available);
+    if (windows.length === 0) continue;
+    const pinned = (b: SentBlock) => away.has(b);
+    const own = busyByMember.get(row.profile_id);
+    if (own) busyByMember.set(row.profile_id, freeByWindows(own, windows, pinned));
+    const ahead = lookahead.get(row.profile_id);
+    if (ahead) lookahead.set(row.profile_id, freeByWindows(ahead, windows, pinned));
   }
 
   // Events Casy agreed on (#172): busy for those going, even if they were
@@ -196,11 +222,6 @@ export async function groupBusy(
   // it, plans agreed are counted). Last, so it sees everything above.
   const ruleOwners = new Set<string>();
   if (rules) {
-    const { data: ruleRows, error: rulesErr } = await db
-      .from("personal_rules")
-      .select("profile_id, rules")
-      .in("profile_id", memberIds);
-    if (rulesErr) throw rulesErr;
     // Include the complete weeks at both boundaries and the previous night.
     const margin = 8 * 24 * 3600_000;
     const context = agreedBusy(

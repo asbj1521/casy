@@ -167,6 +167,9 @@
   "personalRules": {
     "count": 0
   },
+  "availableWindows": {
+    "count": 0
+  },
   "safety": {
     "blocked": 0,
     "reportsSent": 0

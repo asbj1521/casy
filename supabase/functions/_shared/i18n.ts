@@ -35,6 +35,7 @@ export function langOf(req: Request): Lang {
 export const DANISH: Record<string, string> = {
   // Personal rules (#66)
   "Those rules can't be saved.": "Reglerne kunne ikke gemmes.",
+  "Those times can't be saved.": "Tiderne kunne ikke gemmes.",
   // Friend links (#226)
   "That friend link is not valid.": "Linket virker ikke.",
   "That friend link has expired. Ask for a new one.": "Linket er udløbet. Bed om et nyt.",

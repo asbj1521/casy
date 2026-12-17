@@ -14,6 +14,7 @@ import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
 import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./entries.ts";
 import { type PersonalRule, storedRules } from "./personalRules.ts";
+import { type AvailableWindow, storedWindows } from "./availableWindows.ts";
 import { PRESET_COLUMNS, type PresetRow, presetFrom, type StoredPreset } from "./presets.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
@@ -102,6 +103,8 @@ export interface MyData {
   shortcuts: { count: number; pictures: number };
   /** Your personal rules for your time (#66): how many you have. */
   personalRules: { count: number };
+  /** Times you said you can do despite your calendar (#66): how many. Missing from an older function. */
+  availableWindows: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
   safety: { blocked: number; reportsSent: number };
   /** People you have shared a group with (#222), who can invite you again. */
@@ -129,6 +132,8 @@ export interface MyDataExport extends MyData {
   shortcutsSaved: StoredPreset[];
   /** Your personal rules (#66), as the app keeps them. */
   personalRulesSaved: PersonalRule[];
+  /** Your available windows (#66), as the app keeps them. */
+  availableWindowsSaved: AvailableWindow[];
   /** Who you blocked (#142), by the name they go by, and when. */
   blockedPeople: { name: string | null; since: string }[];
   /** People you have shared a group with (#222), by the name they go by, and since when. */
@@ -395,7 +400,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
         .eq("profile_id", me)
         .not("picture_path", "is", null),
     ),
-    db.from("personal_rules").select("rules").eq("profile_id", me).maybeSingle(),
+    db.from("personal_rules").select("rules, available").eq("profile_id", me).maybeSingle(),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
     count(db.from("friends").select("friend_id", head).eq("profile_id", me)),
@@ -465,6 +470,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     groupPictures: { count: groupPictures },
     shortcuts: { count: shortcuts, pictures: shortcutPictures },
     personalRules: { count: storedRules(rulesRow.data?.rules).length },
+    availableWindows: { count: storedWindows(rulesRow.data?.available).length },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
     ai: {
@@ -481,15 +487,18 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
   };
 }
 
-/** Their personal rules (#66) as kept, for the download. */
-async function savedRules(db: Db, me: string): Promise<PersonalRule[]> {
+/** Their personal rules and available windows (#66) as kept, for the download. */
+async function savedRules(
+  db: Db,
+  me: string,
+): Promise<{ rules: PersonalRule[]; windows: AvailableWindow[] }> {
   const { data, error } = await db
     .from("personal_rules")
-    .select("rules")
+    .select("rules, available")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
-  return storedRules(data?.rules);
+  return { rules: storedRules(data?.rules), windows: storedWindows(data?.available) };
 }
 
 /** The most rows the database hands back at once. */
@@ -502,6 +511,10 @@ export async function exportMyData(
   now = new Date(),
 ): Promise<MyDataExport> {
   const data = await readMyData(db, caller, now);
+  const saved =
+    data.personalRules.count > 0 || data.availableWindows.count > 0
+      ? await savedRules(db, caller.id)
+      : { rules: [], windows: [] };
   const { data: sources, error } = await db
     .from("calendar_sources")
     .select("id, display_name, custom_name, calendar_connections!inner(profile_id)")
@@ -581,7 +594,8 @@ export async function exportMyData(
     busyTimes,
     toldCasyEntries: (told as EntryRow[]).map(storedFrom),
     shortcutsSaved: (presets as PresetRow[]).map(presetFrom),
-    personalRulesSaved: data.personalRules.count > 0 ? await savedRules(db, caller.id) : [],
+    personalRulesSaved: saved.rules,
+    availableWindowsSaved: saved.windows,
     blockedPeople: blocked.map((b) => ({ name: b.name, since: b.blockedAt })),
     friendsFromGroups: friendRows.map((f) => ({
       name: friendNameOf.get(f.friend_id as string) ?? null,

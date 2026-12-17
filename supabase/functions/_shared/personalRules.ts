@@ -46,7 +46,7 @@ const LATE_END = 23;
 /** Blocks this long or longer (a whole day away) get no buffer: there is no "around" to keep free. */
 const NO_BUFFER_FROM_MS = 20 * 60 * 60_000;
 
-const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+export const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 
@@ -56,7 +56,7 @@ function days(value: unknown): number[] | null {
   return [...new Set(value as number[])].sort((a, b) => a - b);
 }
 
-function validDate(value: unknown): string | null {
+export function validDate(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const m = DATE.exec(value);
   if (!m) return null;
@@ -153,7 +153,7 @@ interface Block {
 }
 
 /** A local calendar date and what it is. */
-interface Day {
+export interface Day {
   y: number;
   m: number; // 1-12
   d: number;
@@ -176,7 +176,7 @@ function dayOf(y: number, m: number, d: number): Day {
 }
 
 /** The local date (and clock) an instant falls on. */
-function localAt(ms: number, zone: string): { day: Day; hour: number; minute: number } {
+export function localAt(ms: number, zone: string): { day: Day; hour: number; minute: number } {
   const local = new Date(ms + offsetMinutes(zone, ms) * 60_000);
   return {
     day: dayOf(local.getUTCFullYear(), local.getUTCMonth() + 1, local.getUTCDate()),
@@ -186,15 +186,15 @@ function localAt(ms: number, zone: string): { day: Day; hour: number; minute: nu
 }
 
 /** `day` moved by whole calendar days (never by 24 hours, which a DST day isn't). */
-function addDays(day: Day, n: number): Day {
+export function addDays(day: Day, n: number): Day {
   return dayOf(day.y, day.m, day.d + n);
 }
 
-function at(zone: string, day: Day, hour: number, minute = 0): number {
+export function at(zone: string, day: Day, hour: number, minute = 0): number {
   return wallClockToUtc(zone, day.y, day.m, day.d, hour, minute).getTime();
 }
 
-function clock(time: string): [number, number] {
+export function clock(time: string): [number, number] {
   return [Number(time.slice(0, 2)), Number(time.slice(3, 5))];
 }
 

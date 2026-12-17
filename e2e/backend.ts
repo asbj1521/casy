@@ -320,6 +320,13 @@ export class FakeBackend {
           w.rules = body.rules;
           return ok({ rules: w.rules });
         }
+        // Available windows (#66): kept as sent, like the rules.
+        if (action === "available") return ok({ available: w.available });
+        if (action === "available-set") {
+          if (!Array.isArray(body.available)) return fail(400, "Those times can't be saved.");
+          w.available = body.available;
+          return ok({ available: w.available });
+        }
         if (action === "push-set") {
           w.pushOff =
             body.on === true

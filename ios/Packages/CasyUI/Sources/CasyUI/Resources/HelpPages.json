@@ -590,7 +590,7 @@
   "privacy": {
     "da": {
       "title": "Privatlivspolitik",
-      "updated": "Senest opdateret 6. december 2026",
+      "updated": "Senest opdateret 17. december 2026",
       "sections": [
         {
           "title": "Kort fortalt",
@@ -615,7 +615,7 @@
                 "**Aftaler i din kalender:** hvilke aftaler vi har lagt i din primære kalender, så den kan fjerne dem igen, hvis en aftale bliver aflyst.",
                 "**Det, du selv har tilføjet:** tider, hvor du er væk eller optaget, som ikke står i en kalender, og som du har skrevet eller sagt til os: en kort overskrift, hvornår det starter og slutter, om du er væk eller optaget, og den kategori og prioritet, du har givet det. Den sætning, du skrev eller sagde, gemmes ikke (se AI). Lægger du det i en kalender på telefonen i stedet, gemmer vi intet: det står kun der. Dine grupper kan se, at du ikke kan i de tidsrum, men aldrig overskriften.",
                 "**Genveje:** planer, du har gemt for at planlægge dem igen med et tryk: navnet, tidspunkterne, dagene, længden, stedet, noten og svarfristen, og et billede, hvis du vælger et, lavet som dit profilbillede. Kun du kan se dem, og de gemmes, til du sletter dem.",
-                "**Dine regler:** de regler, du har sat for din tid i appen, som \"ikke før kl. 10 i weekenden\" eller \"højst to aftaler om ugen\", og om hver er \"aldrig\" eller \"helst ikke\". Dine grupper kan se, at du ikke kan i de tidsrum, reglerne giver, men aldrig selve reglerne. De gemmes, til du ændrer eller sletter dem.",
+                "**Dine regler:** de regler, du har sat for din tid i appen, som \"ikke før kl. 10 i weekenden\" eller \"højst to aftaler om ugen\", og om hver er \"aldrig\" eller \"helst ikke\". Dine grupper kan se, at du ikke kan i de tidsrum, reglerne giver, men aldrig selve reglerne. Det samme gælder de tider, du har sagt, du kan trods din kalender, som \"fredage i november fra kl. 17\": i dem tæller din kalender ikke med i dine gruppers søgninger. De gemmes, til du ændrer eller sletter dem.",
                 "**Dit ja til AI:** om du har sagt ja til AI'en, hvornår, og hvilken version af teksten (se AI). Mærkater, som AI'en laver af dine aftaler, gemmes kun på din telefon. Hvornår dine vigtige aftaler starter og hvor vigtige de er, uden titel, gemmes hos os, så datoer kan rangeres for din gruppe. Det gør de rettelser af AI'en, du har sendt til gennemsyn, og om du sender dem (se AI).",
                 "**Rapporter og blokeringer:** rapporterer du noget, gemmer vi, hvad det drejer sig om (en gruppe, en aftale eller et medlem), grunden, din note og en kopi af den tekst, du rapporterede, som den stod hos os. Den, du rapporterer, får ikke at vide, at det var dig. Blokerer du nogen, gemmer vi hvem og hvornår, så deres invitationer ikke når dig.",
                 "**Adgangsoplysninger:** det, der skal til for at holde dine kalendere opdateret: adgangsnøgler fra Google eller Microsoft, en app-specifik adgangskode til din Apple-konto eller et kalenderlink, og logger du ind med Apple, en nøgle fra Apple, som kun bruges til at afbryde dit Apple-login, når du sletter din konto. De krypteres, før de gemmes, og nøglen opbevares adskilt fra databasen.",
@@ -795,7 +795,7 @@
     },
     "en": {
       "title": "Privacy policy",
-      "updated": "Last updated 6 December 2026",
+      "updated": "Last updated 17 December 2026",
       "sections": [
         {
           "title": "In short",
@@ -820,7 +820,7 @@
                 "**Events in your calendar:** which events we added to your primary calendar, so it can take them out again if an event is cancelled.",
                 "**What you have added yourself:** times when you are away or busy that are not in a calendar, which you wrote or said to us: a short heading, when it starts and ends, whether you are away or busy, and the category and priority you gave it. The sentence you wrote or said is not kept (see AI). If you put it in a calendar on your phone instead, we keep nothing: it is only there. Your groups can see that you can't make those times, but never the heading.",
                 "**Shortcuts:** plans you saved to plan again with one tap: the name, the times, the days, the length, the place, the note and the deadline, and a picture if you choose one, made like your profile picture. Only you can see them, and they are kept until you delete them.",
-                "**Your rules:** the rules you set for your time in the app, like \"not before 10:00 at weekends\" or \"at most two plans a week\", and whether each is \"never\" or \"rather not\". Your groups can see that you can't make the times the rules give, but never the rules themselves. They are kept until you change or delete them.",
+                "**Your rules:** the rules you set for your time in the app, like \"not before 10:00 at weekends\" or \"at most two plans a week\", and whether each is \"never\" or \"rather not\". Your groups can see that you can't make the times the rules give, but never the rules themselves. The same goes for the times you said you can do despite your calendar, like \"Fridays in November from 17:00\": in them, your calendar doesn't count in your groups' searches. They are kept until you change or delete them.",
                 "**Your yes to AI:** whether you said yes to the AI, when, and which version of the text (see AI). Labels the AI makes of your events are kept only on your phone. When your important events start and how important they are, without titles, is stored by us, so dates can be ranked for your group. So are the corrections of the AI you sent for review, and whether you send them (see AI).",
                 "**Reports and blocks:** if you report something, we keep what it is about (a group, an event or a member), the reason, your note and a copy of the text you reported, as it stood in the app. Whoever you report is not told it was you. If you block someone, we keep who and when, so their invitations don't reach you.",
                 "**Access credentials:** what is needed to keep your calendars up to date: access tokens from Google or Microsoft, an app-specific password for your Apple account, or a calendar link, and if you sign in with Apple, a key from Apple used only to end your Apple sign-in when you delete your account. These are encrypted before they are stored, and the key is kept separately from the database.",

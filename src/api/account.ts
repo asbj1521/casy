@@ -177,6 +177,8 @@ export interface MyData {
   shortcuts: { count: number; pictures?: number };
   /** Personal rules for your time (#66, set in the iPhone app); missing from an older function. */
   personalRules?: { count: number };
+  /** Times you said you can do despite your calendar (#66, set in the iPhone app); missing from an older function. */
+  availableWindows?: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
   safety: { blocked: number; reportsSent: number };
   /** People you have shared a group with (#222); missing from an older function. */

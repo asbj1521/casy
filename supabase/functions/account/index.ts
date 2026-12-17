@@ -19,6 +19,9 @@
  *   phones; push-set: one `kind` switched on or off (`on`).
  * - rules: their personal rules (#66); rules-set: the whole list replaced by
  *   `rules`, checked whole (_shared/personalRules.ts), answered as saved.
+ * - available: their available windows (#66, times free despite their
+ *   calendar); available-set: the whole list replaced by `available`, checked
+ *   whole (_shared/availableWindows.ts), answered as saved.
  * - delete: deletes the account and everything it owns, after the page has
  *   asked them to type a word to confirm (sent as `confirm: true`, so a stray
  *   call can't do it). See _shared/accounts.ts for what goes and what stays.
@@ -38,6 +41,7 @@ import {
 } from "../_shared/push.ts";
 import { exportMyData, readMyData } from "../_shared/myData.ts";
 import { cleanRules, storedRules } from "../_shared/personalRules.ts";
+import { cleanWindows, storedWindows } from "../_shared/availableWindows.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -126,6 +130,29 @@ serve("account", async (req, body) => {
         .upsert({ profile_id: profileId, rules, updated_at: new Date().toISOString() });
       if (error) throw error;
       return { rules };
+    }
+    case "available": {
+      const { data, error } = await db
+        .from("personal_rules")
+        .select("available")
+        .eq("profile_id", profileId)
+        .maybeSingle();
+      if (error) throw error;
+      return { available: storedWindows(data?.available) };
+    }
+    case "available-set": {
+      const available = cleanWindows(body.available);
+      if (!available) throw new HttpError(400, "Those times can't be saved.");
+      // An upsert of only this column keeps the rules of an existing row; a new
+      // row starts with none.
+      const { error } = await db
+        .from("personal_rules")
+        .upsert(
+          { profile_id: profileId, available, updated_at: new Date().toISOString() },
+          { onConflict: "profile_id" },
+        );
+      if (error) throw error;
+      return { available };
     }
     case "delete": {
       if (body.confirm !== true) throw new HttpError(400, "confirm must be true");
