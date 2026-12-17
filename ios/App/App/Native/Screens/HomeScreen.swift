@@ -130,6 +130,8 @@ struct HomeScreen: View {
             if HomeStars.on { HomeStars.shared.refresh() }
             // Your AI setting and invitations, for Tilføj til kalender and Profil's count.
             if HomeModel.ownData { await ProfileModel.shared.load() }
+            // Your available windows (#66), drawn behind the day's hours.
+            await RulesModel.shared.load()
             sayAgreed()
         }
         .onChange(of: EventsModel.shared.events) { _, _ in

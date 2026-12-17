@@ -775,6 +775,28 @@ private func freshWindow() -> AvailableWindow {
         start: "17:00", end: "23:00")
 }
 
+/// The times on the local day `midnight` your windows cover, drawn on My calendar's day.
+func windowSpans(_ windows: [AvailableWindow], on midnight: Int64) -> [(start: Int64, end: Int64)] {
+    let key = dayKey(midnight, appTimeZone)
+    let dow = dayOfWeek(midnight, appTimeZone)
+    let iso = dow == 0 ? 7 : dow
+    func hours(_ time: String) -> Double { (Double(time.prefix(2)) ?? 0) + (Double(time.suffix(2)) ?? 0) / 60 }
+    return windows.compactMap { w in
+        guard key >= w.from, key <= w.to, w.days.contains(iso) else { return nil }
+        guard let s = w.start, let e = w.end else { return (midnight, addDays(midnight, 1, appTimeZone)) }
+        return (atHour(midnight, hours(s), appTimeZone), atHour(midnight, hours(e), appTimeZone))
+    }
+}
+
+/// What VoiceOver reads for a window on a day: "Tider du kan, 17:00 til 21:00", or the whole day.
+func windowBandLabel(_ start: Int64, _ end: Int64, midnight: Int64) -> String {
+    let whole = start == midnight && end == addDays(midnight, 1, appTimeZone)
+    let hours = whole
+        ? CasyStrings.dayAllDay.lowercased()
+        : CasyStrings.rulesWindowsRange(formatTime(isoString(start)), formatTime(isoString(end)))
+    return "\(CasyStrings.rulesWindows), \(hours)"
+}
+
 /// True when one of the person's "Aldrig" rules covers some of the window,
 /// which then still holds there (the server adds rules after it frees time).
 /// Only the rules that are fixed times are checked; the rest depend on plans.

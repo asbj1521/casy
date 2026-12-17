@@ -170,6 +170,29 @@ final class HomeUITests: XCTestCase {
         XCTAssertFalse(again.buttons["agreed.show"].waitForExistence(timeout: 4), "said once")
     }
 
+    /// An available window (#66) shows behind its hours on its days, and only there.
+    @MainActor func testAnAvailableWindowShowsOnItsDay() async throws {
+        var save = URLRequest(url: URL(string: "\(testBackend)/functions/v1/account")!)
+        save.httpMethod = "POST"
+        save.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        save.httpBody = Data(#"""
+        {"action":"available-set","available":[{"id":"w","from":"2026-10-01","to":"2026-10-31",
+         "days":[4],"start":"17:00","end":"21:00","includeNever":false}]}
+        """#.utf8)
+        _ = try await URLSession.shared.data(for: save)
+
+        let app = launch()
+        let day = app.buttons["day.2026-10-15"] // a Thursday
+        XCTAssertTrue(day.waitForExistence(timeout: 10))
+        day.tap()
+        let band = app.otherElements["window.2026-10-15"]
+        XCTAssertTrue(band.waitForExistence(timeout: 5))
+        XCTAssertEqual(band.label, "Tider du kan, 17:00 til 21:00")
+        app.scrollViews["day.hours"].swipeUp()
+        shot("home-day-window")
+        XCTAssertFalse(app.otherElements["window.2026-10-16"].exists, "Friday has none")
+    }
+
     /// Any other day zooms into the day view: its hours, its events, and back.
     func testADayOpensInTheDayView() {
         let app = launch()

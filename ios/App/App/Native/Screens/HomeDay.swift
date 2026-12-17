@@ -817,6 +817,16 @@ private struct DayColumn: View {
             let width = box.size.width
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(Theme.border.color.opacity(0.6)).frame(width: 1)
+                // Your available windows (#66): a soft green behind the hours your calendar doesn't count.
+                ForEach(Array(windowSpans(RulesModel.shared.windows ?? [], on: midnight).enumerated()), id: \.offset) { _, w in
+                    let span = placeSpan(w.start, w.end, midnight: midnight, appTimeZone)
+                    Rectangle().fill(Theme.everyone.color.opacity(0.15))
+                        .frame(width: max(0, width - 1), height: span.height * day)
+                        .offset(x: 1, y: span.top * day)
+                        .accessibilityElement()
+                        .accessibilityLabel(windowBandLabel(w.start, w.end, midnight: midnight))
+                        .accessibilityIdentifier("window.\(dayKey(midnight, appTimeZone))")
+                }
                 ForEach(Array(HomeModel.shared.placed(midnight).enumerated()), id: \.offset) { _, p in
                     let height = p.height * day
                     Button { open(ShownEvent(segment: p.segment, calendar: calendar)) } label: {
