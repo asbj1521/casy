@@ -9,9 +9,11 @@ cd "$(git rev-parse --show-toplevel)"
 # The app builds only with its project address written (#202).
 bash scripts/native/project-endpoint.sh
 
-# The whole suite on several simulators at once (ui-tests-parallel.py), unless
-# one class or test is asked for, or UI_TEST_WORKERS=1 asks for one after another.
-if [ -z "${UI_TESTS:-}" ] && [ -z "${UI_TEST_DEVICE:-}" ] && [ "${UI_TEST_WORKERS:-4}" != 1 ]; then
+# On several simulators at once (ui-tests-parallel.py): the whole suite dealt out by
+# class, or the classes UI_TESTS names dealt out by test. One test alone, a device
+# asked for (UI_TEST_DEVICE) or UI_TEST_WORKERS=1 runs one after another on one.
+ONE_TEST=$(printf '%s' "${UI_TESTS:-}" | grep -cE '^AppUITests/[A-Za-z]+/test' || true)
+if [ "$ONE_TEST" = 0 ] && [ -z "${UI_TEST_DEVICE:-}" ] && [ "${UI_TEST_WORKERS:-4}" != 1 ]; then
   exec python3 -u -I scripts/native/ui-tests-parallel.py
 fi
 

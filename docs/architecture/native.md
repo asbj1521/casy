@@ -105,6 +105,7 @@ The app's UI tests (`ios/App/AppUITests`, a synchronized folder) open native scr
 ```bash
 scripts/native/ui-tests.sh             # the whole suite on 4 simulators at once, about 10 min (UI_TEST_WORKERS; 1 = one after another, about 50)
 UI_TESTS_STRICT=1 scripts/native/ui-tests.sh   # before a merge: a failed test fails the run, never retried
+UI_TESTS=AppUITests/HomeUITests scripts/native/ui-tests.sh   # named classes split by test over the 4 simulators (HomeUITests: about 4 min, 6 on one); one named test runs alone on iPhone 17e
 UI_TEST_DEVICE=<name> scripts/native/ui-tests.sh   # one simulator, one after another (CI); never the iPhone 17 used with the real app
 ```
 

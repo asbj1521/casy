@@ -23,7 +23,12 @@ run, simulators and all, if the Mac still chokes (memory critical, or frozen).
 
 On an M2 Pro with 16 GB: about 50 min one after another, 19 min on 2, 10 min on 4.
 
+Named classes (UI_TESTS=AppUITests/HomeUITests, several with commas or spaces) are split
+by test instead: each test method is dealt out on its own, by its own last times (kept in
+the same file as "Class/test"), so one long class takes about a quarter of the time too.
+
   scripts/native/ui-tests.sh                       # every class, UI_TEST_WORKERS simulators (default 4)
+  UI_TESTS=AppUITests/HomeUITests scripts/native/ui-tests.sh  # one class, its tests over the simulators
   UI_TESTS_STRICT=1 scripts/native/ui-tests.sh    # before a merge: no second tries
   UI_TEST_WORKERS=1 scripts/native/ui-tests.sh     # one after another, as before
 """
@@ -84,13 +89,39 @@ def simulators(count):
     return found
 
 
+CLASS = re.compile(r"final class (\w+UITests)\s*:\s*XCTestCase")
+
+
 def classes():
     names = []
     for f in sorted(TESTS.glob("*UITests.swift")):
-        for m in re.finditer(r"final class (\w+UITests)\s*:\s*XCTestCase", f.read_text()):
+        for m in CLASS.finditer(f.read_text()):
             if m.group(1) != "ParityUITests":
                 names.append(m.group(1))
     return names
+
+
+def methods(cls):
+    """A class's test methods, as "Class/test": the text from its declaration to the next class's."""
+    for f in sorted(TESTS.glob("*UITests.swift")):
+        text = f.read_text()
+        found = [m for m in CLASS.finditer(text)]
+        for i, m in enumerate(found):
+            if m.group(1) == cls:
+                body = text[m.end():found[i + 1].start() if i + 1 < len(found) else len(text)]
+                return [f"{cls}/{t}" for t in re.findall(r"func (test\w+)\s*\(", body)]
+    sys.exit(f"ui-tests: no class {cls} in {TESTS}")
+
+
+def units():
+    """What to deal out: every class, or the named classes' tests one by one."""
+    asked = [a.removeprefix("AppUITests/") for a in re.split(r"[,\s]+", os.environ.get("UI_TESTS", "")) if a]
+    if not asked:
+        return classes()
+    out = []
+    for a in asked:
+        out += [a] if "/" in a else methods(a)
+    return out
 
 
 def recorded():
@@ -107,11 +138,12 @@ def typical(runs):
 
 
 def deal(names, workers):
-    """The longest first, each to the simulator with the least so far."""
+    """The longest first, each to the simulator with the least so far. A name is a class
+    or a "Class/test"; one never seen is guessed at the average of its own kind."""
     times = {k: typical(v) for k, v in recorded().items()}
     known = [times[n] for n in names if n in times]
-    guess = sum(known) / len(known) if known else 60
-    loads = [[0.0, []] for _ in range(workers)]
+    guess = sum(known) / len(known) if known else (60 if all("/" not in n for n in names) else 30)
+    loads = [[0.0, []] for _ in range(min(workers, len(names)))]
     for n in sorted(names, key=lambda n: -times.get(n, guess)):
         least = min(loads, key=lambda l: l[0])
         least[0] += times.get(n, guess)
@@ -190,7 +222,8 @@ def xctest(udid, port, only, result, log):
 def main():
     workers = max(1, int(os.environ.get("UI_TEST_WORKERS", "4")))
     work = Path(tempfile.mkdtemp(prefix="casy-ui-tests-"))
-    groups = deal(classes(), workers)
+    todo = units()
+    groups = deal(todo, workers)
     sims = simulators(len(groups))
 
     _, personal = find(PERSONAL)
@@ -264,12 +297,17 @@ def main():
             print(f"ui-tests: starting {PERSONAL} again")
             subprocess.run(["xcrun", "simctl", "boot", personal["udid"]], capture_output=True)
 
-    # The results, and each class's time for dealing out the next run.
+    # The results, and each class's and test's time for dealing out the next run. A class's
+    # total only when all of it ran (named tests alone would make it look short).
+    whole = {u for u in todo if "/" not in u} | {
+        c for c in {u.split("/")[0] for u in todo if "/" in u} if set(methods(c)) <= set(todo)}
     passed, failed, flaky, took = 0, [], [], {}
     for i in range(len(groups)):
         text = (work / f"worker{i + 1}.log").read_text(errors="replace")
         for cls, test, outcome, seconds in CASE.findall(text):
-            took[cls] = took.get(cls, 0) + float(seconds)
+            if cls in whole:
+                took[cls] = took.get(cls, 0) + float(seconds)
+            took[f"{cls}/{test}"] = float(seconds)
             name = f"{cls}.{test}"
             if outcome == "passed":
                 passed += 1
