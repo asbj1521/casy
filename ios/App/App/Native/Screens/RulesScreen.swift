@@ -5,21 +5,30 @@ import SwiftUI
 
 /// Your personal rules (#66), read as Dine regler opens and saved whole: the
 /// server checks them and turns them into busy time in every group search.
+/// Beside them your available windows, saved whole on their own.
 @MainActor @Observable
 final class RulesModel {
     static let shared = RulesModel()
 
-    private(set) var list: [PersonalRule]?
+    /// The rules as kept, with any of a kind this app doesn't know, sent back as they came.
+    private var kept: PersonalRules?
+    var list: [PersonalRule]? { kept?.rules }
+    /// Nil until read, and while a function too old to keep them answers.
+    private(set) var windows: [AvailableWindow]?
     private(set) var failure: String?
 
     func load() async {
         guard let api = await Native.api() else { return }
+        async let rules = api.personalRules(errorMessage: CasyStrings.rulesLoadFailed)
+        async let windows = api.availableWindows(errorMessage: CasyStrings.rulesLoadFailed)
         do {
-            list = try await api.personalRules(errorMessage: CasyStrings.rulesLoadFailed)
+            kept = try await rules
             failure = nil
         } catch {
             failure = error.localizedDescription
         }
+        // The windows are a section of their own: without them the rules still work.
+        self.windows = try? await windows
     }
 
     /// `rule` saved in its place (or added); throws what went wrong, the list as it was.
@@ -37,7 +46,26 @@ final class RulesModel {
         guard let api = await Native.api() else {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
-        list = try await api.savePersonalRules(rules, errorMessage: CasyStrings.rulesSaveFailed)
+        kept = try await api.savePersonalRules(
+            PersonalRules(rules: rules, unknown: kept?.unknown ?? []), errorMessage: CasyStrings.rulesSaveFailed)
+    }
+
+    /// `window` saved in its place (or added); throws what went wrong, the list as it was.
+    func put(_ window: AvailableWindow) async throws {
+        var all = windows ?? []
+        if let i = all.firstIndex(where: { $0.id == window.id }) { all[i] = window } else { all.append(window) }
+        try await save(all)
+    }
+
+    func removeWindow(_ id: String) async throws {
+        try await save((windows ?? []).filter { $0.id != id })
+    }
+
+    private func save(_ all: [AvailableWindow]) async throws {
+        guard let api = await Native.api() else {
+            throw APIError.failed(status: 401, message: CasyStrings.rulesWindowsSaveFailed)
+        }
+        windows = try await api.saveAvailableWindows(all, errorMessage: CasyStrings.rulesWindowsSaveFailed)
     }
 }
 
@@ -137,6 +165,7 @@ struct RulesScreen: View {
     @Environment(\.closeSheet) private var closeSheet
     @State private var adding = false
     @State private var editing: PersonalRule?
+    @State private var editingWindow: AvailableWindow?
 
     var body: some View {
         ScrollView {
@@ -159,6 +188,24 @@ struct RulesScreen: View {
                     .disabled(model.list == nil)
                     .accessibilityIdentifier("rules.add")
                 }
+                if let windows = model.windows {
+                    CardList(CasyStrings.rulesWindows, footnote: CasyStrings.rulesWindowsFootnote) {
+                        ForEach(Array(windows.enumerated()), id: \.element.id) { i, window in
+                            Button { editingWindow = window } label: {
+                                CardRow(
+                                    windowSummary(window), icon: "calendar-check", detail: windowDetail(window),
+                                    chevron: true)
+                            }
+                            .buttonStyle(.cardRow)
+                            .accessibilityIdentifier("rules.window.\(i)")
+                        }
+                        Button { editingWindow = freshWindow() } label: {
+                            CardRow(CasyStrings.rulesWindowsAdd, icon: "plus", tone: .primary)
+                        }
+                        .buttonStyle(.cardRow)
+                        .accessibilityIdentifier("rules.windows.add")
+                    }
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
@@ -171,6 +218,11 @@ struct RulesScreen: View {
         }
         .navigationDestination(item: $editing) { rule in
             RuleEditor(start: rule, isNew: false, finished: { editing = nil })
+        }
+        .navigationDestination(item: $editingWindow) { window in
+            WindowEditor(
+                start: window, isNew: !(model.windows ?? []).contains { $0.id == window.id },
+                finished: { editingWindow = nil })
         }
     }
 }
@@ -576,24 +628,61 @@ private struct WeeklyLimit: View {
     }
 }
 
+/// The quiet period's card: its days on the range calendar, how many, and whole days or evenings.
 private struct QuietCalendar: View {
     @Binding var rule: PersonalRule
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var count: Int { dayCount(rule.from ?? "", rule.to ?? "") }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            RangeCalendar(
+                from: Binding(get: { rule.from ?? "" }, set: { rule.from = $0 }),
+                to: Binding(get: { rule.to ?? "" }, set: { rule.to = $0 }),
+                marked: rule.evenings == true)
+            Text(ruleSummary(rule)).font(.subheadline.weight(.medium))
+            Text(count == 1 ? words("one") : String(format: words("days"), count))
+                .font(.headline).foregroundStyle(Theme.primary.color)
+            Picker(CasyStrings.rulesTitle, selection: Binding(get: { rule.evenings == true }, set: { rule.evenings = $0 })) {
+                Text(words("whole")).tag(false)
+                Text(CasyStrings.rulesEveningsOnly).tag(true)
+            }.pickerStyle(.segmented)
+            Text(rule.evenings == true ? CasyStrings.rulesEveningsOnlyDetail : words("range"))
+                .font(.footnote).foregroundStyle(Theme.mutedForeground.color).multilineTextAlignment(.center)
+        }
+        .padding(8)
+        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 18))
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: rule.evenings)
+    }
+}
+
+/// How many days from `from` to `to`, both included ("2026-12-01").
+private func dayCount(_ from: String, _ to: String) -> Int {
+    guard let a = parseInstant(noon(from)), let b = parseInstant(noon(to)) else { return 1 }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: appTimeZone)!
+    return 1 + (calendar.dateComponents([.day], from: Date(timeIntervalSince1970: Double(a) / 1000),
+                                        to: Date(timeIntervalSince1970: Double(b) / 1000)).day ?? 0)
+}
+
+/// A month to page through, where a tap picks a day and a second tap the other
+/// end of a range of a year at most: a quiet period's and a window's dates.
+/// `marked` puts a moon on the days picked (a quiet period's evenings).
+private struct RangeCalendar: View {
+    @Binding var from: String
+    @Binding var to: String
+    var marked = false
     @State private var month: Int64
     @State private var anchor: Int64?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(rule: Binding<PersonalRule>) {
-        _rule = rule
-        let date = parseInstant(noon(rule.wrappedValue.from ?? "")) ?? Native.now
+    init(from: Binding<String>, to: Binding<String>, marked: Bool = false) {
+        _from = from
+        _to = to
+        self.marked = marked
+        let date = parseInstant(noon(from.wrappedValue)) ?? Native.now
         _month = State(initialValue: startOfMonth(date, appTimeZone))
-    }
-
-    private var count: Int {
-        guard let a = parseInstant(noon(rule.from ?? "")), let b = parseInstant(noon(rule.to ?? "")) else { return 1 }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: appTimeZone)!
-        return 1 + (calendar.dateComponents([.day], from: Date(timeIntervalSince1970: Double(a) / 1000),
-                                            to: Date(timeIntervalSince1970: Double(b) / 1000)).day ?? 0)
     }
 
     var body: some View {
@@ -620,19 +709,7 @@ private struct QuietCalendar: View {
                     }
                 }
             }
-            Text(ruleSummary(rule)).font(.subheadline.weight(.medium))
-            Text(count == 1 ? words("one") : String(format: words("days"), count))
-                .font(.headline).foregroundStyle(Theme.primary.color)
-            Picker(CasyStrings.rulesTitle, selection: Binding(get: { rule.evenings == true }, set: { rule.evenings = $0 })) {
-                Text(words("whole")).tag(false)
-                Text(CasyStrings.rulesEveningsOnly).tag(true)
-            }.pickerStyle(.segmented)
-            Text(rule.evenings == true ? CasyStrings.rulesEveningsOnlyDetail : words("range"))
-                .font(.footnote).foregroundStyle(Theme.mutedForeground.color).multilineTextAlignment(.center)
         }
-        .padding(8)
-        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 18))
-        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: rule.evenings)
     }
 
     private func arrow(_ delta: Int) -> some View {
@@ -644,25 +721,25 @@ private struct QuietCalendar: View {
 
     private func dayButton(_ date: Int64, _ number: Int) -> some View {
         let key = dayKey(date, appTimeZone)
-        let selected = key >= (rule.from ?? "") && key <= (rule.to ?? "")
-        let edge = key == rule.from || key == rule.to
+        let selected = key >= from && key <= to
+        let edge = key == from || key == to
         let allowed = anchor.map { date >= addDays($0, -366, appTimeZone) && date <= addDays($0, 366, appTimeZone) } ?? true
         return Button {
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) {
                 if let first = anchor {
-                    rule.from = dayKey(min(date, first), appTimeZone)
-                    rule.to = dayKey(max(date, first), appTimeZone)
+                    from = dayKey(min(date, first), appTimeZone)
+                    to = dayKey(max(date, first), appTimeZone)
                     anchor = nil
                 } else {
-                    rule.from = key
-                    rule.to = key
+                    from = key
+                    to = key
                     anchor = date
                 }
             }
         } label: {
             VStack(spacing: 1) {
                 Text(String(number)).font(.body.weight(edge ? .bold : .regular))
-                if selected && rule.evenings == true { Image(systemName: "moon.fill").font(.caption2) }
+                if selected && marked { Image(systemName: "moon.fill").font(.caption2) }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(edge ? Theme.primaryForeground.color : Theme.foreground.color)
@@ -674,5 +751,199 @@ private struct QuietCalendar: View {
         .accessibilityIdentifier("rules.date." + key)
         .accessibilityLabel(formatDayMonthYear(noon(key), lang))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+// MARK: - Available windows
+
+/// What a window says, in one line: "Fredag fra 17:00 til 23:00", "Lørdag og søndag hele dagen".
+func windowSummary(_ window: AvailableWindow) -> String {
+    CasyStrings.rulesWindowsSay(capitalize(daysPhrase(window.days)), from: window.start, to: window.end)
+}
+
+/// Its dates: "1. nov. til 30. nov.", or the one day.
+private func windowDetail(_ window: AvailableWindow) -> String {
+    let from = formatDayMonth(noon(window.from), lang)
+    return window.from == window.to ? from : CasyStrings.rulesWindowsRange(from, formatDayMonth(noon(window.to), lang))
+}
+
+/// A new window: this coming month's Fridays from 17:00, the usual "I can after work".
+private func freshWindow() -> AvailableWindow {
+    let today = startOfDay(Native.now, appTimeZone)
+    return AvailableWindow(
+        from: dayKey(today, appTimeZone), to: dayKey(addDays(today, 30, appTimeZone), appTimeZone), days: [5],
+        start: "17:00", end: "23:00")
+}
+
+/// True when one of the person's "Aldrig" rules covers some of the window,
+/// which then still holds there (the server adds rules after it frees time).
+/// Only the rules that are fixed times are checked; the rest depend on plans.
+func windowMeetsNeverRule(_ window: AvailableWindow, _ rules: [PersonalRule]) -> Bool {
+    let start = window.start ?? "00:00"
+    let end = window.end ?? "24:00"
+    return rules.contains { rule in
+        guard rule.strength == .never else { return false }
+        let sameDays = !Set(rule.days ?? []).isDisjoint(with: window.days)
+        switch rule.kind {
+        case .dayFree: return sameDays
+        case .notBefore: return sameDays && start < (rule.time ?? "00:00")
+        case .notAfter: return sameDays && end > (rule.time ?? "24:00")
+        case .quiet:
+            guard let from = rule.from, let to = rule.to, from <= window.to, to >= window.from else { return false }
+            return rule.evenings != true || end > "17:00"
+        default: return false
+        }
+    }
+}
+
+/// One window: its dates, days and hours, and whether it frees what is never
+/// skipped; Gem along the bottom, and for a window already kept, Slet tid last, asked first.
+private struct WindowEditor: View {
+    let start: AvailableWindow
+    let isNew: Bool
+    let finished: () -> Void
+    private let model = RulesModel.shared
+    @Environment(\.closeSheet) private var closeSheet
+    @State private var window: AvailableWindow
+    @State private var endActive = false
+    @State private var busy = false
+    @State private var failure: String?
+    @State private var removing = false
+
+    init(start: AvailableWindow, isNew: Bool, finished: @escaping () -> Void) {
+        self.start = start
+        self.isNew = isNew
+        self.finished = finished
+        _window = State(initialValue: start)
+    }
+
+    private var hoursValid: Bool { window.wholeDay || (window.end ?? "") > (window.start ?? "") }
+    private var changed: Bool { isNew || window != start }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let failure {
+                    Notice(failure, tone: .error, bare: true).padding(.bottom, 12)
+                }
+                CardList(CasyStrings.rulesWindowsDates, spaced: false) {
+                    RangeCalendar(from: $window.from, to: $window.to).padding(8)
+                }
+                CardList(CasyStrings.rulesDays) { DayChips(days: $window.days).padding(12) }
+                CardList(CasyStrings.rulesWindowsHours) {
+                    CardRow(CasyStrings.rulesWindowsWholeDay, icon: "sun") {
+                        Toggle(CasyStrings.rulesWindowsWholeDay, isOn: wholeDay)
+                            .labelsHidden()
+                            .tint(Theme.primary.color)
+                            .accessibilityIdentifier("rules.windows.wholeDay")
+                    }
+                    .accessibilityElement(children: .contain)
+                    if !window.wholeDay { hours }
+                }
+                if !hoursValid {
+                    Notice(CasyStrings.rulesWindowsBadHours, tone: .error, bare: true).padding(.top, 8)
+                }
+                CardList {
+                    CardRow(
+                        CasyStrings.rulesWindowsIncludeNever, icon: "lock",
+                        detail: CasyStrings.rulesWindowsIncludeNeverDetail, wrap: true
+                    ) {
+                        Toggle(CasyStrings.rulesWindowsIncludeNever, isOn: $window.includeNever)
+                            .labelsHidden()
+                            .tint(Theme.primary.color)
+                            .accessibilityIdentifier("rules.windows.includeNever")
+                    }
+                    .accessibilityElement(children: .contain)
+                }
+                if windowMeetsNeverRule(window, model.list ?? []) {
+                    Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true)
+                        .padding(.top, 12)
+                        .accessibilityIdentifier("rules.windows.clash")
+                }
+                if !isNew {
+                    CardList {
+                        Button { removing = true } label: {
+                            CardRow(CasyStrings.rulesWindowsDelete, icon: "trash", tone: .danger)
+                        }
+                        .buttonStyle(.cardRow)
+                        .accessibilityIdentifier("rules.windows.delete")
+                    }
+                    .askFirst(
+                        AskWords(message: CasyStrings.rulesWindowsDeleteAsk, confirm: CasyStrings.rulesDeleteConfirm),
+                        isPresented: $removing
+                    ) {
+                        try await model.removeWindow(start.id)
+                        finished()
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .accessibilityIdentifier("rules.windows.editor")
+        .casyPushedBar(CasyStrings.rulesWindowsTitle, close: CasyStrings.cancel, action: closeSheet)
+        .safeAreaInset(edge: .bottom) {
+            FlowButton(busy: busy, action: save) { Text(CasyStrings.save) }
+                .disabled(!changed || !hoursValid)
+                .accessibilityIdentifier("rules.windows.save")
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+        }
+    }
+
+    /// Off: the hours come back as they were, or 17:00 to 23:00.
+    private var wholeDay: Binding<Bool> {
+        Binding(
+            get: { window.wholeDay },
+            set: { on in
+                window.start = on ? nil : (start.start ?? "17:00")
+                window.end = on ? nil : (start.end ?? "23:00")
+            })
+    }
+
+    /// Fra and Til side by side, the one picked on the wheels below.
+    private var hours: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                hourTile(false)
+                hourTile(true)
+            }
+            .padding(12)
+            TimeWheels(time: Binding(
+                get: { (endActive ? window.end : window.start) ?? "17:00" },
+                set: { if endActive { window.end = $0 } else { window.start = $0 } }))
+            .id(endActive)
+        }
+    }
+
+    private func hourTile(_ end: Bool) -> some View {
+        let picked = endActive == end
+        return Button { endActive = end } label: {
+            VStack(spacing: 2) {
+                Text(end ? CasyStrings.rulesTo : CasyStrings.rulesFrom).font(.subheadline)
+                Text((end ? window.end : window.start) ?? "").font(.title3.bold().monospacedDigit())
+            }
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .foregroundStyle(picked ? Theme.primary.color : Theme.foreground.color)
+            .background(Theme.secondary.color, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.primary.color.opacity(picked ? 1 : 0), lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(picked ? .isSelected : [])
+        .accessibilityIdentifier(end ? "rules.windows.end" : "rules.windows.start")
+    }
+
+    private func save() {
+        busy = true
+        failure = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await model.put(window)
+                finished()
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
     }
 }

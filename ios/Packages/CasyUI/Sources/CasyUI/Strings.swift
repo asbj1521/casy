@@ -1389,4 +1389,27 @@ public enum CasyStrings {
     public static var rulesDeleteConfirm: String { text("rules.deleteConfirm") }
     public static var rulesSaveFailed: String { text("rules.saveFailed") }
     public static var rulesLoadFailed: String { text("rules.loadFailed") }
+
+    // Available windows (#66): times free despite the calendar, in Dine regler.
+    public static var rulesWindows: String { text("rules.windows") }
+    public static var rulesWindowsAdd: String { text("rules.windows.add") }
+    public static var rulesWindowsTitle: String { text("rules.windows.title") }
+    public static var rulesWindowsFootnote: String { text("rules.windows.footnote") }
+    public static var rulesWindowsDates: String { text("rules.windows.dates") }
+    public static var rulesWindowsHours: String { text("rules.windows.hours") }
+    public static var rulesWindowsWholeDay: String { text("rules.windows.wholeDay") }
+    public static var rulesWindowsIncludeNever: String { text("rules.windows.includeNever") }
+    public static var rulesWindowsIncludeNeverDetail: String { text("rules.windows.includeNever.detail") }
+    public static var rulesWindowsClash: String { text("rules.windows.clash") }
+    public static var rulesWindowsBadHours: String { text("rules.windows.badHours") }
+    public static func rulesWindowsSay(_ days: String, from: String?, to: String?) -> String {
+        guard let from, let to else { return String(format: text("rules.windows.sayWholeDay"), days) }
+        return String(format: text("rules.windows.sayHours"), days, from, to)
+    }
+    public static func rulesWindowsRange(_ from: String, _ to: String) -> String {
+        String(format: text("rules.windows.range"), from, to)
+    }
+    public static var rulesWindowsDelete: String { text("rules.windows.delete") }
+    public static var rulesWindowsDeleteAsk: String { text("rules.windows.deleteAsk") }
+    public static var rulesWindowsSaveFailed: String { text("rules.windows.saveFailed") }
 }

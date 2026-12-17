@@ -547,6 +547,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var shortcuts: Shortcuts
     /// Personal rules (#66); missing from an older function.
     public var personalRules: Count?
+    /// Available windows (#66); missing from an older function.
+    public var availableWindows: Count?
     public var safety: Safety
     public var friends: Count?
     public var ai: AI
@@ -864,7 +866,77 @@ public struct PersonalRule: Codable, Sendable, Equatable, Identifiable, Hashable
     }
 }
 
-/// The account function's answer about rules: the list as kept.
+/// The account function's answer about rules: the list as kept. A rule of a
+/// kind this app doesn't know (a newer one) is kept as it came in `unknown`
+/// and sent back unchanged with the rest, so saving here never loses it.
 public struct PersonalRules: Codable, Sendable {
     public var rules: [PersonalRule]
+    public var unknown: [JSONValue]
+
+    public init(rules: [PersonalRule], unknown: [JSONValue] = []) {
+        self.rules = rules
+        self.unknown = unknown
+    }
+
+    private enum CodingKeys: String, CodingKey { case rules }
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.container(keyedBy: CodingKeys.self).decode([JSONValue].self, forKey: .rules)
+        var rules: [PersonalRule] = []
+        var unknown: [JSONValue] = []
+        for item in raw {
+            if let data = try? JSONEncoder().encode(item),
+               let rule = try? JSONDecoder().decode(PersonalRule.self, from: data) {
+                rules.append(rule)
+            } else {
+                unknown.append(item)
+            }
+        }
+        self.init(rules: rules, unknown: unknown)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        var list = c.nestedUnkeyedContainer(forKey: .rules)
+        for rule in rules { try list.encode(rule) }
+        for item in unknown { try list.encode(item) }
+    }
+}
+
+/// An available window (#66): times you can do despite your calendar
+/// ("Fridays in November from 17:00"). The server cuts them out of your
+/// calendar time in every group search (`_shared/availableWindows.ts`, which
+/// checks them); your own rules still apply.
+public struct AvailableWindow: Codable, Sendable, Equatable, Identifiable, Hashable {
+    public var id: String
+    /// "2026-11-01", both included.
+    public var from: String
+    public var to: String
+    /// ISO weekdays, 1 Monday to 7 Sunday.
+    public var days: [Int]
+    /// "17:00" to "23:00"; both nil for the whole day.
+    public var start: String?
+    public var end: String?
+    /// Also frees calendars set to never be skipped.
+    public var includeNever: Bool
+
+    public init(
+        id: String = UUID().uuidString.lowercased(), from: String, to: String, days: [Int],
+        start: String? = nil, end: String? = nil, includeNever: Bool = false
+    ) {
+        self.id = id
+        self.from = from
+        self.to = to
+        self.days = days
+        self.start = start
+        self.end = end
+        self.includeNever = includeNever
+    }
+
+    public var wholeDay: Bool { start == nil || end == nil }
+}
+
+/// The account function's answer about available windows: the list as kept.
+public struct AvailableWindows: Codable, Sendable {
+    public var available: [AvailableWindow]
 }

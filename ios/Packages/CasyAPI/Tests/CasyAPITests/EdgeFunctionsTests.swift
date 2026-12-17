@@ -175,3 +175,42 @@ private func failure(_ work: () async throws -> Void) async -> APIError? {
     #expect(object["kind"] as? String == "vote_decided")
     #expect(object["on"] as? Bool == false)
 }
+
+@Test func aRuleOfAKindThisAppDoesntKnowIsSentBackAsItCame() async throws {
+    var fake = Fake()
+    fake.body = #"""
+    {"rules":[{"id":"a","kind":"dayFree","strength":"never","days":[7]},
+              {"id":"b","kind":"someday","strength":"rather","x":1}]}
+    """#
+    let api = try client(fake)
+    let kept = try await api.personalRules()
+    #expect(kept.rules.map(\.id) == ["a"])
+    #expect(kept.unknown.count == 1)
+    _ = try await api.savePersonalRules(kept)
+    let sent = try #require(await fake.recorder.requests.last?.httpBody)
+    let object = try #require(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+    #expect(object["action"] as? String == "rules-set")
+    let rules = try #require(object["rules"] as? [[String: Any]])
+    #expect(rules.map { $0["id"] as? String } == ["a", "b"])
+    #expect(rules[1]["kind"] as? String == "someday")
+    #expect(rules[1]["x"] as? Double == 1)
+}
+
+@Test func availableWindowsAreSentAsTheServerChecksThem() async throws {
+    var fake = Fake()
+    fake.body = #"{"available":[{"id":"w","from":"2026-11-01","to":"2026-11-30","days":[5],"includeNever":false}]}"#
+    let api = try client(fake)
+    let windows = try await api.availableWindows()
+    #expect(windows.first?.wholeDay == true)
+    var friday = try #require(windows.first)
+    friday.start = "17:00"
+    friday.end = "23:00"
+    _ = try await api.saveAvailableWindows([friday])
+    let sent = try #require(await fake.recorder.requests.last?.httpBody)
+    let object = try #require(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+    #expect(object["action"] as? String == "available-set")
+    let first = try #require((object["available"] as? [[String: Any]])?.first)
+    #expect(first["start"] as? String == "17:00")
+    #expect(first["days"] as? [Int] == [5])
+    #expect(first["includeNever"] as? Bool == false)
+}

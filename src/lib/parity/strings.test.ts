@@ -1450,6 +1450,41 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     en: "The rule is deleted, and your groups can get the dates it kept free again.",
   },
   "rules.deleteConfirm": { da: "Slet", en: "Delete" },
+  "rules.windows": { da: "Tider du kan", en: "Times you can" },
+  "rules.windows.add": { da: "Tilføj tid", en: "Add a time" },
+  "rules.windows.title": { da: "Tid du kan", en: "Time you can" },
+  "rules.windows.footnote": {
+    da: "I de tider tæller din kalender ikke med, når vi finder datoer. Dine regler og aftaler her i appen gælder stadig.",
+    en: "In these times your calendar doesn't count when we look for dates. Your rules and plans made in the app still apply.",
+  },
+  "rules.windows.dates": { da: "Datoer", en: "Dates" },
+  "rules.windows.hours": { da: "Tidspunkt", en: "Hours" },
+  "rules.windows.wholeDay": { da: "Hele dagen", en: "All day" },
+  "rules.windows.includeNever": {
+    da: "Også det, du aldrig springer over",
+    en: "Also what you never skip",
+  },
+  "rules.windows.includeNever.detail": {
+    da: "Kalendere og aftaler sat til Må ikke springes over. Når du er væk, tæller det stadig.",
+    en: "Calendars and events set to Can't skip. Time away still counts.",
+  },
+  "rules.windows.clash": {
+    da: "En regel sat til Aldrig dækker også noget af tiden. Den gælder stadig.",
+    en: "A rule set to Never covers some of this time too. It still applies.",
+  },
+  "rules.windows.badHours": {
+    da: "Sluttiden skal være efter starttiden.",
+    en: "The end must be after the start.",
+  },
+  "rules.windows.sayHours": { da: "%1$@ fra %2$@ til %3$@", en: "%1$@ from %2$@ to %3$@" },
+  "rules.windows.sayWholeDay": { da: "%@ hele dagen", en: "%@ all day" },
+  "rules.windows.range": { da: "%1$@ til %2$@", en: "%1$@ to %2$@" },
+  "rules.windows.delete": { da: "Slet tid", en: "Delete time" },
+  "rules.windows.deleteAsk": {
+    da: "Tiden slettes, og din kalender tæller igen med i den.",
+    en: "The time is deleted, and your calendar counts in it again.",
+  },
+  "rules.windows.saveFailed": { da: "Tiden kunne ikke gemmes.", en: "The time couldn't be saved." },
   "rules.saveFailed": { da: "Reglerne kunne ikke gemmes.", en: "The rules couldn't be saved." },
   "rules.loadFailed": {
     da: "Dine regler kunne ikke hentes.",

@@ -142,4 +142,56 @@ final class RulesUITests: XCTestCase {
         row(app, "Hvil efter en sen aften").tap()
         XCTAssertTrue(app.buttons["rules.morning"].label.contains("12:00"), app.buttons["rules.morning"].label)
     }
+
+    /// Available windows: a time added with its hours, the note when an Aldrig
+    /// rule covers some of it, made whole days, then deleted; each read back.
+    func testAWindowIsAddedChangedAndDeleted() {
+        let app = openRules()
+        // An Aldrig rule to meet: not before 10:00 at weekends, as a new one starts.
+        app.buttons["rules.add"].tap()
+        app.buttons["rules.kind.notBefore"].tap()
+        app.buttons["rules.save"].tap()
+        XCTAssertTrue(row(app, "Ikke før 10:00").waitForExistence(timeout: 10))
+
+        // Added: Fridays from 17:00, the end moved to 21:00.
+        let add = app.buttons["rules.windows.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(app.navigationBars["Tid du kan"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["rules.windows.delete"].exists, "a new time has nothing to delete")
+        XCTAssertFalse(app.descendants(matching: .any)["rules.windows.clash"].exists)
+        app.buttons["rules.windows.end"].tap()
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "21")
+        XCTAssertTrue(app.buttons["rules.windows.end"].label.contains("21:00"), app.buttons["rules.windows.end"].label)
+        shot("rules-window")
+        app.buttons["rules.windows.save"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(row(app, "Fredag fra 17:00 til 21:00").waitForExistence(timeout: 10))
+
+        // Changed: Saturday too, which the rule covers before 10:00; then whole days.
+        reopen(app)
+        row(app, "Fredag fra 17:00 til 21:00").tap()
+        XCTAssertTrue(app.buttons["rules.windows.delete"].waitForExistence(timeout: 10))
+        app.buttons["rules.day.6"].tap()
+        XCTAssertFalse(app.descendants(matching: .any)["rules.windows.clash"].exists, "17:00 is after 10:00")
+        app.switches["rules.windows.wholeDay"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["rules.windows.clash"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["rules.windows.end"].exists)
+        app.buttons["rules.windows.save"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        reopen(app)
+        let changed = row(app, "Fredag og lørdag hele dagen")
+        XCTAssertTrue(changed.waitForExistence(timeout: 10))
+
+        // Deleted, asked first.
+        changed.tap()
+        app.buttons["rules.windows.delete"].tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Slet")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        reopen(app)
+        XCTAssertTrue(app.buttons["rules.windows.add"].waitForExistence(timeout: 10))
+        XCTAssertFalse(row(app, "Fredag").exists)
+    }
 }

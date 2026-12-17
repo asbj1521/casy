@@ -6,7 +6,21 @@ import Foundation
 
 private struct RulesSet: Encodable, Sendable {
     let action: String
-    let rules: [PersonalRule]
+    let rules: PersonalRules
+
+    private enum CodingKeys: String, CodingKey { case action }
+
+    /// `{ action, rules: [...] }`: the list's own encoding puts the rules key.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(action, forKey: .action)
+        try rules.encode(to: encoder)
+    }
+}
+
+private struct WindowsSet: Encodable, Sendable {
+    let action = "available-set"
+    let available: [AvailableWindow]
 }
 
 private struct Action: Encodable, Sendable {
@@ -626,18 +640,30 @@ extension EdgeFunctions {
         return answer.off
     }
 
-    /// Your personal rules (#66).
-    public func personalRules(errorMessage: String? = nil) async throws -> [PersonalRule] {
-        let answer: PersonalRules = try await call(
-            "account", body: Action(action: "rules"), errorMessage: errorMessage)
-        return answer.rules
+    /// Your personal rules (#66), with any of a kind this app doesn't know kept aside.
+    public func personalRules(errorMessage: String? = nil) async throws -> PersonalRules {
+        try await call("account", body: Action(action: "rules"), errorMessage: errorMessage)
     }
 
-    /// Your personal rules replaced by `rules`, checked whole; answers them as kept.
-    public func savePersonalRules(_ rules: [PersonalRule], errorMessage: String? = nil) async throws -> [PersonalRule] {
-        let answer: PersonalRules = try await call(
-            "account", body: RulesSet(action: rules.contains { $0.morning != nil } ? "rules-set-times" : "rules-set", rules: rules), errorMessage: errorMessage)
-        return answer.rules
+    /// Your personal rules replaced by `rules` (the unknown ones sent back as they came),
+    /// checked whole; answers them as kept.
+    public func savePersonalRules(_ rules: PersonalRules, errorMessage: String? = nil) async throws -> PersonalRules {
+        let action = rules.rules.contains { $0.morning != nil } ? "rules-set-times" : "rules-set"
+        return try await call("account", body: RulesSet(action: action, rules: rules), errorMessage: errorMessage)
+    }
+
+    /// Your available windows (#66).
+    public func availableWindows(errorMessage: String? = nil) async throws -> [AvailableWindow] {
+        let answer: AvailableWindows = try await call(
+            "account", body: Action(action: "available"), errorMessage: errorMessage)
+        return answer.available
+    }
+
+    /// Your available windows replaced by `windows`, checked whole; answers them as kept.
+    public func saveAvailableWindows(_ windows: [AvailableWindow], errorMessage: String? = nil) async throws -> [AvailableWindow] {
+        let answer: AvailableWindows = try await call(
+            "account", body: WindowsSet(available: windows), errorMessage: errorMessage)
+        return answer.available
     }
 
     public func whoAmI(errorMessage: String? = nil) async throws -> WhoAmI {
