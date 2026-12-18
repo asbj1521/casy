@@ -701,9 +701,14 @@ struct DayHours: View {
         .onScrollPhaseChange { _, phase, context in
             guard width > 0 else { return }
             let i = min(dates.count - 1, max(0, Int((context.geometry.contentOffset.x / width).rounded())))
-            if phase == .interacting {
+            // A quick swipe while the phone is busy can come as decelerating straight
+            // away, with no interacting before it: a swipe all the same. Without it the
+            // days turned while the week above stayed. (Our own jumps are neither.)
+            if phase == .interacting || phase == .decelerating {
                 if !pager.tracking { pager.origin = center }
                 pager.tracking = true
+            }
+            if phase == .interacting {
                 // A fresh fling can interrupt deceleration before an idle
                 // callback. Keep the two pages ahead ready for that fling.
                 if abs(i - center) >= 1 {
