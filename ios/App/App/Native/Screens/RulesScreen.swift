@@ -50,6 +50,33 @@ final class RulesModel {
             PersonalRules(rules: rules, unknown: kept?.unknown ?? []), errorMessage: CasyStrings.rulesSaveFailed)
     }
 
+    /// The kept rule a new one takes the place of: of the kinds there is only
+    /// one sense in (how many plans a week), the one held as firmly.
+    func replaced(by rule: PersonalRule) -> PersonalRule? {
+        guard [.perWeek, .buffer, .earlyStart, .restAfterLate].contains(rule.kind) else { return nil }
+        return list?.first { $0.kind == rule.kind && $0.strength == rule.strength && !$0.says(rule) }
+    }
+
+    /// What was said in your own words, kept: what is there already is not kept
+    /// twice, so trying again after half of it failed is safe. Never saves over
+    /// a list that hasn't been read.
+    func add(_ new: [PersonalRule], _ newWindows: [AvailableWindow]) async throws {
+        guard var rules = list, newWindows.isEmpty || windows != nil else {
+            throw APIError.failed(status: 0, message: CasyStrings.rulesSaveFailed)
+        }
+        for rule in new where !rules.contains(where: { $0.says(rule) }) {
+            if let old = replaced(by: rule), let i = rules.firstIndex(where: { $0.id == old.id }) {
+                rules[i] = rule
+            } else {
+                rules.append(rule)
+            }
+        }
+        if rules != list { try await save(rules) }
+        let kept = windows ?? []
+        let added = newWindows.filter { window in !kept.contains { $0.says(window) } }
+        if !added.isEmpty { try await save(kept + added) }
+    }
+
     /// `window` saved in its place (or added); throws what went wrong, the list as it was.
     func put(_ window: AvailableWindow) async throws {
         var all = windows ?? []
@@ -66,6 +93,23 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesWindowsSaveFailed)
         }
         windows = try await api.saveAvailableWindows(all, errorMessage: CasyStrings.rulesWindowsSaveFailed)
+    }
+}
+
+extension PersonalRule {
+    /// The same rule, whatever its id.
+    fileprivate func says(_ other: PersonalRule) -> Bool {
+        var same = other
+        same.id = id
+        return same == self
+    }
+}
+
+extension AvailableWindow {
+    fileprivate func says(_ other: AvailableWindow) -> Bool {
+        var same = other
+        same.id = id
+        return same == self
     }
 }
 
@@ -113,7 +157,7 @@ func ruleSummary(_ rule: PersonalRule) -> String {
 }
 
 /// The line under it: the days when the summary doesn't say them, and how firm it is.
-private func ruleDetail(_ rule: PersonalRule) -> String {
+func ruleDetail(_ rule: PersonalRule) -> String {
     let firm = rule.strength == .never ? CasyStrings.rulesNever : CasyStrings.rulesRather
     switch rule.kind {
     case .notBefore, .notAfter: return capitalize(daysPhrase(rule.days ?? [])) + " · " + firm
@@ -126,7 +170,7 @@ private func ruleDetail(_ rule: PersonalRule) -> String {
     }
 }
 
-private func icon(_ kind: PersonalRule.Kind) -> String {
+func ruleIcon(_ kind: PersonalRule.Kind) -> String {
     switch kind {
     case .notBefore: "sun"
     case .notAfter: "moon"
@@ -161,9 +205,11 @@ private func fresh(_ kind: PersonalRule.Kind) -> PersonalRule {
 /// Dine regler, pushed inside Profil: each rule as a row (a tap changes it),
 /// Tilføj regel after them, and what the rules promise under the list.
 struct RulesScreen: View {
+    let leave: (LeavingProfile) -> Void
     private let model = RulesModel.shared
     @Environment(\.closeSheet) private var closeSheet
     @State private var adding = false
+    @State private var telling = false
     @State private var editing: PersonalRule?
     @State private var editingWindow: AvailableWindow?
 
@@ -176,7 +222,7 @@ struct RulesScreen: View {
                 CardList(footnote: CasyStrings.rulesFootnote, spaced: false) {
                     ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
                         Button { editing = rule } label: {
-                            CardRow(ruleSummary(rule), icon: icon(rule.kind), detail: ruleDetail(rule), chevron: true)
+                            CardRow(ruleSummary(rule), icon: ruleIcon(rule.kind), detail: ruleDetail(rule), chevron: true)
                         }
                         .buttonStyle(.cardRow)
                         .accessibilityIdentifier("rules.row.\(i)")
@@ -187,6 +233,12 @@ struct RulesScreen: View {
                     .buttonStyle(.cardRow)
                     .disabled(model.list == nil)
                     .accessibilityIdentifier("rules.add")
+                    Button { telling = true } label: {
+                        CardRow(CasyStrings.rulesTell, icon: "sparkles", tone: .primary)
+                    }
+                    .buttonStyle(.cardRow)
+                    .disabled(model.list == nil)
+                    .accessibilityIdentifier("rules.tell")
                 }
                 if let windows = model.windows {
                     CardList(CasyStrings.rulesWindows, footnote: CasyStrings.rulesWindowsFootnote) {
@@ -216,6 +268,9 @@ struct RulesScreen: View {
         .navigationDestination(isPresented: $adding) {
             RuleKindsScreen(finished: { adding = false })
         }
+        .navigationDestination(isPresented: $telling) {
+            RulesTellScreen(leave: leave, finished: { telling = false })
+        }
         .navigationDestination(item: $editing) { rule in
             RuleEditor(start: rule, isNew: false, finished: { editing = nil })
         }
@@ -239,7 +294,7 @@ private struct RuleKindsScreen: View {
                 ForEach(PersonalRule.Kind.allCases, id: \.self) { kind in
                     Button { picked = fresh(kind) } label: {
                         CardRow(
-                            CasyStrings.rulesKind(kind.rawValue), icon: icon(kind),
+                            CasyStrings.rulesKind(kind.rawValue), icon: ruleIcon(kind),
                             detail: CasyStrings.rulesKindDetail(kind.rawValue), chevron: true, wrap: true)
                     }
                     .buttonStyle(.cardRow)
@@ -260,10 +315,12 @@ private struct RuleKindsScreen: View {
 
 /// One rule's settings, then how firm it is; Gem along the bottom, and for a
 /// rule already kept, Slet regel last, asked first.
-private struct RuleEditor: View {
+struct RuleEditor: View {
     let start: PersonalRule
     let isNew: Bool
     let finished: () -> Void
+    /// For one only proposed so far: handed back changed, nothing kept.
+    var change: ((PersonalRule) -> Void)?
     private let model = RulesModel.shared
     @Environment(\.closeSheet) private var closeSheet
     @State private var rule: PersonalRule
@@ -271,10 +328,13 @@ private struct RuleEditor: View {
     @State private var failure: String?
     @State private var removing = false
 
-    init(start: PersonalRule, isNew: Bool, finished: @escaping () -> Void) {
+    init(
+        start: PersonalRule, isNew: Bool, finished: @escaping () -> Void, change: ((PersonalRule) -> Void)? = nil
+    ) {
         self.start = start
         self.isNew = isNew
         self.finished = finished
+        self.change = change
         _rule = State(initialValue: start)
     }
 
@@ -321,7 +381,7 @@ private struct RuleEditor: View {
         .accessibilityIdentifier("rules.editor")
         .casyPushedBar(CasyStrings.rulesKind(rule.kind.rawValue), close: CasyStrings.cancel, action: closeSheet)
         .safeAreaInset(edge: .bottom) {
-            FlowButton(busy: busy, action: save) { Text(CasyStrings.save) }
+            FlowButton(busy: busy, action: save) { Text(change == nil ? CasyStrings.save : CasyStrings.tellUpdate) }
                 .disabled(!changed)
                 .accessibilityIdentifier("rules.save")
                 .padding(.horizontal, 16)
@@ -333,6 +393,10 @@ private struct RuleEditor: View {
     private var changed: Bool { isNew || rule != start }
 
     private func save() {
+        if let change {
+            change(rule)
+            return finished()
+        }
         busy = true
         failure = nil
         Task {
@@ -762,7 +826,7 @@ func windowSummary(_ window: AvailableWindow) -> String {
 }
 
 /// Its dates: "1. nov. til 30. nov.", or the one day.
-private func windowDetail(_ window: AvailableWindow) -> String {
+func windowDetail(_ window: AvailableWindow) -> String {
     let from = formatDayMonth(noon(window.from), lang)
     return window.from == window.to ? from : CasyStrings.rulesWindowsRange(from, formatDayMonth(noon(window.to), lang))
 }
@@ -821,10 +885,12 @@ func windowMeetsNeverRule(_ window: AvailableWindow, _ rules: [PersonalRule]) ->
 
 /// One window: its dates, days and hours, and whether it frees what is never
 /// skipped; Gem along the bottom, and for a window already kept, Slet tid last, asked first.
-private struct WindowEditor: View {
+struct WindowEditor: View {
     let start: AvailableWindow
     let isNew: Bool
     let finished: () -> Void
+    /// For one only proposed so far: handed back changed, nothing kept.
+    var change: ((AvailableWindow) -> Void)?
     private let model = RulesModel.shared
     @Environment(\.closeSheet) private var closeSheet
     @State private var window: AvailableWindow
@@ -833,10 +899,13 @@ private struct WindowEditor: View {
     @State private var failure: String?
     @State private var removing = false
 
-    init(start: AvailableWindow, isNew: Bool, finished: @escaping () -> Void) {
+    init(
+        start: AvailableWindow, isNew: Bool, finished: @escaping () -> Void, change: ((AvailableWindow) -> Void)? = nil
+    ) {
         self.start = start
         self.isNew = isNew
         self.finished = finished
+        self.change = change
         _window = State(initialValue: start)
     }
 
@@ -906,7 +975,7 @@ private struct WindowEditor: View {
         .accessibilityIdentifier("rules.windows.editor")
         .casyPushedBar(CasyStrings.rulesWindowsTitle, close: CasyStrings.cancel, action: closeSheet)
         .safeAreaInset(edge: .bottom) {
-            FlowButton(busy: busy, action: save) { Text(CasyStrings.save) }
+            FlowButton(busy: busy, action: save) { Text(change == nil ? CasyStrings.save : CasyStrings.tellUpdate) }
                 .disabled(!changed || !hoursValid)
                 .accessibilityIdentifier("rules.windows.save")
                 .padding(.horizontal, 16)
@@ -957,6 +1026,10 @@ private struct WindowEditor: View {
     }
 
     private func save() {
+        if let change {
+            change(window)
+            return finished()
+        }
         busy = true
         failure = nil
         Task {

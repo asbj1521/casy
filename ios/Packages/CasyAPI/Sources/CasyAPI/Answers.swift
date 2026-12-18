@@ -903,6 +903,18 @@ public struct PersonalRules: Codable, Sendable {
     }
 }
 
+/// What the AI made of what someone said about their time (`rules-ai`): rules
+/// and windows to check, kept only when the person saves them.
+public struct RulesProposal: Codable, Sendable, Equatable {
+    /// The whole proposal as it should be now.
+    public var rules: [PersonalRule]
+    public var windows: [AvailableWindow]
+    /// A question or remark, in the person's language.
+    public var message: String?
+    /// AI answers left today.
+    public var left: Int
+}
+
 /// An available window (#66): times you can do despite your calendar
 /// ("Fridays in November from 17:00"). The server cuts them out of your
 /// calendar time in every group search (`_shared/availableWindows.ts`, which

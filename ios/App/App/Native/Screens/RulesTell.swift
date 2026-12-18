@@ -1,0 +1,214 @@
+import CasyAPI
+import CasyCore
+import CasyUI
+import SwiftUI
+
+/// Dine regler in your own words (#66, part 3), pushed from Dine regler: write
+/// or say what you want for your time, check the rules and times we made of it
+/// (a tap changes one, its cross leaves it out), and Gem keeps them. Built as
+/// Tilføj til kalender, with its box and its way of asking back.
+struct RulesTellScreen: View {
+    let leave: (LeavingProfile) -> Void
+    let finished: () -> Void
+
+    private let model = RulesModel.shared
+    @Environment(\.closeSheet) private var closeSheet
+    /// What has been written, oldest first.
+    @State private var texts: [String] = []
+    /// The proposal: all of it as it stands.
+    @State private var rules: [PersonalRule] = []
+    @State private var windows: [AvailableWindow] = []
+    @State private var message: String?
+    @State private var left: Int?
+    @State private var pending = false
+    @State private var failure: String?
+    /// What was sent when the answer failed, back in the box to fix and send again.
+    @State private var failedText = ""
+    @State private var adding = false
+    @State private var saving = false
+    @State private var asking: (() -> Void)?
+    @State private var editing: PersonalRule?
+    @State private var editingWindow: AvailableWindow?
+
+    /// What the server takes as earlier descriptions, at most.
+    private static let maxEarlier = 4
+    /// AI answers left today below which the count is shown.
+    private static let fewLeft = 10
+
+    private var started: Bool { !texts.isEmpty }
+    private var empty: Bool { rules.isEmpty && windows.isEmpty }
+    /// The message is a question to answer (it ends in one).
+    private var asked: Bool { message?.trimmingCharacters(in: .whitespaces).hasSuffix("?") == true }
+    /// A window here that a rule set to Aldrig, kept or proposed, still covers some of.
+    private var clashes: Bool {
+        windows.contains { windowMeetsNeverRule($0, (model.list ?? []) + rules) }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if !empty { proposal }
+                if clashes { Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true) }
+                if let message { AiMessage(text: message) }
+                if pending {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(CasyStrings.tellThinking)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.mutedForeground.color)
+                    }
+                } else if empty || adding || asked {
+                    box
+                } else {
+                    WrapLayout(spacing: 8) {
+                        GlassButton(icon: "message-square-plus", size: .small, action: { adding = true }) {
+                            Text(CasyStrings.tellAddDetails)
+                        }
+                        GlassButton(icon: "rotate-ccw", size: .small, action: startOver) {
+                            Text(CasyStrings.tellAgain)
+                        }
+                    }
+                    .disabled(saving)
+                }
+                if let failure { Notice(failure, tone: .error) }
+                if let left, left <= Self.fewLeft {
+                    Text(CasyStrings.aiLeft(left) + ".")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.mutedForeground.color)
+                        .cssLineHeight(16, size: 12)
+                        .padding(.horizontal, 4)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .accessibilityIdentifier("rules.tell.screen")
+        .casyPushedBar(CasyStrings.rulesTellTitle, close: empty ? CasyStrings.done : CasyStrings.cancel, action: closeSheet)
+        .safeAreaInset(edge: .bottom) {
+            if !empty, !pending, !adding {
+                FlowButton(busy: saving, action: save) { Text(CasyStrings.save) }
+                    .accessibilityIdentifier("rules.tell.save")
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
+        }
+        .aiConsentGate($asking, leave: leave)
+        .navigationDestination(item: $editing) { rule in
+            RuleEditor(start: rule, isNew: true, finished: { editing = nil }) { changed in
+                rules = rules.map { $0.id == changed.id ? changed : $0 }
+            }
+        }
+        .navigationDestination(item: $editingWindow) { window in
+            WindowEditor(start: window, isNew: true, finished: { editingWindow = nil }) { changed in
+                windows = windows.map { $0.id == changed.id ? changed : $0 }
+            }
+        }
+    }
+
+    private var proposal: some View {
+        CardList(CasyStrings.tellUnderstood, spaced: false) {
+            ForEach(Array(rules.enumerated()), id: \.element.id) { i, rule in
+                row(
+                    ruleSummary(rule), icon: ruleIcon(rule.kind), detail: detail(rule), id: "rules.tell.rule.\(i)",
+                    edit: { editing = rule }, drop: { rules.removeAll { $0.id == rule.id } })
+            }
+            ForEach(Array(windows.enumerated()), id: \.element.id) { i, window in
+                row(
+                    windowSummary(window), icon: "calendar-check",
+                    detail: CasyStrings.rulesWindowsTitle + " · " + windowDetail(window), id: "rules.tell.window.\(i)",
+                    edit: { editingWindow = window }, drop: { windows.removeAll { $0.id == window.id } })
+            }
+        }
+    }
+
+    /// How firm it is, and the rule you have that it takes the place of.
+    private func detail(_ rule: PersonalRule) -> String {
+        let firm = ruleDetail(rule)
+        return model.replaced(by: rule).map { firm + " · " + CasyStrings.rulesTellReplaces(ruleSummary($0)) } ?? firm
+    }
+
+    private func row(
+        _ title: String, icon: String, detail: String, id: String, edit: @escaping () -> Void,
+        drop: @escaping () -> Void
+    ) -> some View {
+        let still = pending || saving
+        return CardRow(title, icon: icon, detail: detail, wrap: true) {
+            RowIconButton(icon: "x", label: CasyStrings.rulesTellDrop(title), action: drop)
+                .disabled(still)
+                .accessibilityIdentifier(id + ".drop")
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if !still { edit() } }
+        .accessibilityAction(named: CasyStrings.rulesTellEdit) { if !still { edit() } }
+    }
+
+    /// The first time big; after that for more, or for an answer to what we asked.
+    private var box: some View {
+        TellComposer(
+            initial: failedText, big: !started,
+            placeholder: asked
+                ? CasyStrings.tellAnswerPlaceholder
+                : started ? CasyStrings.tellMorePlaceholder : CasyStrings.rulesTellPlaceholder,
+            sendLabel: started ? CasyStrings.tellUpdate : CasyStrings.rulesTellSend,
+            send: describe,
+            cancel: adding && !empty && !asked ? { adding = false } : nil
+        )
+        .id("\(texts.count)-\(failedText)")
+    }
+
+    /// Asked first for the yes to the AI if it is missing.
+    private func describe(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !pending else { return }
+        asking = { ask(trimmed) }
+    }
+
+    private func ask(_ text: String) {
+        pending = true
+        failure = nil
+        failedText = ""
+        Task {
+            defer { pending = false }
+            do {
+                guard let api = await Native.api() else {
+                    throw APIError.failed(status: 401, message: CasyStrings.rulesTellFailed)
+                }
+                let answer = try await api.proposeRules(
+                    text: text, earlier: Array(texts.suffix(Self.maxEarlier)), rules: rules, windows: windows,
+                    errorMessage: CasyStrings.rulesTellFailed)
+                texts.append(text)
+                rules = answer.rules
+                windows = answer.windows
+                message = answer.message
+                left = answer.left
+                adding = false
+            } catch {
+                failure = error.localizedDescription
+                failedText = text
+            }
+        }
+    }
+
+    private func startOver() {
+        texts = []
+        rules = []
+        windows = []
+        message = nil
+        failure = nil
+        failedText = ""
+    }
+
+    private func save() {
+        saving = true
+        failure = nil
+        Task {
+            defer { saving = false }
+            do {
+                try await model.add(rules, windows)
+                finished()
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+}

@@ -261,7 +261,7 @@ struct ProfileScreen: View {
                             CardRow(CasyStrings.profileFriends, icon: "contact", chevron: true)
                         }
                         // Personal rules (#66): the app's own, no web row beside it.
-                        link(RulesScreen()) {
+                        link(RulesScreen(leave: leave)) {
                             CardRow(CasyStrings.rulesTitle, icon: "hand", chevron: true)
                         }
                         .accessibilityIdentifier("profile.rules")

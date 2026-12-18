@@ -538,6 +538,18 @@ public struct DateScores: Decodable, Sendable {
     public var counted: Int
 }
 
+private struct ProposeRules: Encodable, Sendable {
+    struct Current: Encodable, Sendable {
+        let rules: [PersonalRule]
+        let windows: [AvailableWindow]
+    }
+
+    let text: String
+    let earlier: [String]
+    /// Left out for a first description: there is no proposal yet.
+    let current: Current?
+}
+
 private struct ProposeEntries: Encodable, Sendable {
     let text: String
     let earlier: [String]
@@ -664,6 +676,17 @@ extension EdgeFunctions {
         let answer: AvailableWindows = try await call(
             "account", body: WindowsSet(available: windows), errorMessage: errorMessage)
         return answer.available
+    }
+
+    /// What was said or written about your time, as rules and windows to check
+    /// (`rules-ai`): a first description, or more on the proposal so far. Nothing is kept.
+    public func proposeRules(
+        text: String, earlier: [String], rules: [PersonalRule], windows: [AvailableWindow],
+        errorMessage: String? = nil
+    ) async throws -> RulesProposal {
+        let current = rules.isEmpty && windows.isEmpty ? nil : ProposeRules.Current(rules: rules, windows: windows)
+        return try await call(
+            "rules-ai", body: ProposeRules(text: text, earlier: earlier, current: current), errorMessage: errorMessage)
     }
 
     public func whoAmI(errorMessage: String? = nil) async throws -> WhoAmI {

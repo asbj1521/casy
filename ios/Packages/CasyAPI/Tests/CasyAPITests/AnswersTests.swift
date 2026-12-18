@@ -271,6 +271,12 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     #expect(try body(.included(false))["included"] as? Bool == false)
 }
 
+@Test func proposedRulesRead() throws {
+    let proposal = try readsWithNothingLost("rules-ai", as: RulesProposal.self)
+    #expect(proposal.rules.map(\.kind) == [.notBefore, .perWeek])
+    #expect(proposal.windows.first?.start == "17:00" && proposal.left == 29)
+}
+
 @Test func entriesRead() throws {
     let proposal = try readsWithNothingLost("entries-ai", as: EntriesProposal.self)
     #expect(proposal.entries.first?.label == "Rejse" && proposal.left == 29)

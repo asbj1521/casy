@@ -273,6 +273,7 @@ const WEB: Record<string, (t: Messages) => string> = {
   "admin.aiSkills.event-relabel": (t) => t.admin.aiSkills["event-relabel"],
   "admin.aiSkills.event-profile": (t) => t.admin.aiSkills["event-profile"],
   "admin.aiSkills.entries-ai": (t) => t.admin.aiSkills["entries-ai"],
+  "admin.aiSkills.rules-ai": (t) => t.admin.aiSkills["rules-ai"],
   "admin.aiSkills.trip-legs": (t) => t.admin.aiSkills["trip-legs"],
   "admin.aiSkills.earlier": (t) => t.admin.aiSkills["earlier"],
   "admin.providers.google": (t) => t.admin.providers.google,
@@ -1370,6 +1371,20 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.footnote": {
     da: "Vi finder kun datoer, der passer med dine regler. Dine grupper ser aldrig reglerne, kun at du ikke kan.",
     en: "We only find dates that fit your rules. Your groups never see the rules, only that you can't make it.",
+  },
+  "rules.tell": { da: "Sig det med dine egne ord", en: "Say it in your own words" },
+  "rules.tell.title": { da: "Sig dine regler", en: "Say your rules" },
+  "rules.tell.placeholder": {
+    da: "Fx aldrig før kl. 10 i weekenden, og højst to aftaler om ugen",
+    en: "For example never before 10:00 at weekends, and at most two plans a week",
+  },
+  "rules.tell.send": { da: "Lav regler", en: "Make rules" },
+  "rules.tell.drop": { da: "Drop %@", en: "Leave out %@" },
+  "rules.tell.edit": { da: "Ret", en: "Change" },
+  "rules.tell.replaces": { da: "Erstatter: %@", en: "Replaces: %@" },
+  "rules.tell.failed": {
+    da: "Vi kunne ikke læse det lige nu. Prøv igen.",
+    en: "We couldn't read that right now. Try again.",
   },
   "rules.kind.notBefore": { da: "Ikke før et klokkeslæt", en: "Not before a time" },
   "rules.kind.notBefore.detail": {

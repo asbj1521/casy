@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 17. december 2026",
+  updated: "Senest opdateret 18. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -249,6 +249,14 @@ const da: LegalCopy = {
             før noget bliver gemt. Først når du trykker Gem, gemmer vi tiderne (se Det gemmer vi),
             og aldrig den sætning, du skrev eller sagde. AI&apos;en læser intet fra din kalender for
             at gøre det.
+          </p>
+          <p>
+            <Term>Dine regler med egne ord.</Term> Skriver eller siger du dine regler i appen,
+            sendes det til Anthropic sammen med dagens dato og det sprog, du bruger appen på, og når
+            du tilføjer detaljer, også det, du skrev før, og de forslag, du ser på skærmen. Intet
+            andet: ikke de regler, du har i forvejen, ikke dine kalendere og ikke navne. Anthropic
+            svarer med forslag til regler, som du ser og kan rette. Først når du trykker Gem, gemmer
+            vi reglerne (se Det gemmer vi), og aldrig det, du skrev eller sagde.
           </p>
           <p>
             Foreslår du en aftale, beder vi også Anthropic om at vurdere, hvad den typisk indebærer
@@ -552,7 +560,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 17 December 2026",
+  updated: "Last updated 18 December 2026",
   sections: [
     {
       title: "In short",
@@ -775,6 +783,14 @@ const en: LegalCopy = {
             change before anything is kept. Only when you press Save do we keep the times (see What
             we store), and never the sentence you wrote or said. The AI reads nothing from your
             calendar to do this.
+          </p>
+          <p>
+            <Term>Your rules in your own words.</Term> If you write or say your rules in the app, it
+            is sent to Anthropic with today&apos;s date and the language you use the app in, and
+            when you add details, what you wrote before and the suggestions you see on screen.
+            Nothing else: not the rules you already have, not your calendars and not names.
+            Anthropic answers with suggested rules, which you see and can change. Only when you
+            press Save do we keep the rules (see What we store), and never what you wrote or said.
           </p>
           <p>
             When you suggest an event, we also ask Anthropic what it usually involves for the people

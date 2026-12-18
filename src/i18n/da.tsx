@@ -1976,6 +1976,7 @@ export const da = {
       "event-relabel": "Rettede vurderinger",
       "event-profile": "Profil af planlagte aftaler",
       "entries-ai": "Tilføj til kalender",
+      "rules-ai": "Regler med egne ord",
       "trip-legs": "Rejser i kalenderen",
       earlier: "Før budgetter pr. person",
     } as Record<string, string>,

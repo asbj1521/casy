@@ -76,7 +76,7 @@ struct TellScreen: View {
                     if pending {
                         thinking
                     } else {
-                        Composer(
+                        TellComposer(
                             initial: failedText, big: true, placeholder: CasyStrings.tellPlaceholder,
                             sendLabel: CasyStrings.tellSend, send: describe)
                             .id("first-\(failedText)")
@@ -121,7 +121,7 @@ struct TellScreen: View {
                         thinking
                     } else if adding || entries.isEmpty || asked {
                         // Asked something: the box is there to answer in, no tap first.
-                        Composer(
+                        TellComposer(
                             initial: failedText, big: false,
                             placeholder: asked ? CasyStrings.tellAnswerPlaceholder : CasyStrings.tellMorePlaceholder,
                             sendLabel: CasyStrings.tellUpdate,
@@ -304,7 +304,7 @@ struct TellScreen: View {
 /// What the AI says back (#283): a question as one, "Vi mangler lige en
 /// ting" over it, a remark as plain words; in a card with its sparkles, so it
 /// reads as said to you, not as small print.
-private struct AiMessage: View {
+struct AiMessage: View {
     let text: String
 
     private var question: Bool { text.trimmingCharacters(in: .whitespaces).hasSuffix("?") }
@@ -368,7 +368,7 @@ private struct EditingEntry: Identifiable {
 }
 
 /// A row's 36 point round button at its end (`-mr-2`), its 16 point icon muted.
-private struct RowIconButton: View {
+struct RowIconButton: View {
     let icon: String
     var spinning = false
     let label: String
@@ -399,7 +399,7 @@ private struct RowIconButton: View {
 /// 17 at 1.625 (16 at 24 for more details), and inside along its bottom the
 /// microphone (a 44 point orange-50 circle with the waveform, red while
 /// listening) and the send as a glass capsule with sparkles.
-private struct Composer: View {
+struct TellComposer: View {
     let big: Bool
     let placeholder: String
     let sendLabel: String

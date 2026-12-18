@@ -187,7 +187,8 @@ export function readRulesRequest(body: Record<string, unknown>): RulesRequest | 
 
 /** Without ids, which mean nothing to the model. */
 export function toWire(proposal: RulesProposal) {
-  const bare = <T extends { id: string }>({ id: _, ...rest }: T) => rest;
+  // JSON leaves out what is undefined.
+  const bare = <T extends { id: string }>(item: T) => ({ ...item, id: undefined });
   return { rules: proposal.rules.map(bare), windows: proposal.windows.map(bare) };
 }
 

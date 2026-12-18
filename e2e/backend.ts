@@ -405,6 +405,8 @@ export class FakeBackend {
         return this.planAi(body);
       case "entries-ai":
         return this.entriesAi(body);
+      case "rules-ai":
+        return this.rulesAi(body);
       case "calendar-entries":
         return this.calendarEntries(action, body);
       case "plan-presets":
@@ -414,6 +416,45 @@ export class FakeBackend {
       default:
         return undefined;
     }
+  }
+
+  /**
+   * Say your rules (#66), always the same proposals: a first description is
+   * two rules and a window, more adds Sundays free; "eksamen" is asked about,
+   * and "bare noget vrøvl" can't be read. Rule kinds are the app's alone, so
+   * they are untyped here.
+   */
+  private rulesAi(body: Record<string, unknown>): Answer {
+    if (body.text === "bare noget vrøvl") {
+      return fail(422, "Vi kunne ikke få en regel ud af det. Prøv at sige det på en anden måde.");
+    }
+    if (body.text === "ro til min eksamen") {
+      return ok({ rules: [], windows: [], message: "Hvornår er din eksamen?", left: 29 });
+    }
+    const current = body.current as { rules: unknown[]; windows: unknown[] } | undefined;
+    if (current) {
+      const sunday = { id: "ai-sunday", kind: "dayFree", strength: "never", days: [7] };
+      return ok({ ...current, rules: [...current.rules, sunday], message: null, left: 28 });
+    }
+    return ok({
+      rules: [
+        { id: "ai-mornings", kind: "notBefore", strength: "never", time: "10:00", days: [6, 7] },
+        { id: "ai-week", kind: "perWeek", strength: "never", max: 2 },
+      ],
+      windows: [
+        {
+          id: "ai-fridays",
+          from: "2026-11-01",
+          to: "2026-11-30",
+          days: [5],
+          includeNever: false,
+          start: "17:00",
+          end: "23:00",
+        },
+      ],
+      message: null,
+      left: 29,
+    });
   }
 
   /**

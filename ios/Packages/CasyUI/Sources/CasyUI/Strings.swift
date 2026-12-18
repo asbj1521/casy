@@ -1354,6 +1354,15 @@ public enum CasyStrings {
     public static var rulesTitle: String { text("rules.title") }
     public static var rulesAdd: String { text("rules.add") }
     public static var rulesNew: String { text("rules.new") }
+    // Said in your own words (#66, part 3).
+    public static var rulesTell: String { text("rules.tell") }
+    public static var rulesTellTitle: String { text("rules.tell.title") }
+    public static var rulesTellPlaceholder: String { text("rules.tell.placeholder") }
+    public static var rulesTellSend: String { text("rules.tell.send") }
+    public static func rulesTellDrop(_ rule: String) -> String { String(format: text("rules.tell.drop"), rule) }
+    public static var rulesTellEdit: String { text("rules.tell.edit") }
+    public static func rulesTellReplaces(_ rule: String) -> String { String(format: text("rules.tell.replaces"), rule) }
+    public static var rulesTellFailed: String { text("rules.tell.failed") }
     public static var rulesFootnote: String { text("rules.footnote") }
     /// A kind's name and its example line, by the kind's stored name ("notBefore").
     public static func rulesKind(_ kind: String) -> String { text("rules.kind.\(kind)") }

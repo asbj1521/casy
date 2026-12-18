@@ -180,6 +180,7 @@ const ASKED: [
   ],
   ["calendar-sync", DEFAULT_WORLD, "calendar-sync", {}],
   ["calendar-disconnect", DEFAULT_WORLD, "calendar-disconnect", { connectionId: "conn-ics" }],
+  ["rules-ai", DEFAULT_WORLD, "rules-ai", { text: "Ikke for tidligt", earlier: [] }],
   ["entries-ai", DEFAULT_WORLD, "entries-ai", { text: "Jeg rejser", earlier: [], current: null }],
   [
     "calendar-entries-add",

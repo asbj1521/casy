@@ -1,0 +1,147 @@
+import XCTest
+
+/// Dine regler said in your own words (#66) against the fake backend, whose AI
+/// always reads a first description as two rules and a window, and more as
+/// Sundays free; it asks about "ro til min eksamen" and can't read "bare noget vrøvl".
+final class RulesTellUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+        try await reset()
+    }
+
+    private func reset(_ body: String? = nil) async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = body.map { Data($0.utf8) }
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    private func openTell() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend,
+            "-casyOpenScreen", "profile",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+            "-casyPushPermission", "granted",
+            "-casyLang", "da",
+        ]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 20))
+        let rules = app.buttons["profile.rules"]
+        XCTAssertTrue(rules.waitForExistence(timeout: 10))
+        rules.tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        tell(app)
+        return app
+    }
+
+    private func tell(_ app: XCUIApplication) {
+        let row = app.buttons["rules.tell"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // It opens once the rules are read.
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: row)
+        waitForExpectations(timeout: 10)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Sig dine regler"].waitForExistence(timeout: 10))
+    }
+
+    private func write(_ app: XCUIApplication, _ text: String) {
+        let box = app.textViews["tell.box"]
+        XCTAssertTrue(box.waitForExistence(timeout: 10))
+        box.tap()
+        box.typeText(text)
+        // As in TellUITests: the simulator's keyboard swallows the first tap.
+        app.navigationBars["Sig dine regler"].staticTexts.firstMatch.tap()
+        app.buttons["tell.send"].tap()
+    }
+
+    /// A text on screen (a proposal's row), or a row of the kept list.
+    private func text(_ app: XCUIApplication, _ words: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func rows(_ app: XCUIApplication, _ label: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label))
+    }
+
+    /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.
+    func testRulesAreSaidCheckedAndKept() {
+        let app = openTell()
+        shot("rules-tell")
+        XCTAssertFalse(app.buttons["rules.tell.save"].exists, "nothing to keep yet")
+        write(app, "Ikke for tidligt i weekenden")
+        XCTAssertTrue(text(app, "Ikke før 10:00").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Højst 2 aftaler om ugen").exists)
+        XCTAssertTrue(text(app, "Fredag fra 17:00 til 23:00").exists)
+        shot("rules-tell-proposal")
+
+        // A tap changes one, with nothing kept by it.
+        text(app, "Højst 2 aftaler om ugen").tap()
+        XCTAssertTrue(app.navigationBars["Aftaler om ugen"].waitForExistence(timeout: 10))
+        app.buttons["rules.plus"].tap()
+        app.buttons["rules.save"].tap()
+        XCTAssertTrue(app.navigationBars["Sig dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Højst 3 aftaler om ugen").waitForExistence(timeout: 10))
+
+        // More, on top of what stands there; the window left out.
+        app.buttons["Tilføj detaljer"].tap()
+        write(app, "Og hold søndag fri")
+        XCTAssertTrue(text(app, "Hold søndag fri").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Højst 3 aftaler om ugen").exists, "what was changed stays")
+        app.buttons["rules.tell.window.0.drop"].tap()
+        XCTAssertTrue(text(app, "Fredag fra 17:00 til 23:00").waitForNonExistence(timeout: 5))
+        app.buttons["rules.tell.save"].tap()
+
+        // Kept: in the list, read again from the server.
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(rows(app, "Højst 3 aftaler om ugen").firstMatch.waitForExistence(timeout: 10))
+        app.navigationBars["Dine regler"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 10))
+        app.buttons["profile.rules"].tap()
+        XCTAssertTrue(rows(app, "Højst 3 aftaler om ugen").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(rows(app, "Ikke før 10:00").firstMatch.exists)
+        XCTAssertTrue(rows(app, "Hold søndag fri").firstMatch.exists)
+        XCTAssertFalse(rows(app, "Fredag").firstMatch.exists, "the window was left out")
+
+        // Said again: the same rule isn't kept twice, and a new weekly limit takes the old one's place.
+        tell(app)
+        write(app, "Ikke for tidligt i weekenden")
+        XCTAssertTrue(text(app, "Erstatter: Højst 3 aftaler om ugen").waitForExistence(timeout: 10))
+        shot("rules-tell-replaces")
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(rows(app, "Højst 2 aftaler om ugen").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(rows(app, "Højst 3 aftaler om ugen").firstMatch.exists)
+        XCTAssertEqual(rows(app, "Ikke før 10:00").count, 1)
+        XCTAssertTrue(rows(app, "Fredag fra 17:00 til 23:00").firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// A question is asked back, and what can't be read stays in the box.
+    func testAQuestionIsAskedAndAFailureKeepsTheWords() {
+        let app = openTell()
+        write(app, "bare noget vrøvl")
+        XCTAssertTrue(text(app, "Vi kunne ikke få en regel ud af det").waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textViews["tell.box"].value as? String, "bare noget vrøvl")
+        app.navigationBars["Sig dine regler"].buttons.element(boundBy: 0).tap()
+        tell(app)
+        write(app, "ro til min eksamen")
+        let message = app.descendants(matching: .any)["tell.message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertTrue(message.label.contains("Hvornår er din eksamen?"), message.label)
+        shot("rules-tell-question")
+        XCTAssertFalse(app.buttons["rules.tell.save"].exists)
+        XCTAssertTrue(app.textViews["tell.box"].exists, "the answer goes in the box")
+    }
+
+    /// Without the yes to the AI it asks first, and goes on with what was written.
+    @MainActor
+    func testTheAiIsAskedAboutFirst() async throws {
+        try await reset(#"{"aiConsent":false}"#)
+        let app = openTell()
+        write(app, "Ikke for tidligt i weekenden")
+        let next = app.buttons["aiConsent.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        for _ in 0..<4 where next.exists { next.tap() }
+        XCTAssertTrue(text(app, "Ikke før 10:00").waitForExistence(timeout: 15))
+    }
+}

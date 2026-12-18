@@ -590,7 +590,7 @@
   "privacy": {
     "da": {
       "title": "Privatlivspolitik",
-      "updated": "Senest opdateret 17. december 2026",
+      "updated": "Senest opdateret 18. december 2026",
       "sections": [
         {
           "title": "Kort fortalt",
@@ -659,6 +659,9 @@
             },
             {
               "text": "**Tilføj til kalender.** Bruger du Tilføj til kalender, sendes det, du skriver eller siger om, hvornår du er væk eller optaget, til Anthropic. Med det følger dagens dato og det sprog, du bruger appen på, og når du tilføjer detaljer, også det, du skrev før, og de tider, du ser på skærmen. Intet andet: ikke dine kalendere og ikke navne. Anthropic svarer med tider og et gæt på kategori og prioritet, som du ser og kan rette, før noget bliver gemt. Først når du trykker Gem, gemmer vi tiderne (se Det gemmer vi), og aldrig den sætning, du skrev eller sagde. AI'en læser intet fra din kalender for at gøre det."
+            },
+            {
+              "text": "**Dine regler med egne ord.** Skriver eller siger du dine regler i appen, sendes det til Anthropic sammen med dagens dato og det sprog, du bruger appen på, og når du tilføjer detaljer, også det, du skrev før, og de forslag, du ser på skærmen. Intet andet: ikke de regler, du har i forvejen, ikke dine kalendere og ikke navne. Anthropic svarer med forslag til regler, som du ser og kan rette. Først når du trykker Gem, gemmer vi reglerne (se Det gemmer vi), og aldrig det, du skrev eller sagde."
             },
             {
               "text": "Foreslår du en aftale, beder vi også Anthropic om at vurdere, hvad den typisk indebærer for dem, der kommer: en sen aften, alkohol, en lang rejse eller hård træning, hvor krævende den er, og om den er udendørs. Med det sendes aftalens navn, sted og note, som du skrev dem, og hvornår på dagen den er, og hvor længe den varer: ikke datoerne, ikke dine kalendere og ikke gruppen. Vurderingen gemmes med aftalen, så vi kan advare de inviterede, hvis en dato ville gå ud over noget vigtigt for dem, og den slettes sammen med aftalen."
@@ -795,7 +798,7 @@
     },
     "en": {
       "title": "Privacy policy",
-      "updated": "Last updated 17 December 2026",
+      "updated": "Last updated 18 December 2026",
       "sections": [
         {
           "title": "In short",
@@ -864,6 +867,9 @@
             },
             {
               "text": "**Add to calendar.** If you use Add to calendar, what you write or say about when you are away or busy is sent to Anthropic. With it go today's date and the language you use the app in, and when you add details, what you wrote before and the times you see on screen. Nothing else: not your calendars and not names. Anthropic answers with times and a guess at their category and priority, which you see and can change before anything is kept. Only when you press Save do we keep the times (see What we store), and never the sentence you wrote or said. The AI reads nothing from your calendar to do this."
+            },
+            {
+              "text": "**Your rules in your own words.** If you write or say your rules in the app, it is sent to Anthropic with today's date and the language you use the app in, and when you add details, what you wrote before and the suggestions you see on screen. Nothing else: not the rules you already have, not your calendars and not names. Anthropic answers with suggested rules, which you see and can change. Only when you press Save do we keep the rules (see What we store), and never what you wrote or said."
             },
             {
               "text": "When you suggest an event, we also ask Anthropic what it usually involves for the people going: a late night, alcohol, a long journey or hard exercise, how tiring it is, and whether it is outdoors. Only the event's name, place and note as you wrote them go with it, and the time of day and how long it lasts: not the dates, not your calendars and not the group. The answer is kept with the event, so we can warn the people invited when a date would get in the way of something important to them, and it is deleted with the event."
