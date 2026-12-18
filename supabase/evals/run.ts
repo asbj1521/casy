@@ -6,7 +6,7 @@
  * every run costs a little (cents) and needs the API key.
  *
  *   ANTHROPIC_API_KEY=... deno run --node-modules-dir=none --allow-net --allow-env --allow-read \
- *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | trip-legs | occasions]
+ *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | trip-legs | occasions]
  *
  * The cases are invented: the repo is public, so no real calendar names,
  * titles or descriptions belong in them. An expected value may be
@@ -61,6 +61,14 @@ import {
   entriesFromAnswer,
   toWire,
 } from "../functions/_shared/entries.ts";
+import {
+  buildRulesMessage,
+  readRulesRequest,
+  RULES_MAX_TOKENS,
+  RULES_SCHEMA,
+  RULES_SYSTEM_PROMPT,
+  rulesFromAnswer,
+} from "../functions/_shared/rulesAi.ts";
 import { STRAIN, type Strain } from "../functions/_shared/eventVocabulary.ts";
 import {
   buildLegsMessage,
@@ -248,6 +256,72 @@ async function entriesAi(): Promise<Result[]> {
     if (c.expect.message === "none" && answer.message) {
       failures.push(`expected no message, got ${JSON.stringify(answer.message)}`);
     }
+    return { name: c.name, failures };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Say your rules (#66): the rules and windows that would stand on the screen.
+
+interface RulesCase {
+  name: string;
+  lang: "da" | "en";
+  text: string;
+  earlier?: string[];
+  /** The proposal on screen, without ids (given here). */
+  current?: { rules: Record<string, unknown>[]; windows: Record<string, unknown>[] };
+  expect: {
+    /** In any order, each a subset of the fields; as many as come back. */
+    rules: Record<string, Expected>[];
+    windows: Record<string, Expected>[];
+    message?: "some" | "none";
+  };
+}
+
+async function rulesAi(): Promise<Result[]> {
+  const { now, cases } = (await load("rules-ai.json")) as { now: string; cases: RulesCase[] };
+  const nowMs = Date.parse(now);
+  const withIds = (list: Record<string, unknown>[]) => list.map((x, i) => ({ id: `e${i}`, ...x }));
+  return await pool(cases, 4, async (c) => {
+    const request = readRulesRequest({
+      text: c.text,
+      earlier: c.earlier ?? [],
+      current: c.current && {
+        rules: withIds(c.current.rules),
+        windows: withIds(c.current.windows),
+      },
+    });
+    if (!request) return { name: c.name, failures: ["the case is no valid request"] };
+    const { stop, text } = await ask(
+      skillRequest({
+        system: RULES_SYSTEM_PROMPT,
+        message: buildRulesMessage(request, c.lang, nowMs),
+        schema: RULES_SCHEMA,
+        maxTokens: RULES_MAX_TOKENS,
+      }),
+    );
+    // No usable answer is right for text that holds no rule and no remark.
+    const answer = rulesFromAnswer(stop, text, nowMs) ?? { rules: [], windows: [], message: null };
+    const failures: string[] = [];
+    for (const list of ["rules", "windows"] as const) {
+      const left = answer[list].map((x) => ({ ...x }) as Record<string, unknown>);
+      for (const expected of c.expect[list]) {
+        const i = left.findIndex((x) =>
+          Object.entries(expected).every(([field, value]) => matches(x[field], value)),
+        );
+        if (i < 0) failures.push(`${list}: missing ${JSON.stringify(expected)}`);
+        else left.splice(i, 1);
+      }
+      for (const extra of left) {
+        failures.push(`${list}: not asked for ${JSON.stringify({ ...extra, id: undefined })}`);
+      }
+    }
+    if (c.expect.message === "some" && !answer.message) failures.push("expected a message");
+    if (c.expect.message === "none" && answer.message) {
+      failures.push(`expected no message, got ${JSON.stringify(answer.message)}`);
+    }
+    if (c.expect.message === "some" && answer.message)
+      console.log(`  [${c.name}] ${answer.message}`);
     return { name: c.name, failures };
   });
 }
@@ -686,6 +760,7 @@ const SETS: Record<string, () => Promise<Result[]>> = {
   "event-label": eventLabel,
   "event-profile": eventProfile,
   "entries-ai": entriesAi,
+  "rules-ai": rulesAi,
   "trip-legs": tripLegs,
   occasions,
 };

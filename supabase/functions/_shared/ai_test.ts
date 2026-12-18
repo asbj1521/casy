@@ -263,7 +263,7 @@ Deno.test("what makes the suggested dates good keeps the whole ceiling (#235)", 
 });
 
 Deno.test("creating from words stops first, leaving room for the rest (#235)", () => {
-  for (const skill of ["plan-ai", "entries-ai"] as const) {
+  for (const skill of ["plan-ai", "entries-ai", "rules-ai"] as const) {
     assertEquals(dailyCeiling(skill), SPARE_ONLY_DAILY_AI_CALLS);
   }
   assertEquals(SPARE_ONLY_DAILY_AI_CALLS < GLOBAL_DAILY_AI_CALLS, true);

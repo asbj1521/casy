@@ -402,7 +402,7 @@ export function readEntriesRequest(
   return { text, earlier: cleanedEarlier as string[], current };
 }
 
-function cleanDescription(raw: unknown): string | null {
+export function cleanDescription(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.length > MAX_DESCRIPTION_LENGTH * 2) return null;
   // Newlines are fine in a description; other control characters are not.
   const text = raw

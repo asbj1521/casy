@@ -521,6 +521,11 @@ verify_jwt = false
 # while #120 is open. Checks the caller's access token in code, like the rest.
 verify_jwt = false
 
+[functions.rules-ai]
+# Turns what someone says about their time into rules (#66). Checks the
+# caller's access token in code, like the rest.
+verify_jwt = false
+
 [functions.trip-legs]
 # Reads flights, trains and buses sent by the iPhone app with AI (#115), for
 # trip detection. Checks the caller's access token in code, like the rest.

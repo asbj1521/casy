@@ -48,6 +48,7 @@ export type Skill =
   | "event-relabel"
   | "event-profile"
   | "entries-ai"
+  | "rules-ai"
   | "trip-legs";
 
 /**
@@ -69,6 +70,8 @@ export const SKILLS: Record<
   "event-profile": { perPersonPerDay: 40, waiting: true },
   // Tell Casy (#116): a go at saying when you're away or busy, and each correction of it.
   "entries-ai": { perPersonPerDay: 10, waiting: true, spareOnly: true },
+  // Say your rules (#66): a go at saying them, and each correction of it.
+  "rules-ai": { perPersonPerDay: 10, waiting: true, spareOnly: true },
   // Trip detection (#115): only travel events, a batch of 50 each; after the first run only new ones.
   "trip-legs": { perPersonPerDay: 10, waiting: false },
 };

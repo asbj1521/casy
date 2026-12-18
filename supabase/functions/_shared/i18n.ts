@@ -163,6 +163,10 @@ export const DANISH: Record<string, string> = {
   "We couldn't read that right now. Try again.": "Vi kunne ikke læse det lige nu. Prøv igen.",
   "We couldn't make a calendar entry of that. Try saying it another way.":
     "Vi kunne ikke få en kalenderpost ud af det. Prøv at sige det på en anden måde.",
+  "Say what you want for your time in a few words.":
+    "Sig med et par ord, hvad du ønsker for din tid.",
+  "We couldn't make a rule of that. Try saying it another way.":
+    "Vi kunne ikke få en regel ud af det. Prøv at sige det på en anden måde.",
   "Those entries aren't valid.": "Posterne er ikke gyldige.",
   "That entry doesn't exist.": "Posten findes ikke.",
   "You can keep at most 100 entries. Delete some first.":
