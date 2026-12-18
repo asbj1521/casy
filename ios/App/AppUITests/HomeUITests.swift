@@ -24,6 +24,9 @@ final class HomeUITests: XCTestCase {
             ] + extra
         app.launch()
         XCTAssertTrue(title(app).waitForExistence(timeout: 20))
+        // The month's days come a moment after its title.
+        let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'day.2026-'"))
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 10), "the month's days")
         return app
     }
 
@@ -253,11 +256,39 @@ final class HomeUITests: XCTestCase {
         XCTAssertEqual(pressed(app), "day 2026-10-12")
     }
 
+    /// One day or two: pressed once its capsule has opened (a tap before that is lost), and
+    /// seen to have switched by its label. The next day's column says nothing: it is drawn
+    /// beside a single day too.
+    private func switchSpan(_ app: XCUIApplication) {
+        let span = app.buttons["day.span"]
+        let until = { (done: () -> Bool) -> Bool in
+            let end = Date(timeIntervalSinceNow: 5)
+            while !done() {
+                if Date() >= end { return false }
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            }
+            return true
+        }
+        // While it opens it has no place on the screen yet (an infinite frame), and asking
+        // whether it can be pressed fails the test: its frame is read instead, twice alike.
+        var last: CGRect?
+        XCTAssertTrue(
+            until {
+                let frame = try? span.snapshot().frame
+                defer { last = frame }
+                guard let frame, frame.minX.isFinite, !frame.isEmpty else { return false }
+                return frame == last
+            }, "the 1/2 day switch")
+        let before = span.label
+        span.tap()
+        XCTAssertTrue(until { span.exists && span.label != before }, "switched")
+    }
+
     /// A swipe turns the day, the week row a week; two days side by side; I dag.
     func testTwoDaySwipes() {
         let app = launch(["-casyMotion", "YES"])
         app.buttons["day.2026-10-12"].tap()
-        app.buttons["day.span"].tap()
+        switchSpan(app)
         let hours = app.scrollViews["day.hours"]
         XCTAssertTrue(app.otherElements["column.2026-10-13"].waitForExistence(timeout: 5))
         let picked = NSPredicate(format: "isSelected == true")
@@ -294,9 +325,9 @@ final class HomeUITests: XCTestCase {
         app.buttons["week.2026-10-12"].tap()
         expectation(for: picked, evaluatedWith: app.buttons["week.2026-10-12"])
         waitForExpectations(timeout: 5)
-        app.buttons["day.span"].tap()
+        switchSpan(app)
         XCTAssertTrue(app.otherElements["column.2026-10-13"].waitForExistence(timeout: 5))
-        app.buttons["day.span"].tap()
+        switchSpan(app)
         app.buttons["day.today"].tap()
         expectation(for: picked, evaluatedWith: app.buttons["week.2026-10-07"])
         waitForExpectations(timeout: 5)
@@ -312,7 +343,7 @@ final class HomeUITests: XCTestCase {
         let from = app.buttons["week.2026-10-15"]
         XCTAssertTrue(from.waitForExistence(timeout: 5))
         // Two days side by side, as when it froze: the pages step by two.
-        app.buttons["day.span"].tap()
+        switchSpan(app)
         from.press(forDuration: 0.2, thenDragTo: app.buttons["week.2026-10-18"])
         // The week before is in view, and the app still answers a press.
         XCTAssertTrue(app.buttons["week.2026-10-08"].waitForExistence(timeout: 5))

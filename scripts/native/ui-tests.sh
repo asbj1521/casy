@@ -9,11 +9,11 @@ cd "$(git rev-parse --show-toplevel)"
 # The app builds only with its project address written (#202).
 bash scripts/native/project-endpoint.sh
 
-# On several simulators at once (ui-tests-parallel.py): the whole suite dealt out by
-# class, or the classes UI_TESTS names dealt out by test. One test alone, a device
+# On several simulators at once (ui-tests-parallel.py): the whole suite, or
+# the classes UI_TESTS names, dealt out by test. One test alone, a device
 # asked for (UI_TEST_DEVICE) or UI_TEST_WORKERS=1 runs one after another on one.
 ONE_TEST=$(printf '%s' "${UI_TESTS:-}" | grep -cE '^AppUITests/[A-Za-z]+/test' || true)
-if [ "$ONE_TEST" = 0 ] && [ -z "${UI_TEST_DEVICE:-}" ] && [ "${UI_TEST_WORKERS:-4}" != 1 ]; then
+if [ "$ONE_TEST" = 0 ] && [ -z "${UI_TEST_DEVICE:-}" ] && [ "${UI_TEST_WORKERS:-6}" != 1 ]; then
   exec python3 -u -I scripts/native/ui-tests-parallel.py
 fi
 
@@ -22,9 +22,13 @@ fi
 # and draws its own home page under the native sheets (a trip test found two
 # "lørdag 17. oktober", 18 Nov 2026), and where the run replaces their app.
 DEVICE="${UI_TEST_DEVICE:-iPhone 17e}"
-# The phone's calendars allowed for the app, as after a yes (the labels test, #282).
+# The phone's calendars allowed for the app, as after a yes (the labels test, #282):
+# only a started simulator takes it, so it is started first (-b boots and waits).
 UDID="$(xcrun simctl list devices available | grep -m1 -F "    $DEVICE (" | grep -oE '[0-9A-F-]{36}' || true)"
-[ -n "$UDID" ] && xcrun simctl privacy "$UDID" grant calendar app.casy 2>/dev/null || true
+if [ -n "$UDID" ]; then
+  xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
+  xcrun simctl privacy "$UDID" grant calendar app.casy 2>/dev/null || true
+fi
 BUNDLE="$(mktemp -d)/fake-backend.mjs"
 
 npx esbuild scripts/native/fake-backend.ts --bundle --platform=node --format=esm \

@@ -2,9 +2,9 @@
 """The app's UI tests on several simulators at once (scripts/native/ui-tests.sh calls it).
 
 The whole suite one test after another took about 35 minutes on an M2 Pro; nearly all
-of it is each test starting the app afresh. Here the test classes are dealt out over
+of it is each test starting the app afresh. Here the tests are dealt out one by one over
 `workers` simulators by how long each usually takes (the middle of its last three runs,
-kept in ~/Library/Caches/casy-ui-test-times.json), each simulator with its own fake backend
+kept as "Class/test" in ~/Library/Caches/casy-ui-test-times.json), each simulator with its own fake backend
 (port 4318 + n, handed to its runner as CASY_BACKEND), the app built once. The
 person's own simulator (iPhone 17) is shut down for the run and started again after,
 to leave its memory to the test simulators.
@@ -16,18 +16,19 @@ test fails at once; every failed test is then run once more, alone, and one that
 the second time is reported as flaky rather than failed. Before a merge, UI_TESTS_STRICT=1
 runs nothing twice: any failure fails the run, as one after another always did.
 
-The app is built first and the simulators are then started one at a time, each fully up
-before the next: right after a restart, four cold starts at once on top of the build
-took the Mac's load past 900 and filled its swap (21 Nov 2026). A guard stops the whole
+The simulators are started one at a time, each fully up before the next, and on a Mac with
+less than 32 GB only once the app is built: right after a restart, four cold starts at once
+on top of the build took a 16 GB Mac's load past 900 and filled its swap (21 Nov 2026). A guard stops the whole
 run, simulators and all, if the Mac still chokes (memory critical, or frozen).
 
 On an M2 Pro with 16 GB: about 50 min one after another, 19 min on 2, 10 min on 4.
+On an M3 Max with 36 GB (18 Dec 2026, before QuickWaits.swift): 11.2 min on 4, 8.7 and 8.6
+on 6, 8.6 and 9.5 on 8, where other tests failed each time. So 6; on 16 GB use 4.
 
-Named classes (UI_TESTS=AppUITests/HomeUITests, several with commas or spaces) are split
-by test instead: each test method is dealt out on its own, by its own last times (kept in
-the same file as "Class/test"), so one long class takes about a quarter of the time too.
+Named classes (UI_TESTS=AppUITests/HomeUITests, several with commas or spaces) are dealt
+out the same way, so one long class is spread over the simulators too.
 
-  scripts/native/ui-tests.sh                       # every class, UI_TEST_WORKERS simulators (default 4)
+  scripts/native/ui-tests.sh                       # every test, UI_TEST_WORKERS simulators (default 6)
   UI_TESTS=AppUITests/HomeUITests scripts/native/ui-tests.sh  # one class, its tests over the simulators
   UI_TESTS_STRICT=1 scripts/native/ui-tests.sh    # before a merge: no second tries
   UI_TEST_WORKERS=1 scripts/native/ui-tests.sh     # one after another, as before
@@ -49,6 +50,8 @@ TIMES = Path.home() / "Library/Caches/casy-ui-test-times.json"
 BASE = "iPhone 17e"
 PERSONAL = "iPhone 17"
 FIRST_PORT = 4318
+# Memory enough to start the simulators while the app builds.
+ROOMY = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") >= 32 * 2**30
 APP_ID = "app.casy"
 STALL = "App animations complete notification not received"
 STARTED = re.compile(r"Test Case '-\[AppUITests\.(\w+) (\w+)\]' started")
@@ -114,18 +117,16 @@ def methods(cls):
 
 
 def units():
-    """What to deal out: every class, or the named classes' tests one by one."""
+    """What to deal out: every test, or the named classes' tests."""
     asked = [a.removeprefix("AppUITests/") for a in re.split(r"[,\s]+", os.environ.get("UI_TESTS", "")) if a]
-    if not asked:
-        return classes()
     out = []
-    for a in asked:
+    for a in asked or classes():
         out += [a] if "/" in a else methods(a)
     return out
 
 
 def recorded():
-    """Each class's last few times (an older file kept one number)."""
+    """Each test's last few times (an older file kept one number)."""
     try:
         raw = json.loads(TIMES.read_text())
     except (OSError, ValueError):
@@ -138,11 +139,11 @@ def typical(runs):
 
 
 def deal(names, workers):
-    """The longest first, each to the simulator with the least so far. A name is a class
-    or a "Class/test"; one never seen is guessed at the average of its own kind."""
+    """The longest first, each to the simulator with the least so far. A test
+    never seen is guessed at the average of the others."""
     times = {k: typical(v) for k, v in recorded().items()}
     known = [times[n] for n in names if n in times]
-    guess = sum(known) / len(known) if known else (60 if all("/" not in n for n in names) else 30)
+    guess = sum(known) / len(known) if known else 15
     loads = [[0.0, []] for _ in range(min(workers, len(names)))]
     for n in sorted(names, key=lambda n: -times.get(n, guess)):
         least = min(loads, key=lambda l: l[0])
@@ -157,6 +158,17 @@ def booted(udid):
             if d["udid"] == udid:
                 return d["state"] == "Booted"
     return False
+
+
+def start(sims, stopping):
+    """One at a time, each fully started (bootstatus -b boots and waits) before the next."""
+    for n, udid in enumerate(sims):
+        if stopping.is_set():
+            return
+        if not booted(udid):
+            print(f"ui-tests: starting simulator {n + 1}")
+            subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], capture_output=True)
+        grant_calendars(udid)
 
 
 def watch(path, udid, proc, stalls):
@@ -220,7 +232,7 @@ def xctest(udid, port, only, result, log):
 
 
 def main():
-    workers = max(1, int(os.environ.get("UI_TEST_WORKERS", "4")))
+    workers = max(1, int(os.environ.get("UI_TEST_WORKERS", "6")))
     work = Path(tempfile.mkdtemp(prefix="casy-ui-tests-"))
     todo = units()
     groups = deal(todo, workers)
@@ -233,6 +245,8 @@ def main():
         subprocess.run(["xcrun", "simctl", "shutdown", personal["udid"]], capture_output=True)
 
     servers, runners, stalls, retried, choked = [], [], [], {}, []
+    starting = None
+    stopping = threading.Event()
     started = time.time()
     # Stopped from outside (or by the guard), the finally below still tidies up.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
@@ -245,17 +259,17 @@ def main():
             env = dict(os.environ, PORT=str(FIRST_PORT + i), SLOW_ACTIONS="push-set")
             servers.append(subprocess.Popen(["node", str(bundle)], env=env, stdout=subprocess.DEVNULL,
                                             stderr=subprocess.DEVNULL))
+        starting = threading.Thread(target=start, args=(sims, stopping))
+        if ROOMY:
+            starting.start()
         print("ui-tests: building once")
         subprocess.run(["xcodebuild", "build-for-testing", "-project", "ios/App/App.xcodeproj", "-scheme", "App",
                         "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={sims[0]}",
                         "CODE_SIGNING_ALLOWED=NO", "-quiet"], cwd=ROOT, check=True)
 
-        # One at a time, each fully started (bootstatus -b boots and waits) before the next.
-        for n, udid in enumerate(sims):
-            if not booted(udid):
-                print(f"ui-tests: starting simulator {n + 1}")
-                subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], capture_output=True)
-            grant_calendars(udid)
+        if not ROOMY:
+            starting.start()
+        starting.join()
 
         for i, (group, udid) in enumerate(zip(groups, sims)):
             path = work / f"worker{i + 1}.log"
@@ -286,6 +300,9 @@ def main():
         for s in servers:
             s.terminate()
         stopped = sys.exc_info()[0] is not None
+        stopping.set()
+        if starting and starting.is_alive():
+            starting.join()
         for p, _ in runners:
             if p.poll() is None:
                 p.terminate()
@@ -297,16 +314,11 @@ def main():
             print(f"ui-tests: starting {PERSONAL} again")
             subprocess.run(["xcrun", "simctl", "boot", personal["udid"]], capture_output=True)
 
-    # The results, and each class's and test's time for dealing out the next run. A class's
-    # total only when all of it ran (named tests alone would make it look short).
-    whole = {u for u in todo if "/" not in u} | {
-        c for c in {u.split("/")[0] for u in todo if "/" in u} if set(methods(c)) <= set(todo)}
+    # The results, and each test's time for dealing out the next run.
     passed, failed, flaky, took = 0, [], [], {}
     for i in range(len(groups)):
         text = (work / f"worker{i + 1}.log").read_text(errors="replace")
         for cls, test, outcome, seconds in CASE.findall(text):
-            if cls in whole:
-                took[cls] = took.get(cls, 0) + float(seconds)
             took[f"{cls}/{test}"] = float(seconds)
             name = f"{cls}.{test}"
             if outcome == "passed":
@@ -320,8 +332,8 @@ def main():
             if ": error: " in line and "AppUITests" in line:
                 print("ui-tests:   " + line.split("AppUITests/")[-1])
     times = recorded()
-    for cls, seconds in took.items():
-        times[cls] = (times.get(cls, []) + [round(seconds, 1)])[-3:]
+    for test, seconds in took.items():
+        times[test] = (times.get(test, []) + [round(seconds, 1)])[-3:]
     TIMES.write_text(json.dumps(times, indent=1))
 
     minutes = (time.time() - started) / 60

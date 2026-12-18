@@ -2,6 +2,13 @@ import XCTest
 
 /// Native Profil, signed in against the fake backend (scripts/native/ui-tests.sh).
 final class ProfileUITests: XCTestCase {
+    /// The world as it starts: the test before may have left it signed out or too old.
+    override func setUp() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
@@ -160,6 +167,9 @@ final class ProfileUITests: XCTestCase {
     }
 
     private func openSecurity() -> XCUIApplication {
+        // Typing in this sheet can leave its glass animating for ever (AnimationWait).
+        AnimationWait.ignore(true)
+        addTeardownBlock { AnimationWait.ignore(false) }
         let app = launch()
         let target = row(app, "Log ind og sikkerhed")
         XCTAssertTrue(target.waitForExistence(timeout: 10))

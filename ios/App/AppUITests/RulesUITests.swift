@@ -100,8 +100,12 @@ final class RulesUITests: XCTestCase {
                 app.buttons["rules.date.2026-10-12"].tap()
                 app.buttons["rules.date.2026-10-14"].tap()
                 XCTAssertTrue(app.staticTexts["3 dage"].waitForExistence(timeout: 3))
+                // Just after the simulators start, iOS's segmented control sometimes answers a press
+                // on this one with the one already picked (logged 18 Dec 2026): pressed once more then.
+                let evenings = app.staticTexts["Fra kl. 17 til kl. 05 næste morgen"]
                 app.buttons["Kun aftener"].tap()
-                XCTAssertTrue(app.staticTexts["Fra kl. 17 til kl. 05 næste morgen"].waitForExistence(timeout: 4))
+                if !evenings.waitForExistence(timeout: 3) { app.buttons["Kun aftener"].tap() }
+                XCTAssertTrue(evenings.waitForExistence(timeout: 4))
                 shot("rules-evenings")
             } else if kind == "perWeek" {
                 app.buttons["rules.plus"].tap()

@@ -5,6 +5,13 @@ import XCTest
 /// alone, asking when you are back; and both, asking where home is. The test
 /// launch answers for the page, as it would.
 final class TripUITests: XCTestCase {
+    /// The world as it starts: the test before may have left it signed out or too old.
+    override func setUp() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
     private func launch(_ trip: String, title: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [

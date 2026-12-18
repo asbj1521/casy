@@ -2,6 +2,13 @@ import XCTest
 
 /// Native Slet konto (#198) against the fake backend.
 final class DeleteAccountUITests: XCTestCase {
+    /// The world as it starts: the test before may have left it signed out or too old.
+    override func setUp() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
     func testTheWordMustBeTypedBeforeTheAccountGoes() {
         let app = XCUIApplication()
         app.launchArguments = [

@@ -148,17 +148,22 @@ final class TellWhereUITests: XCTestCase {
         _ = try await URLSession.shared.data(for: reset)
     }
 
-    /// The Tell sheet once the seeded calendar is there to be offered.
+    /// The Tell sheet with "Gem i" open, once the seeded calendar is there to be offered
+    /// (a new simulator has a calendar of its own, so "Gem i" alone does not say it is).
     private func launchWithPhone() -> XCUIApplication {
         let tell = TellUITests()
         for _ in 0..<2 {
             let app = tell.launch(["-casySeedPhone", "YES"])
             tell.write(app, "Jeg rejser")
-            if app.buttons["tell.saveIn"].waitForExistence(timeout: 10) { return app }
+            let saveIn = app.buttons["tell.saveIn"]
+            if saveIn.waitForExistence(timeout: 10) {
+                saveIn.tap()
+                if app.buttons["Casy test"].waitForExistence(timeout: 5) { return app }
+            }
             // The calendar was made as this launch began: offered from the next.
             app.terminate()
         }
-        XCTFail("Gem i was never offered")
+        XCTFail("Casy test was never offered in Gem i")
         return XCUIApplication()
     }
 
@@ -181,11 +186,8 @@ final class TellWhereUITests: XCTestCase {
     func testSavedInAPhoneCalendarNothingIsKeptInTheApp() {
         let app = launchWithPhone()
         let saveIn = app.buttons["tell.saveIn"]
-        saveIn.tap()
-        let picked = app.buttons["Casy test"]
-        XCTAssertTrue(picked.waitForExistence(timeout: 5))
         shot("tell-save-in")
-        picked.tap()
+        app.buttons["Casy test"].tap()
         XCTAssertTrue(saveIn.waitForExistence(timeout: 5))
         XCTAssertTrue(saveIn.label.contains("Casy test"), saveIn.label)
         // The calendar's own category and priority count: none shown on the row.

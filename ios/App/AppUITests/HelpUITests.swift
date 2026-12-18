@@ -3,6 +3,13 @@ import XCTest
 /// The help pages in Swift (#198): the site's own words (HelpPages.json),
 /// pushed inside Profil, their links opening the next page in the app.
 final class HelpUITests: XCTestCase {
+    /// The world as it starts: the test before may have left it signed out or too old.
+    override func setUp() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
     private func open(_ label: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [

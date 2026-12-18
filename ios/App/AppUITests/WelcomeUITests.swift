@@ -4,8 +4,11 @@ import XCTest
 /// under the line and the ways in; "Find en dag" opens sign-in on Opret konto
 /// over the welcome's colour, and Tilbage brings the welcome back.
 final class WelcomeUITests: XCTestCase {
-    override func setUp() {
+    override func setUp() async throws {
         continueAfterFailure = false
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
     }
 
     private func launch() -> XCUIApplication {

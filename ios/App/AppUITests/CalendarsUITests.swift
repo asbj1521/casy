@@ -186,7 +186,7 @@ final class CalendarsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Så er dine kalendere klar"].waitForExistence(timeout: 5))
         sleep(2)
         shot("tour-done")
-        app.navigationBars.buttons["Kalendere"].tap()
+        app.navigationBars.buttons["BackButton"].tap()  // its label is iOS's: "Tilbage" on 27.3
         open(app, group: "apple")
         XCTAssertTrue(has(app.buttons["calendars.category.cal-family"], "Privat"))
         XCTAssertFalse(text(app, containing: "ikke sat op").exists)
@@ -201,7 +201,7 @@ final class CalendarsUITests: XCTestCase {
         XCTAssertEqual(slider.value as? String, "Tæller ikke med")
         app.buttons["tour.next"].tap()
         XCTAssertTrue(app.staticTexts["Så er dine kalendere klar"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons["Kalendere"].tap()
+        app.navigationBars.buttons["BackButton"].tap()  // its label is iOS's: "Tilbage" on 27.3
         XCTAssertTrue(app.buttons["calendars.group.apple"].waitForExistence(timeout: 10))
         app.swipeUp()
         XCTAssertTrue(app.buttons["calendars.uncounted"].waitForExistence(timeout: 10))
