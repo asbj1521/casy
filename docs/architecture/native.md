@@ -103,7 +103,7 @@ CI's `native.yml` tests all three packages on a Mac (CasyUI through `xcodebuild`
 The app's UI tests (`ios/App/AppUITests`, a synchronized folder) open native screens signed in, against the browser tests' fake backend over HTTP (`scripts/native/fake-backend.ts`; a test that changes its world calls `POST /reset` first), locally: for each step only the screens it touched (`-only-testing:AppUITests/<Class>`), the whole suite every three or four steps and always before a merge; and on CI (`ios.yml`) on `main` only, after the merge, so a merge doesn't wait the 9 minutes they take on GitHub's Mac:
 
 ```bash
-scripts/native/ui-tests.sh             # the whole suite on 6 simulators at once (UI_TEST_WORKERS; 4 on a Mac with 16 GB, 1 = one after another)
+scripts/native/ui-tests.sh             # the whole suite on 6 simulators at once, about 6.5 min on an M3 Max (UI_TEST_WORKERS; 4 on a Mac with 16 GB, 1 = one after another)
 UI_TESTS_STRICT=1 scripts/native/ui-tests.sh   # before a merge: a failed test fails the run, never retried
 UI_TESTS=AppUITests/HomeUITests scripts/native/ui-tests.sh   # named classes split by test over the simulators; one named test runs alone on iPhone 17e
 UI_TEST_DEVICE=<name> scripts/native/ui-tests.sh   # one simulator, one after another (CI); never the iPhone 17 used with the real app

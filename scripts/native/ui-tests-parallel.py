@@ -23,7 +23,8 @@ run, simulators and all, if the Mac still chokes (memory critical, or frozen).
 
 On an M2 Pro with 16 GB: about 50 min one after another, 19 min on 2, 10 min on 4.
 On an M3 Max with 36 GB (18 Dec 2026, before QuickWaits.swift): 11.2 min on 4, 8.7 and 8.6
-on 6, 8.6 and 9.5 on 8, where other tests failed each time. So 6; on 16 GB use 4.
+on 6, 8.6 and 9.5 on 8, where other tests failed each time. With
+QuickWaits: 6.4 to 6.6 on 6, and no real gain on 7. So 6; on 16 GB use 4.
 
 Named classes (UI_TESTS=AppUITests/HomeUITests, several with commas or spaces) are dealt
 out the same way, so one long class is spread over the simulators too.
