@@ -741,6 +741,9 @@ export function myData(world: World): MyData {
     groupPictures: { count: 0 },
     personalRules: { count: world.rules.length },
     availableWindows: { count: world.available.length },
+    declineReasons: {
+      count: world.events.filter((e) => e.reasons?.some((r) => r.profileId === ME.id)).length,
+    },
     safety: { blocked: world.blocked.length, reportsSent: world.reports.length },
     friends: { count: world.friends.length },
     ai: {

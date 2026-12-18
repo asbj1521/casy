@@ -17,6 +17,7 @@ final class MyDataModel {
     private(set) var consentSaving = false
     private(set) var shareSaving = false
     private(set) var removingCorrections = false
+    private(set) var removingReasons = false
     private(set) var unblocking: String?
     private(set) var exporting = false
     var failure: String?
@@ -91,6 +92,21 @@ final class MyDataModel {
             let api = try await signedIn()
             try await api.deleteMyCorrections(errorMessage: CasyStrings.aiConsentFailed)
             await load()
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    /// Every reason you gave for not being able to make a date (#66), gone from the events too.
+    func deleteReasons() async {
+        removingReasons = true
+        failure = nil
+        defer { removingReasons = false }
+        do {
+            let api = try await signedIn()
+            try await api.deleteMyReasons(errorMessage: CasyStrings.reasonRemoveFailed)
+            await load()
+            await EventsModel.shared.load()
         } catch {
             failure = error.localizedDescription
         }
@@ -430,6 +446,20 @@ struct MyDataScreen: View {
             fact(CasyStrings.myDataAnswers, "\(data.events.answers)")
             fact(CasyStrings.myDataDeclined, "\(data.events.declined)")
             if let weeks = data.events.weeksCant, weeks > 0 { fact(CasyStrings.myDataWeeksCant, "\(weeks)") }
+            // Why you couldn't (#66): said only in the app, so only it lists and deletes them.
+            if let reasons = data.declineReasons, reasons.count > 0 {
+                fact(CasyStrings.myDataReasons, "\(reasons.count)")
+                Button {
+                    Task { await model.deleteReasons() }
+                } label: {
+                    CardRow(CasyStrings.myDataReasonsDelete, tone: .danger) {
+                        busyIcon("trash", busy: model.removingReasons, color: Theme.red600.color)
+                    }
+                }
+                .buttonStyle(.cardRow)
+                .disabled(model.removingReasons)
+                .accessibilityIdentifier("myData.reasonsDelete")
+            }
             fact(CasyStrings.myDataShortcuts, "\(data.shortcuts.count)")
             fact(CasyStrings.myDataShortcutPictures, "\(data.shortcuts.pictures ?? 0)")
             // Personal rules (#66): only the app sets them, so only it says how many.

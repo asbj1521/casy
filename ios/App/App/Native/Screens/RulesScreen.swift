@@ -57,6 +57,9 @@ final class RulesModel {
         return list?.first { $0.kind == rule.kind && $0.strength == rule.strength && !$0.says(rule) }
     }
 
+    /// Whether the same rule is kept already.
+    func has(_ rule: PersonalRule) -> Bool { list?.contains { $0.says(rule) } == true }
+
     /// What was said in your own words, kept: what is there already is not kept
     /// twice, so trying again after half of it failed is safe. Never saves over
     /// a list that hasn't been read.

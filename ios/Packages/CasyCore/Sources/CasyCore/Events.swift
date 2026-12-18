@@ -197,6 +197,20 @@ public struct EventInvitee: Codable, Sendable, Equatable {
     }
 }
 
+/// Why someone can't (#66): a kind ("work"), and one short line if they wrote
+/// or said it. The kind is a plain word, so a newer one doesn't lose the list.
+public struct EventReason: Codable, Sendable, Equatable {
+    public var profileId: String
+    public var kind: String
+    public var line: String?
+
+    public init(profileId: String, kind: String, line: String?) {
+        self.profileId = profileId
+        self.kind = kind
+        self.line = line
+    }
+}
+
 public struct EventGroupRef: Codable, Sendable, Equatable {
     public var id: String
     public var name: String
@@ -253,6 +267,8 @@ public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var myCalendar: MyCalendarState?
     /// A weekly event's coming weeks with something to say (#94): who can't, or that one is off.
     public var seriesWeeks: [SeriesWeek]?
+    /// Why people can't (#66): everyone's when you suggested it, otherwise only your own.
+    public var reasons: [EventReason]?
 
     public init(
         id: String,

@@ -109,6 +109,13 @@ struct VoteScreen: View {
                     .padding(.horizontal, 4)
                     .padding(.top, 8)
                 }
+                EventReasons(event: event, removing: working == "reason") {
+                    run("reason") {
+                        try await model.change(CasyStrings.reasonRemoveFailed) {
+                            try await $0.removeReason(event.id, errorMessage: CasyStrings.reasonRemoveFailed)
+                        }
+                    }
+                }
                 if event.place != nil || event.note != nil {
                     PlaceNoteView(event: event).padding(.top, 24)
                 }

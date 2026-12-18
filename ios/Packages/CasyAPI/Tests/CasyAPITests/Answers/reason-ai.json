@@ -1,0 +1,17 @@
+{
+  "reason": {
+    "kind": "work",
+    "line": "Jeg har eksamen de næste to uger"
+  },
+  "rules": [
+    {
+      "id": "ai-exam",
+      "kind": "quiet",
+      "strength": "never",
+      "from": "2026-10-07",
+      "to": "2026-10-21",
+      "evenings": false
+    }
+  ],
+  "left": 9
+}

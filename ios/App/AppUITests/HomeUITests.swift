@@ -132,6 +132,10 @@ final class HomeUITests: XCTestCase {
             XCTAssertTrue(no.waitForExistence(timeout: 5))
             no.tap()
         }
+        // One was a no: asked why first (#66), left unsaid here.
+        let skip = app.buttons["reason.skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
         let last = app.staticTexts["home.lastAction"]
         expectation(for: NSPredicate(format: "label == %@", "answered"), evaluatedWith: last)
         waitForExpectations(timeout: 10)
@@ -149,6 +153,10 @@ final class HomeUITests: XCTestCase {
             waitForExpectations(timeout: 5)
             app.buttons[n == 2 ? "vote.maybe" : "vote.declined"].tap()
         }
+        // One was a no: asked why first (#66), left unsaid here.
+        let skip = app.buttons["reason.skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
         XCTAssertTrue(app.descendants(matching: .any)["vote.thanks"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["vote.panel"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(title(app).waitForExistence(timeout: 5))
@@ -371,6 +379,10 @@ final class HomeUITests: XCTestCase {
             XCTAssertTrue(no.waitForExistence(timeout: 5))
             no.tap()
         }
+        // One was a no: asked why first (#66), left unsaid here.
+        let skip = app.buttons["reason.skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
         XCTAssertTrue(app.staticTexts["Få besked, når datoen er fundet"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["push.enable"].exists)
     }

@@ -1363,6 +1363,29 @@ public enum CasyStrings {
     public static var rulesTellEdit: String { text("rules.tell.edit") }
     public static func rulesTellReplaces(_ rule: String) -> String { String(format: text("rules.tell.replaces"), rule) }
     public static var rulesTellFailed: String { text("rules.tell.failed") }
+
+    /// Why someone can't make a vote's dates (#66).
+    public static var reasonTitle: String { text("reason.title") }
+    public static func reasonOnlySees(_ name: String) -> String { String(format: text("reason.onlySees"), name) }
+    public static func reasonKind(_ kind: String) -> String { text("reason.kind.\(kind)") }
+    public static var reasonOwn: String { text("reason.own") }
+    public static var reasonSkip: String { text("reason.skip") }
+    public static var reasonSheetTitle: String { text("reason.sheetTitle") }
+    public static var reasonPlaceholder: String { text("reason.placeholder") }
+    public static var reasonMake: String { text("reason.make") }
+    public static func reasonLine(_ name: String) -> String { String(format: text("reason.line"), name) }
+    public static var reasonRules: String { text("reason.rules") }
+    public static var reasonRulesFootnote: String { text("reason.rulesFootnote") }
+    public static func reasonSend(_ name: String) -> String { String(format: text("reason.send"), name) }
+    public static func reasonSent(_ name: String) -> String { String(format: text("reason.sent"), name) }
+    public static var reasonFailed: String { text("reason.failed") }
+    public static var reasonWhy: String { text("reason.why") }
+    public static var reasonWhyFootnote: String { text("reason.whyFootnote") }
+    public static var reasonYours: String { text("reason.yours") }
+    public static var reasonRemove: String { text("reason.remove") }
+    public static var reasonRemoveFailed: String { text("reason.removeFailed") }
+    public static var myDataReasons: String { text("myData.reasons") }
+    public static var myDataReasonsDelete: String { text("myData.reasonsDelete") }
     public static var rulesFootnote: String { text("rules.footnote") }
     /// A kind's name and its example line, by the kind's stored name ("notBefore").
     public static func rulesKind(_ kind: String) -> String { text("rules.kind.\(kind)") }

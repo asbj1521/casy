@@ -95,6 +95,26 @@ final class VoteDeck {
 
     private var you: String? { event.invitees.first { $0.isYou }?.profileId }
 
+    /// Whether to ask why (#66): every date answered here just now, at least
+    /// one a no, and someone else suggested it (their account still there to
+    /// read it) who hasn't been told before.
+    var asksWhy: Bool {
+        let event = event
+        guard done, !startedDone, !event.createdBy.isYou, event.createdBy.id != nil,
+            event.status == .pending || event.status == .scheduled
+        else { return false }
+        return dates.contains { answerOf($0) == .declined } && !(event.reasons ?? []).contains { $0.profileId == you }
+    }
+
+    /// Why you can't, to whoever suggested it: after the answers, which go
+    /// first (the server takes a reason only from someone who has said no).
+    func say(_ kind: String, line: String?) async throws {
+        await saving?.value
+        try await EventsModel.shared.change(CasyStrings.reasonFailed) { [eventId] in
+            try await $0.giveReason(eventId, kind: kind, line: line, errorMessage: CasyStrings.reasonFailed)
+        }
+    }
+
     /// Nothing answered yet on this visit.
     var givenNone: Bool { given.isEmpty }
 
@@ -193,7 +213,8 @@ final class VoteDeck {
 /// Answering a vote on the home page (#172), over the day view (#176), the
 /// web's HomeVote: along the bottom on glass, the vote's title and group with
 /// back and Færdig, a segment per date, the card and the three answers. After
-/// the last answer a short thanks, then back to the month (`close`); Færdig
+/// the last answer "Vil du sige hvorfor?" if one was a no (`ReasonAsk`, #66),
+/// a short thanks, then back to the month (`close`); Færdig
 /// goes back there too, the rest left for later (`later`).
 struct HomeVotePanel: View {
     let deck: VoteDeck
@@ -211,6 +232,9 @@ struct HomeVotePanel: View {
     @Environment(\.colorScheme) private var scheme
     /// Cards on their way out, each flying the way it was answered.
     @State private var leaving: [Leaving] = []
+    /// "Vil du sige hvorfor?" (#66) has had its answer: said, or Nej tak.
+    @State private var whyAnswered = false
+    @State private var whySent = false
 
     /// How long "Tak" stays before the card goes.
     static let thanks: Duration = .milliseconds(1600)
@@ -246,9 +270,9 @@ struct HomeVotePanel: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("vote.panel")
-        .task(id: deck.done) {
-            // All answered: a moment of thanks, then the plain month.
-            guard deck.done, !deck.startedDone else { return }
+        .task(id: deck.done && !asksWhy) {
+            // All answered, and asked why: a moment of thanks, then the plain month.
+            guard deck.done, !asksWhy, !deck.startedDone else { return }
             // The last date answered just now: the moment to offer
             // notifications about the outcome (#139), which the page decides.
             HomeModel.shared.press("answered")
@@ -265,6 +289,8 @@ struct HomeVotePanel: View {
         ) { if let response = deck.confirmClash { deck.answer(response, confirmed: true) } }
     }
 
+    private var asksWhy: Bool { !whyAnswered && deck.asksWhy }
+
     /// Folded only while there is a card to swipe and nothing to ask.
     private var isFolded: Bool { folded && !deck.done && !deck.confirmMove && deck.confirmClash == nil }
 
@@ -275,7 +301,14 @@ struct HomeVotePanel: View {
                 segments.padding(.top, 8)
             }
             .collapsed(isFolded)
-            if deck.done || deck.current == nil {
+            if asksWhy {
+                ReasonAsk(
+                    deck: deck,
+                    sent: {
+                        whySent = true
+                        whyAnswered = true
+                    }, skip: { whyAnswered = true })
+            } else if deck.done || deck.current == nil {
                 thanks.frame(height: cardHeight)
             } else if let current = deck.current {
                 cards(current)
@@ -348,7 +381,8 @@ struct HomeVotePanel: View {
             .opacity(deck.index == 0 || deck.done ? 0.3 : 1)
             .accessibilityLabel(CasyStrings.votePrevious)
             .accessibilityIdentifier("vote.back")
-            Button(action: later) {
+            // Over the question it only leaves that unsaid: the vote is answered, not put away.
+            Button(action: { if asksWhy { whyAnswered = true } else { later() } }) {
                 Text(CasyStrings.voteDone)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
@@ -395,7 +429,7 @@ struct HomeVotePanel: View {
     /// "Tak, du har svaret" (20 bold) and who is still to answer (15 muted).
     private var thanks: some View {
         VStack(spacing: 4) {
-            Text(CasyStrings.voteDoneTitle)
+            Text(whySent ? CasyStrings.reasonSent(deck.event.createdBy.name) : CasyStrings.voteDoneTitle)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)
             let waiting = stillToAnswer(deck.event, now: deck.now)

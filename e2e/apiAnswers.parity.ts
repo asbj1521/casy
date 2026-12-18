@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { addReviews } from "./adminReviews";
 import { FakeBackend } from "./backend";
-import { DEFAULT_WORLD, makeWorld, type World, type WorldOptions } from "./world";
+import { DEFAULT_WORLD, makeWorld, ME, type World, type WorldOptions } from "./world";
 
 const ANSWERS = resolve(process.cwd(), "ios/Packages/CasyAPI/Tests/CasyAPITests/Answers");
 const EMPTY: WorldOptions = { calendars: "none", groups: "none" };
@@ -181,6 +181,7 @@ const ASKED: [
   ["calendar-sync", DEFAULT_WORLD, "calendar-sync", {}],
   ["calendar-disconnect", DEFAULT_WORLD, "calendar-disconnect", { connectionId: "conn-ics" }],
   ["rules-ai", DEFAULT_WORLD, "rules-ai", { text: "Ikke for tidligt", earlier: [] }],
+  ["reason-ai", DEFAULT_WORLD, "reason-ai", { text: "Jeg har eksamen" }],
   ["entries-ai", DEFAULT_WORLD, "entries-ai", { text: "Jeg rejser", earlier: [], current: null }],
   [
     "calendar-entries-add",
@@ -212,6 +213,16 @@ const ASKED: [
     DEFAULT_WORLD,
     "events",
     { action: "answer", proposalId: "ev-boardgames", dateId: "d-bg-1", response: "declined" },
+  ],
+  [
+    "events-reason",
+    DEFAULT_WORLD,
+    "events",
+    { action: "reason", proposalId: "ev-boardgames", kind: "other", line: "Vi flytter den dag" },
+    (world) => {
+      const vote = world.events.find((e) => e.id === "ev-boardgames");
+      if (vote) vote.candidates[0].answers[ME.id] = "declined";
+    },
   ],
   ["admin-status", DEFAULT_WORLD, "admin", { action: "status" }],
   ["admin-overview", DEFAULT_WORLD, "admin", { action: "overview" }, asAdmin],
@@ -285,6 +296,7 @@ const ASKED: [
   ["account-export", DEFAULT_WORLD, "account", { action: "export" }],
   ["account-ai-consent", DEFAULT_WORLD, "account", { action: "ai-consent", on: false }],
   ["account-corrections-delete", DEFAULT_WORLD, "account", { action: "corrections-delete" }],
+  ["account-reasons-delete", DEFAULT_WORLD, "account", { action: "reasons-delete" }],
   ["groups-blocked", DEFAULT_WORLD, "groups", { action: "blocked" }],
   ["groups-unblock", DEFAULT_WORLD, "groups", { action: "unblock", profileId: "p-x" }],
 ];

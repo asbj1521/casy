@@ -253,6 +253,13 @@ private struct EventAnswer: Encodable, Sendable {
     let response: EventResponse
 }
 
+private struct GiveReason: Encodable, Sendable {
+    let action = "reason"
+    let proposalId: String
+    let kind: String
+    let line: String?
+}
+
 private struct SetPrimary: Encodable, Sendable {
     let action = "set"
     let calendarId: String?
@@ -538,6 +545,10 @@ public struct DateScores: Decodable, Sendable {
     public var counted: Int
 }
 
+private struct ProposeReason: Encodable, Sendable {
+    let text: String
+}
+
 private struct ProposeRules: Encodable, Sendable {
     struct Current: Encodable, Sendable {
         let rules: [PersonalRule]
@@ -687,6 +698,12 @@ extension EdgeFunctions {
         let current = rules.isEmpty && windows.isEmpty ? nil : ProposeRules.Current(rules: rules, windows: windows)
         return try await call(
             "rules-ai", body: ProposeRules(text: text, earlier: earlier, current: current), errorMessage: errorMessage)
+    }
+
+    /// What was said or written about why you can't, as one line to read before
+    /// it is sent, and rules to say yes or no to (`reason-ai`). Nothing is kept or sent.
+    public func proposeReason(text: String, errorMessage: String? = nil) async throws -> ReasonProposal {
+        try await call("reason-ai", body: ProposeReason(text: text), errorMessage: errorMessage)
     }
 
     public func whoAmI(errorMessage: String? = nil) async throws -> WhoAmI {
@@ -952,6 +969,12 @@ extension EdgeFunctions {
             "account", body: Action(action: "corrections-delete"), errorMessage: errorMessage)
     }
 
+    /// Deletes every reason you gave for not being able to make a date (#66).
+    public func deleteMyReasons(errorMessage: String? = nil) async throws {
+        let _: Outcome = try await call(
+            "account", body: Action(action: "reasons-delete"), errorMessage: errorMessage)
+    }
+
     /// Everything we hold about you, whole, for Hent en kopi.
     public func exportMyData(errorMessage: String? = nil) async throws -> JSONValue {
         try await call("account", body: Action(action: "export"), errorMessage: errorMessage)
@@ -1099,6 +1122,22 @@ extension EdgeFunctions {
         try await call(
             "events", body: EventAnswer(proposalId: id, dateId: dateId, response: response),
             errorMessage: errorMessage)
+    }
+
+    /// Why you can't (#66), for whoever suggested it alone; in place of one given before.
+    public func giveReason(
+        _ id: String, kind: String, line: String?, errorMessage: String? = nil
+    ) async throws -> [SuggestedEvent] {
+        let answer: EventsAnswer = try await call(
+            "events", body: GiveReason(proposalId: id, kind: kind, line: line), errorMessage: errorMessage)
+        return answer.events
+    }
+
+    /// Takes your reason back.
+    public func removeReason(_ id: String, errorMessage: String? = nil) async throws -> [SuggestedEvent] {
+        let answer: EventsAnswer = try await call(
+            "events", body: EventAction(action: "reason-remove", proposalId: id), errorMessage: errorMessage)
+        return answer.events
     }
 
     /// Into your primary calendar now; on a phone calendar, "adding" until the app writes it.

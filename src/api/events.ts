@@ -94,6 +94,11 @@ export interface SuggestedEvent {
     | { state: "adding"; error: string | null; onPhone?: boolean }
     | { state: "gone" }
     | null;
+  /**
+   * Why people can't (#66), said and shown in the iPhone app: everyone's when
+   * you suggested the event, otherwise only your own. Missing when there are none.
+   */
+  reasons?: { profileId: string; kind: string; line: string | null }[];
 }
 
 /**

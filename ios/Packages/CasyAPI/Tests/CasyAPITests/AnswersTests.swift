@@ -277,6 +277,13 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     #expect(proposal.windows.first?.start == "17:00" && proposal.left == 29)
 }
 
+@Test func reasonsRead() throws {
+    let proposal = try readsWithNothingLost("reason-ai", as: ReasonProposal.self)
+    #expect(proposal.reason.kind == "work" && proposal.rules.map(\.kind) == [.quiet])
+    let events = try readsWithNothingLost("events-reason", as: EventsAnswer.self).events
+    #expect(events.compactMap(\.reasons).flatMap { $0 }.map(\.line) == ["Vi flytter den dag"])
+}
+
 @Test func entriesRead() throws {
     let proposal = try readsWithNothingLost("entries-ai", as: EntriesProposal.self)
     #expect(proposal.entries.first?.label == "Rejse" && proposal.left == 29)

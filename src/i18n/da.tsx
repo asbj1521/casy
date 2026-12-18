@@ -753,7 +753,7 @@ export const da = {
     corrections:
       "Vi modtager også de rettelser, du skriver til AI'ens vurderinger, med aftalens titel, og de planer, du laver med AI, med det du skrev og det du ændrede, så AI'en kan lære af dem. Du kan slå det fra under Dine data.",
     shared:
-      "Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen. De andre ser kun en score for hver dato.",
+      "Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen. De andre ser kun en score for hver dato. Siger du i iPhone-appen, hvorfor du ikke kan, laver AI'en en kort linje til den, der foreslog aftalen, men først når du selv sender den.",
     safe: "Vi gemmer ikke navne eller titler, Anthropic træner ikke på dem, og du kan slå det fra når som helst under Dine data.",
     privateNote:
       "Det kan være privat, så sig kun ja, hvis du er tryg ved det. Alt andet virker også uden.",
@@ -1977,6 +1977,7 @@ export const da = {
       "event-profile": "Profil af planlagte aftaler",
       "entries-ai": "Tilføj til kalender",
       "rules-ai": "Regler med egne ord",
+      "reason-ai": "Hvorfor man ikke kan",
       "trip-legs": "Rejser i kalenderen",
       earlier: "Før budgetter pr. person",
     } as Record<string, string>,

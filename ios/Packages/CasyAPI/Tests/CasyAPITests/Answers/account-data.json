@@ -170,6 +170,9 @@
   "availableWindows": {
     "count": 0
   },
+  "declineReasons": {
+    "count": 0
+  },
   "safety": {
     "blocked": 0,
     "reportsSent": 0

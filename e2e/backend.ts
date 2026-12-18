@@ -338,6 +338,10 @@ export class FakeBackend {
           w.corrections = [];
           return ok({ outcome: "deleted" });
         }
+        if (action === "reasons-delete") {
+          for (const event of w.events) this.reason(event, null);
+          return ok({ outcome: "deleted" });
+        }
         if (action === "delete") return ok({});
         return undefined;
       case "ai-feedback":
@@ -407,6 +411,8 @@ export class FakeBackend {
         return this.entriesAi(body);
       case "rules-ai":
         return this.rulesAi(body);
+      case "reason-ai":
+        return this.reasonAi(body);
       case "calendar-entries":
         return this.calendarEntries(action, body);
       case "plan-presets":
@@ -455,6 +461,44 @@ export class FakeBackend {
       message: null,
       left: 29,
     });
+  }
+
+  /**
+   * Say why you can't (#66), always the same line and a rule to keep;
+   * "bare ikke den fredag" holds for nothing more, so it has no rule, and
+   * "bare noget vrøvl" can't be read.
+   */
+  private reasonAi(body: Record<string, unknown>): Answer {
+    if (body.text === "bare noget vrøvl") {
+      return fail(422, "Vi kunne ikke få noget ud af det. Prøv at sige det på en anden måde.");
+    }
+    if (body.text === "bare ikke den fredag") {
+      const reason = { kind: "family", line: "Jeg er sammen med min familie den fredag" };
+      return ok({ reason, rules: [], left: 8 });
+    }
+    return ok({
+      reason: { kind: "work", line: "Jeg har eksamen de næste to uger" },
+      rules: [
+        {
+          id: "ai-exam",
+          kind: "quiet",
+          strength: "never",
+          from: "2026-10-07",
+          to: "2026-10-21",
+          evenings: false,
+        },
+      ],
+      left: 9,
+    });
+  }
+
+  /** Mia's own reason on an event, put in place of the one before, or taken away. */
+  private reason(event: SuggestedEvent, reason: { kind: string; line: string | null } | null) {
+    const others = (event.reasons ?? []).filter((r) => r.profileId !== ME.id);
+    const reasons = reason ? [...others, { profileId: ME.id, ...reason }] : others;
+    if (reasons.length > 0) event.reasons = reasons;
+    else delete event.reasons;
+    this.changed();
   }
 
   /**
@@ -1011,6 +1055,17 @@ export class FakeBackend {
         this.changed();
         return ok({ ...list(), outcome: this.decideVote(event) });
       }
+      case "reason":
+        if (!event.candidates.some((c) => c.answers[ME.id] === "declined"))
+          return fail(409, "You can only say why once you've said no to a date.");
+        this.reason(event, {
+          kind: String(body.kind),
+          line: typeof body.line === "string" ? body.line : null,
+        });
+        return ok(list());
+      case "reason-remove":
+        this.reason(event, null);
+        return ok(list());
       case "leave":
         w.events = w.events.filter((e) => e !== event);
         this.changed();

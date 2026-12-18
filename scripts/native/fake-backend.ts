@@ -11,7 +11,8 @@
  * `{ calendars: "none" }` with nothing connected and `{ aiConsent: false }`
  * without the yes to the AI (#200), and `{ outdated: true }` with every
  * app too old, so the page asks it to update (#281), and `{ phoneCalendar:
- * { externalId, name } }` with that calendar on this phone (the app's labels, #282).
+ * { externalId, name } }` with that calendar on this phone (the app's labels, #282),
+ * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
  * POST /someone makes a change as someone else would (#202): with `{ trips:
  * true }` two agreed events over several days, with `{ weekly: true }` the
@@ -34,7 +35,7 @@ import process from "node:process";
 import { addReviews } from "../../e2e/adminReviews";
 import { FakeBackend } from "../../e2e/backend";
 import { CORS, session, user } from "../../e2e/session";
-import { DEFAULT_WORLD, makeWorld } from "../../e2e/world";
+import { DEFAULT_WORLD, makeWorld, PEOPLE } from "../../e2e/world";
 
 const PORT = Number(process.env.PORT ?? 4318);
 const SLOW = new Set((process.env.SLOW_ACTIONS ?? "").split(",").filter(Boolean));
@@ -123,6 +124,7 @@ createServer((request, response) => {
         phoneCalendar?: { externalId: string; name: string };
         /** Kept entries (#279): what the person told the app, already there. */
         entries?: typeof backend.world.entries;
+        reasons?: boolean;
       };
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
@@ -133,6 +135,14 @@ createServer((request, response) => {
       if (seed.aiConsent === false) backend.world.aiConsent = false;
       if (seed.outdated) backend.world.minAppVersion = "999.0.0";
       if (seed.entries) backend.world.entries = seed.entries;
+      const cinema = backend.world.events.find((e) => e.id === "ev-cinema");
+      if (seed.reasons && cinema) {
+        cinema.reasons = [
+          { profileId: PEOPLE.freja.id, kind: "work", line: "Jeg har eksamen de næste to uger" },
+          { profileId: PEOPLE.oliver.id, kind: "late", line: null },
+        ];
+        for (const r of cinema.reasons) cinema.candidates[1].answers[r.profileId] = "declined";
+      }
       // The app's own labels test (#282, TestPhone.swift): a calendar it made on the
       // simulator, listed as this phone's under its EventKit id.
       if (seed.phoneCalendar) {

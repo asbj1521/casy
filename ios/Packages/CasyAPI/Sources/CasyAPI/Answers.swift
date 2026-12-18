@@ -549,6 +549,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var personalRules: Count?
     /// Available windows (#66); missing from an older function.
     public var availableWindows: Count?
+    /// Why you couldn't make a date (#66); missing from an older function.
+    public var declineReasons: Count?
     public var safety: Safety
     public var friends: Count?
     public var ai: AI
@@ -911,6 +913,22 @@ public struct RulesProposal: Codable, Sendable, Equatable {
     public var windows: [AvailableWindow]
     /// A question or remark, in the person's language.
     public var message: String?
+    /// AI answers left today.
+    public var left: Int
+}
+
+/// Why someone can't, before it is sent: what kind of reason, and its one line.
+public struct DeclineReason: Codable, Sendable, Equatable {
+    public var kind: String
+    public var line: String?
+}
+
+/// What the AI made of why someone can't (`reason-ai`): the line for whoever
+/// suggested the event, sent only when the person does, and rules for their
+/// own time, kept only on their yes.
+public struct ReasonProposal: Codable, Sendable, Equatable {
+    public var reason: DeclineReason
+    public var rules: [PersonalRule]
     /// AI answers left today.
     public var left: Int
 }

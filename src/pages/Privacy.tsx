@@ -112,6 +112,13 @@ const da: LegalCopy = {
               er aflyst, ud fra jeres kalendere; det slettes, når ugen er gået.
             </li>
             <li>
+              <Term>Hvorfor du ikke kan:</Term> siger du i appen, hvorfor du ikke kan en aftale,
+              gemmer vi grunden (for eksempel arbejde eller skole) og, hvis du selv har skrevet
+              eller sagt den, en kort linje, som du har set og sendt. Kun den, der foreslog aftalen,
+              kan se det. Du kan fjerne det igen på aftalen eller under Dine data, og det slettes
+              sammen med aftalen.
+            </li>
+            <li>
               <Term>Aftaler i din kalender:</Term> hvilke aftaler vi har lagt i din primære
               kalender, så den kan fjerne dem igen, hvis en aftale bliver aflyst.
             </li>
@@ -259,6 +266,15 @@ const da: LegalCopy = {
             vi reglerne (se Det gemmer vi), og aldrig det, du skrev eller sagde.
           </p>
           <p>
+            <Term>Hvorfor du ikke kan.</Term> Skriver eller siger du i appen, hvorfor du ikke kan en
+            aftale, sendes det til Anthropic sammen med dagens dato og det sprog, du bruger appen
+            på. Intet andet: ikke aftalen, ikke datoerne og ikke navne. Anthropic svarer med en kort
+            linje og nogle gange et forslag til en regel for din tid. Du ser begge dele først:
+            linjen sendes kun, når du trykker Send, og reglen gemmes kun, hvis du slår den til. Den,
+            der foreslog aftalen, ser kun linjen, aldrig det, du skrev eller sagde, og aldrig
+            reglen. Vælger du i stedet en af de færdige grunde, bruges AI&apos;en ikke.
+          </p>
+          <p>
             Foreslår du en aftale, beder vi også Anthropic om at vurdere, hvad den typisk indebærer
             for dem, der kommer: en sen aften, alkohol, en lang rejse eller hård træning, hvor
             krævende den er, og om den er udendørs. Med det sendes aftalens navn, sted og note, som
@@ -350,11 +366,11 @@ const da: LegalCopy = {
             <Term>Hos Anthropic og hos os.</Term> Anthropic bruger ikke det, vi sender, til at træne
             sine modeller, og sletter det normalt inden for 30 dage. Anthropic ligger i USA, så det
             bliver behandlet uden for EU. Vi gemmer ikke selv teksten, titlerne eller svarene,
-            bortset fra de rettelser, du sender til gennemsyn (se ovenfor). Vi noterer kun, at et
-            svar blev hentet, til hvem og til hvad (for eksempel Planlæg med AI), og hvor stort det
-            var, så der kan sættes en grænse for, hvor mange svar hver person henter om dagen.
-            Notatet slettes efter 30 dage, eller når du sletter din konto, og du kan se dit antal
-            under Dine data.
+            bortset fra det, du selv gemmer eller sender, og de rettelser, du sender til gennemsyn
+            (se ovenfor). Vi noterer kun, at et svar blev hentet, til hvem og til hvad (for eksempel
+            Planlæg med AI), og hvor stort det var, så der kan sættes en grænse for, hvor mange svar
+            hver person henter om dagen. Notatet slettes efter 30 dage, eller når du sletter din
+            konto, og du kan se dit antal under Dine data.
           </p>
           <p>
             Trykker du på Tal, er det din browser, der gør din tale til tekst: Chrome sender lyden
@@ -417,8 +433,9 @@ const da: LegalCopy = {
           <p>
             Når nogen foreslår en aftale, kan alle i gruppen se den, de datoer, der er tilbudt, dens
             sted og note, og hvad hver enkelt har svaret på hver dato. Siger du nej til en dato, kan
-            de andre se, at du ikke kunne den. Mens du svarer, viser vi din egen kalender omkring
-            hver dato, men kun for dig, og kun hvornår du er optaget og i hvilken af dine kalendere.
+            de andre se, at du ikke kunne den. Siger du hvorfor, ser kun den, der foreslog aftalen,
+            det. Mens du svarer, viser vi din egen kalender omkring hver dato, men kun for dig, og
+            kun hvornår du er optaget og i hvilken af dine kalendere.
           </p>
         </>
       ),
@@ -477,7 +494,7 @@ const da: LegalCopy = {
           <ul className="list-disc space-y-2 pl-5">
             <li>
               foreslåede aftaler 12 måneder efter, at deres sidste dato var slut, sammen med
-              datoerne, svarene og hvem der var inviteret;
+              datoerne, svarene, hvem der var inviteret, og hvorfor nogen ikke kunne;
             </li>
             <li>
               aflyste aftaler og aftaler, der ikke fandt en dato, 30 dage efter de blev lukket (lidt
@@ -647,6 +664,13 @@ const en: LegalCopy = {
               deleted once the week has passed.
             </li>
             <li>
+              <Term>Why you can&apos;t make it:</Term> if you say in the app why you can&apos;t make
+              an event, we keep the reason (for example work or school) and, if you wrote or said it
+              yourself, a short line that you have seen and sent. Only whoever suggested the event
+              can see it. You can remove it again on the event or under Your data, and it is deleted
+              with the event.
+            </li>
+            <li>
               <Term>Events in your calendar:</Term> which events we added to your primary calendar,
               so it can take them out again if an event is cancelled.
             </li>
@@ -793,6 +817,16 @@ const en: LegalCopy = {
             press Save do we keep the rules (see What we store), and never what you wrote or said.
           </p>
           <p>
+            <Term>Why you can&apos;t make it.</Term> If you write or say in the app why you
+            can&apos;t make an event, it is sent to Anthropic with today&apos;s date and the
+            language you use the app in. Nothing else: not the event, not the dates and not names.
+            Anthropic answers with a short line and sometimes a suggested rule for your time. You
+            see both first: the line is sent only when you press Send, and the rule is kept only if
+            you switch it on. Whoever suggested the event sees only the line, never what you wrote
+            or said, and never the rule. If you pick one of the ready-made reasons instead, the AI
+            is not used.
+          </p>
+          <p>
             When you suggest an event, we also ask Anthropic what it usually involves for the people
             going: a late night, alcohol, a long journey or hard exercise, how tiring it is, and
             whether it is outdoors. Only the event&apos;s name, place and note as you wrote them go
@@ -884,11 +918,11 @@ const en: LegalCopy = {
             <Term>At Anthropic and with us.</Term> Anthropic does not use what we send to train its
             models, and normally deletes it within 30 days. Anthropic is in the United States, so it
             is processed outside the EU. We ourselves do not keep the text, the titles or the
-            answers, apart from the corrections you send for review (see above). It only notes that
-            an answer was fetched, for whom and for what (such as Plan with AI), and how large it
-            was, so the number of answers each person fetches a day can be limited. The note is
-            deleted after 30 days, or when you delete your account, and you can see your count under
-            Your data.
+            answers, apart from what you save or send yourself and the corrections you send for
+            review (see above). It only notes that an answer was fetched, for whom and for what
+            (such as Plan with AI), and how large it was, so the number of answers each person
+            fetches a day can be limited. The note is deleted after 30 days, or when you delete your
+            account, and you can see your count under Your data.
           </p>
           <p>
             If you press Speak, your browser turns your speech into text: Chrome sends the sound to
@@ -951,8 +985,9 @@ const en: LegalCopy = {
           <p>
             When someone suggests an event, everyone in the group sees it, the dates on offer, its
             place and note, and how each person answered each date. If you say you can't make a
-            date, the others see that. While you answer, we show your own calendar around each date,
-            to you only, and only when you are busy and in which of your calendars.
+            date, the others see that. If you say why, only whoever suggested the event sees it.
+            While you answer, we show your own calendar around each date, to you only, and only when
+            you are busy and in which of your calendars.
           </p>
         </>
       ),
@@ -1012,7 +1047,7 @@ const en: LegalCopy = {
           <ul className="list-disc space-y-2 pl-5">
             <li>
               suggested events 12 months after their last date ended, along with their dates, the
-              answers and who was invited;
+              answers, who was invited and why anyone couldn&apos;t make it;
             </li>
             <li>
               cancelled events, and events that found no date, 30 days after they closed (a little
