@@ -809,7 +809,8 @@ func windowMeetsNeverRule(_ window: AvailableWindow, _ rules: [PersonalRule]) ->
         switch rule.kind {
         case .dayFree: return sameDays
         case .notBefore: return sameDays && start < (rule.time ?? "00:00")
-        case .notAfter: return sameDays && end > (rule.time ?? "24:00")
+        // A time before 05:00 is the night after the day, which no window reaches.
+        case .notAfter: return sameDays && (rule.time ?? "") >= "05:00" && end > (rule.time ?? "24:00")
         case .quiet:
             guard let from = rule.from, let to = rule.to, from <= window.to, to >= window.from else { return false }
             return rule.evenings != true || end > "17:00"

@@ -242,11 +242,14 @@ export function ruleBlocks(
         break;
       }
       case "notAfter": {
-        // Nothing still going after the time: from it until the small hours.
+        // Nothing still going after the time: from it until the small hours. A time
+        // before 05:00 is the end of that day's night out ("not after 01:00 on a
+        // Friday" is early on Saturday), never the early morning of the day itself.
         const [h, min] = clock(rule.time);
         for (const day of days) {
-          if (rule.days.includes(day.weekday))
-            add(at(zone, day, h, min), at(zone, addDays(day, 1), NIGHT_UNTIL));
+          if (!rule.days.includes(day.weekday)) continue;
+          const next = addDays(day, 1);
+          add(at(zone, h < NIGHT_UNTIL ? next : day, h, min), at(zone, next, NIGHT_UNTIL));
         }
         break;
       }

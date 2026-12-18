@@ -48,6 +48,23 @@ Deno.test("not after a time blocks from it into the small hours", () => {
   assertEquals(blocks([rule]), [["2026-11-11T21:00:00.000Z", "2026-11-12T04:00:00.000Z", "never"]]);
 });
 
+Deno.test("not after a time past midnight is the night after the day, not its morning", () => {
+  const rule = (time: string): PersonalRule => ({
+    id: "a",
+    strength: "never",
+    kind: "notAfter",
+    time,
+    days: [5],
+  });
+  // Friday the 13th's night: Saturday 00:00 or 01:00 until 05:00.
+  assertEquals(blocks([rule("00:00")]), [
+    ["2026-11-13T23:00:00.000Z", "2026-11-14T04:00:00.000Z", "never"],
+  ]);
+  assertEquals(blocks([rule("01:00")]), [
+    ["2026-11-14T00:00:00.000Z", "2026-11-14T04:00:00.000Z", "never"],
+  ]);
+});
+
 Deno.test("a summer-time day keeps its local hours", () => {
   const rule: PersonalRule = {
     id: "a",
