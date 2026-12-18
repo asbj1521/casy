@@ -526,6 +526,11 @@ verify_jwt = false
 # caller's access token in code, like the rest.
 verify_jwt = false
 
+[functions.reason-ai]
+# Turns why someone can't make a date into a short line (#66). Checks the
+# caller's access token in code, like the rest.
+verify_jwt = false
+
 [functions.trip-legs]
 # Reads flights, trains and buses sent by the iPhone app with AI (#115), for
 # trip detection. Checks the caller's access token in code, like the rest.

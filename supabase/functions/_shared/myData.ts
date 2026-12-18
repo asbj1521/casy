@@ -105,6 +105,8 @@ export interface MyData {
   personalRules: { count: number };
   /** Times you said you can do despite your calendar (#66): how many. Missing from an older function. */
   availableWindows: { count: number };
+  /** Why you couldn't make a date (#66), told to whoever suggested it. Missing from an older function. */
+  declineReasons: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
   safety: { blocked: number; reportsSent: number };
   /** People you have shared a group with (#222), who can invite you again. */
@@ -122,6 +124,13 @@ export interface MyData {
   };
 }
 
+interface ReasonRow {
+  kind: string;
+  line: string | null;
+  updated_at: string;
+  event_invitees: { event_proposals: { title: string } | null } | null;
+}
+
 /** The full copy: everything above, and every stored busy time. */
 export interface MyDataExport extends MyData {
   exportedAt: string;
@@ -134,6 +143,8 @@ export interface MyDataExport extends MyData {
   personalRulesSaved: PersonalRule[];
   /** Your available windows (#66), as the app keeps them. */
   availableWindowsSaved: AvailableWindow[];
+  /** Why you couldn't make a date (#66): for which event, and what you said. */
+  declineReasonsSaved: { event: string; kind: string; line: string | null; saidAt: string }[];
   /** Who you blocked (#142), by the name they go by, and when. */
   blockedPeople: { name: string | null; since: string }[];
   /** People you have shared a group with (#222), by the name they go by, and since when. */
@@ -323,6 +334,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     shortcuts,
     shortcutPictures,
     rulesRow,
+    reasonsCount,
     blockedCount,
     reportsCount,
     friendsCount,
@@ -401,6 +413,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
         .not("picture_path", "is", null),
     ),
     db.from("personal_rules").select("rules, available").eq("profile_id", me).maybeSingle(),
+    count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
     count(db.from("friends").select("friend_id", head).eq("profile_id", me)),
@@ -471,6 +484,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     shortcuts: { count: shortcuts, pictures: shortcutPictures },
     personalRules: { count: storedRules(rulesRow.data?.rules).length },
     availableWindows: { count: storedWindows(rulesRow.data?.available).length },
+    declineReasons: { count: reasonsCount },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
     ai: {
@@ -588,6 +602,11 @@ export async function exportMyData(
     .eq("reporter_id", caller.id)
     .order("created_at", { ascending: false });
   if (reportsError) throw reportsError;
+  const { data: reasons, error: reasonsError } = await db
+    .from("event_decline_reasons")
+    .select("kind, line, updated_at, event_invitees(event_proposals(title))")
+    .eq("profile_id", caller.id);
+  if (reasonsError) throw reasonsError;
   return {
     ...data,
     exportedAt: now.toISOString(),
@@ -596,6 +615,12 @@ export async function exportMyData(
     shortcutsSaved: (presets as PresetRow[]).map(presetFrom),
     personalRulesSaved: saved.rules,
     availableWindowsSaved: saved.windows,
+    declineReasonsSaved: (reasons as unknown as ReasonRow[]).map((r) => ({
+      event: r.event_invitees?.event_proposals?.title ?? "",
+      kind: r.kind,
+      line: r.line,
+      saidAt: r.updated_at,
+    })),
     blockedPeople: blocked.map((b) => ({ name: b.name, since: b.blockedAt })),
     friendsFromGroups: friendRows.map((f) => ({
       name: friendNameOf.get(f.friend_id as string) ?? null,

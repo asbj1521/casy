@@ -49,6 +49,7 @@ export type Skill =
   | "event-profile"
   | "entries-ai"
   | "rules-ai"
+  | "reason-ai"
   | "trip-legs";
 
 /**
@@ -72,6 +73,8 @@ export const SKILLS: Record<
   "entries-ai": { perPersonPerDay: 10, waiting: true, spareOnly: true },
   // Say your rules (#66): a go at saying them, and each correction of it.
   "rules-ai": { perPersonPerDay: 10, waiting: true, spareOnly: true },
+  // Why you can't (#66): one go per vote, and a correction or two.
+  "reason-ai": { perPersonPerDay: 10, waiting: true, spareOnly: true },
   // Trip detection (#115): only travel events, a batch of 50 each; after the first run only new ones.
   "trip-legs": { perPersonPerDay: 10, waiting: false },
 };

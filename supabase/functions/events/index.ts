@@ -22,7 +22,8 @@
  *
  * What members see of each other here: names, and who has accepted or
  * declined which date. Never an email, a calendar or an event title from
- * anyone's calendar.
+ * anyone's calendar. Why someone can't (reason, #66) goes to the suggester
+ * alone, and back to the person who gave it.
  *
  * Agreed events also go into people's primary calendars (calendarWrites.ts):
  * on an "Add to my calendar" click (add-to-calendar), or on their own for
@@ -50,6 +51,7 @@ import {
   settingsFor,
   voteAnswerBy,
 } from "../_shared/events.ts";
+import { cleanReason, removeReason, saveReason } from "../_shared/declineReasons.ts";
 import { displayNameFor, requireMember } from "../_shared/groups.ts";
 import { afterResponse, HttpError, requireString, serve } from "../_shared/http.ts";
 import { groupMemberIds, MAX_RANKED_DATES, scoreDates } from "../_shared/rankDates.ts";
@@ -216,6 +218,21 @@ serve("events", async (req, body) => {
         syncCalendarsLater(proposalId);
       }
       return { outcome, ...(await list()) };
+    }
+
+    case "reason": {
+      // Why you can't (#66): a kind and maybe a line, for the suggester alone.
+      const proposalId = requireString(body, "proposalId");
+      const reason = cleanReason(body);
+      if (!reason) throw new HttpError(400, "Pick a reason, or write a short one.");
+      refuseBlockedWords(reason.line);
+      await saveReason(db, proposalId, profileId, reason);
+      return await list();
+    }
+
+    case "reason-remove": {
+      await removeReason(db, requireString(body, "proposalId"), profileId);
+      return await list();
     }
 
     case "choose": {

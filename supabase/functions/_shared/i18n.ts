@@ -167,6 +167,12 @@ export const DANISH: Record<string, string> = {
     "Sig med et par ord, hvad du ønsker for din tid.",
   "We couldn't make a rule of that. Try saying it another way.":
     "Vi kunne ikke få en regel ud af det. Prøv at sige det på en anden måde.",
+  "Say why in a few words.": "Sig med et par ord hvorfor.",
+  "We couldn't make anything of that. Try saying it another way.":
+    "Vi kunne ikke få noget ud af det. Prøv at sige det på en anden måde.",
+  "Pick a reason, or write a short one.": "Vælg en grund, eller skriv en kort.",
+  "You can only say why once you've said no to a date.":
+    "Du kan først sige hvorfor, når du har sagt nej til en dato.",
   "Those entries aren't valid.": "Posterne er ikke gyldige.",
   "That entry doesn't exist.": "Posten findes ikke.",
   "You can keep at most 100 entries. Delete some first.":

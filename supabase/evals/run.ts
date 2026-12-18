@@ -6,7 +6,7 @@
  * every run costs a little (cents) and needs the API key.
  *
  *   ANTHROPIC_API_KEY=... deno run --node-modules-dir=none --allow-net --allow-env --allow-read \
- *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | trip-legs | occasions]
+ *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | reason-ai | trip-legs | occasions]
  *
  * The cases are invented: the repo is public, so no real calendar names,
  * titles or descriptions belong in them. An expected value may be
@@ -61,6 +61,13 @@ import {
   entriesFromAnswer,
   toWire,
 } from "../functions/_shared/entries.ts";
+import {
+  buildReasonMessage,
+  REASON_MAX_TOKENS,
+  REASON_SCHEMA,
+  REASON_SYSTEM_PROMPT,
+  reasonFromAnswer,
+} from "../functions/_shared/reasonAi.ts";
 import {
   buildRulesMessage,
   readRulesRequest,
@@ -322,6 +329,66 @@ async function rulesAi(): Promise<Result[]> {
     }
     if (c.expect.message === "some" && answer.message)
       console.log(`  [${c.name}] ${answer.message}`);
+    return { name: c.name, failures };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Say why you can't (#66): the line's kind and what it must leave out, and the
+// rules suggested. The lines are printed: how they read is for a person to judge.
+
+interface ReasonCase {
+  name: string;
+  lang: "da" | "en";
+  text: string;
+  expect: {
+    kind?: Expected;
+    /** In any order, each a subset of the fields; as many as come back. */
+    rules?: Record<string, Expected>[];
+    /** Words the line must not hold. */
+    without?: string[];
+    /** True: no line at all. An expected value, so either may be allowed. */
+    none?: Expected;
+  };
+}
+
+async function reasonAi(): Promise<Result[]> {
+  const { now, cases } = (await load("reason-ai.json")) as { now: string; cases: ReasonCase[] };
+  const nowMs = Date.parse(now);
+  return await pool(cases, 4, async (c) => {
+    const { stop, text } = await ask(
+      skillRequest({
+        system: REASON_SYSTEM_PROMPT,
+        message: buildReasonMessage(c.text, c.lang, nowMs),
+        schema: REASON_SCHEMA,
+        maxTokens: REASON_MAX_TOKENS,
+      }),
+    );
+    const answer = reasonFromAnswer(stop, text, nowMs);
+    const failures: string[] = [];
+    if (!matches(answer === null, c.expect.none ?? false)) {
+      failures.push(answer ? `expected no line, got "${answer.reason.line}"` : "no line");
+    }
+    if (!answer) return { name: c.name, failures };
+    const line = answer.reason.line ?? "";
+    console.log(`  [${c.name}] ${answer.reason.kind}: ${line}`);
+    if (c.expect.kind !== undefined && !matches(answer.reason.kind, c.expect.kind)) {
+      failures.push(`kind: expected ${JSON.stringify(c.expect.kind)}, got ${answer.reason.kind}`);
+    }
+    for (const word of c.expect.without ?? []) {
+      if (line.toLowerCase().includes(word.toLowerCase())) failures.push(`the line says "${word}"`);
+    }
+    const left = answer.rules.map((r) => ({ ...r }) as Record<string, unknown>);
+    for (const expected of c.expect.rules ?? []) {
+      const i = left.findIndex((r) =>
+        Object.entries(expected).every(([field, value]) => matches(r[field], value)),
+      );
+      if (i < 0) failures.push(`rules: missing ${JSON.stringify(expected)}`);
+      else left.splice(i, 1);
+    }
+    for (const extra of left) {
+      failures.push(`rules: not asked for ${JSON.stringify({ ...extra, id: undefined })}`);
+    }
     return { name: c.name, failures };
   });
 }
@@ -761,6 +828,7 @@ const SETS: Record<string, () => Promise<Result[]>> = {
   "event-profile": eventProfile,
   "entries-ai": entriesAi,
   "rules-ai": rulesAi,
+  "reason-ai": reasonAi,
   "trip-legs": tripLegs,
   occasions,
 };

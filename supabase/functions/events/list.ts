@@ -1,4 +1,5 @@
 /** The events function's list: every event the caller is in, as the page shows them (#160, split out of index.ts). */
+import { type GivenReason, readReasons } from "../_shared/declineReasons.ts";
 import { currentDate, type EventMode } from "../_shared/events.ts";
 import { pictureLinks } from "../_shared/pictures.ts";
 import { cleanProfile } from "../_shared/profileAi.ts";
@@ -116,7 +117,7 @@ export async function listEvents(
   // Everyone invited, their answers to each current date, and whether Casy
   // put each event into the caller's own calendar: none needs another, so
   // all are asked at once. Every accept and decline waits on this list.
-  const [invitees, answers, writes, weekRows] = await Promise.all([
+  const [invitees, answers, writes, weekRows, reasons] = await Promise.all([
     db.from("event_invitees").select("proposal_id, profile_id").in("proposal_id", proposalIds),
     answeredIds.length > 0
       ? db
@@ -134,6 +135,12 @@ export async function listEvents(
       .from("event_series_weeks")
       .select("proposal_id, starts_at, ends_at, cant, cancelled")
       .in("proposal_id", proposalIds),
+    // Why people can't (#66): your own, and everyone's on what you suggested.
+    readReasons(
+      db,
+      profileId,
+      proposals.map((p) => ({ id: p.id, mine: p.created_by === profileId })),
+    ),
   ]);
   if (invitees.error) throw invitees.error;
   if (answers.error) throw answers.error;
@@ -253,6 +260,12 @@ export async function listEvents(
               }))
           : [],
       myCalendar: myCalendarState(write),
+      // Why they can't, while they still have a no among the dates.
+      ...someReasons(
+        (reasons.get(p.id) ?? []).filter((r) =>
+          p.event_proposal_dates.some((d) => answerOf.get(`${d.id}:${r.profileId}`) === "declined"),
+        ),
+      ),
       // Weekly (#94): the coming weeks someone can't make (named) or that are off.
       ...(weeksOf.has(p.id)
         ? {
@@ -283,3 +296,6 @@ export function myCalendarState(write: WriteRow | undefined): MyCalendar {
     ? { state: "added" }
     : { state: "adding", error: write.last_error, onPhone: write.on_phone };
 }
+
+/** Left out when there are none, as an older app expects. */
+const someReasons = (reasons: GivenReason[]) => (reasons.length > 0 ? { reasons } : {});

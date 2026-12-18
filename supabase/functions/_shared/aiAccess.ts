@@ -34,10 +34,11 @@ export async function aiTesterAllowed(db: Pick<Db, "from">, profileId: string): 
  * correction with its title, a plan with its text), unless the person switches
  * that off in Your data. 4 (#115): for flights, trains and buses the event's
  * place goes too, so the app can find trips. 5 (#147): one yes for all of the
- * AI, now that it is there for everyone. Keep it in step with the privacy
- * policy's AI section.
+ * AI, now that it is there for everyone. 6 (#66): why someone can't make a
+ * date, said in their own words, becomes a line for whoever suggested it, once
+ * they have approved it. Keep it in step with the privacy policy's AI section.
  */
-export const CONSENT_VERSION = 5;
+export const CONSENT_VERSION = 6;
 
 /**
  * Say yes under the current wording, or take the yes back: the row goes, and
