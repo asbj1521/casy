@@ -32,12 +32,27 @@ final class RulesUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
+    /// From Dine regler into Alle regler, once the rules are read.
+    private func openList(_ app: XCUIApplication) {
+        let open = app.buttons["rules.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: open)
+        waitForExpectations(timeout: 10)
+        open.tap()
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
+    }
+
     /// Back to Profil and in again: the list as the server keeps it.
-    private func reopen(_ app: XCUIApplication) {
+    private func reopen(_ app: XCUIApplication, list: Bool = true) {
+        if app.navigationBars["Alle regler"].exists {
+            app.navigationBars["Alle regler"].buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        }
         app.navigationBars["Dine regler"].buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 10))
         app.buttons["profile.rules"].tap()
         XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        if list { openList(app) }
     }
 
     func testARuleIsAddedChangedAndDeleted() {
@@ -53,6 +68,9 @@ final class RulesUITests: XCTestCase {
         XCTAssertFalse(app.buttons["rules.delete"].exists, "a new rule has nothing to delete")
         app.buttons["rules.save"].tap()
         XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(row(app, "Se og tilføj regler").waitForExistence(timeout: 10))
+        shot("rules-kept")
+        openList(app)
         XCTAssertTrue(row(app, "Ikke før 10:00").waitForExistence(timeout: 10))
         shot("rules-list")
 
@@ -63,7 +81,7 @@ final class RulesUITests: XCTestCase {
         app.buttons["rules.strength.rather"].tap()
         app.buttons["rules.day.7"].tap()
         app.buttons["rules.save"].tap()
-        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
         reopen(app)
         let changed = row(app, "Ikke før 10:00")
         XCTAssertTrue(changed.waitForExistence(timeout: 10))
@@ -76,8 +94,8 @@ final class RulesUITests: XCTestCase {
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Slet")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
-        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
-        reopen(app)
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
+        reopen(app, list: false)
         XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
         XCTAssertFalse(row(app, "Ikke før").exists)
     }
@@ -137,6 +155,7 @@ final class RulesUITests: XCTestCase {
         app.buttons["rules.date.2026-11-02"].tap()
         XCTAssertTrue(app.staticTexts["4 dage"].waitForExistence(timeout: 3))
         app.buttons["rules.save"].tap()
+        openList(app)
         XCTAssertTrue(row(app, "Rolig fra 30. okt. til 2. nov.").waitForExistence(timeout: 10))
         app.buttons["rules.add"].tap()
         XCTAssertTrue(app.navigationBars["Ny regel"].waitForExistence(timeout: 10))
@@ -159,10 +178,12 @@ final class RulesUITests: XCTestCase {
         app.buttons["rules.add"].tap()
         app.buttons["rules.kind.notBefore"].tap()
         app.buttons["rules.save"].tap()
+        openList(app)
         XCTAssertTrue(row(app, "Ikke før 10:00").waitForExistence(timeout: 10))
 
-        // Added: Fridays from 17:00, the end moved to 21:00.
-        let add = app.buttons["rules.windows.add"]
+        // Added among the kinds: Fridays from 17:00, the end moved to 21:00.
+        app.buttons["rules.add"].tap()
+        let add = app.buttons["rules.kind.window"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()
         XCTAssertTrue(app.navigationBars["Tid du kan"].waitForExistence(timeout: 10))
@@ -173,7 +194,7 @@ final class RulesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rules.windows.end"].label.contains("21:00"), app.buttons["rules.windows.end"].label)
         shot("rules-window")
         app.buttons["rules.windows.save"].tap()
-        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
         XCTAssertTrue(row(app, "Fredag fra 17:00 til 21:00").waitForExistence(timeout: 10))
 
         // Changed: Saturday too, which the rule covers before 10:00; then whole days.
@@ -186,7 +207,7 @@ final class RulesUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["rules.windows.clash"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["rules.windows.end"].exists)
         app.buttons["rules.windows.save"].tap()
-        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
         reopen(app)
         let changed = row(app, "Fredag og lørdag hele dagen")
         XCTAssertTrue(changed.waitForExistence(timeout: 10))
@@ -197,9 +218,9 @@ final class RulesUITests: XCTestCase {
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Slet")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
-        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
         reopen(app)
-        XCTAssertTrue(app.buttons["rules.windows.add"].waitForExistence(timeout: 10))
+        XCTAssertTrue(row(app, "Ikke før 10:00").waitForExistence(timeout: 10))
         XCTAssertFalse(row(app, "Fredag").exists)
     }
 }

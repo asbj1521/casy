@@ -3,13 +3,13 @@ import CasyCore
 import CasyUI
 import SwiftUI
 
-/// Dine regler in your own words (#66, part 3), pushed from Dine regler: write
-/// or say what you want for your time, check the rules and times we made of it
-/// (a tap changes one, its cross leaves it out), and Gem keeps them. Built as
-/// Tilføj til kalender, with its box and its way of asking back.
-struct RulesTellScreen: View {
+/// Dine regler (#66), pushed inside Profil: a box open at the top to write or say
+/// what you want for your time, and under it the way to the rules you have
+/// (Tilføj regel while there are none). What we made of your words is checked
+/// first (a tap changes one, its cross leaves it out), and Gem keeps it. Built
+/// as Tilføj til kalender, with its box and its way of asking back.
+struct RulesScreen: View {
     let leave: (LeavingProfile) -> Void
-    let finished: () -> Void
 
     private let model = RulesModel.shared
     @Environment(\.closeSheet) private var closeSheet
@@ -27,6 +27,8 @@ struct RulesTellScreen: View {
     @State private var adding = false
     @State private var saving = false
     @State private var asking: (() -> Void)?
+    @State private var listing = false
+    @State private var addingByHand = false
     @State private var editing: PersonalRule?
     @State private var editingWindow: AvailableWindow?
 
@@ -37,6 +39,8 @@ struct RulesTellScreen: View {
 
     private var started: Bool { !texts.isEmpty }
     private var empty: Bool { rules.isEmpty && windows.isEmpty }
+    /// How many rules and times are kept.
+    private var kept: Int { (model.list?.count ?? 0) + (model.windows?.count ?? 0) }
     /// The message is a question to answer (it ends in one).
     private var asked: Bool { message?.trimmingCharacters(in: .whitespaces).hasSuffix("?") == true }
     /// A window here that a rule set to Aldrig, kept or proposed, still covers some of.
@@ -47,6 +51,7 @@ struct RulesTellScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let failure = model.failure { Notice(failure, tone: .error, bare: true) }
                 if !empty { proposal }
                 if clashes { Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true) }
                 if let message { AiMessage(text: message) }
@@ -78,12 +83,13 @@ struct RulesTellScreen: View {
                         .cssLineHeight(16, size: 12)
                         .padding(.horizontal, 4)
                 }
+                if empty { yours.padding(.top, 12) }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
-        .accessibilityIdentifier("rules.tell.screen")
-        .casyPushedBar(CasyStrings.rulesTellTitle, close: empty ? CasyStrings.done : CasyStrings.cancel, action: closeSheet)
+        .accessibilityIdentifier("rules.screen")
+        .casyPushedBar(CasyStrings.rulesTitle, close: empty ? CasyStrings.done : CasyStrings.cancel, action: closeSheet)
         .safeAreaInset(edge: .bottom) {
             if !empty, !pending, !adding {
                 FlowButton(busy: saving, action: save) { Text(CasyStrings.save) }
@@ -93,6 +99,11 @@ struct RulesTellScreen: View {
             }
         }
         .aiConsentGate($asking, leave: leave)
+        .task { await model.load() }
+        .navigationDestination(isPresented: $listing) { RulesListScreen() }
+        .navigationDestination(isPresented: $addingByHand) {
+            RuleKindsScreen(finished: { addingByHand = false })
+        }
         .navigationDestination(item: $editing) { rule in
             RuleEditor(start: rule, isNew: true, finished: { editing = nil }) { changed in
                 rules = rules.map { $0.id == changed.id ? changed : $0 }
@@ -103,6 +114,28 @@ struct RulesTellScreen: View {
                 windows = windows.map { $0.id == changed.id ? changed : $0 }
             }
         }
+    }
+
+    /// The rules you have; with none, straight to making one.
+    private var yours: some View {
+        CardList(footnote: CasyStrings.rulesFootnote, spaced: false) {
+            if model.list != nil, kept == 0 {
+                Button { addingByHand = true } label: {
+                    CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary)
+                }
+                .buttonStyle(.cardRow)
+                .accessibilityIdentifier("rules.add")
+            } else {
+                Button { listing = true } label: {
+                    CardRow(
+                        CasyStrings.rulesOpen, icon: "list-checks", value: kept > 0 ? "\(kept)" : nil, chevron: true)
+                }
+                .buttonStyle(.cardRow)
+                .disabled(model.list == nil)
+                .accessibilityIdentifier("rules.open")
+            }
+        }
+        .disabled(pending)
     }
 
     private var proposal: some View {
@@ -143,7 +176,16 @@ struct RulesTellScreen: View {
     }
 
     /// The first time big; after that for more, or for an answer to what we asked.
-    private var box: some View {
+    @ViewBuilder private var box: some View {
+        if !started {
+            Text(CasyStrings.rulesTell)
+                .font(.system(size: 12, weight: .medium))
+                .textCase(.uppercase)
+                .tracking(0.3)
+                .foregroundStyle(Theme.mutedForeground.color)
+                .padding(.horizontal, 16)
+                .padding(.bottom, -4)
+        }
         TellComposer(
             initial: failedText, big: !started,
             placeholder: asked
@@ -205,7 +247,9 @@ struct RulesTellScreen: View {
             defer { saving = false }
             do {
                 try await model.add(rules, windows)
-                finished()
+                // Shown where they landed, the box ready again behind it.
+                startOver()
+                listing = true
             } catch {
                 failure = error.localizedDescription
             }

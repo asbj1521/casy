@@ -1353,10 +1353,11 @@ public enum CasyStrings {
     public static func rulesPreview(_ key: String) -> String { text("rules.preview.\(key)") }
     public static var rulesTitle: String { text("rules.title") }
     public static var rulesAdd: String { text("rules.add") }
+    public static var rulesOpen: String { text("rules.open") }
+    public static var rulesAll: String { text("rules.all") }
     public static var rulesNew: String { text("rules.new") }
     // Said in your own words (#66, part 3).
     public static var rulesTell: String { text("rules.tell") }
-    public static var rulesTellTitle: String { text("rules.tell.title") }
     public static var rulesTellPlaceholder: String { text("rules.tell.placeholder") }
     public static var rulesTellSend: String { text("rules.tell.send") }
     public static func rulesTellDrop(_ rule: String) -> String { String(format: text("rules.tell.drop"), rule) }
@@ -1424,8 +1425,8 @@ public enum CasyStrings {
 
     // Available windows (#66): times free despite the calendar, in Dine regler.
     public static var rulesWindows: String { text("rules.windows") }
-    public static var rulesWindowsAdd: String { text("rules.windows.add") }
     public static var rulesWindowsTitle: String { text("rules.windows.title") }
+    public static var rulesWindowsDetail: String { text("rules.windows.detail") }
     public static var rulesWindowsFootnote: String { text("rules.windows.footnote") }
     public static var rulesWindowsDates: String { text("rules.windows.dates") }
     public static var rulesWindowsHours: String { text("rules.windows.hours") }

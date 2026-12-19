@@ -22849,6 +22849,40 @@
         }
       }
     },
+    "rules.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se og tilføj regler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See and add rules"
+          }
+        }
+      }
+    },
+    "rules.all": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle regler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All rules"
+          }
+        }
+      }
+    },
     "rules.new": {
       "extractionState": "manual",
       "localizations": {
@@ -23665,23 +23699,6 @@
         }
       }
     },
-    "rules.windows.add": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tilføj tid"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add a time"
-          }
-        }
-      }
-    },
     "rules.windows.title": {
       "extractionState": "manual",
       "localizations": {
@@ -23695,6 +23712,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time you can"
+          }
+        }
+      }
+    },
+    "rules.windows.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din kalender tæller ikke med i den tid"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your calendar doesn't count in that time"
           }
         }
       }
@@ -23967,23 +24001,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Say it in your own words"
-          }
-        }
-      }
-    },
-    "rules.tell.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sig dine regler"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Say your rules"
           }
         }
       }

@@ -21,14 +21,15 @@ final class RulesModel {
         guard let api = await Native.api() else { return }
         async let rules = api.personalRules(errorMessage: CasyStrings.rulesLoadFailed)
         async let windows = api.availableWindows(errorMessage: CasyStrings.rulesLoadFailed)
+        // Without the windows the rules still work. Both are shown at once, so the count is right.
+        let times = try? await windows
         do {
             kept = try await rules
             failure = nil
         } catch {
             failure = error.localizedDescription
         }
-        // The windows are a section of their own: without them the rules still work.
-        self.windows = try? await windows
+        self.windows = times
     }
 
     /// `rule` saved in its place (or added); throws what went wrong, the list as it was.
@@ -203,93 +204,66 @@ private func fresh(_ kind: PersonalRule.Kind) -> PersonalRule {
     }
 }
 
-// MARK: - Dine regler
+// MARK: - Alle regler
 
-/// Dine regler, pushed inside Profil: each rule as a row (a tap changes it),
-/// Tilføj regel after them, and what the rules promise under the list.
-struct RulesScreen: View {
-    let leave: (LeavingProfile) -> Void
+/// Every rule and time you can, pushed from Dine regler (`RulesTell.swift`):
+/// one list, a tap changes one, and Tilføj regel after them.
+struct RulesListScreen: View {
     private let model = RulesModel.shared
     @Environment(\.closeSheet) private var closeSheet
     @State private var adding = false
-    @State private var telling = false
     @State private var editing: PersonalRule?
     @State private var editingWindow: AvailableWindow?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let failure = model.failure {
-                    Notice(failure, tone: .error, bare: true).padding(.bottom, 12)
-                }
-                CardList(footnote: CasyStrings.rulesFootnote, spaced: false) {
-                    ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
-                        Button { editing = rule } label: {
-                            CardRow(ruleSummary(rule), icon: ruleIcon(rule.kind), detail: ruleDetail(rule), chevron: true)
-                        }
-                        .buttonStyle(.cardRow)
-                        .accessibilityIdentifier("rules.row.\(i)")
-                    }
-                    Button { adding = true } label: {
-                        CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary)
+            CardList(spaced: false) {
+                ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
+                    Button { editing = rule } label: {
+                        CardRow(ruleSummary(rule), icon: ruleIcon(rule.kind), detail: ruleDetail(rule), chevron: true)
                     }
                     .buttonStyle(.cardRow)
-                    .disabled(model.list == nil)
-                    .accessibilityIdentifier("rules.add")
-                    Button { telling = true } label: {
-                        CardRow(CasyStrings.rulesTell, icon: "sparkles", tone: .primary)
+                    .accessibilityIdentifier("rules.row.\(i)")
+                }
+                ForEach(Array((model.windows ?? []).enumerated()), id: \.element.id) { i, window in
+                    Button { editingWindow = window } label: {
+                        CardRow(
+                            windowSummary(window), icon: "calendar-check",
+                            detail: CasyStrings.rulesWindowsTitle + " · " + windowDetail(window), chevron: true)
                     }
                     .buttonStyle(.cardRow)
-                    .disabled(model.list == nil)
-                    .accessibilityIdentifier("rules.tell")
+                    .accessibilityIdentifier("rules.window.\(i)")
                 }
-                if let windows = model.windows {
-                    CardList(CasyStrings.rulesWindows, footnote: CasyStrings.rulesWindowsFootnote) {
-                        ForEach(Array(windows.enumerated()), id: \.element.id) { i, window in
-                            Button { editingWindow = window } label: {
-                                CardRow(
-                                    windowSummary(window), icon: "calendar-check", detail: windowDetail(window),
-                                    chevron: true)
-                            }
-                            .buttonStyle(.cardRow)
-                            .accessibilityIdentifier("rules.window.\(i)")
-                        }
-                        Button { editingWindow = freshWindow() } label: {
-                            CardRow(CasyStrings.rulesWindowsAdd, icon: "plus", tone: .primary)
-                        }
-                        .buttonStyle(.cardRow)
-                        .accessibilityIdentifier("rules.windows.add")
-                    }
+                Button { adding = true } label: {
+                    CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary)
                 }
+                .buttonStyle(.cardRow)
+                .accessibilityIdentifier("rules.add")
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
-        .accessibilityIdentifier("rules.screen")
-        .casyPushedBar(CasyStrings.rulesTitle, close: CasyStrings.done, action: closeSheet)
-        .task { await model.load() }
+        .accessibilityIdentifier("rules.list")
+        .casyPushedBar(CasyStrings.rulesAll, close: CasyStrings.done, action: closeSheet)
         .navigationDestination(isPresented: $adding) {
             RuleKindsScreen(finished: { adding = false })
-        }
-        .navigationDestination(isPresented: $telling) {
-            RulesTellScreen(leave: leave, finished: { telling = false })
         }
         .navigationDestination(item: $editing) { rule in
             RuleEditor(start: rule, isNew: false, finished: { editing = nil })
         }
         .navigationDestination(item: $editingWindow) { window in
-            WindowEditor(
-                start: window, isNew: !(model.windows ?? []).contains { $0.id == window.id },
-                finished: { editingWindow = nil })
+            WindowEditor(start: window, isNew: false, finished: { editingWindow = nil })
         }
     }
 }
 
-/// Ny regel: the kinds as rows, each with an example; a tap opens its editor.
-private struct RuleKindsScreen: View {
+/// Ny regel: the kinds as rows, each with an example, and a time you can last;
+/// a tap opens its editor.
+struct RuleKindsScreen: View {
     let finished: () -> Void
     @Environment(\.closeSheet) private var closeSheet
     @State private var picked: PersonalRule?
+    @State private var pickedWindow: AvailableWindow?
 
     var body: some View {
         ScrollView {
@@ -303,6 +277,16 @@ private struct RuleKindsScreen: View {
                     .buttonStyle(.cardRow)
                     .accessibilityIdentifier("rules.kind.\(kind.rawValue)")
                 }
+                // Not offered while a function too old to keep them answers.
+                if RulesModel.shared.windows != nil {
+                    Button { pickedWindow = freshWindow() } label: {
+                        CardRow(
+                            CasyStrings.rulesWindowsTitle, icon: "calendar-check",
+                            detail: CasyStrings.rulesWindowsDetail, chevron: true, wrap: true)
+                    }
+                    .buttonStyle(.cardRow)
+                    .accessibilityIdentifier("rules.kind.window")
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
@@ -310,6 +294,9 @@ private struct RuleKindsScreen: View {
         .casyPushedBar(CasyStrings.rulesNew, close: CasyStrings.cancel, action: closeSheet)
         .navigationDestination(item: $picked) { rule in
             RuleEditor(start: rule, isNew: true, finished: finished)
+        }
+        .navigationDestination(item: $pickedWindow) { window in
+            WindowEditor(start: window, isNew: true, finished: finished)
         }
     }
 }
@@ -921,7 +908,7 @@ struct WindowEditor: View {
                 if let failure {
                     Notice(failure, tone: .error, bare: true).padding(.bottom, 12)
                 }
-                CardList(CasyStrings.rulesWindowsDates, spaced: false) {
+                CardList(CasyStrings.rulesWindowsDates, footnote: CasyStrings.rulesWindowsFootnote, spaced: false) {
                     RangeCalendar(from: $window.from, to: $window.to).padding(8)
                 }
                 CardList(CasyStrings.rulesDays) { DayChips(days: $window.days).padding(12) }

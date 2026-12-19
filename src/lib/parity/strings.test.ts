@@ -1368,13 +1368,14 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   },
   "rules.title": { da: "Dine regler", en: "Your rules" },
   "rules.add": { da: "Tilføj regel", en: "Add a rule" },
+  "rules.open": { da: "Se og tilføj regler", en: "See and add rules" },
+  "rules.all": { da: "Alle regler", en: "All rules" },
   "rules.new": { da: "Ny regel", en: "New rule" },
   "rules.footnote": {
     da: "Vi finder kun datoer, der passer med dine regler. Dine grupper ser aldrig reglerne, kun at du ikke kan.",
     en: "We only find dates that fit your rules. Your groups never see the rules, only that you can't make it.",
   },
   "rules.tell": { da: "Sig det med dine egne ord", en: "Say it in your own words" },
-  "rules.tell.title": { da: "Sig dine regler", en: "Say your rules" },
   "rules.tell.placeholder": {
     da: "Fx aldrig før kl. 10 i weekenden, og højst to aftaler om ugen",
     en: "For example never before 10:00 at weekends, and at most two plans a week",
@@ -1509,8 +1510,11 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   },
   "rules.deleteConfirm": { da: "Slet", en: "Delete" },
   "rules.windows": { da: "Tider du kan", en: "Times you can" },
-  "rules.windows.add": { da: "Tilføj tid", en: "Add a time" },
   "rules.windows.title": { da: "Tid du kan", en: "Time you can" },
+  "rules.windows.detail": {
+    da: "Din kalender tæller ikke med i den tid",
+    en: "Your calendar doesn't count in that time",
+  },
   "rules.windows.footnote": {
     da: "I de tider tæller din kalender ikke med, når vi finder datoer. Dine regler og aftaler her i appen gælder stadig.",
     en: "In these times your calendar doesn't count when we look for dates. Your rules and plans made in the app still apply.",

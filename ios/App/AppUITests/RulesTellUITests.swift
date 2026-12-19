@@ -31,18 +31,7 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(rules.waitForExistence(timeout: 10))
         rules.tap()
         XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
-        tell(app)
         return app
-    }
-
-    private func tell(_ app: XCUIApplication) {
-        let row = app.buttons["rules.tell"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        // It opens once the rules are read.
-        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: row)
-        waitForExpectations(timeout: 10)
-        row.tap()
-        XCTAssertTrue(app.navigationBars["Sig dine regler"].waitForExistence(timeout: 10))
     }
 
     private func write(_ app: XCUIApplication, _ text: String) {
@@ -51,8 +40,14 @@ final class RulesTellUITests: XCTestCase {
         box.tap()
         box.typeText(text)
         // As in TellUITests: the simulator's keyboard swallows the first tap.
-        app.navigationBars["Sig dine regler"].staticTexts.firstMatch.tap()
+        app.navigationBars["Dine regler"].staticTexts.firstMatch.tap()
         app.buttons["tell.send"].tap()
+    }
+
+    /// From Alle regler back to the box.
+    private func back(_ app: XCUIApplication) {
+        app.navigationBars["Alle regler"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
     }
 
     /// A text on screen (a proposal's row), or a row of the kept list.
@@ -67,6 +62,7 @@ final class RulesTellUITests: XCTestCase {
     /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.
     func testRulesAreSaidCheckedAndKept() {
         let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10), "none yet: straight to making one")
         shot("rules-tell")
         XCTAssertFalse(app.buttons["rules.tell.save"].exists, "nothing to keep yet")
         write(app, "Ikke for tidligt i weekenden")
@@ -80,7 +76,7 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Aftaler om ugen"].waitForExistence(timeout: 10))
         app.buttons["rules.plus"].tap()
         app.buttons["rules.save"].tap()
-        XCTAssertTrue(app.navigationBars["Sig dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
         XCTAssertTrue(text(app, "Højst 3 aftaler om ugen").waitForExistence(timeout: 10))
 
         // More, on top of what stands there; the window left out.
@@ -93,23 +89,29 @@ final class RulesTellUITests: XCTestCase {
         app.buttons["rules.tell.save"].tap()
 
         // Kept: in the list, read again from the server.
-        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
         XCTAssertTrue(rows(app, "Højst 3 aftaler om ugen").firstMatch.waitForExistence(timeout: 10))
+        back(app)
         app.navigationBars["Dine regler"].buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 10))
         app.buttons["profile.rules"].tap()
+        let open = app.buttons["rules.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: open)
+        waitForExpectations(timeout: 10)
+        open.tap()
         XCTAssertTrue(rows(app, "Højst 3 aftaler om ugen").firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(rows(app, "Ikke før 10:00").firstMatch.exists)
         XCTAssertTrue(rows(app, "Hold søndag fri").firstMatch.exists)
         XCTAssertFalse(rows(app, "Fredag").firstMatch.exists, "the window was left out")
 
         // Said again: the same rule isn't kept twice, and a new weekly limit takes the old one's place.
-        tell(app)
+        back(app)
         write(app, "Ikke for tidligt i weekenden")
         XCTAssertTrue(text(app, "Erstatter: Højst 3 aftaler om ugen").waitForExistence(timeout: 10))
         shot("rules-tell-replaces")
         app.buttons["rules.tell.save"].tap()
-        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
         XCTAssertTrue(rows(app, "Højst 2 aftaler om ugen").firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(rows(app, "Højst 3 aftaler om ugen").firstMatch.exists)
         XCTAssertEqual(rows(app, "Ikke før 10:00").count, 1)
@@ -122,8 +124,9 @@ final class RulesTellUITests: XCTestCase {
         write(app, "bare noget vrøvl")
         XCTAssertTrue(text(app, "Vi kunne ikke få en regel ud af det").waitForExistence(timeout: 10))
         XCTAssertEqual(app.textViews["tell.box"].value as? String, "bare noget vrøvl")
-        app.navigationBars["Sig dine regler"].buttons.element(boundBy: 0).tap()
-        tell(app)
+        app.navigationBars["Dine regler"].buttons.element(boundBy: 0).tap()
+        app.buttons["profile.rules"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
         write(app, "ro til min eksamen")
         let message = app.descendants(matching: .any)["tell.message"]
         XCTAssertTrue(message.waitForExistence(timeout: 10))
