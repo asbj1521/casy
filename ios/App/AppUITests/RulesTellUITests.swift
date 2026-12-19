@@ -66,8 +66,18 @@ final class RulesTellUITests: XCTestCase {
         shot("rules-tell")
         XCTAssertFalse(app.buttons["rules.tell.save"].exists, "nothing to keep yet")
         write(app, "Ikke for tidligt i weekenden")
-        XCTAssertTrue(text(app, "Ikke før 10:00").waitForExistence(timeout: 10))
+        // Made by hand while you watch, then listed with what the rules do.
+        XCTAssertTrue(app.descendants(matching: .any)["rules.fill"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["rules.tell.save"].exists, "nothing to press while it plays")
+        XCTAssertTrue(text(app, "Ikke før 10:00").waitForExistence(timeout: 30))
         XCTAssertTrue(text(app, "Højst 2 aftaler om ugen").exists)
+        let effects = app.descendants(matching: .any)["rules.tell.effects"]
+        XCTAssertTrue(effects.exists)
+        for line in [
+            "Disse regler sørger for, at:", "vi ikke finder noget før kl. 10:00 i weekenden",
+            "en uge er lukket, når du har 2 bekræftede aftaler her i appen",
+            "din kalender ikke tæller med fredag fra 17:00 til 23:00 (1. nov. til 30. nov.)",
+        ] { XCTAssertTrue(effects.label.contains(line), effects.label) }
         XCTAssertTrue(text(app, "Fredag fra 17:00 til 23:00").exists)
         shot("rules-tell-proposal")
 
@@ -78,10 +88,15 @@ final class RulesTellUITests: XCTestCase {
         app.buttons["rules.save"].tap()
         XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
         XCTAssertTrue(text(app, "Højst 3 aftaler om ugen").waitForExistence(timeout: 10))
+        XCTAssertTrue(effects.label.contains("når du har 3 bekræftede"), "the changed rule's own words: \(effects.label)")
 
         // More, on top of what stands there; the window left out.
         app.buttons["Tilføj detaljer"].tap()
         write(app, "Og hold søndag fri")
+        // A tap goes straight to the result.
+        let playing = app.descendants(matching: .any)["rules.fill"]
+        XCTAssertTrue(playing.waitForExistence(timeout: 10))
+        playing.tap()
         XCTAssertTrue(text(app, "Hold søndag fri").waitForExistence(timeout: 10))
         XCTAssertTrue(text(app, "Højst 3 aftaler om ugen").exists, "what was changed stays")
         app.buttons["rules.tell.window.0.drop"].tap()
@@ -108,7 +123,7 @@ final class RulesTellUITests: XCTestCase {
         // Said again: the same rule isn't kept twice, and a new weekly limit takes the old one's place.
         back(app)
         write(app, "Ikke for tidligt i weekenden")
-        XCTAssertTrue(text(app, "Erstatter: Højst 3 aftaler om ugen").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Erstatter: Højst 3 aftaler om ugen").waitForExistence(timeout: 30))
         shot("rules-tell-replaces")
         app.buttons["rules.tell.save"].tap()
         XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
@@ -145,6 +160,6 @@ final class RulesTellUITests: XCTestCase {
         let next = app.buttons["aiConsent.next"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
         for _ in 0..<4 where next.exists { next.tap() }
-        XCTAssertTrue(text(app, "Ikke før 10:00").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Ikke før 10:00").waitForExistence(timeout: 30))
     }
 }

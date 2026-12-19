@@ -1388,6 +1388,67 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Vi kunne ikke læse det lige nu. Prøv igen.",
     en: "We couldn't read that right now. Try again.",
   },
+  "rules.effect.one": { da: "Denne regel sørger for, at:", en: "This rule makes sure that:" },
+  "rules.effect.many": { da: "Disse regler sørger for, at:", en: "These rules make sure that:" },
+  "rules.effect.notBefore": {
+    da: "vi ikke finder noget før kl. %1$@ %2$@",
+    en: "we don't find anything before %1$@ %2$@",
+  },
+  "rules.effect.notAfter": {
+    da: "alt er slut senest kl. %1$@ %2$@",
+    en: "everything ends by %1$@ %2$@",
+  },
+  "rules.effect.notAfterNight": {
+    da: "%2$@ er alt slut senest kl. %1$@ den følgende nat",
+    en: "%2$@ everything ends by %1$@ the following night",
+  },
+  "rules.effect.dayFree": { da: "vi ikke finder noget %@", en: "we don't find anything %@" },
+  "rules.effect.quiet": { da: "vi ikke finder noget %@", en: "we don't find anything %@" },
+  "rules.effect.quietEvenings": {
+    da: "vi ikke finder noget om aftenen (kl. 17:00 til 05:00) %@",
+    en: "we don't find anything in the evening (17:00 to 05:00) %@",
+  },
+  "rules.effect.buffer": {
+    da: "der er mindst %d min. fri før og efter dine andre aftaler",
+    en: "there are at least %d min. free before and after your other events",
+  },
+  "rules.effect.perWeek": {
+    da: "en uge er lukket, når du har %d bekræftede aftaler her i appen",
+    en: "a week is closed once you have %d confirmed plans in the app",
+  },
+  "rules.effect.perWeekOne": {
+    da: "en uge er lukket, når du har 1 bekræftet aftale her i appen",
+    en: "a week is closed once you have 1 confirmed plan in the app",
+  },
+  "rules.effect.earlyStart": {
+    da: "aftenen før er fri fra kl. %1$@, når dit arbejde eller din skole starter før kl. %2$@",
+    en: "the evening before is free from %1$@ when your work or school starts before %2$@",
+  },
+  "rules.effect.rest": {
+    da: "du har fri til kl. %2$@ næste morgen, når en aftale her i appen slutter kl. %1$@ eller senere",
+    en: "you are free until %2$@ the next morning when a plan in the app ends at %1$@ or later",
+  },
+  "rules.effect.restEvening": {
+    da: "næste aften er fri fra kl. 17:00 til 05:00, når en aftale her i appen slutter kl. 23:00 eller senere",
+    en: "the next evening is free from 17:00 to 05:00 when a plan in the app ends at 23:00 or later",
+  },
+  "rules.effect.rather": {
+    da: "%@, medmindre næste dato ellers er mere end en uge væk",
+    en: "%@, unless the next date would otherwise be more than a week away",
+  },
+  "rules.effect.window": {
+    da: "din kalender ikke tæller med %1$@ (%2$@), undtagen når du er væk, og det du aldrig springer over",
+    en: "your calendar doesn't count %1$@ (%2$@), except time away and what you never skip",
+  },
+  "rules.effect.windowAll": {
+    da: "din kalender ikke tæller med %1$@ (%2$@), undtagen når du er væk",
+    en: "your calendar doesn't count %1$@ (%2$@), except time away",
+  },
+  "rules.effect.hours": { da: "%1$@ fra %2$@ til %3$@", en: "%1$@ from %2$@ to %3$@" },
+  "rules.on.all": { da: "alle dage", en: "on any day" },
+  "rules.on.weekdays": { da: "på hverdage", en: "on weekdays" },
+  "rules.on.weekends": { da: "i weekenden", en: "at weekends" },
+  "rules.on.list": { da: "%@", en: "on %@" },
   "reason.title": { da: "Vil du sige hvorfor?", en: "Want to say why?" },
   "reason.onlySees": { da: "Kun %@ ser det.", en: "Only %@ sees it." },
   "reason.kind.work": { da: "Arbejde eller skole", en: "Work or school" },

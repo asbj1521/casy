@@ -6,8 +6,10 @@ import SwiftUI
 /// Dine regler (#66), pushed inside Profil: a box open at the top to write or say
 /// what you want for your time, and under it the way to the rules you have
 /// (Tilføj regel while there are none). What we made of your words is checked
-/// first (a tap changes one, its cross leaves it out), and Gem keeps it. Built
-/// as Tilføj til kalender, with its box and its way of asking back.
+/// first: it is filled into the rules' own screens while you watch (`RulesFill.swift`),
+/// then listed (a tap changes one, its cross leaves it out) over what the rules
+/// do, and Gem keeps it. Built as Tilføj til kalender, with its box and its way
+/// of asking back.
 struct RulesScreen: View {
     let leave: (LeavingProfile) -> Void
 
@@ -27,6 +29,9 @@ struct RulesScreen: View {
     @State private var adding = false
     @State private var saving = false
     @State private var asking: (() -> Void)?
+    /// The filling in, while it plays.
+    @State private var fill: RuleFrame?
+    @State private var fillTask: Task<Void, Never>?
     @State private var listing = false
     @State private var addingByHand = false
     @State private var editing: PersonalRule?
@@ -49,10 +54,51 @@ struct RulesScreen: View {
     }
 
     var body: some View {
+        ZStack {
+            if let fill {
+                RuleFillStage(frame: fill, skip: endFill)
+            } else {
+                content.transition(.opacity)
+            }
+        }
+        .casyPushedBar(
+            fill?.title ?? CasyStrings.rulesTitle, close: empty ? CasyStrings.done : CasyStrings.cancel,
+            action: closeSheet)
+        .safeAreaInset(edge: .bottom) {
+            if !empty, !pending, !adding, fill == nil {
+                FlowButton(busy: saving, action: save) { Text(CasyStrings.save) }
+                    .accessibilityIdentifier("rules.tell.save")
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
+        }
+        .aiConsentGate($asking, leave: leave)
+        .task { await model.load() }
+        .onDisappear { fillTask?.cancel() }
+        .navigationDestination(isPresented: $listing) { RulesListScreen() }
+        .navigationDestination(isPresented: $addingByHand) {
+            RuleKindsScreen(finished: { addingByHand = false })
+        }
+        .navigationDestination(item: $editing) { rule in
+            RuleEditor(start: rule, isNew: true, finished: { editing = nil }) { changed in
+                rules = rules.map { $0.id == changed.id ? changed : $0 }
+            }
+        }
+        .navigationDestination(item: $editingWindow) { window in
+            WindowEditor(start: window, isNew: true, finished: { editingWindow = nil }) { changed in
+                windows = windows.map { $0.id == changed.id ? changed : $0 }
+            }
+        }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let failure = model.failure { Notice(failure, tone: .error, bare: true) }
-                if !empty { proposal }
+                if !empty {
+                    proposal
+                    RuleEffects(lines: rules.map(ruleEffect) + windows.map(windowEffect))
+                }
                 if clashes { Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true) }
                 if let message { AiMessage(text: message) }
                 if pending {
@@ -89,31 +135,6 @@ struct RulesScreen: View {
             .padding(.bottom, 16)
         }
         .accessibilityIdentifier("rules.screen")
-        .casyPushedBar(CasyStrings.rulesTitle, close: empty ? CasyStrings.done : CasyStrings.cancel, action: closeSheet)
-        .safeAreaInset(edge: .bottom) {
-            if !empty, !pending, !adding {
-                FlowButton(busy: saving, action: save) { Text(CasyStrings.save) }
-                    .accessibilityIdentifier("rules.tell.save")
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-            }
-        }
-        .aiConsentGate($asking, leave: leave)
-        .task { await model.load() }
-        .navigationDestination(isPresented: $listing) { RulesListScreen() }
-        .navigationDestination(isPresented: $addingByHand) {
-            RuleKindsScreen(finished: { addingByHand = false })
-        }
-        .navigationDestination(item: $editing) { rule in
-            RuleEditor(start: rule, isNew: true, finished: { editing = nil }) { changed in
-                rules = rules.map { $0.id == changed.id ? changed : $0 }
-            }
-        }
-        .navigationDestination(item: $editingWindow) { window in
-            WindowEditor(start: window, isNew: true, finished: { editingWindow = nil }) { changed in
-                windows = windows.map { $0.id == changed.id ? changed : $0 }
-            }
-        }
     }
 
     /// The rules you have; with none, straight to making one.
@@ -218,17 +239,44 @@ struct RulesScreen: View {
                 let answer = try await api.proposeRules(
                     text: text, earlier: Array(texts.suffix(Self.maxEarlier)), rules: rules, windows: windows,
                     errorMessage: CasyStrings.rulesTellFailed)
+                let before = (rules: rules, windows: windows)
                 texts.append(text)
                 rules = answer.rules
                 windows = answer.windows
                 message = answer.message
                 left = answer.left
                 adding = false
+                play(ruleFillScript(from: before, rules: rules, windows: windows))
             } catch {
                 failure = error.localizedDescription
                 failedText = text
             }
         }
+    }
+
+    /// The answer played into the rules' own screens, as Planlæg's is; under
+    /// reduced motion, or read aloud by VoiceOver, it is simply there.
+    private func play(_ frames: [RuleFrame]) {
+        fillTask?.cancel()
+        guard !frames.isEmpty, !UIAccessibility.isReduceMotionEnabled, !UIAccessibility.isVoiceOverRunning else {
+            return endFill()
+        }
+        // Shown at once, so the result isn't seen before it is made.
+        fill = frames[0]
+        fillTask = Task {
+            for frame in frames {
+                withAnimation(.smooth(duration: 0.3)) { fill = frame }
+                if frame.lit != nil { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                try? await Task.sleep(for: .milliseconds(frame.ms))
+                guard !Task.isCancelled else { return }
+            }
+            endFill()
+        }
+    }
+
+    private func endFill() {
+        fillTask?.cancel()
+        withAnimation(.smooth(duration: 0.3)) { fill = nil }
     }
 
     private func startOver() {

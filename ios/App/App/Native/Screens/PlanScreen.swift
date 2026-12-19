@@ -1267,13 +1267,13 @@ private struct PlanQuestionsSheet: View {
 extension View {
     /// A row's light while the AI fills it in (#173): soft orange while it is
     /// the one, fading out as the next one takes over.
-    fileprivate func litRow(_ on: Bool) -> some View {
+    func litRow(_ on: Bool) -> some View {
         background(Theme.primary.color.opacity(on ? 0.15 : 0))
             .animation(.easeOut(duration: on ? 0.15 : 0.7), value: on)
     }
 
     /// The same light as a ring, for a box with a background of its own.
-    fileprivate func litRing(_ on: Bool, radius: CGFloat) -> some View {
+    func litRing(_ on: Bool, radius: CGFloat) -> some View {
         overlay {
             RoundedRectangle(cornerRadius: radius + 2, style: .continuous)
                 .strokeBorder(Theme.primary.color.opacity(on ? 0.5 : 0), lineWidth: 2)
