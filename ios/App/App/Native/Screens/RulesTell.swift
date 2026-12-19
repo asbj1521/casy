@@ -32,6 +32,10 @@ struct RulesScreen: View {
     /// The filling in, while it plays.
     @State private var fill: RuleFrame?
     @State private var fillTask: Task<Void, Never>?
+    /// The row under the box, pressed as the filling in begins.
+    @State private var pressing = false
+    /// Not left for Profil, so there is someone to play it for.
+    @State private var onScreen = true
     @State private var listing = false
     @State private var addingByHand = false
     @State private var editing: PersonalRule?
@@ -56,13 +60,13 @@ struct RulesScreen: View {
     var body: some View {
         ZStack {
             if let fill {
-                RuleFillStage(frame: fill, skip: endFill)
+                RuleFillStage(frame: fill, skip: { if !pending { endFill() } })
             } else {
                 content.transition(.opacity)
             }
         }
         .casyPushedBar(
-            fill?.title ?? CasyStrings.rulesTitle, close: empty ? CasyStrings.done : CasyStrings.cancel,
+            fill?.title ?? CasyStrings.rulesTitle, close: empty && !pending ? CasyStrings.done : CasyStrings.cancel,
             action: closeSheet)
         .safeAreaInset(edge: .bottom) {
             if !empty, !pending, !adding, fill == nil {
@@ -74,7 +78,12 @@ struct RulesScreen: View {
         }
         .aiConsentGate($asking, leave: leave)
         .task { await model.load() }
-        .onDisappear { fillTask?.cancel() }
+        .onAppear { onScreen = true }
+        .onDisappear {
+            onScreen = false
+            fillTask?.cancel()
+            fill = nil
+        }
         .navigationDestination(isPresented: $listing) { RulesListScreen() }
         .navigationDestination(isPresented: $addingByHand) {
             RuleKindsScreen(finished: { addingByHand = false })
@@ -101,16 +110,17 @@ struct RulesScreen: View {
                 }
                 if clashes { Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true) }
                 if let message { AiMessage(text: message) }
-                if pending {
+                if empty || (!pending && (adding || asked)) {
+                    box.allowsHitTesting(!pending)
+                }
+                if pending, !pressing {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(CasyStrings.tellThinking)
                             .font(.system(size: 15))
                             .foregroundStyle(Theme.mutedForeground.color)
                     }
-                } else if empty || adding || asked {
-                    box
-                } else {
+                } else if !empty, !adding, !asked {
                     WrapLayout(spacing: 8) {
                         GlassButton(icon: "message-square-plus", size: .small, action: { adding = true }) {
                             Text(CasyStrings.tellAddDetails)
@@ -145,6 +155,7 @@ struct RulesScreen: View {
                     CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary)
                 }
                 .buttonStyle(.cardRow)
+                .litRow(pressing)
                 .accessibilityIdentifier("rules.add")
             } else {
                 Button { listing = true } label: {
@@ -153,10 +164,11 @@ struct RulesScreen: View {
                 }
                 .buttonStyle(.cardRow)
                 .disabled(model.list == nil)
+                .litRow(pressing)
                 .accessibilityIdentifier("rules.open")
             }
         }
-        .disabled(pending)
+        .allowsHitTesting(!pending)
     }
 
     private var proposal: some View {
@@ -229,7 +241,7 @@ struct RulesScreen: View {
     private func ask(_ text: String) {
         pending = true
         failure = nil
-        failedText = ""
+        let opening = empty ? open() : nil
         Task {
             defer { pending = false }
             do {
@@ -239,8 +251,10 @@ struct RulesScreen: View {
                 let answer = try await api.proposeRules(
                     text: text, earlier: Array(texts.suffix(Self.maxEarlier)), rules: rules, windows: windows,
                     errorMessage: CasyStrings.rulesTellFailed)
+                await opening?.value
                 let before = (rules: rules, windows: windows)
                 texts.append(text)
+                failedText = ""
                 rules = answer.rules
                 windows = answer.windows
                 message = answer.message
@@ -248,21 +262,54 @@ struct RulesScreen: View {
                 adding = false
                 play(ruleFillScript(from: before, rules: rules, windows: windows))
             } catch {
+                await opening?.value
+                endFill()
                 failure = error.localizedDescription
                 failedText = text
             }
         }
     }
 
-    /// The answer played into the rules' own screens, as Planlæg's is; under
-    /// reduced motion, or read aloud by VoiceOver, it is simply there.
-    private func play(_ frames: [RuleFrame]) {
+    /// No filling in under reduced motion, or read aloud by VoiceOver: the answer is simply there.
+    private var still: Bool { UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning }
+
+    /// The filling in begins as the words are sent, before the answer is here: the
+    /// row under the box is pressed, Ny regel comes in, and a light goes down its
+    /// kinds until we know which. Done once Ny regel stands there.
+    private func open() -> Task<Void, Never>? {
+        guard !still else { return nil }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         fillTask?.cancel()
-        guard !frames.isEmpty, !UIAccessibility.isReduceMotionEnabled, !UIAccessibility.isVoiceOverRunning else {
-            return endFill()
+        pressing = true
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        return Task {
+            try? await Task.sleep(for: .milliseconds(RuleTiming.press))
+            guard onScreen else { return pressing = false }
+            withAnimation(.smooth(duration: 0.3)) { fill = RuleFrame(page: .kinds, ms: 0) }
+            pressing = false
+            try? await Task.sleep(for: .milliseconds(RuleTiming.screen))
+            guard onScreen else { return }
+            fillTask = Task {
+                let kinds = PersonalRule.Kind.allCases.map(\.rawValue)
+                var i = 0
+                while !Task.isCancelled {
+                    fill = RuleFrame(page: .kinds, lit: .kind(kinds[i % kinds.count]), ms: 0)
+                    i += 1
+                    try? await Task.sleep(for: .milliseconds(RuleTiming.look))
+                }
+            }
         }
+    }
+
+    /// The answer played into the rules' own screens, as Planlæg's is.
+    private func play(_ script: [RuleFrame]) {
+        fillTask?.cancel()
+        var frames = script
+        // Ny regel is there already: straight on to the kind.
+        if fill != nil, case .kinds? = frames.first?.page { frames.removeFirst() }
+        guard let first = frames.first, !still, onScreen else { return endFill() }
         // Shown at once, so the result isn't seen before it is made.
-        fill = frames[0]
+        fill = first
         fillTask = Task {
             for frame in frames {
                 withAnimation(.smooth(duration: 0.3)) { fill = frame }

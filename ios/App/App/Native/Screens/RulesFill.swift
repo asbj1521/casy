@@ -46,7 +46,10 @@ struct RuleFrame {
     }
 }
 
-private enum RuleTiming {
+enum RuleTiming {
+    /// The row under the box pressed, and the light's stop at each kind while we wait.
+    static let press = 450
+    static let look = 220
     /// A screen sliding in, and the look at it when it is done.
     static let screen = 550
     static let done = 600

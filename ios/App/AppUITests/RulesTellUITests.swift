@@ -66,8 +66,9 @@ final class RulesTellUITests: XCTestCase {
         shot("rules-tell")
         XCTAssertFalse(app.buttons["rules.tell.save"].exists, "nothing to keep yet")
         write(app, "Ikke for tidligt i weekenden")
-        // Made by hand while you watch, then listed with what the rules do.
+        // Made by hand while you watch, from Ny regel before the answer is here, then listed with what the rules do.
         XCTAssertTrue(app.descendants(matching: .any)["rules.fill"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Ny regel"].exists, "it begins on Ny regel")
         XCTAssertFalse(app.buttons["rules.tell.save"].exists, "nothing to press while it plays")
         XCTAssertTrue(text(app, "Ikke før 10:00").waitForExistence(timeout: 30))
         XCTAssertTrue(text(app, "Højst 2 aftaler om ugen").exists)

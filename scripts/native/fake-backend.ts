@@ -197,7 +197,12 @@ createServer((request, response) => {
     );
     setTimeout(
       () => send(answer.status, answer.json),
-      typeof body.action === "string" && SLOW.has(body.action) ? PAUSE_MS : 0,
+      // The AI takes its time, so the app's filling in of Dine regler (#66) has a wait to play over.
+      name === "rules-ai"
+        ? 2000
+        : typeof body.action === "string" && SLOW.has(body.action)
+          ? PAUSE_MS
+          : 0,
     );
   });
 })
