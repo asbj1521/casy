@@ -1,0 +1,375 @@
+{
+  "now": "2027-03-28T12:00:00+02:00",
+  "groups": {
+    "Fodbold": ["Mikkel", "Anna", "Jonas"],
+    "Brætspil": ["Ida", "Emil"],
+    "Familien": ["Karen", "Ole", "Sofie"],
+    "Sejlgruppen": ["Per", "Bo", "Lis", "Kim", "Eva", "Tom", "Mia"],
+    "Kollegerne": ["Lars", "Nina", "Omar"]
+  },
+  "cases": [
+    {
+      "lang": "da",
+      "say": "Jeg vil ikke mødes med fodboldgruppen om fredagen i april før klokken 17",
+      "when": [
+        ["2027-04-02 14:00-16:00", "block", "Fodbold"],
+        ["2027-04-02 18:00-20:00", "ok", "Fodbold"],
+        ["2027-05-07 14:00-16:00", "ok", "Fodbold"],
+        ["2027-04-02 14:00-16:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Aldrig før kl. 10 i weekenden",
+      "when": [
+        ["2027-04-10 08:00-09:30", "block"],
+        ["2027-04-10 11:00-12:00", "ok"],
+        ["2027-04-07 08:00-09:30", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Only Fridays and Saturdays for Fodbold",
+      "when": [
+        ["2027-04-09 21:00-01:00", "ok", "Fodbold"],
+        ["2027-04-11 12:00-14:00", "block", "Fodbold"],
+        ["2027-04-11 12:00-14:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Den første fredag i måneden kan jeg aldrig",
+      "when": [
+        ["2027-05-07 18:00-20:00", "block"],
+        ["2027-05-14 18:00-20:00", "ok"],
+        ["2027-05-01 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg skal have mindst tre dages varsel",
+      "when": [
+        ["2027-03-30 18:00-20:00", "block"],
+        ["2027-04-07 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Helst om søndagen, men ikke før kl. 11",
+      "when": [
+        ["2027-04-11 13:00-15:00", "like"],
+        ["2027-04-11 08:00-10:00", "block"],
+        ["2027-04-07 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke onsdage mellem 16 og 18, der henter jeg min søn til svømning",
+      "when": [
+        ["2027-04-07 16:30-17:30", "block"],
+        ["2027-04-07 19:00-21:00", "ok"],
+        ["2027-04-08 16:30-17:30", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Mondays are yoga from 6 to 8 in the evening so leave those alone",
+      "when": [
+        ["2027-04-05 18:30-20:00", "block"],
+        ["2027-04-05 12:00-14:00", "ok"],
+        ["2027-04-06 18:30-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Min fars fødselsdag er den 3. juni, så der kan jeg aldrig",
+      "when": [
+        ["2027-06-03 18:00-20:00", "block"],
+        ["2028-06-03 18:00-20:00", "block"],
+        ["2027-06-04 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Not on my mum's birthday, the 14th of May, or the day before",
+      "when": [
+        ["2027-05-14 18:00-20:00", "block"],
+        ["2027-05-13 18:00-20:00", "block"],
+        ["2027-05-12 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Hver anden tirsdag fra den 13. april har jeg bandøvning, så ikke de aftener",
+      "when": [
+        ["2027-04-13 18:00-20:00", "block"],
+        ["2027-04-20 18:00-20:00", "ok"],
+        ["2027-04-27 18:00-20:00", "block"],
+        ["2027-04-13 10:00-12:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "I lige uger er jeg i Aarhus for arbejdet, så der går det ikke mandag til onsdag",
+      "when": [
+        ["2027-04-05 18:00-20:00", "block"],
+        ["2027-04-08 18:00-20:00", "ok"],
+        ["2027-04-12 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg går tidligt i seng, så hverdage skal slutte senest halv ti",
+      "when": [
+        ["2027-04-07 20:00-22:00", "block"],
+        ["2027-04-07 19:00-21:00", "ok"],
+        ["2027-04-10 20:00-23:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Not the evening before a public holiday unless it's with Sejlgruppen",
+      "when": [
+        ["2027-05-05 18:00-21:00", "block"],
+        ["2027-05-05 18:00-21:00", "ok", "Sejlgruppen"],
+        ["2027-05-12 18:00-21:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Om fredagen kan jeg først efter klokken 17, resten af ugen er det fint fra 15",
+      "when": [
+        ["2027-04-09 15:30-16:30", "block"],
+        ["2027-04-09 18:00-20:00", "ok"],
+        ["2027-04-07 15:30-16:30", "ok"],
+        ["2027-04-07 13:00-14:00", "block"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Nothing in July except weekends, and even then not before noon",
+      "when": [
+        ["2027-07-07 18:00-20:00", "block"],
+        ["2027-07-10 18:00-20:00", "ok"],
+        ["2027-07-10 09:00-11:00", "block"],
+        ["2027-06-12 09:00-11:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Den sidste lørdag i måneden er til familien, så ikke med andre",
+      "when": [
+        ["2027-04-24 18:00-20:00", "block", "Fodbold"],
+        ["2027-04-24 18:00-20:00", "ok", "Familien"],
+        ["2027-04-17 18:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Mandag og onsdag er nej, men onsdag i lige uger går fint",
+      "when": [
+        ["2027-04-05 18:00-20:00", "block"],
+        ["2027-04-07 18:00-20:00", "ok"],
+        ["2027-04-14 18:00-20:00", "block"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Pinse og påske holder jeg fri, resten af helligdagene er fine",
+      "when": [
+        ["2027-05-16 14:00-16:00", "block"],
+        ["2027-05-06 14:00-16:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Fra den 1. til den 20. december kun med familien",
+      "when": [
+        ["2027-12-08 18:00-20:00", "block", "Fodbold"],
+        ["2027-12-08 18:00-20:00", "ok", "Familien"],
+        ["2027-12-21 18:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun lørdage før klokken 12 med brætspil",
+      "when": [
+        ["2027-04-10 10:00-11:30", "ok", "Brætspil"],
+        ["2027-04-10 14:00-16:00", "block", "Brætspil"],
+        ["2027-04-07 10:00-11:30", "block", "Brætspil"],
+        ["2027-04-07 10:00-11:30", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Intet i juli, men hverdagsaftener er okay",
+      "when": [
+        ["2027-07-07 18:00-20:00", "ok"],
+        ["2027-07-07 12:00-14:00", "block"],
+        ["2027-07-10 18:00-20:00", "block"],
+        ["2027-05-08 12:00-14:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "I want to be home before it gets dark",
+      "when": [
+        ["2027-12-08 16:30-18:00", "block"],
+        ["2027-06-09 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Store grupper på over seks kun om lørdagen",
+      "when": [
+        ["2027-04-07 18:00-20:00", "block", "Sejlgruppen"],
+        ["2027-04-10 18:00-20:00", "ok", "Sejlgruppen"],
+        ["2027-04-07 18:00-20:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "I only want to plan in groups that Mikkel is in on Thursdays",
+      "when": [
+        ["2027-04-08 18:00-20:00", "ok", "Fodbold"],
+        ["2027-04-08 18:00-20:00", "block", "Familien"],
+        ["2027-04-07 18:00-20:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke mere end to måneder ude i fremtiden",
+      "when": [
+        ["2027-08-04 18:00-20:00", "block"],
+        ["2027-04-07 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke på indeklemte dage",
+      "when": [
+        ["2027-05-07 12:00-14:00", "block"],
+        ["2027-05-14 12:00-14:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke ugen før lønningsdag, altså de sidste syv dage i måneden",
+      "when": [
+        ["2027-04-28 18:00-20:00", "block"],
+        ["2027-04-14 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Helst hverdagsaftener med kollegerne, aldrig weekend med dem",
+      "when": [
+        ["2027-04-07 18:00-20:00", "like", "Kollegerne"],
+        ["2027-04-10 18:00-20:00", "block", "Kollegerne"],
+        ["2027-04-10 18:00-20:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Rather not Tuesday evenings, unless it's the first one of the month",
+      "when": [
+        ["2027-04-13 18:00-20:00", "block"],
+        ["2027-04-06 18:00-20:00", "ok"],
+        ["2027-04-13 12:00-14:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Hverdage fra 17 til 22 og weekender hele dagen, ellers ikke",
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok"],
+        ["2027-04-07 12:00-14:00", "block"],
+        ["2027-04-07 21:00-23:00", "block"],
+        ["2027-04-10 12:00-14:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Mellem jul og nytår er jeg hos min familie hvert år",
+      "when": [
+        ["2027-12-28 18:00-20:00", "block"],
+        ["2027-12-21 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg vil ikke mødes med fodbold hvis Anders ikke kommer, hvis det er en fredag i april før 17 og solen skinner",
+      "when": [["2027-04-02 14:00-16:00", "ok", "Fodbold"]],
+      "message": true,
+      "none": true
+    },
+    {
+      "lang": "en",
+      "say": "Not with my colleagues if it rains",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
+      "message": true,
+      "none": true
+    },
+    {
+      "lang": "da",
+      "say": "Kun hvis vi er mindst fire der kan komme",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "message": true,
+      "none": true
+    },
+    {
+      "lang": "da",
+      "say": "Ingen søndage, og ikke fredage hvis det er dyrt",
+      "when": [
+        ["2027-04-11 14:00-16:00", "block"],
+        ["2027-04-09 18:00-20:00", "ok"]
+      ],
+      "message": true
+    },
+    {
+      "lang": "da",
+      "say": "Ikke med strikkeklubben om mandagen",
+      "when": [["2027-04-05 18:00-20:00", "ok"]],
+      "message": true,
+      "none": true
+    },
+    {
+      "lang": "da",
+      "say": "Højst to aftaler om ugen, og en halv time mellem tingene",
+      "when": [],
+      "habits": ["buffer", "perWeek"]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg kan fredage i november fra 17, selvom der står arbejde",
+      "when": [],
+      "windows": 1
+    },
+    {
+      "lang": "en",
+      "say": "No late nights before early work",
+      "when": [],
+      "habits": ["earlyStart"]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg rejser til Rom den 12. til 19. oktober",
+      "when": [["2027-10-13 18:00-20:00", "ok"]],
+      "message": true,
+      "none": true
+    },
+    {
+      "lang": "da",
+      "say": "Hvad er hovedstaden i Frankrig?",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "none": true
+    },
+    {
+      "lang": "en",
+      "say": "Only Fridays and Saturdays for the football group",
+      "when": [],
+      "none": true,
+      "message": true
+    }
+  ]
+}

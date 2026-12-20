@@ -138,6 +138,8 @@ export interface SkillCall<T> {
    * answer was long.
    */
   retryIfCutOff?: boolean;
+  /** "medium" for a skill that has to reason; "low" when not said. */
+  effort?: "low" | "medium";
 }
 
 /** What the model is asked, so a test can stand in for Anthropic. */
@@ -154,13 +156,16 @@ const anthropic: CreateMessage = (params, options) =>
  * (supabase/evals), so what is measured is what runs.
  */
 export function skillRequest(
-  call: Pick<SkillCall<unknown>, "system" | "message" | "schema" | "maxTokens">,
+  call: Pick<SkillCall<unknown>, "system" | "message" | "schema" | "maxTokens" | "effort">,
 ): Anthropic.MessageCreateParamsNonStreaming {
   return {
     model: AI_MODEL,
     max_tokens: call.maxTokens ?? 4000,
-    // Thinking is billed as output: a short think is plenty for these.
-    output_config: { effort: "low", format: { type: "json_schema", schema: call.schema } },
+    // Thinking is billed as output: a short think is plenty for most.
+    output_config: {
+      effort: call.effort ?? "low",
+      format: { type: "json_schema", schema: call.schema },
+    },
     system: call.system,
     messages: [{ role: "user", content: call.message }],
   };
@@ -180,6 +185,23 @@ export async function runSkill<T>(
   call: SkillCall<T>,
   create: CreateMessage = anthropic,
 ): Promise<{ result: T; userLeft: number }> {
+  const { results, userLeft } = await runSkillTimes(db, profileId, call, 1, create);
+  return { result: results[0], userLeft };
+}
+
+/**
+ * The same, asked `times` times at once: every answer that could be read, at
+ * least one, for a skill that compares them (builtRulesAi.ts). One go of the
+ * person's budget and one of the day's calls, whatever it asks; the tokens of
+ * all of them are recorded. One that fails is only missed when all do.
+ */
+export async function runSkillTimes<T>(
+  db: Pick<Db, "rpc" | "from">,
+  profileId: string,
+  call: SkillCall<T>,
+  times: number,
+  create: CreateMessage = anthropic,
+): Promise<{ results: T[]; userLeft: number }> {
   if (!(await aiContentAllowed(db, profileId))) throw new HttpError(403, CONTENT_NOT_ALLOWED);
   const budget = SKILLS[call.skill];
   const factor = (await aiTesterAllowed(db, profileId)) ? TESTER_BUDGET_FACTOR : 1;
@@ -212,14 +234,21 @@ export async function runSkill<T>(
       throw new HttpError(503, call.messages.unavailable);
     }
   };
-  const answers = [await ask()];
-  if (call.retryIfCutOff && answers[0].stop_reason === "max_tokens") {
+  const answers: Anthropic.Message[] = [];
+  const finish = async () => {
+    const first = await ask();
+    answers.push(first);
+    if (!call.retryIfCutOff || first.stop_reason !== "max_tokens") return first;
     console.warn(`${call.skill}: answer cut off, asking once more`);
-    answers.push(await ask());
-  }
-  const answer = answers[answers.length - 1];
+    const second = await ask();
+    answers.push(second);
+    return second;
+  };
+  const asked = await Promise.allSettled(Array.from({ length: times }, finish));
+  const finished = asked.flatMap((a) => (a.status === "fulfilled" ? [a.value] : []));
+  if (finished.length === 0) throw (asked[0] as PromiseRejectedResult).reason;
 
-  // What the call used (both asks, when it took two), for the cost. Not
+  // What the call used (every ask, when it took more), for the cost. Not
   // worth failing the answer over.
   const total = (pick: (u: Anthropic.Usage) => number | null | undefined) =>
     answers.reduce<number | null>((sum, a) => {
@@ -237,13 +266,15 @@ export async function runSkill<T>(
     .eq("id", claim.id);
   if (usageError) console.error(`${call.skill}: couldn't record usage`, usageError);
 
-  const text = answer.content.find((block) => block.type === "text")?.text;
-  const result = call.read(answer.stop_reason, text);
-  if (result === null) {
+  const results = finished.flatMap((answer) => {
+    const text = answer.content.find((block) => block.type === "text")?.text;
+    const result = call.read(answer.stop_reason, text);
+    if (result !== null) return [result];
     console.warn(`${call.skill}: answer couldn't be read (stop_reason ${answer.stop_reason})`);
-    throw new HttpError(422, call.messages.unreadable);
-  }
-  return { result, userLeft: claim.userLeft };
+    return [];
+  });
+  if (results.length === 0) throw new HttpError(422, call.messages.unreadable);
+  return { results, userLeft: claim.userLeft };
 }
 
 /** One row of ai_usage(): a skill's calls and tokens today and over 30 days. */

@@ -6,7 +6,7 @@
  * every run costs a little (cents) and needs the API key.
  *
  *   ANTHROPIC_API_KEY=... deno run --node-modules-dir=none --allow-net --allow-env --allow-read \
- *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | reason-ai | trip-legs | occasions]
+ *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | rules-built | reason-ai | trip-legs | occasions]
  *
  * The cases are invented: the repo is public, so no real calendar names,
  * titles or descriptions belong in them. An expected value may be
@@ -76,6 +76,23 @@ import {
   RULES_SYSTEM_PROMPT,
   rulesFromAnswer,
 } from "../functions/_shared/rulesAi.ts";
+import { builtBlocks, preferred } from "../functions/_shared/builtRules.ts";
+import {
+  BUILT_MAX_TOKENS,
+  BUILT_SCHEMA,
+  BUILT_SYSTEM_PROMPT,
+  buildBuiltMessage,
+  compare,
+  readBuiltRequest,
+  type Reading,
+  READINGS,
+  readReading,
+  remark,
+} from "../functions/_shared/builtRulesAi.ts";
+import { clock } from "../functions/_shared/personalRules.ts";
+import { namesIn, type RuleWorld } from "../functions/_shared/ruleWorld.ts";
+import { sayRule } from "../functions/_shared/saidRule.ts";
+import { DEFAULT_ZONE, wallClockToUtc } from "../functions/_shared/timezones.ts";
 import { STRAIN, type Strain } from "../functions/_shared/eventVocabulary.ts";
 import {
   buildLegsMessage,
@@ -820,6 +837,118 @@ async function tripLegs(): Promise<Result[]> {
 }
 
 // ---------------------------------------------------------------------------
+// Rules built from tests (#292), judged by what they do on real dates: each
+// sentence read READINGS times and compared, as in the app. A case passes when
+// every time comes out as wanted, or when the person is asked to pick and one
+// of the choices does (said as "asked"); what is wrong unasked fails.
+
+interface BuiltCase {
+  lang: "da" | "en";
+  say: string;
+  /** "2027-04-07 18:00-20:00", block, ok or like, and the group (the first when not said). */
+  when: [string, "block" | "ok" | "like", string?][];
+  /** No rule at all, or a remark. */
+  none?: boolean;
+  message?: boolean;
+  habits?: string[];
+  windows?: number;
+}
+
+async function rulesBuilt(): Promise<Result[]> {
+  const file = (await load("rules-built.json")) as {
+    now: string;
+    groups: Record<string, string[]>;
+    cases: BuiltCase[];
+  };
+  const now = Date.parse(file.now);
+  const world: RuleWorld = {
+    me: "me",
+    groups: Object.entries(file.groups).map(([name, people], i) => ({
+      id: `group-${i}`,
+      name,
+      memberIds: ["me", ...people],
+    })),
+    people: Object.values(file.groups)
+      .flat()
+      .map((name) => ({ id: name, name })),
+  };
+  const verdict = (reading: Reading, when: string, group: string) => {
+    const [date, hours] = when.split(" ");
+    const [y, m, d] = date.split("-").map(Number);
+    const [start, end] = hours
+      .split("-")
+      .map((h) => wallClockToUtc(DEFAULT_ZONE, y, m, d, ...clock(h)).getTime());
+    const span = { start, end: end <= start ? end + 86_400_000 : end };
+    const { id, memberIds } = world.groups.find((g) => g.name === group)!;
+    const context = { groupId: id, memberIds, now };
+    const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
+    if (blocked.length > 0) return "block";
+    return preferred(reading.built, context, [span])[0] ? "like" : "ok";
+  };
+  const wrong = (reading: Reading, c: BuiltCase) => {
+    const failures = c.when.flatMap(([when, want, group]) => {
+      const got = verdict(reading, when, group ?? world.groups[0].name);
+      return got === want
+        ? []
+        : [`${when}${group ? ` (${group})` : ""}: wanted ${want}, got ${got}`];
+    });
+    const habits = reading.rules.map((r) => r.kind).sort();
+    if (String(habits) !== String([...(c.habits ?? [])].sort())) failures.push(`habits: ${habits}`);
+    if (reading.windows.length !== (c.windows ?? 0))
+      failures.push(`windows: ${reading.windows.length}`);
+    if (c.none && reading.built.length > 0) failures.push("expected no rule");
+    if (!!remark(reading, c.lang) !== !!c.message && !(c.none && !c.message)) {
+      failures.push(`message: ${remark(reading, c.lang)}`);
+    }
+    if (failures.length > 0) {
+      failures.push(...reading.built.map((r) => `  ${sayRule(r, namesIn(world), c.lang)}`));
+    }
+    return failures;
+  };
+  const tally = { right: 0, asked: 0, wrong: 0, readings: 0, misread: 0 };
+  const results = await pool(file.cases, 4, async (c) => {
+    const request = readBuiltRequest({ text: c.say })!;
+    const answers = await Promise.all(
+      Array.from({ length: READINGS }, () =>
+        ask(
+          skillRequest({
+            system: BUILT_SYSTEM_PROMPT,
+            message: buildBuiltMessage(request, c.lang, now),
+            schema: BUILT_SCHEMA,
+            maxTokens: BUILT_MAX_TOKENS,
+            effort: "medium",
+          }),
+        ),
+      ),
+    );
+    const all = answers.flatMap((a) => readReading(a.stop, a.text, world, [], now) ?? []);
+    if (all.length === 0) return { name: c.say, failures: ["no answer could be read"] };
+    tally.readings += all.length;
+    tally.misread += all.filter((r) => wrong(r, c).length > 0).length;
+    const { readings, doubt } = compare(all, world, now);
+    const failures = wrong(readings[0], c);
+    if (readings.length === 1) {
+      tally[failures.length === 0 ? "right" : "wrong"]++;
+      return { name: c.say, failures };
+    }
+    const choices = readings.map(
+      (r) => r.built.map((b) => sayRule(b, namesIn(world), c.lang)).join(" + ") || "no rule",
+    );
+    console.log(
+      `  [asked] ${c.say}\n     ${choices.join("\n     ")}\n     differ ${doubt?.at} ${doubt?.group ?? ""}`,
+    );
+    const one = readings.some((r) => wrong(r, c).length === 0);
+    tally[one ? "asked" : "wrong"]++;
+    return { name: `${c.say} (asked)`, failures: one ? [] : failures };
+  });
+  console.log(
+    `\nShown right ${tally.right}, asked with the right one among them ${tally.asked}, wrong ${tally.wrong}; ` +
+      `single readings wrong ${tally.misread} of ${tally.readings}`,
+  );
+  return results;
+}
+
+// ---------------------------------------------------------------------------
 
 const SETS: Record<string, () => Promise<Result[]>> = {
   "plan-ai": planAi,
@@ -828,6 +957,7 @@ const SETS: Record<string, () => Promise<Result[]>> = {
   "event-profile": eventProfile,
   "entries-ai": entriesAi,
   "rules-ai": rulesAi,
+  "rules-built": rulesBuilt,
   "reason-ai": reasonAi,
   "trip-legs": tripLegs,
   occasions,

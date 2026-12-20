@@ -6,6 +6,7 @@ import {
   GLOBAL_DAILY_AI_CALLS,
   SPARE_ONLY_DAILY_AI_CALLS,
   runSkill,
+  runSkillTimes,
   SKILLS,
   TESTER_BUDGET_FACTOR,
   usageSummary,
@@ -268,3 +269,28 @@ Deno.test("creating from words stops first, leaving room for the rest (#235)", (
   }
   assertEquals(SPARE_ONLY_DAILY_AI_CALLS < GLOBAL_DAILY_AI_CALLS, true);
 });
+
+Deno.test(
+  "asked several times at once, it is one call, and one failure is only missed",
+  async () => {
+    const texts = ["a", "b"];
+    let n = 0;
+    const create: CreateMessage = (params, options) => {
+      const text = texts[n++];
+      return text ? answering(text)(params, options) : Promise.reject(new Error("network"));
+    };
+    const { db, calls } = fakeDb({ id: 9, userLeft: 3 });
+    const read = { ...call, read: (_: string | null, text: string | undefined) => text ?? null };
+    const { results, userLeft } = await runSkillTimes(db, "u", read, 3, create);
+    assertEquals([results, userLeft], [["a", "b"], 3]);
+    // Both that answered were paid for.
+    assertEquals(calls.usage?.input_tokens, 240);
+
+    const down: CreateMessage = () => Promise.reject(new Error("network"));
+    const failed = await assertRejects(
+      () => runSkillTimes(fakeDb({ id: 1, userLeft: 0 }).db, "u", call, 3, down),
+      HttpError,
+    );
+    assertEquals(failed.status, 503);
+  },
+);
