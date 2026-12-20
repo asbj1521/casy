@@ -549,6 +549,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var personalRules: Count?
     /// Available windows (#66); missing from an older function.
     public var availableWindows: Count?
+    /// Periods rules ask about (#293); missing from an older function.
+    public var ruleStates: Count?
     /// Why you couldn't make a date (#66); missing from an older function.
     public var declineReasons: Count?
     public var safety: Safety
@@ -1057,8 +1059,54 @@ public struct SaidRule: Codable, Sendable, Equatable, Hashable, Identifiable {
     public var only: Bool
     /// It takes next to everything.
     public var leavesNothing: Bool
+    /// What it waits for (#293): "people" (who comes; `next` are then days it may
+    /// be about) or "days" (a period we don't know the days of). Nil for neither.
+    public var depends: String?
 
     public var id: String { rule.id }
+}
+
+/// A period told once (#293), "The children are here": its name and its days,
+/// as the tests of a rule. No days yet is an empty `when`.
+public struct RuleState: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    public var when: [[RuleTest]]
+
+    public init(id: String, name: String, when: [[RuleTest]]) {
+        self.id = id
+        self.name = name
+        self.when = when
+    }
+
+    /// The test a piece of its words is about; setting nil leaves it out.
+    public subscript(_ place: SaidRule.Test) -> RuleTest? {
+        get { BuiltRule(id: id, effect: "", any: when)[place] }
+        set {
+            var rule = BuiltRule(id: id, effect: "", any: when)
+            rule[place] = newValue
+            when = rule.any
+        }
+    }
+}
+
+/// A period in words and dates, written by the server from the period itself.
+public struct SaidState: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public var state: RuleState
+    /// Its days in words ("i lige uger"); empty while it has none.
+    public var say: String
+    public var tests: [SaidRule.Test]
+    /// The next days it is, three at most.
+    public var next: [String]
+    /// Whether a rule asks about it.
+    public var used: Bool
+
+    public var id: String { state.id }
+}
+
+/// The account function's answer about periods.
+public struct SaidStates: Codable, Sendable {
+    public var states: [SaidState]
 }
 
 /// The account function's answer about built rules.
@@ -1074,6 +1122,8 @@ public struct RulesProposal: Codable, Sendable, Equatable {
         public var rules: [PersonalRule]
         public var windows: [AvailableWindow]
         public var built: [SaidRule]
+        /// The periods told with them (#293); nil from an older function.
+        public var states: [SaidState]?
         public var message: String?
     }
 
@@ -1088,6 +1138,8 @@ public struct RulesProposal: Codable, Sendable, Equatable {
     public var windows: [AvailableWindow]
     /// Rules built from tests (#292); nil from a function that doesn't know them.
     public var built: [SaidRule]?
+    /// The periods told with them (#293); nil from an older function.
+    public var states: [SaidState]?
     /// Every way it could be read when there is more than one, the likeliest first.
     public var alternatives: [Reading]?
     public var doubt: Doubt?

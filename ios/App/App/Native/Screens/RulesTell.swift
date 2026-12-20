@@ -21,6 +21,8 @@ struct RulesScreen: View {
     @State private var rules: [PersonalRule] = []
     @State private var windows: [AvailableWindow] = []
     @State private var built: [SaidRule] = []
+    /// The periods told (#293).
+    @State private var states: [SaidState] = []
     /// The ways to read it when there are more than one (#292), until one is picked.
     @State private var choices: [RulesProposal.Reading] = []
     @State private var doubt: RulesProposal.Doubt?
@@ -47,6 +49,7 @@ struct RulesScreen: View {
     @State private var editing: PersonalRule?
     @State private var editingWindow: AvailableWindow?
     @State private var editingBuilt: SaidRule?
+    @State private var editingState: SaidState?
 
     /// What the server takes as earlier descriptions, at most.
     private static let maxEarlier = 4
@@ -54,7 +57,7 @@ struct RulesScreen: View {
     private static let fewLeft = 10
 
     private var started: Bool { !texts.isEmpty }
-    private var empty: Bool { rules.isEmpty && windows.isEmpty && built.isEmpty && choices.isEmpty }
+    private var empty: Bool { rules.isEmpty && windows.isEmpty && built.isEmpty && states.isEmpty && choices.isEmpty }
     /// The message is a question to answer (it ends in one).
     private var asked: Bool { message?.trimmingCharacters(in: .whitespaces).hasSuffix("?") == true }
     /// A window here that a rule set to Aldrig, kept or proposed, still covers some of.
@@ -103,9 +106,12 @@ struct RulesScreen: View {
             }
         }
         .navigationDestination(item: $editingBuilt) { said in
-            BuiltEditor(start: said, isNew: true, finished: { editingBuilt = nil }) { changed in
+            BuiltEditor(start: said, isNew: true, finished: { editingBuilt = nil }, proposed: states) { changed in
                 built = built.map { $0.id == changed.id ? changed : $0 }
             }
+        }
+        .navigationDestination(item: $editingState) { said in
+            StateEditor(start: said, isNew: true, finished: { editingState = nil }, change: changeState)
         }
     }
 
@@ -169,12 +175,52 @@ struct RulesScreen: View {
         .accessibilityIdentifier("rules.screen")
     }
 
-    private var proposal: some View {
+    @ViewBuilder private var proposal: some View {
+        if built.count + rules.count + windows.count > 0 { understood }
+        if !states.isEmpty {
+            CardList(
+                CasyStrings.rulesStates("title"), footnote: CasyStrings.rulesStates("saving"), spaced: false
+            ) {
+                ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
+                    row(
+                        said.state.name, icon: "calendar-range", detail: stateDetail(said), id: "rules.tell.state.\(i)",
+                        edit: { editingState = said },
+                        // One a rule here asks about goes with the rule.
+                        drop: asks(about: said.id) ? nil : { states.removeAll { $0.id == said.id } })
+                }
+            }
+        }
+    }
+
+    private func asks(about state: String) -> Bool { built.contains { $0.rule.asks(about: state) } }
+
+    /// A rule left out, with the periods only it asked about.
+    private func drop(_ said: SaidRule) {
+        built.removeAll { $0.id == said.id }
+        states.removeAll { said.rule.asks(about: $0.id) && !asks(about: $0.id) }
+    }
+
+    /// A proposed period changed: the rules that ask about it are said again, and
+    /// what we asked about its days is answered.
+    private func changeState(_ changed: SaidState) {
+        states = states.map { $0.id == changed.id ? changed : $0 }
+        if asked, !states.contains(where: \.state.when.isEmpty) { message = nil }
+        let (rules, all) = (built.map(\.rule).filter { $0.asks(about: changed.id) }, states.map(\.state))
+        Task {
+            guard let api = await Native.api() else { return }
+            for rule in rules {
+                guard let said = try? await api.sayBuiltRule(rule, states: all) else { continue }
+                built = built.map { $0.rule == rule ? said : $0 }
+            }
+        }
+    }
+
+    private var understood: some View {
         CardList(CasyStrings.tellUnderstood, spaced: false) {
             ForEach(Array(built.enumerated()), id: \.element.id) { i, said in
                 row(
                     said.say, icon: builtIcon(said.rule), detail: builtDetail(said), id: "rules.tell.built.\(i)",
-                    edit: { editingBuilt = said }, drop: { built.removeAll { $0.id == said.id } }
+                    edit: { editingBuilt = said }, drop: { drop(said) }
                 )
             }
             ForEach(Array(rules.enumerated()), id: \.element.id) { i, rule in
@@ -197,13 +243,15 @@ struct RulesScreen: View {
 
     private func row(
         _ title: String, icon: String, detail: String?, id: String, edit: @escaping () -> Void,
-        drop: @escaping () -> Void
+        drop: (() -> Void)?
     ) -> some View {
         let still = pending || saving
         return CardRow(title, icon: icon, detail: detail, wrap: true) {
-            RowIconButton(icon: "x", label: CasyStrings.rulesTellDrop(title), action: drop)
-                .disabled(still)
-                .accessibilityIdentifier(id + ".drop")
+            if let drop {
+                RowIconButton(icon: "x", label: CasyStrings.rulesTellDrop(title), action: drop)
+                    .disabled(still)
+                    .accessibilityIdentifier(id + ".drop")
+            }
         }
         .environment(\.cardRowWrapsLabel, true)
         .contentShape(Rectangle())
@@ -253,7 +301,7 @@ struct RulesScreen: View {
                 }
                 let answer = try await api.proposeRules(
                     text: text, earlier: Array(texts.suffix(Self.maxEarlier)), rules: rules, windows: windows,
-                    built: built.map(\.rule), errorMessage: CasyStrings.rulesTellFailed)
+                    built: built.map(\.rule), states: states.map(\.state), errorMessage: CasyStrings.rulesTellFailed)
                 await opening?.value
                 texts.append(text)
                 failedText = ""
@@ -262,7 +310,7 @@ struct RulesScreen: View {
                 choices = answer.alternatives ?? []
                 doubt = answer.doubt
                 if choices.isEmpty {
-                    take(answer.rules, answer.windows, answer.built ?? [], answer.message)
+                    take(answer.rules, answer.windows, answer.built ?? [], answer.states ?? [], answer.message)
                 } else {
                     // Which one is asked before anything is made of it.
                     message = nil
@@ -280,17 +328,19 @@ struct RulesScreen: View {
     private func choose(_ reading: RulesProposal.Reading) {
         choices = []
         doubt = nil
-        take(reading.rules, reading.windows, reading.built, reading.message)
+        take(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message)
     }
 
     /// The proposal as it stands now, played in from what it was.
     private func take(
-        _ newRules: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [SaidRule], _ newMessage: String?
+        _ newRules: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [SaidRule],
+        _ newStates: [SaidState], _ newMessage: String?
     ) {
         let before = (rules: rules, windows: windows, built: built)
         rules = newRules
         windows = newWindows
         built = newBuilt
+        states = newStates
         message = newMessage
         play(ruleFillScript(from: before, rules: rules, windows: windows, built: built))
     }
@@ -356,6 +406,7 @@ struct RulesScreen: View {
         rules = []
         windows = []
         built = []
+        states = []
         choices = []
         doubt = nil
         message = nil
@@ -369,9 +420,9 @@ struct RulesScreen: View {
         Task {
             defer { saving = false }
             do {
-                try await model.add(rules, windows, built.map(\.rule))
+                try await model.add(rules, windows, built.map(\.rule), states.map(\.state))
                 // Shown where they landed, under the box ready again.
-                fresh = Set(rules.map(\.id) + windows.map(\.id) + built.map(\.id))
+                fresh = Set(rules.map(\.id) + windows.map(\.id) + built.map(\.id) + states.map(\.id))
                 unfolded = true
                 withAnimation(.smooth(duration: 0.3)) { startOver() }
                 Task {

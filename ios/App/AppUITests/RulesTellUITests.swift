@@ -213,6 +213,74 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(kept.waitForNonExistence(timeout: 10))
     }
 
+    /// A period told once (#293): its days are asked for, answered, kept with the
+    /// rule, given a name and more days there, and deleted.
+    func testAPeriodIsToldOnceAndKept() {
+        let app = openTell()
+        write(app, "kun når jeg ikke har børnene")
+        XCTAssertTrue(text(app, "Hvilke dage gælder \"Børnene er her\"?").waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "Aldrig når \"Børnene er her\" gælder").exists)
+        XCTAssertTrue(text(app, "Vi mangler dagene").exists)
+        XCTAssertTrue(text(app, "Handler en om helbred").exists, "said before it is kept")
+        shot("rules-period-asked")
+        write(app, "lige uger")
+        XCTAssertTrue(text(app, "I lige uger").waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["rules.tell.state.0.drop"].exists, "it goes with the rule that asks about it")
+        shot("rules-period-proposal")
+        app.buttons["rules.tell.save"].tap()
+
+        let kept = app.buttons["rules.state.0"]
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
+        XCTAssertTrue(kept.label.contains("I lige uger"), kept.label)
+        XCTAssertTrue(app.buttons["rules.built.0"].exists)
+        shot("rules-period-list")
+        kept.tap()
+        XCTAssertTrue(app.navigationBars["Periode"].waitForExistence(timeout: 10))
+        shot("rules-period-editor")
+        app.buttons["rules.state.add.dates"].tap()
+        XCTAssertTrue(app.navigationBars["Datoer"].waitForExistence(timeout: 10))
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(app.staticTexts["Eller"].waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: app.buttons["rules.state.save"])
+        waitForExpectations(timeout: 10)
+        shot("rules-period-more")
+        app.buttons["rules.state.save"].tap()
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
+        XCTAssertTrue(kept.label.contains("eller"), kept.label)
+
+        kept.tap()
+        XCTAssertTrue(app.navigationBars["Periode"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        app.buttons["rules.state.delete"].tap()
+        XCTAssertTrue(text(app, "Regler, der bruger den, gør ingenting uden den").waitForExistence(timeout: 5))
+        app.buttons["Slet"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(kept.waitForNonExistence(timeout: 10))
+    }
+
+    /// A rule about who comes (#293) says it waits for that, and who can be changed.
+    func testARuleAboutWhoComes() {
+        let app = openTell()
+        write(app, "kun fredage med Freja")
+        let row = text(app, "undtagen når Freja kommer")
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "Afhænger af, hvem der kommer").waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["rules.built.say"].waitForExistence(timeout: 10))
+        shot("rules-coming-editor")
+        app.staticTexts["Når Freja kommer"].tap()
+        XCTAssertTrue(app.navigationBars["Hvem der kommer"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Jonas"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Alle sammen"].exists, "nothing to choose with one")
+        app.buttons["Jonas"].tap()
+        XCTAssertTrue(app.buttons["Alle sammen"].waitForExistence(timeout: 5))
+        app.buttons["Alle sammen"].tap()
+        shot("rules-coming-people")
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "når både Freja og Jonas kommer").waitForExistence(timeout: 10))
+    }
+
     /// Words that can be read in two ways: both are shown, and the one picked is what is kept.
     func testTwoWaysToReadItAreAskedAbout() {
         let app = openTell()

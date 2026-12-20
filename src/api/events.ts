@@ -99,6 +99,8 @@ export interface SuggestedEvent {
    * you suggested the event, otherwise only your own. Missing when there are none.
    */
   reasons?: { profileId: string; kind: string; line: string | null }[];
+  /** Your own rules a date no longer fits (#293); the app shows them. */
+  ruleNotes?: { dateId: string; say: string; missing: string[] }[];
 }
 
 /**

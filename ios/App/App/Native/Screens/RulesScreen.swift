@@ -18,6 +18,8 @@ final class RulesModel {
     private(set) var windows: [AvailableWindow]?
     /// In the server's words; nil until read, and while a function too old to know them answers.
     private(set) var built: [SaidRule]?
+    /// The periods rules can ask about (#293), the same way.
+    private(set) var states: [SaidState]?
     private(set) var failure: String?
 
     func load() async {
@@ -25,9 +27,11 @@ final class RulesModel {
         async let rules = api.personalRules(errorMessage: CasyStrings.rulesLoadFailed)
         async let windows = api.availableWindows(errorMessage: CasyStrings.rulesLoadFailed)
         async let built = api.builtRules(errorMessage: CasyStrings.rulesLoadFailed)
+        async let states = api.ruleStates(errorMessage: CasyStrings.rulesLoadFailed)
         // Without the windows or the built ones the rules still work. All are shown at once, so the count is right.
         let times = try? await windows
         let said = try? await built
+        let periods = try? await states
         do {
             kept = try await rules
             failure = nil
@@ -36,6 +40,7 @@ final class RulesModel {
         }
         self.windows = times
         self.built = said
+        self.states = periods
     }
 
     /// `rule` saved in its place (or added); throws what went wrong, the list as it was.
@@ -70,8 +75,13 @@ final class RulesModel {
     /// What was said in your own words, kept: what is there already is not kept
     /// twice, so trying again after half of it failed is safe. Never saves over
     /// a list that hasn't been read.
-    func add(_ new: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [BuiltRule] = []) async throws {
-        guard var rules = list, newWindows.isEmpty || windows != nil, newBuilt.isEmpty || built != nil else {
+    func add(
+        _ new: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [BuiltRule] = [],
+        _ newStates: [RuleState] = []
+    ) async throws {
+        guard var rules = list, newWindows.isEmpty || windows != nil, newBuilt.isEmpty || built != nil,
+            newStates.isEmpty || states != nil
+        else {
             throw APIError.failed(status: 0, message: CasyStrings.rulesSaveFailed)
         }
         for rule in new where !rules.contains(where: { $0.says(rule) }) {
@@ -85,6 +95,8 @@ final class RulesModel {
         let kept = windows ?? []
         let added = newWindows.filter { window in !kept.contains { $0.says(window) } }
         if !added.isEmpty { try await save(kept + added) }
+        // The periods first: a rule is never kept without what it asks about.
+        if !newStates.isEmpty { try await save(newStates.reduce((states ?? []).map(\.state), Self.put)) }
         let keptBuilt = (built ?? []).map(\.rule)
         let addedBuilt = newBuilt.filter { rule in !keptBuilt.contains { $0.says(rule) } }
         if !addedBuilt.isEmpty { try await save(keptBuilt + addedBuilt) }
@@ -106,6 +118,31 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
         built = try await api.saveBuiltRules(all, errorMessage: CasyStrings.rulesSaveFailed)
+    }
+
+    /// `state` saved in its place (or added); throws what went wrong, the list as it was.
+    func put(_ state: RuleState) async throws {
+        try await save(Self.put((states ?? []).map(\.state), state))
+    }
+
+    func removeState(_ id: String) async throws {
+        try await save((states ?? []).map(\.state).filter { $0.id != id })
+    }
+
+    /// Whether a kept rule asks about it.
+    func uses(_ id: String) -> Bool { built?.contains { $0.rule.asks(about: id) } == true }
+
+    private static func put(_ all: [RuleState], _ state: RuleState) -> [RuleState] {
+        all.contains { $0.id == state.id } ? all.map { $0.id == state.id ? state : $0 } : all + [state]
+    }
+
+    private func save(_ all: [RuleState]) async throws {
+        guard let api = await Native.api() else {
+            throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
+        }
+        states = try await api.saveRuleStates(all, errorMessage: CasyStrings.rulesSaveFailed)
+        // The rules that ask about them are said with their names and days.
+        if built?.isEmpty == false, let said = try? await api.builtRules() { built = said }
     }
 
     /// `window` saved in its place (or added); throws what went wrong, the list as it was.
@@ -294,45 +331,57 @@ struct KeptRules: View {
     private static let shownUnfolded = 3
 
     private enum Opened: Hashable {
-        case rule(PersonalRule), window(AvailableWindow), built(SaidRule)
+        case rule(PersonalRule), window(AvailableWindow), built(SaidRule), state(SaidState)
     }
 
     private var count: Int { (model.list?.count ?? 0) + (model.windows?.count ?? 0) + (model.built?.count ?? 0) }
     private var folds: Bool { count > Self.shownUnfolded }
 
     var body: some View {
-        CardList(footnote: CasyStrings.rulesFootnote, spaced: false) {
-            Button(action: add) { CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary) }
-                .buttonStyle(.cardRow)
-                // Never saved over a list that hasn't been read.
-                .disabled(model.list == nil)
-                .litRow(lit)
-                .accessibilityIdentifier("rules.add")
-            if folds {
-                Button { withAnimation(.smooth(duration: 0.25)) { unfolded.toggle() } } label: {
-                    CardRow(
-                        CasyStrings.rulesTitle, value: "\(count)", expanded: unfolded,
-                        leading: { CardRowIcon("list-checks") })
+        VStack(alignment: .leading, spacing: 0) {
+            CardList(footnote: CasyStrings.rulesFootnote, spaced: false) {
+                Button(action: add) { CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary) }
+                    .buttonStyle(.cardRow)
+                    // Never saved over a list that hasn't been read.
+                    .disabled(model.list == nil)
+                    .litRow(lit)
+                    .accessibilityIdentifier("rules.add")
+                if folds {
+                    Button { withAnimation(.smooth(duration: 0.25)) { unfolded.toggle() } } label: {
+                        CardRow(
+                            CasyStrings.rulesTitle, value: "\(count)", expanded: unfolded,
+                            leading: { CardRowIcon("list-checks") })
+                    }
+                    .buttonStyle(.cardRow)
+                    .accessibilityIdentifier("rules.fold")
                 }
-                .buttonStyle(.cardRow)
-                .accessibilityIdentifier("rules.fold")
+                if !folds || unfolded {
+                    ForEach(Array((model.built ?? []).enumerated()), id: \.element.id) { i, said in
+                        row(said.say, builtIcon(said.rule), builtDetail(said), said.id, "rules.built.\(i)") { .built(said) }
+                    }
+                    ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
+                        row(ruleSummary(rule), ruleIcon(rule.kind), nil, rule.id, "rules.row.\(i)") { .rule(rule) }
+                    }
+                    ForEach(Array((model.windows ?? []).enumerated()), id: \.element.id) { i, window in
+                        row(windowSentence(window), "calendar-check", windowDetail(window), window.id, "rules.window.\(i)") {
+                            .window(window)
+                        }
+                    }
+                }
             }
-            if !folds || unfolded {
-                ForEach(Array((model.built ?? []).enumerated()), id: \.element.id) { i, said in
-                    row(said.say, builtIcon(said.rule), builtDetail(said), said.id, "rules.built.\(i)") { .built(said) }
-                }
-                ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
-                    row(ruleSummary(rule), ruleIcon(rule.kind), nil, rule.id, "rules.row.\(i)") { .rule(rule) }
-                }
-                ForEach(Array((model.windows ?? []).enumerated()), id: \.element.id) { i, window in
-                    row(windowSentence(window), "calendar-check", windowDetail(window), window.id, "rules.window.\(i)") {
-                        .window(window)
+            if let states = model.states, !states.isEmpty {
+                CardList(CasyStrings.rulesStates("title"), footnote: CasyStrings.rulesStates("footnote")) {
+                    ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
+                        row(said.state.name, "calendar-range", stateDetail(said), said.id, "rules.state.\(i)") {
+                            .state(said)
+                        }
                     }
                 }
             }
         }
         .navigationDestination(item: $opened) { what in
             switch what {
+            case .state(let said): StateEditor(start: said, isNew: false, finished: { opened = nil })
             case .rule(let rule): RuleEditor(start: rule, isNew: false, finished: { opened = nil })
             case .window(let window): WindowEditor(start: window, isNew: false, finished: { opened = nil })
             case .built(let said): BuiltEditor(start: said, isNew: false, finished: { opened = nil })

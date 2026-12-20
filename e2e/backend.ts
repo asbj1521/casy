@@ -525,7 +525,7 @@ export class FakeBackend {
    * Say any rule (#292): "ikke fredagsbar uden Freja" is one rule of several
    * tests, "ikke løb tidligt" is read in two ways to pick between, "kun når
    * jeg ikke har børnene" tells of a state without days (#293), then asked for
-   * and answered with "lige uger", and everything else is as for an older app.
+   * and answered with "lige uger", "kun fredage med Freja" asks who comes, and everything else is as for an older app.
    */
   private builtRulesAi(body: Record<string, unknown>, params: URLSearchParams): Answer {
     const said = (message: string | null, ...built: BuiltRule[]) => ({
@@ -568,6 +568,15 @@ export class FakeBackend {
       );
       const doubt = { at: "2026-10-08T07:00:00.000Z", group: "Løbeklubben" };
       return ok({ ...readings[0], alternatives: readings, doubt, left: 28 });
+    }
+    if (body.text === "kun fredage med Freja") {
+      const rule: BuiltRule = {
+        id: "ai-freja",
+        effect: "never",
+        any: [[{ fact: "weekday", days: [5] }]],
+        except: [[{ fact: "coming", people: ["p-freja"], all: false }]],
+      };
+      return ok({ ...said(null, rule), ...one });
     }
     if (body.text === "kun når jeg ikke har børnene" || body.text === "lige uger") {
       const days = body.text === "lige uger";

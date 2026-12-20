@@ -51,6 +51,21 @@ final class HomeUITests: XCTestCase {
         shot("home")
     }
 
+    /// The vote's card says when a date no longer fits your own rule about who comes (#293).
+    @MainActor func testTheVoteCardSaysWhenARuleNoLongerFits() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"ruleNotes":true}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = launch()
+        let pill = app.buttons["home.pill"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        pill.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["vote.card"].waitForExistence(timeout: 5))
+        XCTAssertTrue(text(app, containing: "Freja kommer ikke, og du har reglen").waitForExistence(timeout: 5))
+        shot("vote-rule-note")
+    }
+
     /// In dark, as the page's own dark month.
     func testTheMonthInDark() {
         let app = launch(["-casyTheme", "dark", "-casy.appearance", "dark"])

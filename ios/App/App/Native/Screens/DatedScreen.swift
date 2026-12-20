@@ -56,6 +56,7 @@ struct DatedScreen: View {
                     optional: event.settings.people?.optional ?? []
                 )
                 .padding(.top, 20)
+                RuleNoteLine(event: event, dateId: date.id).padding(.top, 12)
                 if event.settings.repeat != nil { comingWeeks(event).padding(.top, 20) }
                 ChatBack(event: event).padding(.top, 20)
                 if event.place != nil || event.note != nil {
@@ -217,6 +218,23 @@ struct DatedScreen: View {
         Task {
             defer { working = false }
             do { try await action() } catch { failure = error.localizedDescription }
+        }
+    }
+}
+
+/// A date your own rule about who comes no longer fits (#293): said to you only, your answer left as it is.
+struct RuleNoteLine: View {
+    let event: SuggestedEvent
+    let dateId: String
+
+    var body: some View {
+        if let note = event.ruleNotes?.first(where: { $0.dateId == dateId }) {
+            Text(CasyStrings.ruleNote(note.say, missing: note.missing))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.rose700.color)
+                .cssLineHeight(20, size: 14)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("event.ruleNote")
         }
     }
 }

@@ -211,6 +211,16 @@ public struct EventReason: Codable, Sendable, Equatable {
     }
 }
 
+/// A date that doesn't fit a rule of your own about who comes, now that people
+/// have answered (#293). Only you ever get one.
+public struct RuleNote: Codable, Sendable, Equatable {
+    public var dateId: String
+    /// The rule, as Dine regler says it.
+    public var say: String
+    /// Who it asks for that isn't coming; none when it only counts.
+    public var missing: [String]
+}
+
 public struct EventGroupRef: Codable, Sendable, Equatable {
     public var id: String
     public var name: String
@@ -269,6 +279,8 @@ public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var seriesWeeks: [SeriesWeek]?
     /// Why people can't (#66): everyone's when you suggested it, otherwise only your own.
     public var reasons: [EventReason]?
+    /// Your own rules that a date no longer fits (#293); missing from an older function.
+    public var ruleNotes: [RuleNote]?
 
     public init(
         id: String,

@@ -1367,6 +1367,14 @@ public enum CasyStrings {
     public static func rulesBuilt(_ key: String, _ values: CVarArg...) -> String {
         String(format: text("rules.built.\(key)"), arguments: values)
     }
+    /// The periods rules can ask about (#293).
+    public static func rulesStates(_ key: String) -> String { text("rules.states.\(key)") }
+    /// A date your own rule no longer fits, now that people have answered; `missing` is who it asks for.
+    public static func ruleNote(_ say: String, missing: [String]) -> String {
+        guard let last = missing.last else { return String(format: text("rules.note.count"), say) }
+        let names = missing.count == 1 ? last : missing.dropLast().joined(separator: ", ") + " \(rulesAnd) " + last
+        return String(format: text("rules.note.missing"), names, say)
+    }
     /// What a rule does, for the box under what we made of your words.
     public static func rulesEffectTitle(_ count: Int) -> String { text(count == 1 ? "rules.effect.one" : "rules.effect.many") }
     public static func rulesEffect(_ key: String, _ values: CVarArg...) -> String {

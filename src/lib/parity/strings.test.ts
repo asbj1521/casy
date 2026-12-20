@@ -1420,6 +1420,48 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.built.noticeDays": { da: "Dage før", en: "Days before" },
   "rules.built.min": { da: "Mindst", en: "At least" },
   "rules.built.max": { da: "Højst", en: "At most" },
+  // Who is coming, and periods told once (#293).
+  "rules.built.may": { da: "Kan gælde", en: "May apply" },
+  "rules.built.people": { da: "Afhænger af, hvem der kommer", en: "Depends on who's coming" },
+  "rules.built.people.footnote": {
+    da: "Siger nogen nej bagefter, får kun du det at vide. Dit svar ændrer vi aldrig.",
+    en: "If someone says no later, only you are told. We never change your answer.",
+  },
+  "rules.built.days": { da: "Vi mangler dagene", en: "We're missing the days" },
+  "rules.built.fact.coming": { da: "Hvem der kommer", en: "Who's coming" },
+  "rules.built.fact.comingCount": { da: "Hvor mange der kommer", en: "How many are coming" },
+  "rules.built.fact.state": { da: "Periode", en: "Period" },
+  "rules.built.coming.any": { da: "Mindst én af dem", en: "At least one of them" },
+  "rules.built.coming.all": { da: "Alle sammen", en: "All of them" },
+  "rules.built.coming.you": { da: "Du tæller selv med.", en: "You count too." },
+  "rules.states.title": { da: "Perioder", en: "Periods" },
+  "rules.states.footnote": {
+    da: "Kun du kan se dem. Dage, der er gået, sletter vi.",
+    en: "Only you can see them. We delete days that have passed.",
+  },
+  "rules.states.saving": {
+    da: "Kun du kan se perioder. Handler en om helbred, er Gem dit ja til, at vi gemmer den.",
+    en: "Only you can see periods. If one is about health, Save is your yes to us keeping it.",
+  },
+  "rules.states.name": { da: "Navn", en: "Name" },
+  "rules.states.days": { da: "Dage", en: "Days" },
+  "rules.states.orDays": { da: "Eller", en: "Or" },
+  "rules.states.add": { da: "Tilføj dage", en: "Add days" },
+  "rules.states.weekday": { da: "Ugedage", en: "Weekdays" },
+  "rules.states.delete": { da: "Slet periode", en: "Delete period" },
+  "rules.states.deleteAsk": { da: "Vil du slette perioden?", en: "Delete this period?" },
+  "rules.states.deleteAskUsed": {
+    da: "Vil du slette perioden? Regler, der bruger den, gør ingenting uden den.",
+    en: "Delete this period? Rules that use it do nothing without it.",
+  },
+  "rules.note.missing": {
+    da: '%1$@ kommer ikke, og du har reglen: "%2$@". Kun du kan se det her.',
+    en: '%1$@ isn\'t coming, and you have the rule: "%2$@". Only you can see this.',
+  },
+  "rules.note.count": {
+    da: 'Det passer ikke med din regel: "%@". Kun du kan se det her.',
+    en: 'This doesn\'t fit your rule: "%@". Only you can see this.',
+  },
   "rules.preview.notAfter": {
     da: "Vi ser på, hvornår aftalen slutter, også hvis den starter tidligere.",
     en: "We check when the plan ends, even if it starts earlier.",

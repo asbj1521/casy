@@ -19,8 +19,24 @@ private func shortDate(_ day: String) -> String {
 
 /// The line under a rule's sentence: the next days it is about.
 func builtDetail(_ said: SaidRule) -> String {
+    if said.depends == "people" { return CasyStrings.rulesBuilt("people") }
+    if said.depends == "days" { return CasyStrings.rulesBuilt("days") }
     guard !said.next.isEmpty else { return CasyStrings.rulesBuilt("none") }
     return CasyStrings.rulesBuilt(said.only ? "left" : "next") + ": " + said.next.map(shortDate).joined(separator: ", ")
+}
+
+/// The line under a period's name (#293): its days in words, and the next of them.
+func stateDetail(_ said: SaidState) -> String {
+    guard !said.state.when.isEmpty else { return CasyStrings.rulesBuilt("days") }
+    let next = said.next.map(shortDate).joined(separator: ", ")
+    return capitalize(said.say) + (next.isEmpty ? "" : "\n" + CasyStrings.rulesBuilt("next") + ": " + next)
+}
+
+extension BuiltRule {
+    /// Whether it asks about this period.
+    func asks(about state: String) -> Bool {
+        (any + except).joined().contains { $0.fact == "state" && $0["state"] == state }
+    }
 }
 
 func builtIcon(_ rule: BuiltRule) -> String {
@@ -36,13 +52,13 @@ private func factIcon(_ fact: String) -> String {
     switch fact {
     case "weekday": "calendar-days"
     case "clock": "clock"
-    case "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks": "calendar-range"
+    case "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "state": "calendar-range"
     case "holiday": "flag"
     case "squeezed": "layers"
     case "dark": "moon"
     case "notice": "hourglass"
-    case "group", "groupSize": "users"
-    case "member": "user"
+    case "group", "groupSize", "comingCount": "users"
+    case "member", "coming": "user"
     default: "list-checks"
     }
 }
@@ -107,7 +123,11 @@ struct BuiltRuleParts: View {
                 section.title,
                 footnote: section.tests.count > 1 ? CasyStrings.rulesBuilt("together") : nil
             ) {
-                ForEach(section.tests, id: \.index) { row($0.index, $0.test) }
+                ForEach(section.tests, id: \.index) { index, place in
+                    TestRow(
+                        index: index, text: place.text, fact: said.rule[place]?.fact ?? "", busy: busy,
+                        edit: { edit(place) }, drop: canDrop(place) ? { drop(place) } : nil)
+                }
             }
             .transition(.opacity)
         }
@@ -117,6 +137,14 @@ struct BuiltRuleParts: View {
             effect("prefer", CasyStrings.rulesBuilt("prefer"), CasyStrings.rulesBuilt("prefer.detail"))
         }
         .id(RulePart.strength)
+        if said.depends == "people", shown == nil {
+            Text(CasyStrings.rulesBuilt("people.footnote"))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.mutedForeground.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+        }
     }
 
     /// The rule as it will be kept. While it is filled in, its words come with the tests.
@@ -132,7 +160,10 @@ struct BuiltRuleParts: View {
                 .opacity(busy ? 0.45 : 1)
                 .accessibilityIdentifier("rules.built.say")
             if shown == nil || part == words.count {
-                dates
+                NextDays(
+                    title: CasyStrings.rulesBuilt(said.depends == "people" ? "may" : said.only ? "left" : "next"),
+                    days: said.depends == "days" ? [] : said.next,
+                    none: CasyStrings.rulesBuilt(said.depends == "days" ? "days" : "none"), busy: busy)
             }
             if said.leavesNothing {
                 Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true)
@@ -144,57 +175,6 @@ struct BuiltRuleParts: View {
         .overlay(alignment: .topTrailing) {
             if busy { ProgressView().controlSize(.small).padding(12) }
         }
-    }
-
-    @ViewBuilder private var dates: some View {
-        if said.next.isEmpty {
-            Text(CasyStrings.rulesBuilt("none"))
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.mutedForeground.color)
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(CasyStrings.rulesBuilt(said.only ? "left" : "next"))
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.mutedForeground.color)
-                WrapLayout(spacing: 6) {
-                    ForEach(said.next, id: \.self) { day in
-                        Text(shortDate(day))
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Theme.foreground.color)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Theme.secondary.color, in: Capsule())
-                    }
-                }
-            }
-            .opacity(busy ? 0.45 : 1)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("rules.built.dates")
-        }
-    }
-
-    private func row(_ index: Int, _ place: SaidRule.Test) -> some View {
-        let fact = said.rule[place]?.fact ?? ""
-        let known = TestEditor.facts.contains(fact)
-        let title = capitalize(place.text)
-        return CardRow(title, icon: factIcon(fact)) {
-            if known {
-                LucideIcon("pencil", size: 16)
-                    .foregroundStyle(Theme.mutedForeground.color)
-                    .accessibilityHidden(true)
-            }
-            if canDrop(place) {
-                RowIconButton(icon: "x", label: CasyStrings.rulesTellDrop(title)) { drop(place) }
-                    .accessibilityIdentifier("rules.built.test.\(index).drop")
-            }
-        }
-        .environment(\.cardRowWrapsLabel, true)
-        .contentShape(Rectangle())
-        .onTapGesture { if known { edit(place) } }
-        .accessibilityAction(named: CasyStrings.rulesTellEdit) { if known { edit(place) } }
-        .litRow(fill?.part == .test(index))
-        .id(RulePart.test(index))
-        .disabled(busy)
     }
 
     private func effect(_ value: String, _ label: String, _ detail: String) -> some View {
@@ -210,6 +190,75 @@ struct BuiltRuleParts: View {
     }
 }
 
+/// The next days a rule or a period is about, as small capsules; `none` when there are none.
+private struct NextDays: View {
+    let title: String
+    let days: [String]
+    let none: String
+    var busy = false
+
+    var body: some View {
+        if days.isEmpty {
+            Text(none)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.mutedForeground.color)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.mutedForeground.color)
+                WrapLayout(spacing: 6) {
+                    ForEach(days, id: \.self) { day in
+                        Text(shortDate(day))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Theme.foreground.color)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Theme.secondary.color, in: Capsule())
+                    }
+                }
+            }
+            .opacity(busy ? 0.45 : 1)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("rules.built.dates")
+        }
+    }
+}
+
+/// One test in words: a tap changes it, when this app knows its kind, and its cross leaves it out.
+private struct TestRow: View {
+    let index: Int
+    let text: String
+    let fact: String
+    var busy = false
+    let edit: () -> Void
+    let drop: (() -> Void)?
+    @Environment(\.ruleFill) private var fill
+
+    var body: some View {
+        let known = TestEditor.facts.contains(fact)
+        let title = capitalize(text)
+        CardRow(title, icon: factIcon(fact)) {
+            if known {
+                LucideIcon("pencil", size: 16)
+                    .foregroundStyle(Theme.mutedForeground.color)
+                    .accessibilityHidden(true)
+            }
+            if let drop {
+                RowIconButton(icon: "x", label: CasyStrings.rulesTellDrop(title), action: drop)
+                    .accessibilityIdentifier("rules.built.test.\(index).drop")
+            }
+        }
+        .environment(\.cardRowWrapsLabel, true)
+        .contentShape(Rectangle())
+        .onTapGesture { if known { edit() } }
+        .accessibilityAction(named: CasyStrings.rulesTellEdit) { if known { edit() } }
+        .litRow(fill?.part == .test(index))
+        .id(RulePart.test(index))
+        .disabled(busy)
+    }
+}
+
 /// One built rule: its sentence, its tests to change or leave out, and what it
 /// does. Every change is said again by the server before it can be saved, so
 /// the sentence and the dates are always the rule's own.
@@ -219,6 +268,8 @@ struct BuiltEditor: View {
     let finished: () -> Void
     /// For one only proposed so far: handed back changed, nothing kept.
     var change: ((SaidRule) -> Void)?
+    /// The periods proposed with it, not kept yet (#293).
+    var proposed: [SaidState] = []
     private let model = RulesModel.shared
     @Environment(\.closeSheet) private var closeSheet
     @State private var said: SaidRule
@@ -228,7 +279,11 @@ struct BuiltEditor: View {
     @State private var editing: SaidRule.Test?
     @State private var removing = false
 
-    init(start: SaidRule, isNew: Bool, finished: @escaping () -> Void, change: ((SaidRule) -> Void)? = nil) {
+    init(
+        start: SaidRule, isNew: Bool, finished: @escaping () -> Void, proposed: [SaidState] = [],
+        change: ((SaidRule) -> Void)? = nil
+    ) {
+        self.proposed = proposed
         self.start = start
         self.isNew = isNew
         self.finished = finished
@@ -276,12 +331,17 @@ struct BuiltEditor: View {
         }
         .navigationDestination(item: $editing) { place in
             if let test = said.rule[place] {
-                TestEditor(start: test) { new in
+                TestEditor(start: test, states: states) { new in
                     editing = nil
                     if new != test { say { $0[place] = new } }
                 }
             }
         }
+    }
+
+    /// The periods it can ask about: the proposed, and the kept ones not among them.
+    private var states: [SaidState] {
+        proposed + (model.states ?? []).filter { kept in !proposed.contains { $0.id == kept.id } }
     }
 
     /// The rule changed and said again; as it was when it can't be like that.
@@ -293,7 +353,8 @@ struct BuiltEditor: View {
         saying = Task {
             defer { saying = nil }
             do {
-                guard let api = await Native.api(), let new = try await api.sayBuiltRule(rule) else {
+                guard let api = await Native.api(), let new = try await api.sayBuiltRule(rule, states: proposed.map(\.state))
+                else {
                     return failure = CasyStrings.rulesBuilt("sayFailed")
                 }
                 withAnimation(.smooth(duration: 0.25)) { said = new }
@@ -332,22 +393,30 @@ struct TestEditor: View {
     /// The kinds this app has settings for.
     static let facts: Set<String> = [
         "weekday", "clock", "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "holiday",
-        "squeezed", "dark", "notice", "group", "member", "groupSize",
+        "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
     ]
 
     let start: RuleTest
+    /// Not there yet, so it can be taken as it stands.
+    let isNew: Bool
+    /// The periods to pick from.
+    let states: [SaidState]
     let done: (RuleTest) -> Void
     @Environment(\.closeSheet) private var closeSheet
     @State private var test: RuleTest
 
-    init(start: RuleTest, done: @escaping (RuleTest) -> Void) {
+    init(
+        start: RuleTest, isNew: Bool = false, states: [SaidState] = [], done: @escaping (RuleTest) -> Void
+    ) {
         self.start = start
+        self.isNew = isNew
+        self.states = states
         self.done = done
         _test = State(initialValue: start)
     }
 
     /// The kinds whose opposite is another pick ("not on Mondays" is the other days).
-    private var turnsByPicking: Bool { ["weekday", "month", "clock", "parity", "groupSize"].contains(test.fact) }
+    private var turnsByPicking: Bool { ["weekday", "month", "clock", "parity", "groupSize", "comingCount"].contains(test.fact) }
 
     private var valid: Bool {
         switch test.fact {
@@ -356,7 +425,9 @@ struct TestEditor: View {
         case "clock": test["from"] != test["to"]
         case "nth": !test[numbers: "nth"].isEmpty
         case "group": !test[strings: "groups"].isEmpty
-        case "member": !test[strings: "people"].isEmpty
+        case "member", "coming": !test[strings: "people"].isEmpty
+        // All of them is no test.
+        case "comingCount": test[number: "min"] ?? 0 > least || test[number: "max"] ?? 0 < most
         case "monthDay":
             // "From the 25th to the last" is fine; backwards within the same end is not.
             if let from = test[number: "from"], let to = test[number: "to"] {
@@ -365,6 +436,11 @@ struct TestEditor: View {
         default: true
         }
     }
+
+    /// Of everyone, you are always one; of some people, it may be none of them.
+    private var some: Int? { test.fields["of"] == nil ? nil : test[strings: "of"].count }
+    private var least: Int { some == nil ? 1 : 0 }
+    private var most: Int { some ?? 20 }
 
     var body: some View {
         ScrollView {
@@ -392,7 +468,7 @@ struct TestEditor: View {
         .casyPushedBar(CasyStrings.rulesBuilt("fact.\(test.fact)"), close: CasyStrings.cancel, action: closeSheet)
         .safeAreaInset(edge: .bottom) {
             FlowButton(action: { done(test) }) { Text(CasyStrings.tellUpdate) }
-                .disabled(!valid || test == start)
+                .disabled(!valid || (test == start && !isNew))
                 .accessibilityIdentifier("rules.test.save")
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -453,6 +529,25 @@ struct TestEditor: View {
             }
         case "group": WhoRows(people: false, picked: $test[strings: "groups"])
         case "member": WhoRows(people: true, picked: $test[strings: "people"])
+        case "coming":
+            WhoRows(people: true, picked: $test[strings: "people"])
+            if test[strings: "people"].count > 1 {
+                CardList {
+                    PickRow(CasyStrings.rulesBuilt("coming.any"), picked: !test[flag: "all"]) { test[flag: "all"] = false }
+                    PickRow(CasyStrings.rulesBuilt("coming.all"), picked: test[flag: "all"]) { test[flag: "all"] = true }
+                }
+            }
+        case "comingCount":
+            CardList(footnote: some == nil ? CasyStrings.rulesBuilt("coming.you") : nil, spaced: false) {
+                stepper("min", CasyStrings.rulesBuilt("min"), least...max(least, test[number: "max"] ?? most))
+                stepper("max", CasyStrings.rulesBuilt("max"), min(most, test[number: "min"] ?? least)...most)
+            }
+        case "state":
+            CardList(spaced: false) {
+                ForEach(states) { said in
+                    PickRow(said.state.name, picked: test["state"] == said.id) { test["state"] = said.id }
+                }
+            }
         default: EmptyView()
         }
     }
@@ -629,6 +724,181 @@ private struct WhoRows: View {
     }
 }
 
+// MARK: - A period
+
+/// A period told once (#293): its name, its days to change, leave out or add,
+/// and the next of them. Said again by the server after every change, as a rule is.
+struct StateEditor: View {
+    let start: SaidState
+    let isNew: Bool
+    let finished: () -> Void
+    /// For one only proposed so far: handed back changed, nothing kept.
+    var change: ((SaidState) -> Void)?
+    private let model = RulesModel.shared
+    @Environment(\.closeSheet) private var closeSheet
+    @State private var said: SaidState
+    @State private var name: String
+    @State private var saying: Task<Void, Never>?
+    @State private var busy = false
+    @State private var failure: String?
+    @State private var editing: SaidRule.Test?
+    @State private var adding: RuleTest?
+    @State private var removing = false
+
+    init(
+        start: SaidState, isNew: Bool, finished: @escaping () -> Void, change: ((SaidState) -> Void)? = nil
+    ) {
+        self.start = start
+        self.isNew = isNew
+        self.finished = finished
+        self.change = change
+        _said = State(initialValue: start)
+        _name = State(initialValue: start.state.name)
+    }
+
+    private static let longestName = 40
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var changed: Bool { said.state.when != start.state.when || trimmed != start.state.name }
+
+    /// What can be added by hand, each set to its most usual values.
+    private var fresh: [RuleTest] {
+        let today = dayKey(Native.now, appTimeZone)
+        let later = dayKey(addDays(startOfDay(Native.now, appTimeZone), 6, appTimeZone), appTimeZone)
+        return [
+            RuleTest(["fact": .string("dates"), "from": .string(today), "to": .string(later)]),
+            RuleTest(["fact": .string("parity"), "odd": .bool(false)]),
+            RuleTest(["fact": .string("weekday"), "days": .array([.number(6), .number(7)])]),
+        ]
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let failure { Notice(failure, tone: .error, bare: true).padding(.bottom, 12) }
+                CasyField(CasyStrings.rulesStates("name"), text: $name)
+                    .accessibilityIdentifier("rules.state.name")
+                    .onChange(of: name) { name = String(name.prefix(Self.longestName)) }
+                NextDays(
+                    title: CasyStrings.rulesBuilt("next"), days: said.next,
+                    none: CasyStrings.rulesBuilt(said.state.when.isEmpty ? "days" : "none"), busy: saying != nil
+                )
+                .padding(.top, 16)
+                .padding(.horizontal, 4)
+                ForEach(said.state.when.indices, id: \.self) { all in
+                    let tests = Array(said.tests.enumerated()).filter { $0.element.all == all }
+                    CardList(
+                        CasyStrings.rulesStates(all == 0 ? "days" : "orDays"),
+                        footnote: tests.count > 1 ? CasyStrings.rulesBuilt("together") : nil
+                    ) {
+                        ForEach(tests, id: \.offset) { index, place in
+                            TestRow(
+                                index: index, text: place.text, fact: said.state[place]?.fact ?? "",
+                                busy: saying != nil, edit: { editing = place },
+                                drop: { say { $0[place] = nil } })
+                        }
+                    }
+                }
+                CardList(CasyStrings.rulesStates("add"), footnote: CasyStrings.rulesStates("saving")) {
+                    ForEach(fresh, id: \.fact) { test in
+                        Button { adding = test } label: {
+                            CardRow(
+                                test.fact == "weekday"
+                                    ? CasyStrings.rulesStates("weekday") : CasyStrings.rulesBuilt("fact.\(test.fact)"),
+                                icon: factIcon(test.fact), chevron: true)
+                        }
+                        .buttonStyle(.cardRow)
+                        .accessibilityIdentifier("rules.state.add.\(test.fact)")
+                    }
+                }
+                .disabled(saying != nil)
+                if !isNew {
+                    CardList {
+                        Button { removing = true } label: {
+                            CardRow(CasyStrings.rulesStates("delete"), icon: "trash", tone: .danger)
+                        }
+                        .buttonStyle(.cardRow)
+                        .accessibilityIdentifier("rules.state.delete")
+                    }
+                    .askFirst(
+                        AskWords(
+                            message: CasyStrings.rulesStates(model.uses(start.id) ? "deleteAskUsed" : "deleteAsk"),
+                            confirm: CasyStrings.rulesDeleteConfirm),
+                        isPresented: $removing
+                    ) {
+                        try await model.removeState(start.id)
+                        finished()
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .accessibilityIdentifier("rules.state.editor")
+        .casyPushedBar(CasyStrings.rulesBuilt("fact.state"), close: CasyStrings.cancel, action: closeSheet)
+        .safeAreaInset(edge: .bottom) {
+            FlowButton(busy: busy, action: save) { Text(change == nil ? CasyStrings.save : CasyStrings.tellUpdate) }
+                .disabled(saying != nil || !changed || trimmed.isEmpty)
+                .accessibilityIdentifier("rules.state.save")
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+        }
+        .navigationDestination(item: $editing) { place in
+            if let test = said.state[place] {
+                TestEditor(start: test) { new in
+                    editing = nil
+                    if new != test { say { $0[place] = new } }
+                }
+            }
+        }
+        .navigationDestination(item: $adding) { test in
+            TestEditor(start: test, isNew: true) { new in
+                adding = nil
+                say { $0.when.append([new]) }
+            }
+        }
+    }
+
+    private func say(_ edit: (inout RuleState) -> Void) {
+        var state = said.state
+        edit(&state)
+        guard state != said.state, saying == nil else { return }
+        failure = nil
+        saying = Task {
+            defer { saying = nil }
+            do {
+                guard let api = await Native.api(), let new = try await api.sayRuleState(state) else {
+                    return failure = CasyStrings.rulesBuilt("sayFailed")
+                }
+                withAnimation(.smooth(duration: 0.25)) { said = new }
+            } catch APIError.failed(status: 400, _) {
+                failure = CasyStrings.rulesBuilt("notThatWay")
+            } catch {
+                failure = CasyStrings.rulesBuilt("sayFailed")
+            }
+        }
+    }
+
+    private func save() {
+        var new = said
+        new.state.name = trimmed
+        if let change {
+            change(new)
+            return finished()
+        }
+        busy = true
+        failure = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await model.put(new.state)
+                finished()
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+}
+
 // MARK: - More than one way to read it
 
 /// What was said, read in more than one way: each as a row with what it would
@@ -654,6 +924,7 @@ struct RuleChoices: View {
     private func lines(_ r: RulesProposal.Reading) -> String {
         let all =
             r.built.map(\.say) + r.rules.map(ruleSummary)
+            + (r.states ?? []).filter { !$0.say.isEmpty }.map { "\($0.state.name): \($0.say)" }
             + r.windows.map { windowSentence($0) + " (" + windowDetail($0) + ")" }
         return all.isEmpty ? r.message ?? "" : all.joined(separator: "\n")
     }

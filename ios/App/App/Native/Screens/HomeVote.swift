@@ -800,6 +800,7 @@ struct VoteCardFace: View {
                 }
                 ImportantClashLines(clashes: clashes, shown: shownClash, onShow: onShowClash)
                     .padding(.top, clashes.isEmpty ? 0 : 8)
+                RuleNoteLine(event: event, dateId: date.id).padding(.top, 8)
                 if event.place != nil || event.note != nil {
                     PlaceNoteView(event: event).padding(.top, 8)
                 }

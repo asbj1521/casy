@@ -145,7 +145,19 @@ const da: LegalCopy = {
               du &quot;helst&quot;, tæller det med i rækkefølgen af datoerne, uden at nogen kan se,
               hvis ønske det er. Det samme gælder de tider, du har sagt, du kan trods din kalender,
               som &quot;fredage i november fra kl. 17&quot;: i dem tæller din kalender ikke med i
-              dine gruppers søgninger. De gemmes, til du ændrer eller sletter dem.
+              dine gruppers søgninger. De gemmes, til du ændrer eller sletter dem. Spørger en regel
+              til, hvem der kommer, holder vi den op mod svarene på de aftaler, du er inviteret til,
+              og siger det kun til dig, hvis den ikke passer længere.
+            </li>
+            <li>
+              <Term>Perioder i dine regler:</Term> noget, der ikke står i en kalender, og som dine
+              regler kan spørge til, som &quot;jeg har børnene&quot; i lige uger eller
+              &quot;eksamen&quot; fra den 10. til den 20. januar: navnet, du giver den, og dagene.
+              Den kan handle om din familie eller dit helbred, hvis du skriver det. Det bestemmer
+              du, og at du gemmer den, er dit ja til, at vi har den. Kun du kan se den; dine grupper
+              ser højst, at du ikke kan. Vi sletter dage, der er gået, og hele perioden, når dens
+              dage er gået, og ingen af dine regler bruger den. Du kan slette den når som helst i
+              Dine regler.
             </li>
             <li>
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
@@ -262,12 +274,13 @@ const da: LegalCopy = {
           <p>
             <Term>Dine regler med egne ord.</Term> Skriver eller siger du dine regler i appen,
             sendes det til Anthropic sammen med dagens dato og det sprog, du bruger appen på, og når
-            du tilføjer detaljer, også det, du skrev før, og de forslag, du ser på skærmen. Intet
-            andet: ikke de regler, du har i forvejen, ikke dine kalendere og ikke navnene på dine
-            grupper og dem, du er i gruppe med: nævner du selv et navn, finder vi gruppen eller
-            personen bagefter, hos os. Anthropic svarer med forslag til regler, som du ser og kan
-            rette. Først når du trykker Gem, gemmer vi reglerne (se Det gemmer vi), og aldrig det,
-            du skrev eller sagde.
+            du tilføjer detaljer, også det, du skrev før, og de forslag, du ser på skærmen, perioder
+            som &quot;jeg har børnene&quot; med. Nævner du selv helbred, er det altså med. Intet
+            andet: ikke de regler og perioder, du har i forvejen, ikke dine kalendere og ikke
+            navnene på dine grupper og dem, du er i gruppe med: nævner du selv et navn, finder vi
+            gruppen eller personen bagefter, hos os. Anthropic svarer med forslag til regler, som du
+            ser og kan rette. Først når du trykker Gem, gemmer vi reglerne og perioderne (se Det
+            gemmer vi), og aldrig det, du skrev eller sagde.
           </p>
           <p>
             <Term>Hvorfor du ikke kan.</Term> Skriver eller siger du i appen, hvorfor du ikke kan en
@@ -701,7 +714,18 @@ const en: LegalCopy = {
               a &quot;prefer&quot; counts in the order of the dates without anyone seeing whose wish
               it is. The same goes for the times you said you can do despite your calendar, like
               &quot;Fridays in November from 17:00&quot;: in them, your calendar doesn&apos;t count
-              in your groups&apos; searches. They are kept until you change or delete them.
+              in your groups&apos; searches. They are kept until you change or delete them. If a
+              rule asks who is coming, we check it against the answers to the events you are invited
+              to, and tell only you if it no longer fits.
+            </li>
+            <li>
+              <Term>Periods in your rules:</Term> things no calendar holds that your rules can ask
+              about, like &quot;I have the children&quot; in even weeks or &quot;exams&quot; from 10
+              to 20 January: the name you give it, and the days. It can be about your family or your
+              health if you write that. That is up to you, and saving it is your yes to us having
+              it. Only you can see it; your groups see at most that you can&apos;t make it. We
+              delete days that have passed, and the whole period once its days have passed and none
+              of your rules use it. You can delete it at any time in Your rules.
             </li>
             <li>
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version
@@ -817,12 +841,13 @@ const en: LegalCopy = {
           <p>
             <Term>Your rules in your own words.</Term> If you write or say your rules in the app, it
             is sent to Anthropic with today&apos;s date and the language you use the app in, and
-            when you add details, what you wrote before and the suggestions you see on screen.
-            Nothing else: not the rules you already have, not your calendars and not the names of
-            your groups or the people in them: if you mention a name yourself, we find the group or
-            person afterwards, on our side. Anthropic answers with suggested rules, which you see
-            and can change. Only when you press Save do we keep the rules (see What we store), and
-            never what you wrote or said.
+            when you add details, what you wrote before and the suggestions you see on screen,
+            periods like &quot;I have the children&quot; included. So if you mention health
+            yourself, that is sent too. Nothing else: not the rules and periods you already have,
+            not your calendars and not the names of your groups or the people in them: if you
+            mention a name yourself, we find the group or person afterwards, on our side. Anthropic
+            answers with suggested rules, which you see and can change. Only when you press Save do
+            we keep the rules and periods (see What we store), and never what you wrote or said.
           </p>
           <p>
             <Term>Why you can&apos;t make it.</Term> If you write or say in the app why you

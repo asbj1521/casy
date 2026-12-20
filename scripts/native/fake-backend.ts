@@ -12,6 +12,7 @@
  * without the yes to the AI (#200), and `{ outdated: true }` with every
  * app too old, so the page asks it to update (#281), and `{ phoneCalendar:
  * { externalId, name } }` with that calendar on this phone (the app's labels, #282),
+ * and `{ ruleNotes: true }` with dates that no longer fit Mia's rules about who comes (#293),
  * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
  * POST /someone makes a change as someone else would (#202): with `{ trips:
@@ -125,6 +126,7 @@ createServer((request, response) => {
         /** Kept entries (#279): what the person told the app, already there. */
         entries?: typeof backend.world.entries;
         reasons?: boolean;
+        ruleNotes?: boolean;
       };
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
@@ -142,6 +144,13 @@ createServer((request, response) => {
           { profileId: PEOPLE.oliver.id, kind: "late", line: null },
         ];
         for (const r of cinema.reasons) cinema.candidates[1].answers[r.profileId] = "declined";
+      }
+      if (seed.ruleNotes) {
+        const say = "Aldrig, undtagen når Freja kommer";
+        for (const event of backend.world.events) {
+          const date = event.candidates[0] ?? event.currentDate;
+          if (date) event.ruleNotes = [{ dateId: date.id, say, missing: ["Freja"] }];
+        }
       }
       // The app's own labels test (#282, TestPhone.swift): a calendar it made on the
       // simulator, listed as this phone's under its EventKit id.

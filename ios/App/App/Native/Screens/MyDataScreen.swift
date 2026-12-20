@@ -469,6 +469,9 @@ struct MyDataScreen: View {
             if let windows = data.availableWindows, windows.count > 0 {
                 fact(CasyStrings.rulesWindows, "\(windows.count)")
             }
+            if let states = data.ruleStates, states.count > 0 {
+                fact(CasyStrings.rulesStates("title"), "\(states.count)")
+            }
             fact(CasyStrings.myDataGroupPictures, "\(data.groupPictures?.count ?? 0)")
         }
         CardList(CasyStrings.myDataEntries) {

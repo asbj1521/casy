@@ -281,6 +281,15 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     #expect(choice.alternatives?.count == 2 && choice.doubt?.group == "Løbeklubben")
 }
 
+/// A period told without its days, and the rule that asks about it (#293).
+@Test func periodsRead() throws {
+    let proposal = try readsWithNothingLost("rules-ai-states", as: RulesProposal.self)
+    let state = try #require(proposal.states?.first)
+    #expect(state.state.when.isEmpty && state.next.isEmpty && state.used)
+    #expect(proposal.built?.first?.depends == "days")
+    #expect(proposal.built?.first?.rule.any[0][0]["state"] == state.id)
+}
+
 /// What a newer rule holds that this app doesn't know survives being read and saved.
 @Test func anUnknownTestIsKeptAsItCame() throws {
     let sent = Data(

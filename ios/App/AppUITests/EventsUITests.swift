@@ -61,6 +61,20 @@ final class EventsUITests: XCTestCase {
         shot("span-norway")
     }
 
+    /// A date that no longer fits your own rule about who comes (#293) says so, to you.
+    @MainActor func testADateThatNoLongerFitsYourRuleSaysSo() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"ruleNotes":true}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = launch()
+        openEvent(app, "Løbetur", group: "Løbeklubben")
+        let note = app.staticTexts["event.ruleNote"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        XCTAssertTrue(note.label.hasPrefix("Freja kommer ikke, og du har reglen"), note.label)
+        shot("event-rule-note")
+    }
+
     /// What needs you, what is to come and what is over, each with its group.
     func testTheRowsAreGroupedByWhatTheyNeed() {
         let app = launch()

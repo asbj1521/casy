@@ -1,6 +1,6 @@
 # Rules that cover everything: the plan
 
-Written 2026-12-20, before any of it is built. It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
+Written 2026-12-20, before any of it was built; steps 1 (#292) and 2 (#293) are now. It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
 
 ## The idea
 
@@ -106,7 +106,7 @@ Nothing here is new to us: groups, members and who is free are known when dates 
 | P5 | One of several, or all of them | "if Sofie or Ida can" | as P4 | in P4 | medium | 2 |
 | P6 | At least two of these * | "if two of my close friends are in" | as P4, counted | not tested | medium | 2 |
 | P7 | How many are coming | "not if it's only three of us" | as P4, counted | 5 | medium | 2 |
-| P8 | Only the two of us * | "never just me and Jonas" | P4 and P7 together | not tested | medium | 2 |
+| P8 | Only the two of us * | "never just me and Jonas" | P4 and P7 together, as a private heads-up (E5), never a block | not tested | medium | 5 |
 | P9 | Who suggested it | "if Mette asks, I'm in" | the person planning, then the event's owner | 3 | easy | 4 |
 | P10 | Someone new to me * | "not if I don't know anyone" | no shared event or friendship before | not tested | medium | 3 |
 | P11 | Partners or children welcome | "only if the children can come" | the AI reads the event (V8) | in V8 | medium | 4 |
@@ -227,7 +227,7 @@ Nothing here needs code of its own:
 
 **Is Anders coming, before he has answered?** In the search, "coming" means "free then". After the vote it means what he answered. If he says no, your rule is checked again and only you are told: "Anders isn't coming. Do you still want to?" with a way to change your answer. We never say no for you.
 
-**Rules that depend on each other.** You come only if Anders does, and he only if you do. Start with everyone who is free, apply the rules, and repeat until nothing changes. "Only if" rules can only take time away, so it always ends. This is reasoned, not tested; step 2 tests it.
+**Rules that depend on each other.** You come only if Anders does, and he only if you do. Start with everyone who is free, apply the rules, and repeat until nothing changes. "Only if" rules can only take time away, so it always ends. Built and tested in step 2 (`whoComes.ts`). A search asks who is free moment by moment, not for the whole plan, so a date at the edge of someone's free time can be off; the answers settle it.
 
 **A rule against a person.** "Not if Jonas is there" as a silent block has a problem: Jonas could work out from the missing dates that someone avoids him, and in a small group, who. Such a rule therefore tells you (E5) instead of blocking, and you decide. "Only if Anders is there" is fine as a block.
 
@@ -258,7 +258,7 @@ Each can be released by itself. "Sayable" is how many of the 280 sentences could
 | Step | What you get | Sayable | What it takes |
 | --- | --- | --- | --- |
 | 1 | **The foundation.** Tests, "or", "except", the plain sentence and the dates it takes. W1 to W14, P1 to P3, E1 to E3 | 24% | new column, new engine on the server, new AI instructions with eval cases, a new result screen in Dine regler |
-| 2 | **People and states.** P4 to P8, S1 to S7 | 39% | checking again when someone answers; a small screen for states |
+| 2 | **People and states.** P4 to P7, S1 to S7 (built, #293) | 39% | checking again when someone answers; a small screen for states |
 | 3 | **Your own calendar.** M1 to M20, P10 | 54% | the phone works out its tests and sends times |
 | 4 | **The event.** V1 to V8, P9, P11 | 72% | Planlæg sends what it knows with the search; the AI reads the event when a rule needs it |
 | 5 | **Ask me and tell me.** A1 to A5, E4, E5 | 75% | the check that runs as dates come closer; two new kinds of push |

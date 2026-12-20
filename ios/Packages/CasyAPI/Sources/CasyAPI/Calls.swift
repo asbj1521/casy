@@ -27,6 +27,14 @@ private struct BuiltSet: Encodable, Sendable {
     /// "built-set" keeps them, "built-say" only says them.
     let action: String
     let built: [BuiltRule]
+    /// Periods not kept yet that the rules ask about (#293).
+    var states: [RuleState]?
+}
+
+private struct StatesSet: Encodable, Sendable {
+    /// "states-set" keeps them, "states-say" only says them.
+    let action: String
+    let states: [RuleState]
 }
 
 private struct Action: Encodable, Sendable {
@@ -560,6 +568,7 @@ private struct ProposeRules: Encodable, Sendable {
         let rules: [PersonalRule]
         let windows: [AvailableWindow]
         let built: [BuiltRule]
+        let states: [RuleState]
     }
 
     let text: String
@@ -568,6 +577,8 @@ private struct ProposeRules: Encodable, Sendable {
     let current: Current?
     /// This app knows rules built from tests (#292).
     let built = true
+    /// And periods told once (#293).
+    let states = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {
@@ -711,22 +722,46 @@ extension EdgeFunctions {
         return answer.built
     }
 
-    /// A rule being changed in words, with nothing kept.
-    public func sayBuiltRule(_ rule: BuiltRule, errorMessage: String? = nil) async throws -> SaidRule? {
+    /// A rule being changed in words, with nothing kept; `states` are the periods
+    /// it can ask about that aren't kept yet.
+    public func sayBuiltRule(
+        _ rule: BuiltRule, states: [RuleState] = [], errorMessage: String? = nil
+    ) async throws -> SaidRule? {
         let answer: SaidRules = try await call(
-            "account", body: BuiltSet(action: "built-say", built: [rule]), errorMessage: errorMessage)
+            "account", body: BuiltSet(action: "built-say", built: [rule], states: states.isEmpty ? nil : states),
+            errorMessage: errorMessage)
         return answer.built.first
+    }
+
+    /// Your periods (#293), in words.
+    public func ruleStates(errorMessage: String? = nil) async throws -> [SaidState] {
+        let answer: SaidStates = try await call("account", body: Action(action: "states"), errorMessage: errorMessage)
+        return answer.states
+    }
+
+    /// Your periods replaced by `states`, checked whole; answers them as kept.
+    public func saveRuleStates(_ states: [RuleState], errorMessage: String? = nil) async throws -> [SaidState] {
+        let answer: SaidStates = try await call(
+            "account", body: StatesSet(action: "states-set", states: states), errorMessage: errorMessage)
+        return answer.states
+    }
+
+    /// A period being changed in words, with nothing kept.
+    public func sayRuleState(_ state: RuleState, errorMessage: String? = nil) async throws -> SaidState? {
+        let answer: SaidStates = try await call(
+            "account", body: StatesSet(action: "states-say", states: [state]), errorMessage: errorMessage)
+        return answer.states.first
     }
 
     /// What was said or written about your time, as rules and windows to check
     /// (`rules-ai`): a first description, or more on the proposal so far. Nothing is kept.
     public func proposeRules(
         text: String, earlier: [String], rules: [PersonalRule], windows: [AvailableWindow], built: [BuiltRule],
-        errorMessage: String? = nil
+        states: [RuleState], errorMessage: String? = nil
     ) async throws -> RulesProposal {
         let current =
-            rules.isEmpty && windows.isEmpty && built.isEmpty
-            ? nil : ProposeRules.Current(rules: rules, windows: windows, built: built)
+            rules.isEmpty && windows.isEmpty && built.isEmpty && states.isEmpty
+            ? nil : ProposeRules.Current(rules: rules, windows: windows, built: built, states: states)
         return try await call(
             "rules-ai", body: ProposeRules(text: text, earlier: earlier, current: current), errorMessage: errorMessage)
     }
