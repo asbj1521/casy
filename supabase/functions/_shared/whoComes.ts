@@ -114,7 +114,11 @@ export function comingBlocks(
   const most = 2 * plan.memberIds.length + 2;
   const wanting = (rule: BuiltRule) => !minds(rule);
   for (let i = 0; i < most && round(wanting); i++);
-  if (round(minds)) for (let i = 0; i < most && round(wanting); i++);
+  // Rules that mind a crowd see who is left, which what they take away changes
+  // again; time is only ever added, so a few rounds settle it.
+  for (let n = 0; n < 4 && round(minds); n++) {
+    for (let i = 0; i < most && round(wanting); i++);
+  }
   return out;
 }
 

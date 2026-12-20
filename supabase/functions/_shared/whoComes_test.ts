@@ -127,3 +127,10 @@ Deno.test("not told of what was so whatever anyone answers, or only rather not",
   const rather = { ...only("anders"), effect: "rather" as const };
   assertEquals(unmet([rather], { anders: "declined" }), null);
 });
+
+Deno.test("a rule about a crowd is checked against who is left, until nothing changes", () => {
+  // Nobody is out here, so a crowd of three or four is the whole group: it is taken.
+  const crowd = rule([[{ fact: "comingCount", min: 3, max: 4 }]]);
+  const out = taken(["me", "a", "b"], {}, [asks("me", crowd)]);
+  assertEquals(out.me.length > 0, true);
+});

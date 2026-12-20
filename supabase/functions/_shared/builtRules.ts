@@ -252,6 +252,9 @@ function turned(test: Test): Test {
         months: Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => !test.months.includes(m)),
       };
     case "clock":
+      // Turned round, "from 12 to 01" would read 01 to 12, and cleaning takes the
+      // small hours out of that: it stays a "not" instead.
+      if (test.to < DAY_STARTS && test.from > DAY_STARTS) return { ...test, not: true };
       return { fact: "clock", from: test.to, to: test.from };
     case "parity":
       return { fact: "parity", odd: !test.odd };

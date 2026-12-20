@@ -418,3 +418,21 @@ Deno.test("a state holds on its days, and takes nothing while it has none", () =
   assertEquals(takes(only, "2028-01-25 18:00-20:00", states([])), false);
   assertEquals(takes(only, "2028-01-25 18:00-20:00", states([[january]])), true);
 });
+
+Deno.test(
+  "a time of day turned round keeps its small hours, and cleaning twice changes nothing",
+  () => {
+    const rule = cleanBuilt({
+      id: "r",
+      effect: "never",
+      any: [
+        [
+          { fact: "clock", from: "12:00", to: "01:00", not: true },
+          { fact: "weekday", days: [5] },
+        ],
+      ],
+      except: [],
+    })!;
+    assertEquals(cleanBuilt(rule), rule);
+  },
+);
