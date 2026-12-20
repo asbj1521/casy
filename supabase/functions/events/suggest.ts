@@ -57,6 +57,7 @@ export function eventDetails(body: Record<string, unknown>): {
  */
 export async function storeMatchScores(
   db: Db,
+  groupId: string,
   proposalId: string,
   members: string[],
   impact: ReturnType<typeof cleanProfile>,
@@ -69,6 +70,7 @@ export async function storeMatchScores(
   if (error) throw error;
   const dates = (data ?? []) as { id: string; starts_at: string; ends_at: string }[];
   const { scores, counted } = await scoreDates(db, {
+    groupId,
     members,
     profile: impact,
     single: (settings as { kind?: string }).kind === "single",

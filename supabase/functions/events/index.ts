@@ -146,6 +146,7 @@ serve("events", async (req, body) => {
       try {
         await storeMatchScores(
           db,
+          groupId,
           proposalId as string,
           members ?? (await groupMemberIds(db, groupId)),
           impact,
@@ -181,6 +182,7 @@ serve("events", async (req, body) => {
         (await groupMemberIds(db, groupId));
       const profile = body.profile == null ? null : cleanProfile(body.profile);
       return await scoreDates(db, {
+        groupId,
         members,
         profile,
         single: (body.settings as { kind?: string }).kind === "single",
@@ -434,6 +436,7 @@ serve("events", async (req, body) => {
       try {
         await storeMatchScores(
           db,
+          proposal.group_id as string,
           proposalId,
           everyone,
           proposal.impact ? cleanProfile(proposal.impact) : null,

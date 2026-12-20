@@ -482,7 +482,7 @@ serve("groups", async (req, body) => {
       const groupId = requireString(body, "groupId");
       const { from, to } = readRange(body.from, body.to);
       const memberIds = await membersAsMember(db, groupId, profileId);
-      return await groupBusy(db, memberIds, from, to);
+      return await groupBusy(db, groupId, memberIds, from, to);
     }
 
     // Someone is planning for this group: sync the members' calendars that

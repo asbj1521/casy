@@ -13,6 +13,7 @@ import type { Caller } from "./auth.ts";
 import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
 import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./entries.ts";
+import { type BuiltRule, storedBuilt } from "./builtRules.ts";
 import { type PersonalRule, storedRules } from "./personalRules.ts";
 import { type AvailableWindow, storedWindows } from "./availableWindows.ts";
 import { PRESET_COLUMNS, type PresetRow, presetFrom, type StoredPreset } from "./presets.ts";
@@ -141,6 +142,8 @@ export interface MyDataExport extends MyData {
   shortcutsSaved: StoredPreset[];
   /** Your personal rules (#66), as the app keeps them. */
   personalRulesSaved: PersonalRule[];
+  /** Your rules built from tests (#292), as the app keeps them: groups and people by id. */
+  builtRulesSaved: BuiltRule[];
   /** Your available windows (#66), as the app keeps them. */
   availableWindowsSaved: AvailableWindow[];
   /** Why you couldn't make a date (#66): for which event, and what you said. */
@@ -412,7 +415,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
         .eq("profile_id", me)
         .not("picture_path", "is", null),
     ),
-    db.from("personal_rules").select("rules, available").eq("profile_id", me).maybeSingle(),
+    db.from("personal_rules").select("rules, available, built").eq("profile_id", me).maybeSingle(),
     count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
@@ -482,7 +485,9 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     toldCasy: { count: toldCasy },
     groupPictures: { count: groupPictures },
     shortcuts: { count: shortcuts, pictures: shortcutPictures },
-    personalRules: { count: storedRules(rulesRow.data?.rules).length },
+    personalRules: {
+      count: storedRules(rulesRow.data?.rules).length + storedBuilt(rulesRow.data?.built).length,
+    },
     availableWindows: { count: storedWindows(rulesRow.data?.available).length },
     declineReasons: { count: reasonsCount },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
@@ -505,14 +510,18 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
 async function savedRules(
   db: Db,
   me: string,
-): Promise<{ rules: PersonalRule[]; windows: AvailableWindow[] }> {
+): Promise<{ rules: PersonalRule[]; windows: AvailableWindow[]; built: BuiltRule[] }> {
   const { data, error } = await db
     .from("personal_rules")
-    .select("rules, available")
+    .select("rules, available, built")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
-  return { rules: storedRules(data?.rules), windows: storedWindows(data?.available) };
+  return {
+    rules: storedRules(data?.rules),
+    windows: storedWindows(data?.available),
+    built: storedBuilt(data?.built),
+  };
 }
 
 /** The most rows the database hands back at once. */
@@ -528,7 +537,7 @@ export async function exportMyData(
   const saved =
     data.personalRules.count > 0 || data.availableWindows.count > 0
       ? await savedRules(db, caller.id)
-      : { rules: [], windows: [] };
+      : { rules: [], windows: [], built: [] };
   const { data: sources, error } = await db
     .from("calendar_sources")
     .select("id, display_name, custom_name, calendar_connections!inner(profile_id)")
@@ -614,6 +623,7 @@ export async function exportMyData(
     toldCasyEntries: (told as EntryRow[]).map(storedFrom),
     shortcutsSaved: (presets as PresetRow[]).map(presetFrom),
     personalRulesSaved: saved.rules,
+    builtRulesSaved: saved.built,
     availableWindowsSaved: saved.windows,
     declineReasonsSaved: (reasons as unknown as ReasonRow[]).map((r) => ({
       event: r.event_invitees?.event_proposals?.title ?? "",

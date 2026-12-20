@@ -8,6 +8,7 @@ import {
   priorityFor,
   type EventPriority,
 } from "../_shared/eventPriority.ts";
+import { builtBlocks, Days, storedBuilt } from "../_shared/builtRules.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 
@@ -31,6 +32,7 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  */
 export async function groupBusy(
   db: Db,
+  groupId: string,
   memberIds: string[],
   from: Date,
   to: Date,
@@ -165,7 +167,7 @@ export async function groupBusy(
   // Each member's personal rules and available windows (#66), one row each.
   const { data: ruleRows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, rules, available")
+    .select("profile_id, rules, available, built")
     .in("profile_id", memberIds);
   if (rulesErr) throw rulesErr;
 
@@ -230,13 +232,21 @@ export async function groupBusy(
       new Date(from.getTime() - margin),
       new Date(to.getTime() + margin),
     );
+    // Rules built from tests (#292) ask about the plan itself: which group, how many.
+    const plan = { groupId, memberIds, now: Date.now() };
+    let days: Days | undefined;
     for (const row of ruleRows ?? []) {
       const own = busyByMember.get(row.profile_id);
       const theirs = storedRules(row.rules);
-      if (!own || theirs.length === 0) continue;
+      const built = storedBuilt(row.built);
+      if (!own || theirs.length + built.length === 0) continue;
       ruleOwners.add(row.profile_id);
       const inputs = [...own, ...(lookahead.get(row.profile_id) ?? [])];
       own.push(...ruleBlocks(theirs, inputs, context.get(row.profile_id) ?? [], from, to));
+      if (built.length === 0) continue;
+      // One calendar for everyone's rules: they ask the same few things of the same days.
+      days ??= new Days(from.getTime(), to.getTime());
+      own.push(...builtBlocks(built, plan, from, to, days));
     }
   }
 

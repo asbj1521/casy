@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { danishHolidays, easterSunday } from "@/lib/danishHolidays";
+import { sunset } from "@/lib/dateComfort";
 import { localDate, wallTime } from "@/lib/zone";
+import sharedJson from "../../supabase/testdata/danishDays.json?raw";
 
 /**
  * Expected dates come from the published Easter dates and the Danish
@@ -97,5 +99,24 @@ describe("danishHolidays", () => {
     expect(christmas(TZ).date.toISOString()).toBe("2026-12-24T23:00:00.000Z");
     expect(christmas("America/New_York").date.toISOString()).toBe("2026-12-25T05:00:00.000Z");
     expect(christmas("America/New_York").key).toBe("2026-12-25");
+  });
+});
+
+/** The same cases run in supabase/functions/_shared/danishDays_test.ts, for people's rules. */
+describe("the server's holidays and sunsets", () => {
+  const shared = JSON.parse(sharedJson) as {
+    publicHolidays: Record<string, string[]>;
+    sunsets: Record<string, string>;
+  };
+
+  it.each(Object.entries(shared.publicHolidays))("are the same days in %s", (year, dates) => {
+    const days = danishHolidays(Number(year), TZ).filter((h) => h.kind === "public");
+    expect(days.map((h) => h.key)).toEqual(dates);
+  });
+
+  it.each(Object.entries(shared.sunsets))("set the sun at the same time on %s", (date, at) => {
+    const [y, m, d] = date.split("-").map(Number);
+    const set = sunset(wallTime(y, m - 1, d, 0, TZ), TZ);
+    expect(new Date(set).toISOString().slice(0, 16) + "Z").toBe(at);
   });
 });

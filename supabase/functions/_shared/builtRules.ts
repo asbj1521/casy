@@ -1,0 +1,643 @@
+/**
+ * Rules built from tests (#292, docs/rules-plan.md): what happens, when all of
+ * this is true (or all of that), except when. "Never with Fodbold on Fridays
+ * in April before 17:00" is `never` with four tests; nothing is made for that
+ * sentence, so the combinations are as many as people can think of.
+ *
+ * Beside the eight fixed kinds (personalRules.ts), which keep working and are
+ * still set by hand. `never` and `rather` become busy time of the person's
+ * own in every group search (groups/busy.ts), so the engine, the web and older
+ * apps need nothing; `prefer` counts in how dates are ranked (rankDates.ts).
+ * Only times and a score cross over: nobody sees which rule it was.
+ *
+ * Every test is worked out as moments, the stretches of time it is true in,
+ * and and/or/not are arithmetic on those. Each has two sets: where it is true
+ * for certain, and where it may be. What isn't known yet (the weather in four
+ * months) is in the second only, and never takes a date away.
+ *
+ * A day runs from 05:00 to 05:00: a Friday's night out that ends on Saturday
+ * is Friday's. All local times are in `zone` (Danish time).
+ */
+import { daylight, HOLIDAYS, type HolidayName, holidayOn } from "./danishDays.ts";
+import {
+  addDays,
+  at,
+  clock as hourMinute,
+  type Day,
+  localAt,
+  type PersonalRule,
+  TIME,
+  validDate,
+} from "./personalRules.ts";
+import { DEFAULT_ZONE } from "./timezones.ts";
+
+export const EFFECTS = ["never", "rather", "prefer"] as const;
+export type Effect = (typeof EFFECTS)[number];
+
+export type Test = { not?: true } & (
+  | { fact: "weekday"; days: number[] }
+  /** Going on between the two; from 05:00 is "before `to`", to 05:00 is "after `from`". */
+  | { fact: "clock"; from: string; to: string }
+  | { fact: "month"; months: number[] }
+  /** "2027-04-01", both included. */
+  | { fact: "dates"; from: string; to: string }
+  /** "12-24", every year; may pass New Year. */
+  | { fact: "yearly"; from: string; to: string }
+  /** The first (1) to fifth, or last (-1), of its weekday in the month. */
+  | { fact: "nth"; nth: number[] }
+  /** Day of the month; negative counts from the end (-1 is the last day). */
+  | { fact: "monthDay"; from: number; to: number }
+  /** Odd or even ISO weeks. */
+  | { fact: "parity"; odd: boolean }
+  /** Every so many weeks, from the week `from` is in. */
+  | { fact: "everyWeeks"; every: number; from: string }
+  /** A public holiday, or the day before or after one; no names is any of them. */
+  | { fact: "holiday"; when: "on" | "before" | "after"; names: HolidayName[] }
+  /** A working day squeezed between a holiday and a weekend (or another holiday). */
+  | { fact: "squeezed" }
+  | { fact: "dark" }
+  /** Fewer than this many days from now. */
+  | { fact: "notice"; days: number }
+  | { fact: "group"; groups: string[] }
+  /** One of these people is in the group, whether they can come or not. */
+  | { fact: "member"; people: string[] }
+  | { fact: "groupSize"; min: number; max: number }
+);
+
+/** Tests that must all be true at once. */
+export type All = Test[];
+
+export interface BuiltRule {
+  id: string;
+  effect: Effect;
+  /** It holds when one of these does; an empty list of tests is always. */
+  any: All[];
+  /** Unless one of these does. */
+  except: All[];
+}
+
+/** Who a date is for, and when it is asked. */
+export interface Context {
+  groupId: string | null;
+  /** Everyone in it, the person among them. */
+  memberIds: readonly string[];
+  now: number;
+}
+
+export const MAX_BUILT = 30;
+const MAX_ALTERNATIVES = 6;
+const MAX_TESTS = 8;
+export const MAX_GROUP = 20;
+const DAY_STARTS = "05:00";
+
+// ---------------------------------------------------------------------------
+// Checking: a rule is stored whole and right, or not at all.
+
+const ID = /^[A-Za-z0-9-]{1,64}$/;
+const MONTH_DAY = /^(\d{2})-(\d{2})$/;
+
+const whole = (v: unknown, min: number, max: number): v is number =>
+  Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+
+function numbers(value: unknown, ok: (n: number) => boolean): number[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 31) return null;
+  if (!value.every((n) => Number.isInteger(n) && ok(n))) return null;
+  return [...new Set(value as number[])].sort((a, b) => a - b);
+}
+
+function ids(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 20) return null;
+  if (!value.every((id) => typeof id === "string" && ID.test(id))) return null;
+  return [...new Set(value as string[])].sort();
+}
+
+/** "12-24" when there is such a day (29 February counts). */
+function monthDay(value: unknown): string | null {
+  const m = typeof value === "string" ? MONTH_DAY.exec(value) : null;
+  return m && validDate(`2028-${m[1]}-${m[2]}`) ? (value as string) : null;
+}
+
+/** One test as stored, or null when anything about it is wrong or it says nothing. */
+export function cleanTest(value: unknown): Test | null {
+  if (typeof value !== "object" || value === null) return null;
+  const t = value as Record<string, unknown>;
+  if (t.not !== undefined && typeof t.not !== "boolean") return null;
+  const test = bare(t);
+  if (!test) return null;
+  return t.not ? turned(test) : test;
+}
+
+function bare(t: Record<string, unknown>): Test | null {
+  switch (t.fact) {
+    case "weekday": {
+      const days = numbers(t.days, (d) => d >= 1 && d <= 7);
+      return days && days.length < 7 ? { fact: "weekday", days } : null;
+    }
+    case "clock": {
+      let { from, to } = t;
+      if (typeof from !== "string" || typeof to !== "string") return null;
+      if (!TIME.test(from) || !TIME.test(to)) return null;
+      // The small hours belong to the evening before, so a day's morning begins at 05:00.
+      if (from < DAY_STARTS && to > DAY_STARTS) from = DAY_STARTS;
+      if (to === "00:00" && from === DAY_STARTS) return null;
+      return from === to ? null : { fact: "clock", from: from as string, to };
+    }
+    case "month": {
+      const months = numbers(t.months, (m) => m >= 1 && m <= 12);
+      return months && months.length < 12 ? { fact: "month", months } : null;
+    }
+    case "dates": {
+      const from = validDate(t.from);
+      const to = validDate(t.to);
+      return from && to && from <= to ? { fact: "dates", from, to } : null;
+    }
+    case "yearly": {
+      const from = monthDay(t.from);
+      const to = monthDay(t.to);
+      return from && to ? { fact: "yearly", from, to } : null;
+    }
+    case "nth": {
+      const nth = numbers(t.nth, (n) => n === -1 || (n >= 1 && n <= 5));
+      return nth ? { fact: "nth", nth } : null;
+    }
+    case "monthDay": {
+      const { from, to } = t;
+      const ok = (n: unknown): n is number => whole(n, -31, 31) && n !== 0;
+      if (!ok(from) || !ok(to)) return null;
+      // "From the 25th to the last" is fine; the same end counted backwards is not.
+      if (from > 0 === to > 0 ? from > to : from < 0) return null;
+      return { fact: "monthDay", from, to };
+    }
+    case "parity":
+      return typeof t.odd === "boolean" ? { fact: "parity", odd: t.odd } : null;
+    case "everyWeeks": {
+      const from = validDate(t.from);
+      return whole(t.every, 2, 12) && from ? { fact: "everyWeeks", every: t.every, from } : null;
+    }
+    case "holiday": {
+      const { when, names } = t;
+      if (when !== "on" && when !== "before" && when !== "after") return null;
+      if (!Array.isArray(names) || !names.every((n) => HOLIDAYS.includes(n))) return null;
+      return { fact: "holiday", when, names: HOLIDAYS.filter((n) => names.includes(n)) };
+    }
+    case "squeezed":
+      return { fact: "squeezed" };
+    case "dark":
+      return { fact: "dark" };
+    case "notice":
+      return whole(t.days, 1, 366) ? { fact: "notice", days: t.days } : null;
+    case "group": {
+      const groups = ids(t.groups);
+      return groups ? { fact: "group", groups } : null;
+    }
+    case "member": {
+      const people = ids(t.people);
+      return people ? { fact: "member", people } : null;
+    }
+    case "groupSize": {
+      const { min, max } = t;
+      if (!whole(min, 1, MAX_GROUP) || !whole(max, 1, MAX_GROUP) || min > max) return null;
+      return min === 1 && max === MAX_GROUP ? null : { fact: "groupSize", min, max };
+    }
+    default:
+      return null;
+  }
+}
+
+/** The opposite test, said without `not` where it can be ("not on Mondays" is the other days). */
+function turned(test: Test): Test {
+  if (test.not) {
+    const { not: _, ...plain } = test;
+    return plain as Test;
+  }
+  switch (test.fact) {
+    case "weekday":
+      return { fact: "weekday", days: [1, 2, 3, 4, 5, 6, 7].filter((d) => !test.days.includes(d)) };
+    case "month":
+      return {
+        fact: "month",
+        months: Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => !test.months.includes(m)),
+      };
+    case "clock":
+      return { fact: "clock", from: test.to, to: test.from };
+    case "parity":
+      return { fact: "parity", odd: !test.odd };
+    case "groupSize":
+      if (test.min === 1) return { fact: "groupSize", min: test.max + 1, max: MAX_GROUP };
+      if (test.max === MAX_GROUP) return { fact: "groupSize", min: 1, max: test.min - 1 };
+      return { ...test, not: true };
+    default:
+      return { ...test, not: true };
+  }
+}
+
+/** Alternatives as stored: each once, and none that another already covers by being always true. */
+function cleanAny(value: unknown): All[] | null {
+  if (!Array.isArray(value) || value.length > MAX_ALTERNATIVES) return null;
+  const out: All[] = [];
+  const seen = new Set<string>();
+  for (const all of value) {
+    if (!Array.isArray(all) || all.length > MAX_TESTS) return null;
+    const tests = all.map(cleanTest);
+    if (tests.some((t) => t === null)) return null;
+    const once = [...new Map((tests as Test[]).map((t) => [JSON.stringify(t), t])).values()];
+    const key = JSON.stringify(once);
+    if (!seen.has(key)) out.push(once);
+    seen.add(key);
+  }
+  return out;
+}
+
+/**
+ * One rule as stored, or null when anything about it is wrong. A test turned
+ * round in a rule's only alternative is an exception said backwards ("Fridays,
+ * not the first one"), and is kept as one: the same moments, and a sentence
+ * that reads the way people talk.
+ *
+ * Refused, beside what makes no sense: a rule that always holds (nobody means
+ * never meeting anyone), and one that shuts out whoever is with a certain
+ * person. That is never a silent block (docs/rules-plan.md): they could work it out.
+ */
+export function cleanBuilt(value: unknown): BuiltRule | null {
+  if (typeof value !== "object" || value === null) return null;
+  const r = value as Record<string, unknown>;
+  if (typeof r.id !== "string" || !ID.test(r.id)) return null;
+  if (!EFFECTS.includes(r.effect as Effect)) return null;
+  const effect = r.effect as Effect;
+  let any = cleanAny(r.any);
+  let except = cleanAny(r.except ?? []);
+  if (!any || !except || any.length === 0) return null;
+  if (any.some((all) => all.length === 0)) any = [[]];
+  // An exception that is always so leaves nothing of the rule.
+  if (except.some((all) => all.length === 0)) return null;
+  if (any.length === 1) {
+    const backwards = any[0].filter((t) => t.not).map((t) => [turned(t)]);
+    any = [any[0].filter((t) => !t.not)];
+    except = cleanAny([...except, ...backwards]);
+    if (!except) return null;
+  }
+  if (any[0].length === 0 && except.length === 0) return null;
+  if (effect !== "prefer" && shutsOut(any, except)) return null;
+  return { id: r.id, effect, any, except };
+}
+
+/** Whether a rule against a date is so because of who is in the group. */
+function shutsOut(any: All[], except: All[]): boolean {
+  return (
+    any.some((all) => all.some((t) => t.fact === "member" && !t.not)) ||
+    except.some((all) => all.some((t) => t.fact === "member" && t.not))
+  );
+}
+
+/** A person's rules as sent, checked whole: null if any is wrong, there are too many, or ids repeat. */
+export function cleanBuiltRules(value: unknown): BuiltRule[] | null {
+  if (!Array.isArray(value) || value.length > MAX_BUILT) return null;
+  const rules = value.map(cleanBuilt);
+  if (rules.some((r) => r === null)) return null;
+  return new Set(rules.map((r) => r!.id)).size === rules.length ? (rules as BuiltRule[]) : null;
+}
+
+/** Rules read back from storage: the ones still valid, never a failure. */
+export function storedBuilt(value: unknown): BuiltRule[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map(cleanBuilt)
+    .filter((r): r is BuiltRule => r !== null)
+    .slice(0, MAX_BUILT);
+}
+
+// ---------------------------------------------------------------------------
+// Moments: sorted stretches of time that don't touch, and arithmetic on them.
+
+export type Moments = [start: number, end: number][];
+
+/** Where something is true for certain, and where it is or may be. */
+export interface Truth {
+  yes: Moments;
+  may: Moments;
+}
+
+export function union(...lists: Moments[]): Moments {
+  const all = lists
+    .flat()
+    .filter(([s, e]) => e > s)
+    .sort((a, b) => a[0] - b[0]);
+  const out: Moments = [];
+  for (const [s, e] of all) {
+    const last = out[out.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
+}
+
+export function overlap(a: Moments, b: Moments): Moments {
+  const out: Moments = [];
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    const start = Math.max(a[i][0], b[j][0]);
+    const end = Math.min(a[i][1], b[j][1]);
+    if (end > start) out.push([start, end]);
+    if (a[i][1] < b[j][1]) i++;
+    else j++;
+  }
+  return out;
+}
+
+export function outside(a: Moments, [from, to]: [number, number]): Moments {
+  const out: Moments = [];
+  let cursor = from;
+  for (const [s, e] of a) {
+    if (s > cursor) out.push([cursor, Math.min(s, to)]);
+    cursor = Math.max(cursor, e);
+    if (cursor >= to) break;
+  }
+  if (cursor < to) out.push([cursor, to]);
+  return out;
+}
+
+export const both = (a: Truth, b: Truth): Truth => ({
+  yes: overlap(a.yes, b.yes),
+  may: overlap(a.may, b.may),
+});
+
+export const either = (a: Truth, b: Truth): Truth => ({
+  yes: union(a.yes, b.yes),
+  may: union(a.may, b.may),
+});
+
+/** What certainly isn't is certain; what may be may also not be. */
+export const opposite = (a: Truth, range: [number, number]): Truth => ({
+  yes: outside(a.may, range),
+  may: outside(a.yes, range),
+});
+
+/** When a rule holds, from what each of its tests says. */
+export function holds(
+  rule: Pick<BuiltRule, "any" | "except">,
+  range: [number, number],
+  truth: (test: Test) => Truth,
+): Truth {
+  const always: Truth = { yes: [range], may: [range] };
+  const never: Truth = { yes: [], may: [] };
+  const some = (lists: All[]) =>
+    lists
+      .map((all) =>
+        all.reduce((sum, t) => {
+          const plain = truth(t);
+          return both(sum, t.not ? opposite(plain, range) : plain);
+        }, always),
+      )
+      .reduce(either, never);
+  const when = some(rule.any);
+  return rule.except.length === 0 ? when : both(when, opposite(some(rule.except), range));
+}
+
+// ---------------------------------------------------------------------------
+// What each test says about a stretch of days.
+
+interface LocalDay extends Day {
+  start: number;
+  end: number;
+}
+
+const FULL_DAY = 24 * 60 * 60_000;
+
+/**
+ * The days a search covers, worked out once for everyone's rules, and what
+ * each test makes of them: a group's thirty rules ask the same few things.
+ */
+export class Days {
+  readonly range: [number, number];
+  private readonly days: LocalDay[] = [];
+  private readonly known = new Map<string, Moments>();
+
+  constructor(
+    from: number,
+    to: number,
+    readonly zone = DEFAULT_ZONE,
+  ) {
+    let day = addDays(localAt(from, zone).day, -1);
+    let start = at(zone, day, 5);
+    while (start < to) {
+      const next = addDays(day, 1);
+      const end = at(zone, next, 5);
+      this.days.push({ ...day, start, end });
+      day = next;
+      start = end;
+    }
+    this.range = [Math.min(from, this.days[0]?.start ?? from), start];
+  }
+
+  /** The local days themselves, for saying which a rule holds on. */
+  get all(): readonly LocalDay[] {
+    return this.days;
+  }
+
+  private where(is: (day: LocalDay) => boolean): Moments {
+    return union(this.days.filter(is).map((d) => [d.start, d.end]));
+  }
+
+  /** `time` on a day that runs from 05:00: before that it is the next morning. */
+  private on(day: LocalDay, time: string): number {
+    const [h, m] = hourMinute(time);
+    const after = h * 60 + m - 300 + (time < DAY_STARTS ? 1440 : 0);
+    if (day.end - day.start === FULL_DAY) return day.start + after * 60_000;
+    return at(this.zone, time < DAY_STARTS ? addDays(day, 1) : day, h, m);
+  }
+
+  truth(test: Test, context: Context): Truth {
+    const key = JSON.stringify({ ...test, not: undefined });
+    // Who it is for changes between searches of the same days; the calendar doesn't.
+    const asked = ["group", "member", "groupSize", "notice"].includes(test.fact);
+    const moments = (asked ? null : this.known.get(key)) ?? this.moments(test, context);
+    if (!asked) this.known.set(key, moments);
+    return { yes: moments, may: moments };
+  }
+
+  private moments(test: Test, context: Context): Moments {
+    const whole = (is: boolean): Moments => (is ? [this.range] : []);
+    switch (test.fact) {
+      case "weekday":
+        return this.where((d) => test.days.includes(d.weekday));
+      case "month":
+        return this.where((d) => test.months.includes(d.m));
+      case "dates":
+        return this.where((d) => d.iso >= test.from && d.iso <= test.to);
+      case "yearly":
+        return this.where((d) => {
+          const date = d.iso.slice(5);
+          return test.from <= test.to
+            ? date >= test.from && date <= test.to
+            : date >= test.from || date <= test.to;
+        });
+      case "nth":
+        return this.where((d) => {
+          const last = d.d + 7 > daysInMonth(d);
+          return test.nth.includes(Math.ceil(d.d / 7)) || (last && test.nth.includes(-1));
+        });
+      case "monthDay":
+        return this.where((d) => {
+          const size = daysInMonth(d);
+          const day = (n: number) => (n > 0 ? n : size + 1 + n);
+          return d.d >= day(test.from) && d.d <= day(test.to);
+        });
+      case "parity":
+        return this.where((d) => isoWeek(d) % 2 === (test.odd ? 1 : 0));
+      case "everyWeeks": {
+        const [y, m, d] = test.from.split("-").map(Number);
+        const first = mondayOf(Date.UTC(y, m - 1, d));
+        return this.where((day) => {
+          const weeks = Math.round((mondayOf(Date.parse(day.iso)) - first) / (7 * FULL_DAY));
+          return weeks >= 0 && weeks % test.every === 0;
+        });
+      }
+      case "holiday": {
+        const step = test.when === "before" ? 1 : test.when === "after" ? -1 : 0;
+        return this.where((d) => {
+          const name = holidayOn(addDays(d, step).iso);
+          return !!name && (test.names.length === 0 || test.names.includes(name));
+        });
+      }
+      case "squeezed":
+        return this.where((d) => {
+          const free = (day: Day) => day.weekday > 5 || !!holidayOn(day.iso);
+          const [before, after] = [addDays(d, -1), addDays(d, 1)];
+          return (
+            !free(d) &&
+            free(before) &&
+            free(after) &&
+            (!!holidayOn(before.iso) || !!holidayOn(after.iso))
+          );
+        });
+      case "clock":
+        return union(
+          this.days.map((d, i) => {
+            const end = test.to === DAY_STARTS ? d.end : this.on(d, test.to);
+            const start = this.on(d, test.from);
+            if (end > start) return [start, end];
+            // "Not between 10 and 16" turned round: from 16 to 10 the next day.
+            const next = this.days[i + 1];
+            return [start, next ? this.on(next, test.to) : d.end];
+          }),
+        );
+      case "dark":
+        return union(
+          this.days.map((d) => {
+            const next = addDays(d, 1);
+            return [daylight(d.y, d.m, d.d).sunset, daylight(next.y, next.m, next.d).sunrise];
+          }),
+        );
+      case "notice": {
+        const today = localAt(context.now - 5 * 60 * 60_000, this.zone).day;
+        return overlap([this.range], [[-Infinity, at(this.zone, addDays(today, test.days), 5)]]);
+      }
+      case "group":
+        return whole(context.groupId !== null && test.groups.includes(context.groupId));
+      case "member":
+        return whole(test.people.some((id) => context.memberIds.includes(id)));
+      case "groupSize": {
+        const size = context.memberIds.length;
+        return whole(size >= test.min && size <= test.max);
+      }
+    }
+  }
+}
+
+const daysInMonth = (d: Day) => new Date(Date.UTC(d.y, d.m, 0)).getUTCDate();
+
+const mondayOf = (ms: number) => ms - ((new Date(ms).getUTCDay() + 6) % 7) * FULL_DAY;
+
+/** The ISO week a date is in: that of its Thursday. */
+export function isoWeek(day: Pick<Day, "iso">): number {
+  const thursday = mondayOf(Date.parse(day.iso)) + 3 * FULL_DAY;
+  const year = new Date(thursday).getUTCFullYear();
+  return 1 + Math.floor((thursday - Date.UTC(year, 0, 1)) / (7 * FULL_DAY));
+}
+
+// ---------------------------------------------------------------------------
+// What a person's rules do.
+
+/** When a person's rules of one effect certainly hold. */
+export function whenHeld(
+  rules: readonly BuiltRule[],
+  effect: Effect,
+  days: Days,
+  context: Context,
+): Moments {
+  return union(
+    ...rules
+      .filter((r) => r.effect === effect)
+      .map((r) => holds(r, days.range, (t) => days.truth(t, context)).yes),
+  );
+}
+
+/**
+ * The busy blocks one person's rules make for a group within [from, to):
+ * `never` ones for "never" and `skip` ones for "rather not", as
+ * personalRules.ts makes for the fixed kinds.
+ */
+export function builtBlocks(
+  rules: readonly BuiltRule[],
+  context: Context,
+  from: Date,
+  to: Date,
+  days = new Days(from.getTime(), to.getTime()),
+): { start: string; end: string; priority: "never" | "skip" }[] {
+  const asked: Moments = [[from.getTime(), to.getTime()]];
+  return (["never", "rather"] as const).flatMap((effect) =>
+    overlap(whenHeld(rules, effect, days, context), asked).map(([start, end]) => ({
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString(),
+      priority: effect === "never" ? ("never" as const) : ("skip" as const),
+    })),
+  );
+}
+
+/** Which dates a person's rules prefer: those where at least half of the date is as they like it. */
+export function preferred(
+  rules: readonly BuiltRule[],
+  context: Context,
+  dates: readonly { start: number; end: number }[],
+): boolean[] {
+  if (dates.length === 0 || !rules.some((r) => r.effect === "prefer"))
+    return dates.map(() => false);
+  const days = new Days(
+    Math.min(...dates.map((d) => d.start)),
+    Math.max(...dates.map((d) => d.end)),
+  );
+  const liked = whenHeld(rules, "prefer", days, context);
+  return dates.map(({ start, end }) => {
+    const covered = overlap(liked, [[start, end]]).reduce((sum, [s, e]) => sum + e - s, 0);
+    return covered * 2 >= end - start;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The fixed kinds.
+
+/**
+ * A rule one of the fixed kinds says just as well ("not before 10 at weekends"),
+ * as that kind: it has its own screen to change it in, and older apps show it.
+ * Null when it takes more than that.
+ */
+export function asFixedKind(rule: BuiltRule): PersonalRule | null {
+  if (rule.effect === "prefer" || rule.any.length !== 1 || rule.except.length > 0) return null;
+  const base = { id: rule.id, strength: rule.effect } as const;
+  const tests = [...rule.any[0]].sort((a, b) => (a.fact < b.fact ? -1 : 1));
+  if (tests.length > 2 || tests.some((t) => t.not)) return null;
+  const [a, b] = tests;
+  if (a.fact === "weekday" && !b) return { ...base, kind: "dayFree", days: a.days };
+  if (a.fact === "clock" && (!b || b.fact === "weekday")) {
+    const days = b?.fact === "weekday" ? b.days : [1, 2, 3, 4, 5, 6, 7];
+    if (a.from === DAY_STARTS) return { ...base, kind: "notBefore", time: a.to, days };
+    if (a.to === DAY_STARTS) return { ...base, kind: "notAfter", time: a.from, days };
+    return null;
+  }
+  const dates = a.fact === "dates" ? a : b?.fact === "dates" ? b : null;
+  if (!dates || Date.parse(dates.to) - Date.parse(dates.from) > 366 * FULL_DAY) return null;
+  const quiet = { ...base, kind: "quiet", from: dates.from, to: dates.to } as const;
+  if (!b) return { ...quiet, evenings: false };
+  return a.fact === "clock" && a.from === "17:00" && a.to === DAY_STARTS
+    ? { ...quiet, evenings: true }
+    : null;
+}

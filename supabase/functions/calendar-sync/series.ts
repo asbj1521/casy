@@ -89,7 +89,7 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
   const from = new Date(weeks[0].start);
   const to = new Date(weeks[weeks.length - 1].end);
   const [{ busy }, profiles, known] = await Promise.all([
-    groupBusy(db, required, from, to, { rules: false }),
+    groupBusy(db, series.group_id, required, from, to, { rules: false }),
     db.from("profiles").select("id, display_name").in("id", required),
     db
       .from("event_series_weeks")

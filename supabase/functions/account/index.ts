@@ -20,6 +20,9 @@
  *   phones; push-set: one `kind` switched on or off (`on`).
  * - rules: their personal rules (#66); rules-set: the whole list replaced by
  *   `rules`, checked whole (_shared/personalRules.ts), answered as saved.
+ * - built: their rules built from tests (#292), each in words with the days it
+ *   is about (_shared/saidRule.ts); built-set: the whole list replaced by
+ *   `built`, checked whole; built-say: `built` said the same way, nothing kept.
  * - available: their available windows (#66, times free despite their
  *   calendar); available-set: the whole list replaced by `available`, checked
  *   whole (_shared/availableWindows.ts), answered as saved.
@@ -43,9 +46,13 @@ import {
 import { exportMyData, readMyData } from "../_shared/myData.ts";
 import { cleanRules, storedRules } from "../_shared/personalRules.ts";
 import { cleanWindows, storedWindows } from "../_shared/availableWindows.ts";
+import { type BuiltRule, cleanBuiltRules, storedBuilt } from "../_shared/builtRules.ts";
+import { contextsIn, namesIn, ruleWorld } from "../_shared/ruleWorld.ts";
+import { daysAhead, said, type SaidRule } from "../_shared/saidRule.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { HttpError, serve } from "../_shared/http.ts";
-import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
+import { type Lang, langOf } from "../_shared/i18n.ts";
+import { type Db, supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 
 serve("account", async (req, body) => {
   const db = supabaseAdmin();
@@ -137,6 +144,31 @@ serve("account", async (req, body) => {
       if (error) throw error;
       return { rules };
     }
+    case "built": {
+      const { data, error } = await db
+        .from("personal_rules")
+        .select("built")
+        .eq("profile_id", profileId)
+        .maybeSingle();
+      if (error) throw error;
+      return { built: await inWords(db, profileId, storedBuilt(data?.built), langOf(req)) };
+    }
+    case "built-say":
+    case "built-set": {
+      const built = cleanBuiltRules(body.built);
+      if (!built) throw new HttpError(400, "Those rules can't be saved.");
+      if (body.action === "built-set") {
+        // Only this column, as for the available windows below.
+        const { error } = await db
+          .from("personal_rules")
+          .upsert(
+            { profile_id: profileId, built, updated_at: new Date().toISOString() },
+            { onConflict: "profile_id" },
+          );
+        if (error) throw error;
+      }
+      return { built: await inWords(db, profileId, built, langOf(req)) };
+    }
     case "available": {
       const { data, error } = await db
         .from("personal_rules")
@@ -172,3 +204,12 @@ serve("account", async (req, body) => {
       throw new HttpError(400, "Unknown action");
   }
 });
+
+/** Rules as a screen shows them: in words, with the days each is about. */
+async function inWords(db: Db, me: string, built: BuiltRule[], lang: Lang): Promise<SaidRule[]> {
+  if (built.length === 0) return [];
+  const world = await ruleWorld(db, me);
+  const now = Date.now();
+  const days = daysAhead(now);
+  return built.map((r) => said(r, namesIn(world), contextsIn(world, now), now, lang, days));
+}

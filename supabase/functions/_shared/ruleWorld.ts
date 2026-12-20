@@ -1,0 +1,68 @@
+/**
+ * What a person's built rules (#292) can be about: their groups and the people
+ * in them, by name. For saying a rule in words, and for finding which group or
+ * person someone meant. The names never leave for the AI (builtRulesAi.ts).
+ */
+import type { Context } from "./builtRules.ts";
+import type { Names } from "./saidRule.ts";
+import type { Db } from "./supabaseAdmin.ts";
+
+export interface RuleWorld {
+  /** The person themself. */
+  me: string;
+  groups: { id: string; name: string; memberIds: string[] }[];
+  /** Everyone else in those groups. */
+  people: { id: string; name: string }[];
+}
+
+export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
+  const { data, error } = await db
+    .from("group_members")
+    .select("friend_groups(id, name, hidden, created_at, group_members(profile_id))")
+    .eq("profile_id", me);
+  if (error) throw error;
+  type Row = {
+    friend_groups: {
+      id: string;
+      name: string;
+      hidden: boolean;
+      created_at: string;
+      group_members: { profile_id: string }[];
+    } | null;
+  };
+  const groups = (data as unknown as Row[])
+    .flatMap((r) => r.friend_groups ?? [])
+    // Plans with picked friends run in a hidden group (#285): not one anybody knows of.
+    .filter((g) => !g.hidden)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      memberIds: g.group_members.map((m) => m.profile_id),
+    }));
+  const others = [...new Set(groups.flatMap((g) => g.memberIds))].filter((id) => id !== me);
+  if (others.length === 0) return { me, groups, people: [] };
+  const { data: profiles, error: namesErr } = await db
+    .from("profiles")
+    .select("id, display_name")
+    .in("id", others);
+  if (namesErr) throw namesErr;
+  return {
+    me,
+    groups,
+    people: (profiles as { id: string; display_name: string | null }[]).flatMap((p) =>
+      p.display_name ? [{ id: p.id, name: p.display_name }] : [],
+    ),
+  };
+}
+
+export const namesIn = (world: RuleWorld): Names => ({
+  groups: new Map(world.groups.map((g) => [g.id, g.name])),
+  people: new Map(world.people.map((p) => [p.id, p.name])),
+});
+
+/** Every plan a rule could meet: with each group, and with friends outside one. */
+export const contextsIn = (world: RuleWorld, now: number): Context[] => [
+  ...world.groups.map((g) => ({ groupId: g.id, memberIds: g.memberIds, now })),
+  { groupId: null, memberIds: [world.me], now },
+];

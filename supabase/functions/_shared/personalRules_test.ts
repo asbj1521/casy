@@ -27,14 +27,18 @@ Deno.test("not before a time blocks the mornings of the chosen days", () => {
     days: [6, 7],
   };
   assertEquals(blocks([rule]), [
-    ["2026-11-13T23:00:00.000Z", "2026-11-14T09:00:00.000Z", "never"],
-    ["2026-11-14T23:00:00.000Z", "2026-11-15T09:00:00.000Z", "never"],
+    ["2026-11-14T04:00:00.000Z", "2026-11-14T09:00:00.000Z", "never"],
+    ["2026-11-15T04:00:00.000Z", "2026-11-15T09:00:00.000Z", "never"],
   ]);
 });
 
 Deno.test("rather not makes skippable blocks", () => {
   const rule: PersonalRule = { id: "a", strength: "rather", kind: "dayFree", days: [7] };
-  assertEquals(blocks([rule]), [["2026-11-14T23:00:00.000Z", "2026-11-15T23:00:00.000Z", "skip"]]);
+  // The Sunday before too: its night out reaches into Monday the 9th.
+  assertEquals(blocks([rule]), [
+    ["2026-11-08T04:00:00.000Z", "2026-11-09T04:00:00.000Z", "skip"],
+    ["2026-11-15T04:00:00.000Z", "2026-11-16T04:00:00.000Z", "skip"],
+  ]);
 });
 
 Deno.test("not after a time blocks from it into the small hours", () => {
@@ -83,7 +87,7 @@ Deno.test("a summer-time day keeps its local hours", () => {
   );
   assertEquals(
     got.map((b) => [b.start, b.end]),
-    [["2026-10-24T22:00:00.000Z", "2026-10-25T07:00:00.000Z"]],
+    [["2026-10-25T04:00:00.000Z", "2026-10-25T07:00:00.000Z"]],
   );
 });
 
@@ -97,8 +101,8 @@ Deno.test("a quiet period blocks its days, or only their evenings", () => {
     evenings: false,
   };
   assertEquals(blocks([whole]), [
-    ["2026-11-11T23:00:00.000Z", "2026-11-12T23:00:00.000Z", "never"],
-    ["2026-11-12T23:00:00.000Z", "2026-11-13T23:00:00.000Z", "never"],
+    ["2026-11-12T04:00:00.000Z", "2026-11-13T04:00:00.000Z", "never"],
+    ["2026-11-13T04:00:00.000Z", "2026-11-14T04:00:00.000Z", "never"],
   ]);
   const evenings: PersonalRule = { ...whole, evenings: true };
   assertEquals(blocks([evenings]), [

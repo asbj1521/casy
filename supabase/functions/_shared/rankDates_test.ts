@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { factsOfMembers, scoreDates } from "./rankDates.ts";
+import { factsOfMembers, NOT_PREFERRED, scoreDates } from "./rankDates.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
 const row = (profile_id: string, starts_at: string, level: string, avoid: string[] = []) => ({
@@ -11,17 +11,23 @@ const row = (profile_id: string, starts_at: string, level: string, avoid: string
   prep_days: 0,
 });
 
-/** A database whose ai_day_facts holds `rows`, answering the one query the ranking makes. */
-function fakeDb(rows: unknown[]) {
+/**
+ * A database whose ai_day_facts holds `rows` and personal_rules `rules`,
+ * answering the queries the ranking makes; the group is a, b and c.
+ */
+function fakeDb(rows: unknown[], rules: unknown[] = []) {
   const asked: { table?: string; ids?: string[] } = {};
   const db = {
     from: (table: string) => ({
       select: () => ({
+        eq: () =>
+          Promise.resolve({ data: ["a", "b", "c"].map((id) => ({ profile_id: id })), error: null }),
         in: (_column: string, ids: string[]) => {
-          asked.table = table;
-          asked.ids = ids;
+          if (table !== "personal_rules") Object.assign(asked, { table, ids });
           return Promise.resolve({
-            data: rows.filter((r) => ids.includes((r as { profile_id: string }).profile_id)),
+            data: (table === "personal_rules" ? rules : rows).filter((r) =>
+              ids.includes((r as { profile_id: string }).profile_id),
+            ),
             error: null,
           });
         },
@@ -53,6 +59,7 @@ Deno.test("each member's facts come back in the order the members were given", a
 Deno.test("nobody sharing anything scores every date 100", async () => {
   const { db } = fakeDb([]);
   const answer = await scoreDates(db, {
+    groupId: "g",
     members: ["a", "b"],
     profile: null,
     single: true,
@@ -68,6 +75,7 @@ Deno.test(
     // b has a critical exam on Saturday 10 Oct at 09:00 Copenhagen time, keeping clear of late nights.
     const { db } = fakeDb([row("b", "2026-10-10T07:00:00Z", "critical", ["lateNight"])]);
     const { scores, counted } = await scoreDates(db, {
+      groupId: "g",
       members: ["a", "b"],
       profile: { effects: [], runsLate: false, strain: "light", recoveryDays: 0 },
       single: true,
@@ -80,5 +88,45 @@ Deno.test(
     });
     assertEquals(scores, [50, 100]);
     assertEquals(counted, 1);
+  },
+);
+
+Deno.test(
+  "a date someone prefers scores above one they don't, less than a clash costs",
+  async () => {
+    const built = (id: string, any: unknown, effect = "prefer") => ({
+      profile_id: id,
+      built: [{ id: "r", effect, any, except: [] }],
+    });
+    const saturdays = [[{ fact: "weekday", days: [6] }]];
+    const dates = [
+      { start: "2026-10-09T16:00:00Z", end: "2026-10-09T18:00:00Z" }, // a Friday
+      { start: "2026-10-10T16:00:00Z", end: "2026-10-10T18:00:00Z" },
+    ];
+    const score = (rules: unknown[]) =>
+      scoreDates(fakeDb([], rules).db, {
+        groupId: "g",
+        members: ["a", "b"],
+        profile: null,
+        single: true,
+        dates,
+      });
+    assertEquals(await score([built("b", saturdays)]), {
+      scores: [100 - (100 * NOT_PREFERRED) / 2, 100].map(Math.round),
+      counted: 1,
+    });
+    // A wish none of the dates meets, or all of them, tells them apart no better than none.
+    const nothing = { scores: [100, 100], counted: 0 };
+    assertEquals(await score([built("b", [[{ fact: "weekday", days: [1] }]])]), nothing);
+    assertEquals(await score([built("b", [[{ fact: "weekday", days: [5, 6] }]])]), nothing);
+    assertEquals(await score([built("b", saturdays, "never")]), nothing);
+    // The group's size is everyone in it (three), not the two invited.
+    const small = [
+      [
+        { fact: "groupSize", min: 3, max: 3 },
+        { fact: "weekday", days: [6] },
+      ],
+    ];
+    assertEquals((await score([built("b", small)])).counted, 1);
   },
 );

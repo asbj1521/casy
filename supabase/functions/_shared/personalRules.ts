@@ -234,11 +234,18 @@ export function ruleBlocks(
         });
       }
     };
+    // A day runs from 05:00 to 05:00 (#292): "Saturdays free" never ends a Friday's
+    // night out at midnight, and covers Saturday's own.
+    const wholeDay = (day: Day): [number, number] => [
+      at(zone, day, NIGHT_UNTIL),
+      at(zone, addDays(day, 1), NIGHT_UNTIL),
+    ];
     switch (rule.kind) {
       case "notBefore": {
         const [h, min] = clock(rule.time);
         for (const day of days)
-          if (rule.days.includes(day.weekday)) add(at(zone, day, 0), at(zone, day, h, min));
+          if (rule.days.includes(day.weekday))
+            add(at(zone, day, NIGHT_UNTIL), at(zone, day, h, min));
         break;
       }
       case "notAfter": {
@@ -254,15 +261,14 @@ export function ruleBlocks(
         break;
       }
       case "dayFree":
-        for (const day of days)
-          if (rule.days.includes(day.weekday)) add(at(zone, day, 0), at(zone, addDays(day, 1), 0));
+        for (const day of days) if (rule.days.includes(day.weekday)) add(...wholeDay(day));
         break;
       case "quiet":
         for (const day of days) {
           if (day.iso < rule.from || day.iso > rule.to) continue;
           if (rule.evenings)
             add(at(zone, day, EVENING_FROM), at(zone, addDays(day, 1), NIGHT_UNTIL));
-          else add(at(zone, day, 0), at(zone, addDays(day, 1), 0));
+          else add(...wholeDay(day));
         }
         break;
       case "buffer": {
