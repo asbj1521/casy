@@ -170,35 +170,35 @@ private func daysPhrase(_ days: [Int]) -> String {
     }
 }
 
-/// What a rule says, in one line: "Ikke før 10:00", "Hold søndag fri".
+/// The whole rule as one sentence, as a built rule's (#292): "Aldrig før kl. 10:00 i weekenden".
 func ruleSummary(_ rule: PersonalRule) -> String {
-    switch rule.kind {
-    case .notBefore: CasyStrings.rulesSayNotBefore(rule.time ?? "")
-    case .notAfter: CasyStrings.rulesSayNotAfter(rule.time ?? "")
-    case .dayFree: CasyStrings.rulesSayDayFree(daysPhrase(rule.days ?? []))
+    let never = rule.strength == .never
+    let days = onDays(rule.days ?? [])
+    let tail = switch rule.kind {
+    case .notBefore: CasyStrings.rulesProse("notBefore", rule.time ?? "", days)
+    case .notAfter: CasyStrings.rulesProse("notAfter", rule.time ?? "", days)
+    case .dayFree: days
     case .quiet:
-        CasyStrings.rulesSayQuiet(
-            formatDayMonth(noon(rule.from ?? ""), lang), formatDayMonth(noon(rule.to ?? ""), lang),
-            evenings: rule.evenings == true)
-    case .buffer: CasyStrings.rulesSayBuffer(rule.minutes ?? 30)
-    case .perWeek: CasyStrings.rulesSayPerWeek(rule.max ?? 2)
-    case .earlyStart: CasyStrings.rulesSayEarlyStart
-    case .restAfterLate: CasyStrings.rulesKind(rule.kind.rawValue)
-    }
-}
-
-/// The line under it: the days when the summary doesn't say them, and how firm it is.
-func ruleDetail(_ rule: PersonalRule) -> String {
-    let firm = rule.strength == .never ? CasyStrings.rulesNever : CasyStrings.rulesRather
-    switch rule.kind {
-    case .notBefore, .notAfter: return capitalize(daysPhrase(rule.days ?? [])) + " · " + firm
-    case .earlyStart, .restAfterLate:
-        if let e = rule.evening, let m = rule.morning {
-            return e + " → " + m + " · " + firm
+        if rule.from == rule.to, rule.evenings != true {
+            dates(rule.from ?? "", rule.to ?? "")
+        } else {
+            CasyStrings.rulesProse(
+                rule.evenings == true ? "quietEvenings" : "quiet", formatDayMonth(noon(rule.from ?? ""), lang),
+                formatDayMonth(noon(rule.to ?? ""), lang))
         }
-        return firm
-    default: return firm
+    // Room is something to have, so it isn't said with Aldrig.
+    case .buffer: CasyStrings.rulesProse(never ? "buffer.never" : "buffer.rather", rule.minutes ?? 30)
+    case .perWeek: rule.max == 1 ? CasyStrings.rulesProse("perWeekOne") : CasyStrings.rulesProse("perWeek", rule.max ?? 2)
+    case .earlyStart: CasyStrings.rulesProse("earlyStart", rule.evening ?? "22:00", rule.morning ?? "09:00")
+    case .restAfterLate:
+        if let evening = rule.evening, let morning = rule.morning {
+            CasyStrings.rulesProse("rest", evening, morning)
+        } else {
+            CasyStrings.rulesProse("restEvening")
+        }
     }
+    let said = rule.kind == .buffer ? tail : (never ? CasyStrings.rulesNever : CasyStrings.rulesRather) + " " + tail
+    return said.trimmingCharacters(in: .whitespaces)
 }
 
 /// The days as they stand in a sentence: "i weekenden", "på hverdage", "mandag og onsdag".
@@ -277,68 +277,102 @@ func freshRule(_ kind: PersonalRule.Kind) -> PersonalRule {
     }
 }
 
-// MARK: - Alle regler
+// MARK: - Your rules
 
-/// Every rule and time you can, pushed from Dine regler (`RulesTell.swift`):
-/// one list, a tap changes one, and Tilføj regel after them.
-struct RulesListScreen: View {
+/// On Dine regler under the box: Tilføj regel, then every rule and time you can
+/// as a sentence, a tap away from its parts. More than a few are folded behind
+/// one row. `lit` is the light on Tilføj regel as the AI's filling in begins.
+struct KeptRules: View {
+    let add: () -> Void
+    var lit = false
+    /// Just saved, lit for a moment.
+    var fresh: Set<String> = []
+    @Binding var unfolded: Bool
     private let model = RulesModel.shared
-    @Environment(\.closeSheet) private var closeSheet
-    @State private var adding = false
-    @State private var editing: PersonalRule?
-    @State private var editingWindow: AvailableWindow?
-    @State private var editingBuilt: SaidRule?
+    @State private var opened: Opened?
+
+    private static let shownUnfolded = 3
+
+    private enum Opened: Hashable {
+        case rule(PersonalRule), window(AvailableWindow), built(SaidRule)
+    }
+
+    private var count: Int { (model.list?.count ?? 0) + (model.windows?.count ?? 0) + (model.built?.count ?? 0) }
+    private var folds: Bool { count > Self.shownUnfolded }
 
     var body: some View {
-        ScrollView {
-            CardList(spaced: false) {
-                ForEach(Array((model.built ?? []).enumerated()), id: \.element.id) { i, said in
-                    Button { editingBuilt = said } label: {
-                        CardRow(said.say, icon: builtIcon(said.rule), detail: builtDetail(said), chevron: true, wrap: true)
-                    }
-                    .buttonStyle(.cardRow)
-                    .environment(\.cardRowWrapsLabel, true)
-                    .accessibilityIdentifier("rules.built.\(i)")
-                }
-                ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
-                    Button { editing = rule } label: {
-                        CardRow(ruleSummary(rule), icon: ruleIcon(rule.kind), detail: ruleDetail(rule), chevron: true)
-                    }
-                    .buttonStyle(.cardRow)
-                    .accessibilityIdentifier("rules.row.\(i)")
-                }
-                ForEach(Array((model.windows ?? []).enumerated()), id: \.element.id) { i, window in
-                    Button { editingWindow = window } label: {
-                        CardRow(
-                            windowSummary(window), icon: "calendar-check",
-                            detail: CasyStrings.rulesWindowsTitle + " · " + windowDetail(window), chevron: true)
-                    }
-                    .buttonStyle(.cardRow)
-                    .accessibilityIdentifier("rules.window.\(i)")
-                }
-                Button { adding = true } label: {
-                    CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary)
+        CardList(footnote: CasyStrings.rulesFootnote, spaced: false) {
+            Button(action: add) { CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary) }
+                .buttonStyle(.cardRow)
+                // Never saved over a list that hasn't been read.
+                .disabled(model.list == nil)
+                .litRow(lit)
+                .accessibilityIdentifier("rules.add")
+            if folds {
+                Button { withAnimation(.smooth(duration: 0.25)) { unfolded.toggle() } } label: {
+                    CardRow(
+                        CasyStrings.rulesTitle, value: "\(count)", expanded: unfolded,
+                        leading: { CardRowIcon("list-checks") })
                 }
                 .buttonStyle(.cardRow)
-                .accessibilityIdentifier("rules.add")
+                .accessibilityIdentifier("rules.fold")
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
+            if !folds || unfolded {
+                ForEach(Array((model.built ?? []).enumerated()), id: \.element.id) { i, said in
+                    row(said.say, builtIcon(said.rule), builtDetail(said), said.id, "rules.built.\(i)") { .built(said) }
+                }
+                ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
+                    row(ruleSummary(rule), ruleIcon(rule.kind), nil, rule.id, "rules.row.\(i)") { .rule(rule) }
+                }
+                ForEach(Array((model.windows ?? []).enumerated()), id: \.element.id) { i, window in
+                    row(windowSentence(window), "calendar-check", windowDetail(window), window.id, "rules.window.\(i)") {
+                        .window(window)
+                    }
+                }
+            }
         }
-        .accessibilityIdentifier("rules.list")
-        .casyPushedBar(CasyStrings.rulesAll, close: CasyStrings.done, action: closeSheet)
-        .navigationDestination(isPresented: $adding) {
-            RuleKindsScreen(finished: { adding = false })
+        .navigationDestination(item: $opened) { what in
+            switch what {
+            case .rule(let rule): RuleEditor(start: rule, isNew: false, finished: { opened = nil })
+            case .window(let window): WindowEditor(start: window, isNew: false, finished: { opened = nil })
+            case .built(let said): BuiltEditor(start: said, isNew: false, finished: { opened = nil })
+            }
         }
-        .navigationDestination(item: $editing) { rule in
-            RuleEditor(start: rule, isNew: false, finished: { editing = nil })
+    }
+
+    private func row(
+        _ sentence: String, _ icon: String, _ detail: String?, _ id: String, _ name: String,
+        open: @escaping () -> Opened
+    ) -> some View {
+        Button { opened = open() } label: { CardRow(sentence, icon: icon, detail: detail, chevron: true, wrap: true) }
+            .buttonStyle(.cardRow)
+            .environment(\.cardRowWrapsLabel, true)
+            .litRow(fresh.contains(id))
+            .accessibilityIdentifier(name)
+    }
+}
+
+/// The sentence at the top of a rule's settings, following every change.
+struct RuleSentence: View {
+    let text: String
+    var detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(text)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.foreground.color)
+            if let detail {
+                Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground.color)
+            }
         }
-        .navigationDestination(item: $editingWindow) { window in
-            WindowEditor(start: window, isNew: false, finished: { editingWindow = nil })
-        }
-        .navigationDestination(item: $editingBuilt) { said in
-            BuiltEditor(start: said, isNew: false, finished: { editingBuilt = nil })
-        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.bottom, 24)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("rules.sentence")
     }
 }
 
@@ -495,6 +529,7 @@ struct RuleSettings: View {
     private var part: RulePart? { fill?.part }
 
     var body: some View {
+        RuleSentence(text: ruleSummary(rule))
         settings
         RulePreview(rule: rule)
         CardList(CasyStrings.rulesStrength) {
@@ -822,7 +857,6 @@ private struct QuietCalendar: View {
                 from: Binding(get: { rule.from ?? "" }, set: { rule.from = $0 }),
                 to: Binding(get: { rule.to ?? "" }, set: { rule.to = $0 }),
                 marked: rule.evenings == true)
-            Text(ruleSummary(rule)).font(.subheadline.weight(.medium))
             Text(count == 1 ? words("one") : String(format: words("days"), count))
                 .font(.headline).foregroundStyle(Theme.primary.color)
             Picker(CasyStrings.rulesTitle, selection: Binding(get: { rule.evenings == true }, set: { rule.evenings = $0 })) {
@@ -946,9 +980,9 @@ struct RangeCalendar: View {
 
 // MARK: - Available windows
 
-/// What a window says, in one line: "Fredag fra 17:00 til 23:00", "Lørdag og søndag hele dagen".
-func windowSummary(_ window: AvailableWindow) -> String {
-    CasyStrings.rulesWindowsSay(capitalize(daysPhrase(window.days)), from: window.start, to: window.end)
+/// What a window says as a sentence: "Du kan fredag fra 17:00 til 23:00".
+func windowSentence(_ window: AvailableWindow) -> String {
+    CasyStrings.rulesProse("window", CasyStrings.rulesWindowsSay(onDays(window.days), from: window.start, to: window.end))
 }
 
 /// Its dates: "1. nov. til 30. nov.", or the one day.
@@ -1113,6 +1147,7 @@ struct WindowSettings: View {
     private var endActive: Bool { fill == nil ? endPicked : part == .endTime }
 
     var body: some View {
+        RuleSentence(text: windowSentence(window), detail: windowDetail(window))
         CardList(CasyStrings.rulesWindowsDates, footnote: CasyStrings.rulesWindowsFootnote, spaced: false) {
             RangeCalendar(from: $window.from, to: $window.to).padding(8).litRow(part == .dates).id(RulePart.dates)
         }

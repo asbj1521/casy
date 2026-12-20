@@ -1305,6 +1305,36 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Vi kan ikke adskille overlappende aftaler i denne kalender.",
     en: "We can’t separate overlapping events in this calendar.",
   },
+  "rules.prose.notBefore": { da: "før kl. %1$@ %2$@", en: "before %1$@ %2$@" },
+  "rules.prose.notAfter": { da: "efter kl. %1$@ %2$@", en: "after %1$@ %2$@" },
+  "rules.prose.quiet": { da: "fra %1$@ til %2$@", en: "from %1$@ to %2$@" },
+  "rules.prose.quietEvenings": {
+    da: "om aftenen fra %1$@ til %2$@",
+    en: "in the evening from %1$@ to %2$@",
+  },
+  "rules.prose.buffer.never": {
+    da: "Altid %d min. luft før og efter aftaler",
+    en: "Always %d min. of room before and after plans",
+  },
+  "rules.prose.buffer.rather": {
+    da: "Helst %d min. luft før og efter aftaler",
+    en: "Preferably %d min. of room before and after plans",
+  },
+  "rules.prose.perWeek": { da: "mere end %d aftaler om ugen", en: "more than %d plans a week" },
+  "rules.prose.perWeekOne": { da: "mere end 1 aftale om ugen", en: "more than 1 plan a week" },
+  "rules.prose.earlyStart": {
+    da: "efter kl. %1$@, når arbejde eller skole starter før kl. %2$@ næste morgen",
+    en: "after %1$@ when work or school starts before %2$@ the next morning",
+  },
+  "rules.prose.rest": {
+    da: "før kl. %2$@ morgenen efter en aftale, der slutter kl. %1$@ eller senere",
+    en: "before %2$@ the morning after a plan that ends at %1$@ or later",
+  },
+  "rules.prose.restEvening": {
+    da: "aftenen efter en aftale, der slutter kl. 23:00 eller senere",
+    en: "the evening after a plan that ends at 23:00 or later",
+  },
+  "rules.prose.window": { da: "Du kan %@", en: "You can make %@" },
   // Rules built from tests (#292).
   "rules.built.title": { da: "Din regel", en: "Your rule" },
   "rules.built.next": { da: "Næste dage", en: "Next days" },
@@ -1453,8 +1483,6 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   },
   "rules.title": { da: "Dine regler", en: "Your rules" },
   "rules.add": { da: "Tilføj regel", en: "Add a rule" },
-  "rules.open": { da: "Se og tilføj regler", en: "See and add rules" },
-  "rules.all": { da: "Alle regler", en: "All rules" },
   "rules.new": { da: "Ny regel", en: "New rule" },
   "rules.footnote": {
     da: "Vi finder kun datoer, der passer med dine regler. Dine grupper ser aldrig reglerne, kun at du ikke kan.",
@@ -1610,21 +1638,6 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Fx fri til kl. 11 efter en sen aftale",
     en: "For example, keep the morning clear until 11 after a late plan",
   },
-  "rules.say.notBefore": { da: "Ikke før %@", en: "Not before %@" },
-  "rules.say.notAfter": { da: "Ikke efter %@", en: "Not after %@" },
-  "rules.say.dayFree": { da: "Hold %@ fri", en: "Keep %@ free" },
-  "rules.say.quiet": { da: "Rolig fra %1$@ til %2$@", en: "Quiet from %1$@ to %2$@" },
-  "rules.say.quietEvenings": {
-    da: "Rolige aftener fra %1$@ til %2$@",
-    en: "Quiet evenings from %1$@ to %2$@",
-  },
-  "rules.say.buffer": { da: "%d min. luft før og efter", en: "%d min. of room before and after" },
-  "rules.say.earlyStart": {
-    da: "Ikke sent før en tidlig morgen",
-    en: "No late night before an early start",
-  },
-  "rules.say.perWeek": { da: "Højst %d aftaler om ugen", en: "At most %d plans a week" },
-  "rules.say.perWeekOne": { da: "Højst 1 aftale om ugen", en: "At most 1 plan a week" },
   "rules.and": { da: "og", en: "and" },
   "rules.strength": { da: "Hvor fast", en: "How firm" },
   "rules.never": { da: "Aldrig", en: "Never" },
@@ -1648,7 +1661,6 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   },
   "rules.room": { da: "Luft", en: "Room" },
   "rules.minutes": { da: "%d min.", en: "%d min." },
-  "rules.perWeekRow": { da: "Højst", en: "At most" },
   "rules.delete": { da: "Slet regel", en: "Delete rule" },
   "rules.deleteAsk": {
     da: "Reglen slettes, og dine grupper kan igen få datoer, den holdt fri.",

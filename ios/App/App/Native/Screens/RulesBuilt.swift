@@ -653,8 +653,8 @@ struct RuleChoices: View {
 
     private func lines(_ r: RulesProposal.Reading) -> String {
         let all =
-            r.built.map(\.say) + r.rules.map { ruleSummary($0) + " (" + ruleDetail($0) + ")" }
-            + r.windows.map { CasyStrings.rulesWindowsTitle + ": " + windowSummary($0) }
+            r.built.map(\.say) + r.rules.map(ruleSummary)
+            + r.windows.map { windowSentence($0) + " (" + windowDetail($0) + ")" }
         return all.isEmpty ? r.message ?? "" : all.joined(separator: "\n")
     }
 

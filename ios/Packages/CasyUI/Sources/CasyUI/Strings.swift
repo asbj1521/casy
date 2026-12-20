@@ -1353,8 +1353,6 @@ public enum CasyStrings {
     public static func rulesPreview(_ key: String) -> String { text("rules.preview.\(key)") }
     public static var rulesTitle: String { text("rules.title") }
     public static var rulesAdd: String { text("rules.add") }
-    public static var rulesOpen: String { text("rules.open") }
-    public static var rulesAll: String { text("rules.all") }
     public static var rulesNew: String { text("rules.new") }
     // Said in your own words (#66, part 3).
     public static var rulesTell: String { text("rules.tell") }
@@ -1402,16 +1400,9 @@ public enum CasyStrings {
     /// A kind's name and its example line, by the kind's stored name ("notBefore").
     public static func rulesKind(_ kind: String) -> String { text("rules.kind.\(kind)") }
     public static func rulesKindDetail(_ kind: String) -> String { text("rules.kind.\(kind).detail") }
-    public static func rulesSayNotBefore(_ time: String) -> String { String(format: text("rules.say.notBefore"), time) }
-    public static func rulesSayNotAfter(_ time: String) -> String { String(format: text("rules.say.notAfter"), time) }
-    public static func rulesSayDayFree(_ days: String) -> String { String(format: text("rules.say.dayFree"), days) }
-    public static func rulesSayQuiet(_ from: String, _ to: String, evenings: Bool) -> String {
-        String(format: text(evenings ? "rules.say.quietEvenings" : "rules.say.quiet"), from, to)
-    }
-    public static var rulesSayEarlyStart: String { text("rules.say.earlyStart") }
-    public static func rulesSayBuffer(_ minutes: Int) -> String { String(format: text("rules.say.buffer"), minutes) }
-    public static func rulesSayPerWeek(_ max: Int) -> String {
-        max == 1 ? text("rules.say.perWeekOne") : String(format: text("rules.say.perWeek"), max)
+    /// A ready-made rule as one sentence, the part after Aldrig or Helst ikke.
+    public static func rulesProse(_ key: String, _ values: CVarArg...) -> String {
+        String(format: text("rules.prose.\(key)"), arguments: values)
     }
     public static var rulesAnd: String { text("rules.and") }
     public static var rulesStrength: String { text("rules.strength") }
@@ -1427,7 +1418,6 @@ public enum CasyStrings {
     public static var rulesEveningsOnlyDetail: String { text("rules.eveningsOnly.detail") }
     public static var rulesRoom: String { text("rules.room") }
     public static func rulesMinutes(_ minutes: Int) -> String { String(format: text("rules.minutes"), minutes) }
-    public static var rulesPerWeekRow: String { text("rules.perWeekRow") }
     public static var rulesDelete: String { text("rules.delete") }
     public static var rulesDeleteAsk: String { text("rules.deleteAsk") }
     public static var rulesDeleteConfirm: String { text("rules.deleteConfirm") }

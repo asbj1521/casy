@@ -191,14 +191,14 @@ struct ReasonSheet: View {
                     .disabled(saving)
                     .accessibilityIdentifier("reason.rule.\(i)")
                 }
+                .environment(\.cardRowWrapsLabel, true)
             }
         }
     }
 
-    /// How firm it is, and the rule you have that it takes the place of.
-    private func detail(_ rule: PersonalRule) -> String {
-        let firm = ruleDetail(rule)
-        return rules.replaced(by: rule).map { firm + " · " + CasyStrings.rulesTellReplaces(ruleSummary($0)) } ?? firm
+    /// The rule you have that it takes the place of.
+    private func detail(_ rule: PersonalRule) -> String? {
+        rules.replaced(by: rule).map { CasyStrings.rulesTellReplaces(ruleSummary($0)) }
     }
 
     /// Asked first for the yes to the AI if it is missing.

@@ -22849,40 +22849,6 @@
         }
       }
     },
-    "rules.open": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se og tilføj regler"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "See and add rules"
-          }
-        }
-      }
-    },
-    "rules.all": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle regler"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All rules"
-          }
-        }
-      }
-    },
     "rules.new": {
       "extractionState": "manual",
       "localizations": {
@@ -23189,142 +23155,6 @@
         }
       }
     },
-    "rules.say.notBefore": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ikke før %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not before %@"
-          }
-        }
-      }
-    },
-    "rules.say.notAfter": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ikke efter %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not after %@"
-          }
-        }
-      }
-    },
-    "rules.say.dayFree": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold %@ fri"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep %@ free"
-          }
-        }
-      }
-    },
-    "rules.say.quiet": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rolig fra %1$@ til %2$@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quiet from %1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "rules.say.quietEvenings": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rolige aftener fra %1$@ til %2$@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quiet evenings from %1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "rules.say.buffer": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d min. luft før og efter"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d min. of room before and after"
-          }
-        }
-      }
-    },
-    "rules.say.perWeek": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Højst %d aftaler om ugen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At most %d plans a week"
-          }
-        }
-      }
-    },
-    "rules.say.perWeekOne": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Højst 1 aftale om ugen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At most 1 plan a week"
-          }
-        }
-      }
-    },
     "rules.and": {
       "extractionState": "manual",
       "localizations": {
@@ -23563,23 +23393,6 @@
         }
       }
     },
-    "rules.perWeekRow": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Højst"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At most"
-          }
-        }
-      }
-    },
     "rules.delete": {
       "extractionState": "manual",
       "localizations": {
@@ -23661,23 +23474,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your rules couldn't be loaded."
-          }
-        }
-      }
-    },
-    "rules.say.earlyStart": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ikke sent før en tidlig morgen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No late night before an early start"
           }
         }
       }
@@ -26024,6 +25820,210 @@
           "stringUnit": {
             "state": "translated",
             "value": "At most"
+          }
+        }
+      }
+    },
+    "rules.prose.notBefore": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "før kl. %1$@ %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "before %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "rules.prose.notAfter": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "efter kl. %1$@ %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "after %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "rules.prose.quiet": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fra %1$@ til %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "rules.prose.quietEvenings": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "om aftenen fra %1$@ til %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in the evening from %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "rules.prose.buffer.never": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altid %d min. luft før og efter aftaler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always %d min. of room before and after plans"
+          }
+        }
+      }
+    },
+    "rules.prose.buffer.rather": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helst %d min. luft før og efter aftaler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferably %d min. of room before and after plans"
+          }
+        }
+      }
+    },
+    "rules.prose.perWeek": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mere end %d aftaler om ugen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "more than %d plans a week"
+          }
+        }
+      }
+    },
+    "rules.prose.perWeekOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mere end 1 aftale om ugen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "more than 1 plan a week"
+          }
+        }
+      }
+    },
+    "rules.prose.earlyStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "efter kl. %1$@, når arbejde eller skole starter før kl. %2$@ næste morgen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "after %1$@ when work or school starts before %2$@ the next morning"
+          }
+        }
+      }
+    },
+    "rules.prose.rest": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "før kl. %2$@ morgenen efter en aftale, der slutter kl. %1$@ eller senere"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "before %2$@ the morning after a plan that ends at %1$@ or later"
+          }
+        }
+      }
+    },
+    "rules.prose.restEvening": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aftenen efter en aftale, der slutter kl. 23:00 eller senere"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the evening after a plan that ends at 23:00 or later"
+          }
+        }
+      }
+    },
+    "rules.prose.window": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kan %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can make %@"
           }
         }
       }

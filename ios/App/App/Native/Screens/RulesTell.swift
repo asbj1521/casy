@@ -4,8 +4,8 @@ import CasyUI
 import SwiftUI
 
 /// Dine regler (#66), pushed inside Profil: a box open at the top to write or say
-/// what you want for your time, and under it the way to the rules you have
-/// (Tilføj regel while there are none). What we made of your words is checked
+/// what you want for your time, and under it Tilføj regel and the rules you have
+/// (`KeptRules`). What we made of your words is checked
 /// first: it is filled into the rules' own screens while you watch (`RulesFill.swift`),
 /// then listed (a tap changes one, its cross leaves it out) over what the rules
 /// do, and Gem keeps it. Built as Tilføj til kalender, with its box and its way
@@ -40,7 +40,9 @@ struct RulesScreen: View {
     @State private var pressing = false
     /// Not left for Profil, so there is someone to play it for.
     @State private var onScreen = true
-    @State private var listing = false
+    /// The kept rules folded out, and the ones just saved.
+    @State private var unfolded = false
+    @State private var fresh: Set<String> = []
     @State private var addingByHand = false
     @State private var editing: PersonalRule?
     @State private var editingWindow: AvailableWindow?
@@ -53,8 +55,6 @@ struct RulesScreen: View {
 
     private var started: Bool { !texts.isEmpty }
     private var empty: Bool { rules.isEmpty && windows.isEmpty && built.isEmpty && choices.isEmpty }
-    /// How many rules and times are kept.
-    private var kept: Int { (model.list?.count ?? 0) + (model.windows?.count ?? 0) + (model.built?.count ?? 0) }
     /// The message is a question to answer (it ends in one).
     private var asked: Bool { message?.trimmingCharacters(in: .whitespaces).hasSuffix("?") == true }
     /// A window here that a rule set to Aldrig, kept or proposed, still covers some of.
@@ -89,7 +89,6 @@ struct RulesScreen: View {
             fillTask?.cancel()
             fill = nil
         }
-        .navigationDestination(isPresented: $listing) { RulesListScreen() }
         .navigationDestination(isPresented: $addingByHand) {
             RuleKindsScreen(finished: { addingByHand = false })
         }
@@ -158,36 +157,16 @@ struct RulesScreen: View {
                         .cssLineHeight(16, size: 12)
                         .padding(.horizontal, 4)
                 }
-                if empty { yours.padding(.top, 12) }
+                if empty {
+                    KeptRules(add: { addingByHand = true }, lit: pressing, fresh: fresh, unfolded: $unfolded)
+                        .allowsHitTesting(!pending)
+                        .padding(.top, 12)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
         .accessibilityIdentifier("rules.screen")
-    }
-
-    /// The rules you have; with none, straight to making one.
-    private var yours: some View {
-        CardList(footnote: CasyStrings.rulesFootnote, spaced: false) {
-            if model.list != nil, kept == 0 {
-                Button { addingByHand = true } label: {
-                    CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary)
-                }
-                .buttonStyle(.cardRow)
-                .litRow(pressing)
-                .accessibilityIdentifier("rules.add")
-            } else {
-                Button { listing = true } label: {
-                    CardRow(
-                        CasyStrings.rulesOpen, icon: "list-checks", value: kept > 0 ? "\(kept)" : nil, chevron: true)
-                }
-                .buttonStyle(.cardRow)
-                .disabled(model.list == nil)
-                .litRow(pressing)
-                .accessibilityIdentifier("rules.open")
-            }
-        }
-        .allowsHitTesting(!pending)
     }
 
     private var proposal: some View {
@@ -197,7 +176,6 @@ struct RulesScreen: View {
                     said.say, icon: builtIcon(said.rule), detail: builtDetail(said), id: "rules.tell.built.\(i)",
                     edit: { editingBuilt = said }, drop: { built.removeAll { $0.id == said.id } }
                 )
-                .environment(\.cardRowWrapsLabel, true)
             }
             ForEach(Array(rules.enumerated()), id: \.element.id) { i, rule in
                 row(
@@ -206,21 +184,19 @@ struct RulesScreen: View {
             }
             ForEach(Array(windows.enumerated()), id: \.element.id) { i, window in
                 row(
-                    windowSummary(window), icon: "calendar-check",
-                    detail: CasyStrings.rulesWindowsTitle + " · " + windowDetail(window), id: "rules.tell.window.\(i)",
+                    windowSentence(window), icon: "calendar-check", detail: windowDetail(window), id: "rules.tell.window.\(i)",
                     edit: { editingWindow = window }, drop: { windows.removeAll { $0.id == window.id } })
             }
         }
     }
 
-    /// How firm it is, and the rule you have that it takes the place of.
-    private func detail(_ rule: PersonalRule) -> String {
-        let firm = ruleDetail(rule)
-        return model.replaced(by: rule).map { firm + " · " + CasyStrings.rulesTellReplaces(ruleSummary($0)) } ?? firm
+    /// The rule you have that it takes the place of.
+    private func detail(_ rule: PersonalRule) -> String? {
+        model.replaced(by: rule).map { CasyStrings.rulesTellReplaces(ruleSummary($0)) }
     }
 
     private func row(
-        _ title: String, icon: String, detail: String, id: String, edit: @escaping () -> Void,
+        _ title: String, icon: String, detail: String?, id: String, edit: @escaping () -> Void,
         drop: @escaping () -> Void
     ) -> some View {
         let still = pending || saving
@@ -229,6 +205,7 @@ struct RulesScreen: View {
                 .disabled(still)
                 .accessibilityIdentifier(id + ".drop")
         }
+        .environment(\.cardRowWrapsLabel, true)
         .contentShape(Rectangle())
         .onTapGesture { if !still { edit() } }
         .accessibilityAction(named: CasyStrings.rulesTellEdit) { if !still { edit() } }
@@ -393,9 +370,14 @@ struct RulesScreen: View {
             defer { saving = false }
             do {
                 try await model.add(rules, windows, built.map(\.rule))
-                // Shown where they landed, the box ready again behind it.
-                startOver()
-                listing = true
+                // Shown where they landed, under the box ready again.
+                fresh = Set(rules.map(\.id) + windows.map(\.id) + built.map(\.id))
+                unfolded = true
+                withAnimation(.smooth(duration: 0.3)) { startOver() }
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    fresh = []
+                }
             } catch {
                 failure = error.localizedDescription
             }
