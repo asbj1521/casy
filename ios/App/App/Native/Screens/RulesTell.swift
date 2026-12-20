@@ -133,8 +133,10 @@ struct RulesScreen: View {
                     }
                 }
                 if clashes { Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true) }
-                if let message { AiMessage(text: message) }
-                if empty || (!pending && (adding || asked)) {
+                // A question to answer is the label of the box under it, not a card of its own.
+                let boxShown = empty || (!pending && (adding || asked))
+                if let message { AiMessage(text: message, bare: asked && boxShown) }
+                if boxShown {
                     box.allowsHitTesting(!pending)
                 }
                 if pending, !pressing {
@@ -176,20 +178,7 @@ struct RulesScreen: View {
     }
 
     @ViewBuilder private var proposal: some View {
-        if built.count + rules.count + windows.count > 0 { understood }
-        if !states.isEmpty {
-            CardList(
-                CasyStrings.rulesStates("title"), footnote: CasyStrings.rulesStates("saving"), spaced: false
-            ) {
-                ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
-                    row(
-                        said.state.name, icon: "calendar-range", detail: stateDetail(said), id: "rules.tell.state.\(i)",
-                        edit: { editingState = said },
-                        // One a rule here asks about goes with the rule.
-                        drop: asks(about: said.id) ? nil : { keepStates(states.filter { $0.id != said.id }) })
-                }
-            }
-        }
+        if built.count + rules.count + windows.count + states.count > 0 { understood }
     }
 
     private func asks(about state: String) -> Bool { built.contains { $0.rule.asks(about: state) } }
@@ -222,12 +211,24 @@ struct RulesScreen: View {
     }
 
     private var understood: some View {
-        CardList(CasyStrings.tellUnderstood, spaced: false) {
+        CardList(
+            CasyStrings.tellUnderstood, footnote: states.isEmpty ? nil : CasyStrings.rulesStates("saving"), spaced: false
+        ) {
             ForEach(Array(built.enumerated()), id: \.element.id) { i, said in
                 row(
-                    said.say, icon: builtIcon(said.rule), detail: builtDetail(said), id: "rules.tell.built.\(i)",
+                    said.say, icon: builtIcon(said.rule),
+                    // What is missing is said once, on the period.
+                    detail: said.depends == "days" ? nil : builtDetail(said), id: "rules.tell.built.\(i)",
                     edit: { editingBuilt = said }, drop: { drop(said) }
                 )
+            }
+            // Periods sit under the rules in the same card: they are part of what we understood.
+            ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
+                row(
+                    said.state.name, icon: "calendar-range", detail: stateDetail(said), id: "rules.tell.state.\(i)",
+                    edit: { editingState = said },
+                    // One a rule here asks about goes with the rule.
+                    drop: asks(about: said.id) ? nil : { keepStates(states.filter { $0.id != said.id }) })
             }
             ForEach(Array(rules.enumerated()), id: \.element.id) { i, rule in
                 row(

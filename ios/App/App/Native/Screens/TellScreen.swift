@@ -306,6 +306,8 @@ struct TellScreen: View {
 /// reads as said to you, not as small print.
 struct AiMessage: View {
     let text: String
+    /// Without its card: the label of the box that answers it.
+    var bare = false
 
     private var question: Bool { text.trimmingCharacters(in: .whitespaces).hasSuffix("?") }
 
@@ -327,10 +329,14 @@ struct AiMessage: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(14)
-        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(bare ? EdgeInsets(top: 0, leading: 4, bottom: -4, trailing: 4) : EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+        .background {
+            if !bare { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card.color) }
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.primary.color.opacity(0.35), lineWidth: 1)
+            if !bare {
+                RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.primary.color.opacity(0.35), lineWidth: 1)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tell.message")
