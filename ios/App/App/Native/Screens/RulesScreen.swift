@@ -5,7 +5,8 @@ import SwiftUI
 
 /// Your personal rules (#66), read as Dine regler opens and saved whole: the
 /// server checks them and turns them into busy time in every group search.
-/// Beside them your available windows, saved whole on their own.
+/// Beside them your available windows and your rules built from tests (#292),
+/// each saved whole on their own.
 @MainActor @Observable
 final class RulesModel {
     static let shared = RulesModel()
@@ -15,14 +16,18 @@ final class RulesModel {
     var list: [PersonalRule]? { kept?.rules }
     /// Nil until read, and while a function too old to keep them answers.
     private(set) var windows: [AvailableWindow]?
+    /// In the server's words; nil until read, and while a function too old to know them answers.
+    private(set) var built: [SaidRule]?
     private(set) var failure: String?
 
     func load() async {
         guard let api = await Native.api() else { return }
         async let rules = api.personalRules(errorMessage: CasyStrings.rulesLoadFailed)
         async let windows = api.availableWindows(errorMessage: CasyStrings.rulesLoadFailed)
-        // Without the windows the rules still work. Both are shown at once, so the count is right.
+        async let built = api.builtRules(errorMessage: CasyStrings.rulesLoadFailed)
+        // Without the windows or the built ones the rules still work. All are shown at once, so the count is right.
         let times = try? await windows
+        let said = try? await built
         do {
             kept = try await rules
             failure = nil
@@ -30,6 +35,7 @@ final class RulesModel {
             failure = error.localizedDescription
         }
         self.windows = times
+        self.built = said
     }
 
     /// `rule` saved in its place (or added); throws what went wrong, the list as it was.
@@ -64,8 +70,8 @@ final class RulesModel {
     /// What was said in your own words, kept: what is there already is not kept
     /// twice, so trying again after half of it failed is safe. Never saves over
     /// a list that hasn't been read.
-    func add(_ new: [PersonalRule], _ newWindows: [AvailableWindow]) async throws {
-        guard var rules = list, newWindows.isEmpty || windows != nil else {
+    func add(_ new: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [BuiltRule] = []) async throws {
+        guard var rules = list, newWindows.isEmpty || windows != nil, newBuilt.isEmpty || built != nil else {
             throw APIError.failed(status: 0, message: CasyStrings.rulesSaveFailed)
         }
         for rule in new where !rules.contains(where: { $0.says(rule) }) {
@@ -79,6 +85,27 @@ final class RulesModel {
         let kept = windows ?? []
         let added = newWindows.filter { window in !kept.contains { $0.says(window) } }
         if !added.isEmpty { try await save(kept + added) }
+        let keptBuilt = (built ?? []).map(\.rule)
+        let addedBuilt = newBuilt.filter { rule in !keptBuilt.contains { $0.says(rule) } }
+        if !addedBuilt.isEmpty { try await save(keptBuilt + addedBuilt) }
+    }
+
+    /// `rule` saved in its place (or added); throws what went wrong, the list as it was.
+    func put(_ rule: BuiltRule) async throws {
+        var all = (built ?? []).map(\.rule)
+        if let i = all.firstIndex(where: { $0.id == rule.id }) { all[i] = rule } else { all.append(rule) }
+        try await save(all)
+    }
+
+    func removeBuilt(_ id: String) async throws {
+        try await save((built ?? []).map(\.rule).filter { $0.id != id })
+    }
+
+    private func save(_ all: [BuiltRule]) async throws {
+        guard let api = await Native.api() else {
+            throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
+        }
+        built = try await api.saveBuiltRules(all, errorMessage: CasyStrings.rulesSaveFailed)
     }
 
     /// `window` saved in its place (or added); throws what went wrong, the list as it was.
@@ -260,10 +287,19 @@ struct RulesListScreen: View {
     @State private var adding = false
     @State private var editing: PersonalRule?
     @State private var editingWindow: AvailableWindow?
+    @State private var editingBuilt: SaidRule?
 
     var body: some View {
         ScrollView {
             CardList(spaced: false) {
+                ForEach(Array((model.built ?? []).enumerated()), id: \.element.id) { i, said in
+                    Button { editingBuilt = said } label: {
+                        CardRow(said.say, icon: builtIcon(said.rule), detail: builtDetail(said), chevron: true, wrap: true)
+                    }
+                    .buttonStyle(.cardRow)
+                    .environment(\.cardRowWrapsLabel, true)
+                    .accessibilityIdentifier("rules.built.\(i)")
+                }
                 ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
                     Button { editing = rule } label: {
                         CardRow(ruleSummary(rule), icon: ruleIcon(rule.kind), detail: ruleDetail(rule), chevron: true)
@@ -299,6 +335,9 @@ struct RulesListScreen: View {
         }
         .navigationDestination(item: $editingWindow) { window in
             WindowEditor(start: window, isNew: false, finished: { editingWindow = nil })
+        }
+        .navigationDestination(item: $editingBuilt) { said in
+            BuiltEditor(start: said, isNew: false, finished: { editingBuilt = nil })
         }
     }
 }
@@ -521,7 +560,7 @@ struct RuleSettings: View {
 }
 
 /// Hours and quarters on two wheels: "10:00" in and out.
-private struct TimeWheels: View {
+struct TimeWheels: View {
     @Binding var time: String
     var hours = 0..<24
 
@@ -552,7 +591,7 @@ private struct TimeWheels: View {
 }
 
 /// The seven days in a row, Monday first, as Planlæg's; at least one stays on.
-private struct DayChips: View {
+struct DayChips: View {
     @Binding var days: [Int]
 
     var body: some View {
@@ -811,7 +850,7 @@ private func dayCount(_ from: String, _ to: String) -> Int {
 /// A month to page through, where a tap picks a day and a second tap the other
 /// end of a range of a year at most: a quiet period's and a window's dates.
 /// `marked` puts a moon on the days picked (a quiet period's evenings).
-private struct RangeCalendar: View {
+struct RangeCalendar: View {
     @Binding var from: String
     @Binding var to: String
     var marked = false

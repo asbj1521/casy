@@ -271,6 +271,26 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     #expect(try body(.included(false))["included"] as? Bool == false)
 }
 
+@Test func builtRulesAreReadWithEveryTest() throws {
+    let proposal = try readsWithNothingLost("rules-ai-built", as: RulesProposal.self)
+    let rule = try #require(proposal.built?.first)
+    #expect(rule.tests.compactMap { rule.rule[$0]?.fact } == ["group", "weekday", "month", "clock", "member"])
+    #expect(rule.rule.any[0][1][numbers: "days"] == [5] && rule.rule.except[0][0][strings: "people"] == ["p-freja"])
+    #expect(proposal.alternatives?.isEmpty == true && rule.next.count == 3)
+    let choice = try readsWithNothingLost("rules-ai-choice", as: RulesProposal.self)
+    #expect(choice.alternatives?.count == 2 && choice.doubt?.group == "Løbeklubben")
+}
+
+/// What a newer rule holds that this app doesn't know survives being read and saved.
+@Test func anUnknownTestIsKeptAsItCame() throws {
+    let sent = Data(
+        #"{"id":"a","effect":"warn","ask":{"x":1},"any":[[{"fact":"sun","least":0.5,"not":true}]],"except":[]}"#.utf8)
+    let rule = try JSONDecoder().decode(BuiltRule.self, from: sent)
+    #expect(rule.any[0][0].not && rule.any[0][0].fact == "sun")
+    let back = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(rule))
+    #expect(try back == JSONDecoder().decode(JSONValue.self, from: sent))
+}
+
 @Test func proposedRulesRead() throws {
     let proposal = try readsWithNothingLost("rules-ai", as: RulesProposal.self)
     #expect(proposal.rules.map(\.kind) == [.notBefore, .perWeek])

@@ -108,6 +108,8 @@ public struct CardList<Content: View>: View {
 }
 
 extension EnvironmentValues {
+    /// A row whose label is a whole sentence, over as many lines as it needs (a rule's own words).
+    @Entry public var cardRowWrapsLabel = false
     /// The first row of a `CardList` has no hairline above it.
     @Entry public var cardRowIsFirst = false
 }
@@ -127,6 +129,7 @@ public struct CardRow<Leading: View, Trailing: View>: View {
     private let leading: Leading
     private let trailing: Trailing
     @Environment(\.cardRowIsFirst) private var isFirst
+    @Environment(\.cardRowWrapsLabel) private var wrapsLabel
     @Environment(\.dynamicTypeSize) private var textSize
 
     public init(
@@ -161,8 +164,9 @@ public struct CardRow<Leading: View, Trailing: View>: View {
                     Text(label)
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(tone.color)
-                        .lineLimit(1)
+                        .lineLimit(wrapsLabel ? nil : 1)
                         .cssLineHeight(22.5, size: 15)
+                        .fixedSize(horizontal: false, vertical: wrapsLabel)
                     if let detail {
                         Text(detail)
                             .font(.system(size: 13))

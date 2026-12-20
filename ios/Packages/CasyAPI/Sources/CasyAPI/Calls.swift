@@ -23,6 +23,12 @@ private struct WindowsSet: Encodable, Sendable {
     let available: [AvailableWindow]
 }
 
+private struct BuiltSet: Encodable, Sendable {
+    /// "built-set" keeps them, "built-say" only says them.
+    let action: String
+    let built: [BuiltRule]
+}
+
 private struct Action: Encodable, Sendable {
     let action: String
 }
@@ -553,12 +559,15 @@ private struct ProposeRules: Encodable, Sendable {
     struct Current: Encodable, Sendable {
         let rules: [PersonalRule]
         let windows: [AvailableWindow]
+        let built: [BuiltRule]
     }
 
     let text: String
     let earlier: [String]
     /// Left out for a first description: there is no proposal yet.
     let current: Current?
+    /// This app knows rules built from tests (#292).
+    let built = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {
@@ -689,13 +698,35 @@ extension EdgeFunctions {
         return answer.available
     }
 
+    /// Your rules built from tests (#292), in words.
+    public func builtRules(errorMessage: String? = nil) async throws -> [SaidRule] {
+        let answer: SaidRules = try await call("account", body: Action(action: "built"), errorMessage: errorMessage)
+        return answer.built
+    }
+
+    /// Your built rules replaced by `rules`, checked whole; answers them as kept, in words.
+    public func saveBuiltRules(_ rules: [BuiltRule], errorMessage: String? = nil) async throws -> [SaidRule] {
+        let answer: SaidRules = try await call(
+            "account", body: BuiltSet(action: "built-set", built: rules), errorMessage: errorMessage)
+        return answer.built
+    }
+
+    /// A rule being changed in words, with nothing kept.
+    public func sayBuiltRule(_ rule: BuiltRule, errorMessage: String? = nil) async throws -> SaidRule? {
+        let answer: SaidRules = try await call(
+            "account", body: BuiltSet(action: "built-say", built: [rule]), errorMessage: errorMessage)
+        return answer.built.first
+    }
+
     /// What was said or written about your time, as rules and windows to check
     /// (`rules-ai`): a first description, or more on the proposal so far. Nothing is kept.
     public func proposeRules(
-        text: String, earlier: [String], rules: [PersonalRule], windows: [AvailableWindow],
+        text: String, earlier: [String], rules: [PersonalRule], windows: [AvailableWindow], built: [BuiltRule],
         errorMessage: String? = nil
     ) async throws -> RulesProposal {
-        let current = rules.isEmpty && windows.isEmpty ? nil : ProposeRules.Current(rules: rules, windows: windows)
+        let current =
+            rules.isEmpty && windows.isEmpty && built.isEmpty
+            ? nil : ProposeRules.Current(rules: rules, windows: windows, built: built)
         return try await call(
             "rules-ai", body: ProposeRules(text: text, earlier: earlier, current: current), errorMessage: errorMessage)
     }

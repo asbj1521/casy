@@ -1,0 +1,173 @@
+{
+  "rules": [],
+  "windows": [],
+  "built": [
+    {
+      "rule": {
+        "id": "ai-run-0",
+        "effect": "never",
+        "any": [
+          [
+            {
+              "fact": "group",
+              "groups": [
+                "g-running"
+              ]
+            },
+            {
+              "fact": "clock",
+              "from": "05:00",
+              "to": "10:00"
+            }
+          ]
+        ],
+        "except": []
+      },
+      "say": "Aldrig med Løbeklubben før kl. 10:00",
+      "tests": [
+        {
+          "text": "med Løbeklubben",
+          "in": "any",
+          "all": 0,
+          "test": 0
+        },
+        {
+          "text": "før kl. 10:00",
+          "in": "any",
+          "all": 0,
+          "test": 1
+        }
+      ],
+      "next": [
+        "2026-10-08",
+        "2026-10-09",
+        "2026-10-10"
+      ],
+      "only": false,
+      "leavesNothing": false
+    }
+  ],
+  "message": null,
+  "alternatives": [
+    {
+      "rules": [],
+      "windows": [],
+      "built": [
+        {
+          "rule": {
+            "id": "ai-run-0",
+            "effect": "never",
+            "any": [
+              [
+                {
+                  "fact": "group",
+                  "groups": [
+                    "g-running"
+                  ]
+                },
+                {
+                  "fact": "clock",
+                  "from": "05:00",
+                  "to": "10:00"
+                }
+              ]
+            ],
+            "except": []
+          },
+          "say": "Aldrig med Løbeklubben før kl. 10:00",
+          "tests": [
+            {
+              "text": "med Løbeklubben",
+              "in": "any",
+              "all": 0,
+              "test": 0
+            },
+            {
+              "text": "før kl. 10:00",
+              "in": "any",
+              "all": 0,
+              "test": 1
+            }
+          ],
+          "next": [
+            "2026-10-08",
+            "2026-10-09",
+            "2026-10-10"
+          ],
+          "only": false,
+          "leavesNothing": false
+        }
+      ],
+      "message": null
+    },
+    {
+      "rules": [],
+      "windows": [],
+      "built": [
+        {
+          "rule": {
+            "id": "ai-run-1",
+            "effect": "never",
+            "any": [
+              [
+                {
+                  "fact": "group",
+                  "groups": [
+                    "g-running"
+                  ]
+                },
+                {
+                  "fact": "clock",
+                  "from": "05:00",
+                  "to": "10:00"
+                },
+                {
+                  "fact": "weekday",
+                  "days": [
+                    6,
+                    7
+                  ]
+                }
+              ]
+            ],
+            "except": []
+          },
+          "say": "Aldrig med Løbeklubben i weekenden før kl. 10:00",
+          "tests": [
+            {
+              "text": "med Løbeklubben",
+              "in": "any",
+              "all": 0,
+              "test": 0
+            },
+            {
+              "text": "før kl. 10:00",
+              "in": "any",
+              "all": 0,
+              "test": 1
+            },
+            {
+              "text": "i weekenden",
+              "in": "any",
+              "all": 0,
+              "test": 2
+            }
+          ],
+          "next": [
+            "2026-10-10",
+            "2026-10-11",
+            "2026-10-17"
+          ],
+          "only": false,
+          "leavesNothing": false
+        }
+      ],
+      "message": null
+    }
+  ],
+  "doubt": {
+    "at": "2026-10-08T07:00:00.000Z",
+    "group": "Løbeklubben"
+  },
+  "left": 28
+}

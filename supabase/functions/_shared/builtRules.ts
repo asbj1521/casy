@@ -134,7 +134,8 @@ function bare(t: Record<string, unknown>): Test | null {
       return days && days.length < 7 ? { fact: "weekday", days } : null;
     }
     case "clock": {
-      let { from, to } = t;
+      const { to } = t;
+      let { from } = t;
       if (typeof from !== "string" || typeof to !== "string") return null;
       if (!TIME.test(from) || !TIME.test(to)) return null;
       // The small hours belong to the evening before, so a day's morning begins at 05:00.
@@ -207,8 +208,9 @@ function bare(t: Record<string, unknown>): Test | null {
 /** The opposite test, said without `not` where it can be ("not on Mondays" is the other days). */
 function turned(test: Test): Test {
   if (test.not) {
-    const { not: _, ...plain } = test;
-    return plain as Test;
+    const plain = { ...test };
+    delete plain.not;
+    return plain;
   }
   switch (test.fact) {
     case "weekday":
@@ -408,14 +410,12 @@ const FULL_DAY = 24 * 60 * 60_000;
  */
 export class Days {
   readonly range: [number, number];
+  readonly zone: string;
   private readonly days: LocalDay[] = [];
   private readonly known = new Map<string, Moments>();
 
-  constructor(
-    from: number,
-    to: number,
-    readonly zone = DEFAULT_ZONE,
-  ) {
+  constructor(from: number, to: number, zone = DEFAULT_ZONE) {
+    this.zone = zone;
     let day = addDays(localAt(from, zone).day, -1);
     let start = at(zone, day, 5);
     while (start < to) {

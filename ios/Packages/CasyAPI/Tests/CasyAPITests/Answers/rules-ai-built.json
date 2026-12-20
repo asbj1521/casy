@@ -1,0 +1,94 @@
+{
+  "rules": [],
+  "windows": [],
+  "built": [
+    {
+      "rule": {
+        "id": "ai-friday",
+        "effect": "never",
+        "any": [
+          [
+            {
+              "fact": "group",
+              "groups": [
+                "g-friday"
+              ]
+            },
+            {
+              "fact": "weekday",
+              "days": [
+                5
+              ]
+            },
+            {
+              "fact": "month",
+              "months": [
+                10,
+                11
+              ]
+            },
+            {
+              "fact": "clock",
+              "from": "05:00",
+              "to": "19:00"
+            }
+          ]
+        ],
+        "except": [
+          [
+            {
+              "fact": "member",
+              "people": [
+                "p-freja"
+              ]
+            }
+          ]
+        ]
+      },
+      "say": "Aldrig med Fredagsbar på fredage i oktober og november før kl. 19:00, undtagen med grupper, hvor Freja er med",
+      "tests": [
+        {
+          "text": "med Fredagsbar",
+          "in": "any",
+          "all": 0,
+          "test": 0
+        },
+        {
+          "text": "på fredage",
+          "in": "any",
+          "all": 0,
+          "test": 1
+        },
+        {
+          "text": "i oktober og november",
+          "in": "any",
+          "all": 0,
+          "test": 2
+        },
+        {
+          "text": "før kl. 19:00",
+          "in": "any",
+          "all": 0,
+          "test": 3
+        },
+        {
+          "text": "med grupper, hvor Freja er med",
+          "in": "except",
+          "all": 0,
+          "test": 0
+        }
+      ],
+      "next": [
+        "2026-10-09",
+        "2026-10-16",
+        "2026-10-23"
+      ],
+      "only": false,
+      "leavesNothing": false
+    }
+  ],
+  "message": null,
+  "alternatives": [],
+  "doubt": null,
+  "left": 29
+}

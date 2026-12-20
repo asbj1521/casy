@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 18. december 2026",
+  updated: "Senest opdateret 20. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -139,11 +139,13 @@ const da: LegalCopy = {
             <li>
               <Term>Dine regler:</Term> de regler, du har sat for din tid i appen, som &quot;ikke
               før kl. 10 i weekenden&quot; eller &quot;højst to aftaler om ugen&quot;, og om hver er
-              &quot;aldrig&quot; eller &quot;helst ikke&quot;. Dine grupper kan se, at du ikke kan i
-              de tidsrum, reglerne giver, men aldrig selve reglerne. Det samme gælder de tider, du
-              har sagt, du kan trods din kalender, som &quot;fredage i november fra kl. 17&quot;: i
-              dem tæller din kalender ikke med i dine gruppers søgninger. De gemmes, til du ændrer
-              eller sletter dem.
+              &quot;aldrig&quot;, &quot;helst ikke&quot; eller &quot;helst&quot;. En regel kan
+              handle om en af dine grupper eller en person i dem; det ser kun du. Dine grupper kan
+              se, at du ikke kan i de tidsrum, reglerne giver, men aldrig selve reglerne, og siger
+              du &quot;helst&quot;, tæller det med i rækkefølgen af datoerne, uden at nogen kan se,
+              hvis ønske det er. Det samme gælder de tider, du har sagt, du kan trods din kalender,
+              som &quot;fredage i november fra kl. 17&quot;: i dem tæller din kalender ikke med i
+              dine gruppers søgninger. De gemmes, til du ændrer eller sletter dem.
             </li>
             <li>
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
@@ -261,9 +263,11 @@ const da: LegalCopy = {
             <Term>Dine regler med egne ord.</Term> Skriver eller siger du dine regler i appen,
             sendes det til Anthropic sammen med dagens dato og det sprog, du bruger appen på, og når
             du tilføjer detaljer, også det, du skrev før, og de forslag, du ser på skærmen. Intet
-            andet: ikke de regler, du har i forvejen, ikke dine kalendere og ikke navne. Anthropic
-            svarer med forslag til regler, som du ser og kan rette. Først når du trykker Gem, gemmer
-            vi reglerne (se Det gemmer vi), og aldrig det, du skrev eller sagde.
+            andet: ikke de regler, du har i forvejen, ikke dine kalendere og ikke navnene på dine
+            grupper og dem, du er i gruppe med: nævner du selv et navn, finder vi gruppen eller
+            personen bagefter, hos os. Anthropic svarer med forslag til regler, som du ser og kan
+            rette. Først når du trykker Gem, gemmer vi reglerne (se Det gemmer vi), og aldrig det,
+            du skrev eller sagde.
           </p>
           <p>
             <Term>Hvorfor du ikke kan.</Term> Skriver eller siger du i appen, hvorfor du ikke kan en
@@ -577,7 +581,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 18 December 2026",
+  updated: "Last updated 20 December 2026",
   sections: [
     {
       title: "In short",
@@ -691,11 +695,13 @@ const en: LegalCopy = {
             <li>
               <Term>Your rules:</Term> the rules you set for your time in the app, like &quot;not
               before 10:00 at weekends&quot; or &quot;at most two plans a week&quot;, and whether
-              each is &quot;never&quot; or &quot;rather not&quot;. Your groups can see that you
-              can&apos;t make the times the rules give, but never the rules themselves. The same
-              goes for the times you said you can do despite your calendar, like &quot;Fridays in
-              November from 17:00&quot;: in them, your calendar doesn&apos;t count in your
-              groups&apos; searches. They are kept until you change or delete them.
+              each is &quot;never&quot;, &quot;rather not&quot; or &quot;prefer&quot;. A rule can be
+              about one of your groups or a person in them; only you see that. Your groups can see
+              that you can&apos;t make the times the rules give, but never the rules themselves, and
+              a &quot;prefer&quot; counts in the order of the dates without anyone seeing whose wish
+              it is. The same goes for the times you said you can do despite your calendar, like
+              &quot;Fridays in November from 17:00&quot;: in them, your calendar doesn&apos;t count
+              in your groups&apos; searches. They are kept until you change or delete them.
             </li>
             <li>
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version
@@ -812,9 +818,11 @@ const en: LegalCopy = {
             <Term>Your rules in your own words.</Term> If you write or say your rules in the app, it
             is sent to Anthropic with today&apos;s date and the language you use the app in, and
             when you add details, what you wrote before and the suggestions you see on screen.
-            Nothing else: not the rules you already have, not your calendars and not names.
-            Anthropic answers with suggested rules, which you see and can change. Only when you
-            press Save do we keep the rules (see What we store), and never what you wrote or said.
+            Nothing else: not the rules you already have, not your calendars and not the names of
+            your groups or the people in them: if you mention a name yourself, we find the group or
+            person afterwards, on our side. Anthropic answers with suggested rules, which you see
+            and can change. Only when you press Save do we keep the rules (see What we store), and
+            never what you wrote or said.
           </p>
           <p>
             <Term>Why you can&apos;t make it.</Term> If you write or say in the app why you

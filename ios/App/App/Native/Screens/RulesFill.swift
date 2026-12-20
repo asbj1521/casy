@@ -8,6 +8,8 @@ enum RulePart: Hashable {
     /// A row of Ny regel, by its kind ("window" for a time you can).
     case kind(String)
     case time, endTime, days, dates, amount, evening, morning, wholeDay, includeNever, strength
+    /// One of a built rule's tests, in the order they are said.
+    case test(Int)
 }
 
 /// What the AI's filling in does to a rule's settings: nil when a person holds them.
@@ -23,6 +25,8 @@ struct RuleFrame {
         case kinds
         case rule(PersonalRule)
         case window(AvailableWindow)
+        /// A built rule with the first so many of its tests put in; nil when it is done.
+        case built(SaidRule, shown: Int?)
     }
     var page: Page
     var lit: RulePart?
@@ -34,6 +38,7 @@ struct RuleFrame {
         case .kinds: "kinds"
         case .rule(let rule): rule.id
         case .window(let window): window.id
+        case .built(let said, _): said.id
         }
     }
 
@@ -42,6 +47,7 @@ struct RuleFrame {
         case .kinds: CasyStrings.rulesNew
         case .rule(let rule): CasyStrings.rulesKind(rule.kind.rawValue)
         case .window: CasyStrings.rulesWindowsTitle
+        case .built: CasyStrings.rulesBuilt("title")
         }
     }
 }
@@ -63,10 +69,11 @@ enum RuleTiming {
 /// `fillScript`): the kind picked under Ny regel, then its time, days and
 /// strength set, each lit even where the usual value is right, so every part of
 /// the rule is seen. One already in the proposal is opened and only what
-/// changed is done; one that stayed as it was isn't shown.
+/// changed is done; one that stayed as it was isn't shown. A built rule (#292)
+/// gets its tests one by one, its sentence growing with them, then what it does.
 func ruleFillScript(
-    from before: (rules: [PersonalRule], windows: [AvailableWindow]), rules: [PersonalRule],
-    windows: [AvailableWindow]
+    from before: (rules: [PersonalRule], windows: [AvailableWindow], built: [SaidRule]), rules: [PersonalRule],
+    windows: [AvailableWindow], built: [SaidRule]
 ) -> [RuleFrame] {
     var frames: [RuleFrame] = []
 
@@ -157,6 +164,16 @@ func ruleFillScript(
         push(nil, RuleTiming.done) { $0 = window }
     }
 
+    for said in built where !before.built.contains(where: { $0.rule.says(said.rule) }) {
+        func push(_ shown: Int?, _ lit: RulePart?, _ ms: Int) {
+            frames.append(RuleFrame(page: .built(said, shown: shown), lit: lit, ms: ms))
+        }
+        push(0, nil, RuleTiming.screen)
+        for i in said.tests.indices { push(i + 1, .test(i), RuleTiming.tap * 2) }
+        push(said.tests.count, .strength, RuleTiming.tap * 2)
+        push(nil, nil, RuleTiming.done)
+    }
+
     // Many rules go by faster, so nobody waits long for them.
     let total = frames.reduce(0) { $0 + $1.ms }
     guard total > RuleTiming.longest else { return frames }
@@ -196,6 +213,7 @@ struct RuleFillStage: View {
                     case .kinds: RuleKindsList()
                     case .rule(let rule): RuleSettings(rule: .constant(rule))
                     case .window(let window): WindowSettings(window: .constant(window))
+                    case .built(let said, let shown): BuiltRuleParts(said: said, shown: shown)
                     }
                 }
                 .padding(.horizontal, 16)

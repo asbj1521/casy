@@ -11,6 +11,9 @@ import type { PlanAnswer } from "@/api/planAi";
 import type { EntriesProposal } from "@/api/entries";
 import type { AiPlan } from "@/lib/aiPlan";
 import type { CasyEntry } from "@/lib/casyEntries";
+// A rule's words and days are the real server's: the app shows them as they come.
+import { type BuiltRule, cleanBuiltRules } from "../supabase/functions/_shared/builtRules.ts";
+import { said } from "../supabase/functions/_shared/saidRule.ts";
 import { adminOverview, groupBusy, ME, myData, myOverview, NOW, type World } from "./world";
 
 /** One transparent pixel, for an invite with a picture. */
@@ -320,6 +323,14 @@ export class FakeBackend {
           w.rules = body.rules;
           return ok({ rules: w.rules });
         }
+        // Rules built from tests (#292): checked and said as the real function does.
+        if (action === "built") return ok({ built: this.inWords(w.built, params) });
+        if (action === "built-say" || action === "built-set") {
+          const built = cleanBuiltRules(body.built);
+          if (!built) return fail(400, "Reglerne kunne ikke gemmes.");
+          if (action === "built-set") w.built = built;
+          return ok({ built: this.inWords(built, params) });
+        }
         // Available windows (#66): kept as sent, like the rules.
         if (action === "available") return ok({ available: w.available });
         if (action === "available-set") {
@@ -410,7 +421,7 @@ export class FakeBackend {
       case "entries-ai":
         return this.entriesAi(body);
       case "rules-ai":
-        return this.rulesAi(body);
+        return body.built === true ? this.builtRulesAi(body, params) : this.rulesAi(body);
       case "reason-ai":
         return this.reasonAi(body);
       case "calendar-entries":
@@ -461,6 +472,74 @@ export class FakeBackend {
       message: null,
       left: 29,
     });
+  }
+
+  private inWords(built: BuiltRule[], params: URLSearchParams) {
+    const groups = this.world.groups;
+    const now = Date.parse(NOW);
+    const names = {
+      groups: new Map(groups.map((g) => [g.id, g.name])),
+      people: new Map(groups.flatMap((g) => g.members.map((m) => [m.profileId, m.name] as const))),
+    };
+    const contexts = [
+      ...groups.map((g) => ({ groupId: g.id, memberIds: g.members.map((m) => m.profileId), now })),
+      { groupId: null, memberIds: [ME.id], now },
+    ];
+    const lang = params.get("lang") === "da" ? "da" : "en";
+    return built.map((rule) => said(rule, names, contexts, now, lang));
+  }
+
+  /**
+   * Say any rule (#292): "ikke fredagsbar uden Freja" is one rule of several
+   * tests, "ikke løb tidligt" is read in two ways to pick between, and
+   * everything else is as for an older app.
+   */
+  private builtRulesAi(body: Record<string, unknown>, params: URLSearchParams): Answer {
+    const said = (message: string | null, ...built: BuiltRule[]) => ({
+      rules: [],
+      windows: [],
+      built: this.inWords(built, params),
+      message,
+    });
+    const one = { alternatives: [], doubt: null, left: 29 };
+    if (body.text === "ikke fredagsbar uden Freja") {
+      const rule: BuiltRule = {
+        id: "ai-friday",
+        effect: "never",
+        any: [
+          [
+            { fact: "group", groups: ["g-friday"] },
+            { fact: "weekday", days: [5] },
+            { fact: "month", months: [10, 11] },
+            { fact: "clock", from: "05:00", to: "19:00" },
+          ],
+        ],
+        except: [[{ fact: "member", people: ["p-freja"] }]],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
+    if (body.text === "ikke løb tidligt") {
+      const running = { fact: "group", groups: ["g-running"] } as const;
+      const early = { fact: "clock", from: "05:00", to: "10:00" } as const;
+      const readings = [
+        [running, early],
+        [running, early, { fact: "weekday", days: [6, 7] } as const],
+      ].map((all, i) =>
+        said(null, {
+          id: `ai-run-${i}`,
+          effect: "never",
+          any: [all.map((t) => ({ ...t })) as BuiltRule["any"][number]],
+          except: [],
+        }),
+      );
+      const doubt = { at: "2026-10-08T07:00:00.000Z", group: "Løbeklubben" };
+      return ok({ ...readings[0], alternatives: readings, doubt, left: 28 });
+    }
+    const answer = this.rulesAi(body);
+    if (answer.status !== 200) return answer;
+    const current = body.current as { built?: BuiltRule[] } | undefined;
+    const built = this.inWords(current?.built ?? [], params);
+    return ok({ ...(answer.json as object), built, alternatives: [], doubt: null });
   }
 
   /**

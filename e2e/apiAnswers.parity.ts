@@ -181,6 +181,22 @@ const ASKED: [
   ["calendar-sync", DEFAULT_WORLD, "calendar-sync", {}],
   ["calendar-disconnect", DEFAULT_WORLD, "calendar-disconnect", { connectionId: "conn-ics" }],
   ["rules-ai", DEFAULT_WORLD, "rules-ai", { text: "Ikke for tidligt", earlier: [] }],
+  [
+    "rules-ai-built",
+    DEFAULT_WORLD,
+    "rules-ai",
+    { text: "ikke fredagsbar uden Freja", built: true },
+    undefined,
+    { lang: "da" },
+  ],
+  [
+    "rules-ai-choice",
+    DEFAULT_WORLD,
+    "rules-ai",
+    { text: "ikke løb tidligt", built: true },
+    undefined,
+    { lang: "da" },
+  ],
   ["reason-ai", DEFAULT_WORLD, "reason-ai", { text: "Jeg har eksamen" }],
   ["entries-ai", DEFAULT_WORLD, "entries-ai", { text: "Jeg rejser", earlier: [], current: null }],
   [

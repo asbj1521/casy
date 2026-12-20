@@ -1364,6 +1364,11 @@ public enum CasyStrings {
     public static var rulesTellEdit: String { text("rules.tell.edit") }
     public static func rulesTellReplaces(_ rule: String) -> String { String(format: text("rules.tell.replaces"), rule) }
     public static var rulesTellFailed: String { text("rules.tell.failed") }
+    /// Rules built from tests (#292): the pieces of their screens.
+    public static func rulesBuilt(_ key: String) -> String { text("rules.built.\(key)") }
+    public static func rulesBuilt(_ key: String, _ values: CVarArg...) -> String {
+        String(format: text("rules.built.\(key)"), arguments: values)
+    }
     /// What a rule does, for the box under what we made of your words.
     public static func rulesEffectTitle(_ count: Int) -> String { text(count == 1 ? "rules.effect.one" : "rules.effect.many") }
     public static func rulesEffect(_ key: String, _ values: CVarArg...) -> String {

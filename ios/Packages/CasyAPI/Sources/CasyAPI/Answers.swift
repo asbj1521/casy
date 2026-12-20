@@ -246,7 +246,7 @@ public struct BlockedAnswer: Codable, Sendable, Equatable {
 
 /// Any JSON as it came, for Hent en kopi: the export is handed on whole,
 /// never read field by field, so nothing in it is lost on the way.
-public indirect enum JSONValue: Codable, Sendable, Equatable {
+public indirect enum JSONValue: Codable, Sendable, Equatable, Hashable {
     case null
     case bool(Bool)
     case number(Double)
@@ -905,12 +905,192 @@ public struct PersonalRules: Codable, Sendable {
     }
 }
 
+/// One question a built rule asks ("it is a Friday"), kept whole as it came:
+/// a kind this app doesn't know is shown in the server's words and sent back
+/// unchanged. `fact` says which; its other fields are the server's
+/// (`Test` in `_shared/builtRules.ts`, which checks them).
+public struct RuleTest: Codable, Sendable, Equatable, Hashable {
+    public var fields: [String: JSONValue]
+
+    public init(_ fields: [String: JSONValue]) { self.fields = fields }
+
+    public init(from decoder: Decoder) throws {
+        fields = try decoder.singleValueContainer().decode([String: JSONValue].self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(fields)
+    }
+
+    public var fact: String { self["fact"] ?? "" }
+
+    /// It asks for the opposite: "not a Friday".
+    public var not: Bool {
+        get { fields["not"] == .bool(true) }
+        set { fields["not"] = newValue ? .bool(true) : nil }
+    }
+
+    public subscript(key: String) -> String? {
+        get { if case .string(let v)? = fields[key] { v } else { nil } }
+        set { fields[key] = newValue.map(JSONValue.string) }
+    }
+
+    public subscript(number key: String) -> Int? {
+        get { if case .number(let v)? = fields[key] { Int(v) } else { nil } }
+        set { fields[key] = newValue.map { .number(Double($0)) } }
+    }
+
+    public subscript(flag key: String) -> Bool {
+        get { fields[key] == .bool(true) }
+        set { fields[key] = .bool(newValue) }
+    }
+
+    public subscript(numbers key: String) -> [Int] {
+        get {
+            guard case .array(let list)? = fields[key] else { return [] }
+            return list.compactMap { if case .number(let v) = $0 { Int(v) } else { nil } }
+        }
+        set { fields[key] = .array(newValue.map { .number(Double($0)) }) }
+    }
+
+    public subscript(strings key: String) -> [String] {
+        get {
+            guard case .array(let list)? = fields[key] else { return [] }
+            return list.compactMap { if case .string(let v) = $0 { v } else { nil } }
+        }
+        set { fields[key] = .array(newValue.map(JSONValue.string)) }
+    }
+}
+
+/// A rule built from tests (#292): what it does, when one of the lists in
+/// `any` is all true, unless one in `except` is. Anything else a newer rule
+/// holds is kept as it came.
+public struct BuiltRule: Codable, Sendable, Equatable, Hashable, Identifiable {
+    private var fields: [String: JSONValue]
+    public var id: String
+    /// "never", "rather" or "prefer"; a newer app's may be another.
+    public var effect: String
+    public var any: [[RuleTest]]
+    public var except: [[RuleTest]]
+
+    public init(
+        id: String = UUID().uuidString.lowercased(), effect: String, any: [[RuleTest]], except: [[RuleTest]] = []
+    ) {
+        fields = [:]
+        self.id = id
+        self.effect = effect
+        self.any = any
+        self.except = except
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, effect, any, except }
+
+    public init(from decoder: Decoder) throws {
+        fields = try decoder.singleValueContainer().decode([String: JSONValue].self)
+        for key in ["id", "effect", "any", "except"] { fields[key] = nil }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        effect = try c.decode(String.self, forKey: .effect)
+        any = try c.decode([[RuleTest]].self, forKey: .any)
+        except = try c.decode([[RuleTest]].self, forKey: .except)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try fields.encode(to: encoder)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(effect, forKey: .effect)
+        try c.encode(any, forKey: .any)
+        try c.encode(except, forKey: .except)
+    }
+
+    /// The test a piece of the rule's words is about. Setting nil leaves it out,
+    /// and a list with none left; the only list of `any` is then always.
+    public subscript(_ place: SaidRule.Test) -> RuleTest? {
+        get {
+            let lists = place.in == "except" ? except : any
+            guard lists.indices.contains(place.all), lists[place.all].indices.contains(place.test) else { return nil }
+            return lists[place.all][place.test]
+        }
+        set {
+            guard self[place] != nil else { return }
+            func put(_ lists: inout [[RuleTest]]) {
+                if let newValue {
+                    lists[place.all][place.test] = newValue
+                } else {
+                    lists[place.all].remove(at: place.test)
+                    if lists[place.all].isEmpty { lists.remove(at: place.all) }
+                }
+            }
+            if place.in == "except" { put(&except) } else { put(&any) }
+        }
+    }
+
+    /// The same rule, whatever its id.
+    public func says(_ other: BuiltRule) -> Bool {
+        var same = other
+        same.id = id
+        return same == self
+    }
+}
+
+/// A built rule in words and dates (`_shared/saidRule.ts`), written by the
+/// server from the rule itself, in the app's language.
+public struct SaidRule: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public struct Test: Codable, Sendable, Equatable, Hashable {
+        public var text: String
+        /// Where it is in the rule: "any" or "except", which of its lists, which of that list.
+        public var `in`: String
+        public var all: Int
+        public var test: Int
+    }
+
+    public var rule: BuiltRule
+    /// The whole rule as one sentence.
+    public var say: String
+    /// Each of its tests in words.
+    public var tests: [Test]
+    /// The next days it is about ("2027-04-09"), three at most; for `only`
+    /// (a rule that takes everything but some days) the days it leaves.
+    public var next: [String]
+    public var only: Bool
+    /// It takes next to everything.
+    public var leavesNothing: Bool
+
+    public var id: String { rule.id }
+}
+
+/// The account function's answer about built rules.
+public struct SaidRules: Codable, Sendable {
+    public var built: [SaidRule]
+}
+
 /// What the AI made of what someone said about their time (`rules-ai`): rules
 /// and windows to check, kept only when the person saves them.
 public struct RulesProposal: Codable, Sendable, Equatable {
+    /// One way to read what was said, when there are more.
+    public struct Reading: Codable, Sendable, Equatable {
+        public var rules: [PersonalRule]
+        public var windows: [AvailableWindow]
+        public var built: [SaidRule]
+        public var message: String?
+    }
+
+    /// A time two readings don't treat the same, and the group when it is only with one.
+    public struct Doubt: Codable, Sendable, Equatable {
+        public var at: String
+        public var group: String?
+    }
+
     /// The whole proposal as it should be now.
     public var rules: [PersonalRule]
     public var windows: [AvailableWindow]
+    /// Rules built from tests (#292); nil from a function that doesn't know them.
+    public var built: [SaidRule]?
+    /// Every way it could be read when there is more than one, the likeliest first.
+    public var alternatives: [Reading]?
+    public var doubt: Doubt?
     /// A question or remark, in the person's language.
     public var message: String?
     /// AI answers left today.

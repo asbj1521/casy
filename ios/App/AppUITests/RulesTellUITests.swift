@@ -152,6 +152,83 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(app.textViews["tell.box"].exists, "the answer goes in the box")
     }
 
+    /// A rule of several tests (#292): one sentence and its dates, a test changed and
+    /// one left out with both said again, a change it can't take refused, then kept.
+    func testARuleOfSeveralTestsIsSaidChangedAndKept() {
+        let app = openTell()
+        write(app, "ikke fredagsbar uden Freja")
+        XCTAssertTrue(app.descendants(matching: .any)["rules.fill"].waitForExistence(timeout: 10))
+        let row = text(app, "Aldrig med Fredagsbar på fredage i oktober og november før kl. 19:00")
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "Næste dage: fre.\u{a0}9.\u{a0}okt., fre.\u{a0}16.\u{a0}okt., fre.\u{a0}23.\u{a0}okt.").waitForExistence(timeout: 30))
+        shot("rules-built-proposal")
+        row.tap()
+
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        let say = app.staticTexts["rules.built.say"]
+        XCTAssertTrue(say.waitForExistence(timeout: 10))
+        shot("rules-built-editor")
+        // Fridays become Fridays and Saturdays.
+        text(app, "På fredage").tap()
+        XCTAssertTrue(app.navigationBars["Dage"].waitForExistence(timeout: 10))
+        app.buttons["rules.day.6"].tap()
+        shot("rules-built-days")
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "på fredage og lørdage").waitForExistence(timeout: 10))
+        // The months left out: the sentence no longer says them.
+        app.buttons["rules.built.test.2.drop"].tap()
+        expectation(for: NSPredicate(format: "NOT (label CONTAINS 'oktober')"), evaluatedWith: say)
+        waitForExpectations(timeout: 10)
+        // Against whoever is with Freja: never, so it stays as it was.
+        text(app, "Med grupper, hvor Freja er med").tap()
+        XCTAssertTrue(app.navigationBars["Personer"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Freja"].waitForExistence(timeout: 10))
+        shot("rules-built-people")
+        app.switches["rules.test.not"].firstMatch.switches.firstMatch.tap()
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "Sådan kan reglen ikke være").waitForExistence(timeout: 10))
+        app.buttons["rules.save"].tap()
+
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
+        let kept = app.buttons["rules.built.0"]
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
+        XCTAssertTrue(kept.label.contains("på fredage og lørdage"), kept.label)
+        shot("rules-built-list")
+
+        // Changed there, then deleted.
+        kept.tap()
+        app.swipeUp()
+        app.buttons["rules.built.effect.rather"].tap()
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: app.buttons["rules.save"])
+        waitForExpectations(timeout: 10)
+        app.buttons["rules.save"].tap()
+        XCTAssertTrue(rows(app, "Helst ikke med Fredagsbar").firstMatch.waitForExistence(timeout: 10))
+        kept.tap()
+        app.swipeUp()
+        app.buttons["rules.delete"].tap()
+        app.buttons["Slet"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Alle regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(kept.waitForNonExistence(timeout: 10))
+    }
+
+    /// Words that can be read in two ways: both are shown, and the one picked is what is kept.
+    func testTwoWaysToReadItAreAskedAbout() {
+        let app = openTell()
+        write(app, "ikke løb tidligt")
+        let second = app.buttons["rules.choice.1"]
+        XCTAssertTrue(second.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["rules.choice.0"].label.contains("Aldrig med Løbeklubben før kl. 10:00"))
+        XCTAssertTrue(text(app, "Forskellen er fx tors. 8. okt. kl. 09:00 med Løbeklubben.").exists)
+        XCTAssertFalse(app.buttons["rules.tell.save"].exists, "nothing to keep until one is picked")
+        shot("rules-built-choice")
+        second.tap()
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "Aldrig med Løbeklubben i weekenden før kl. 10:00").exists)
+        XCTAssertFalse(second.exists)
+    }
+
     /// Without the yes to the AI it asks first, and goes on with what was written.
     @MainActor
     func testTheAiIsAskedAboutFirst() async throws {

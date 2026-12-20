@@ -32,7 +32,6 @@ import {
   union,
   whenHeld,
 } from "./builtRules.ts";
-import { HOLIDAYS } from "./danishDays.ts";
 import { withoutDashes } from "./entries.ts";
 import type { Lang } from "./i18n.ts";
 import { localAt, type PersonalRule, storedRules } from "./personalRules.ts";

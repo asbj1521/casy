@@ -20,6 +20,10 @@ struct RulesScreen: View {
     /// The proposal: all of it as it stands.
     @State private var rules: [PersonalRule] = []
     @State private var windows: [AvailableWindow] = []
+    @State private var built: [SaidRule] = []
+    /// The ways to read it when there are more than one (#292), until one is picked.
+    @State private var choices: [RulesProposal.Reading] = []
+    @State private var doubt: RulesProposal.Doubt?
     @State private var message: String?
     @State private var left: Int?
     @State private var pending = false
@@ -40,6 +44,7 @@ struct RulesScreen: View {
     @State private var addingByHand = false
     @State private var editing: PersonalRule?
     @State private var editingWindow: AvailableWindow?
+    @State private var editingBuilt: SaidRule?
 
     /// What the server takes as earlier descriptions, at most.
     private static let maxEarlier = 4
@@ -47,9 +52,9 @@ struct RulesScreen: View {
     private static let fewLeft = 10
 
     private var started: Bool { !texts.isEmpty }
-    private var empty: Bool { rules.isEmpty && windows.isEmpty }
+    private var empty: Bool { rules.isEmpty && windows.isEmpty && built.isEmpty && choices.isEmpty }
     /// How many rules and times are kept.
-    private var kept: Int { (model.list?.count ?? 0) + (model.windows?.count ?? 0) }
+    private var kept: Int { (model.list?.count ?? 0) + (model.windows?.count ?? 0) + (model.built?.count ?? 0) }
     /// The message is a question to answer (it ends in one).
     private var asked: Bool { message?.trimmingCharacters(in: .whitespaces).hasSuffix("?") == true }
     /// A window here that a rule set to Aldrig, kept or proposed, still covers some of.
@@ -69,7 +74,7 @@ struct RulesScreen: View {
             fill?.title ?? CasyStrings.rulesTitle, close: empty && !pending ? CasyStrings.done : CasyStrings.cancel,
             action: closeSheet)
         .safeAreaInset(edge: .bottom) {
-            if !empty, !pending, !adding, fill == nil {
+            if !empty, choices.isEmpty, !pending, !adding, fill == nil {
                 FlowButton(busy: saving, action: save) { Text(CasyStrings.save) }
                     .accessibilityIdentifier("rules.tell.save")
                     .padding(.horizontal, 16)
@@ -98,15 +103,29 @@ struct RulesScreen: View {
                 windows = windows.map { $0.id == changed.id ? changed : $0 }
             }
         }
+        .navigationDestination(item: $editingBuilt) { said in
+            BuiltEditor(start: said, isNew: true, finished: { editingBuilt = nil }) { changed in
+                built = built.map { $0.id == changed.id ? changed : $0 }
+            }
+        }
     }
 
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let failure = model.failure { Notice(failure, tone: .error, bare: true) }
-                if !empty {
+                if !choices.isEmpty {
+                    RuleChoices(readings: choices, doubt: doubt, pick: choose)
+                        .allowsHitTesting(!pending)
+                } else if !empty {
                     proposal
-                    RuleEffects(lines: rules.map(ruleEffect) + windows.map(windowEffect))
+                    // A built rule's row is its whole sentence already.
+                    if rules.count + windows.count > 0 {
+                        RuleEffects(lines: rules.map(ruleEffect) + windows.map(windowEffect))
+                    }
+                    if built.contains(where: \.leavesNothing) {
+                        Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true)
+                    }
                 }
                 if clashes { Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true) }
                 if let message { AiMessage(text: message) }
@@ -173,6 +192,13 @@ struct RulesScreen: View {
 
     private var proposal: some View {
         CardList(CasyStrings.tellUnderstood, spaced: false) {
+            ForEach(Array(built.enumerated()), id: \.element.id) { i, said in
+                row(
+                    said.say, icon: builtIcon(said.rule), detail: builtDetail(said), id: "rules.tell.built.\(i)",
+                    edit: { editingBuilt = said }, drop: { built.removeAll { $0.id == said.id } }
+                )
+                .environment(\.cardRowWrapsLabel, true)
+            }
             ForEach(Array(rules.enumerated()), id: \.element.id) { i, rule in
                 row(
                     ruleSummary(rule), icon: ruleIcon(rule.kind), detail: detail(rule), id: "rules.tell.rule.\(i)",
@@ -250,17 +276,21 @@ struct RulesScreen: View {
                 }
                 let answer = try await api.proposeRules(
                     text: text, earlier: Array(texts.suffix(Self.maxEarlier)), rules: rules, windows: windows,
-                    errorMessage: CasyStrings.rulesTellFailed)
+                    built: built.map(\.rule), errorMessage: CasyStrings.rulesTellFailed)
                 await opening?.value
-                let before = (rules: rules, windows: windows)
                 texts.append(text)
                 failedText = ""
-                rules = answer.rules
-                windows = answer.windows
-                message = answer.message
                 left = answer.left
                 adding = false
-                play(ruleFillScript(from: before, rules: rules, windows: windows))
+                choices = answer.alternatives ?? []
+                doubt = answer.doubt
+                if choices.isEmpty {
+                    take(answer.rules, answer.windows, answer.built ?? [], answer.message)
+                } else {
+                    // Which one is asked before anything is made of it.
+                    message = nil
+                    endFill()
+                }
             } catch {
                 await opening?.value
                 endFill()
@@ -268,6 +298,24 @@ struct RulesScreen: View {
                 failedText = text
             }
         }
+    }
+
+    private func choose(_ reading: RulesProposal.Reading) {
+        choices = []
+        doubt = nil
+        take(reading.rules, reading.windows, reading.built, reading.message)
+    }
+
+    /// The proposal as it stands now, played in from what it was.
+    private func take(
+        _ newRules: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [SaidRule], _ newMessage: String?
+    ) {
+        let before = (rules: rules, windows: windows, built: built)
+        rules = newRules
+        windows = newWindows
+        built = newBuilt
+        message = newMessage
+        play(ruleFillScript(from: before, rules: rules, windows: windows, built: built))
     }
 
     /// No filling in under reduced motion, or read aloud by VoiceOver: the answer is simply there.
@@ -330,6 +378,9 @@ struct RulesScreen: View {
         texts = []
         rules = []
         windows = []
+        built = []
+        choices = []
+        doubt = nil
         message = nil
         failure = nil
         failedText = ""
@@ -341,7 +392,7 @@ struct RulesScreen: View {
         Task {
             defer { saving = false }
             do {
-                try await model.add(rules, windows)
+                try await model.add(rules, windows, built.map(\.rule))
                 // Shown where they landed, the box ready again behind it.
                 startOver()
                 listing = true
