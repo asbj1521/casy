@@ -12,6 +12,7 @@ import {
   type Reading,
   readReading,
   remark,
+  stateCalled,
   settled,
   testsOf,
 } from "./builtRulesAi.ts";
@@ -442,4 +443,54 @@ Deno.test("only the states on screen go to the AI, never the kept ones", () => {
   assertStringIncludes(message, '{"effect":"state","name":"Eksamen","any":[],"except":[]}');
   assertStringIncludes(message, '"fact":"state","who":["Eksamen"]');
   assertEquals(message.includes(id), false);
+});
+
+Deno.test("a kept state is known by what it is about, in other words too", () => {
+  const state = (name: string) => ({ id: name, name, when: [] });
+  const kept = ["Børnene er her", "Eksamen", "Dårligt knæ", "Kæresten er på barsel"].map(state);
+  const found = (said: string) => stateCalled(said, kept)?.name;
+  for (const said of [
+    "Børnene er hos mig",
+    "Ungerne er her",
+    "Jeg har børnene",
+    "My kids are here",
+  ])
+    assertEquals(found(said), "Børnene er her", said);
+  assertEquals(found("Eksamensperiode"), "Eksamen");
+  assertEquals(found("Knæet er dårligt"), "Dårligt knæ");
+  assertEquals(found("Kæreste på barsel"), "Kæresten er på barsel");
+  for (const said of [
+    "Børnene er hos deres mor",
+    "Børnene er her ikke",
+    "Børnene er på lejr",
+    "Børnebørnene er her",
+    "Dårlig ryg",
+    "Kæresten er væk",
+    "Er her",
+  ])
+    assertEquals(found(said), undefined, said);
+  assertEquals(stateCalled("Ungerne", [state("Børnene er her"), state("Mine børn")]), undefined);
+});
+
+Deno.test("more dates for a kept state are added, and others take their place", () => {
+  const dates = (from: string, to: string) => ({ fact: "dates" as const, from, to });
+  const [past, april, june] = [
+    dates("2020-01-01", "2020-01-05"),
+    dates("2027-04-10", "2027-04-20"),
+    dates("2027-06-01", "2027-06-10"),
+  ];
+  const exam = { id: "exam", name: "Eksamen", when: [[past], [april]] };
+  const told = (from: string, to: string, onScreen: (typeof exam)[] = []) =>
+    readReading(
+      "end_turn",
+      answer({ states: [{ name: "Eksamen", days: [{ all: [wire("dates", { from, to })] }] }] }),
+      { ...world, states: [exam] },
+      [],
+      now,
+      { states: onScreen, knowsStates: true },
+    )!.states.map((s) => s.when);
+  assertEquals(told(june.from, june.to), [[[april], [june]]]);
+  const moved = dates("2027-04-12", "2027-04-22");
+  assertEquals(told(moved.from, moved.to), [[[moved]]], "moved");
+  assertEquals(told(june.from, june.to, [exam]), [[[june]]], "on screen the answer is all of it");
 });

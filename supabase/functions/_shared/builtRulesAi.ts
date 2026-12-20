@@ -171,10 +171,10 @@ Each test has a fact, and only the fields named for it; leave the others "", 0, 
 - member: these people are in the group that meets, whether they can come or not: "groups Mikkel is in". Not for who is coming.
 - groupSize: how many the group has, from and to as numbers, "" for no limit. Only when they speak of the group itself ("big groups", "groups of more than six").
 - coming: these people are coming to the plan: who, as they call them. One of them is enough; list ["all"] when every one of them must be there. "Only if Anders comes" is never, with coming Anders in except. "Not without Anders" is the same. "If Sofie or Ida can" is one test with both names.
-- comingCount: how many are coming, the person themself counted, from and to as numbers, "" for no limit: "not if it's only three of us" is never with comingCount to 3, "at least four of us" is never with comingCount 4 or more in except. With names in who it counts only those people, the person themself not counted: "if two of Anders, Ida and Bo are in" is who those three and from 2.
+- comingCount: how many are coming, the person themself counted, from and to as numbers, "" for no limit: "not if it's only three of us" is never with comingCount to 3, "at least four of us" ("vi skal være mindst fire") is never with comingCount 4 or more in except. With names in who it counts only those people, the person themself not counted: "if two of Anders, Ida and Bo are in" is who those three and from 2.
 - state: one of the person's states holds: who is its name. See States.
 
-Today's date is in the message. A day or month without a year is the next one that is not in the past. "The next two weeks" starts today and is 14 days.
+Today's date is in the message. A day or month without a year is the next one that is not in the past. "Until" or "til" a date includes that day. "The next two weeks" starts today and is 14 days.
 
 Habits are four rules of another kind, about what they already have on. Use them only when that is what they say:
 - buffer: room or a break before and after the things in their calendar. minutes: 15, 30, 45, 60, 90 or 120.
@@ -187,14 +187,14 @@ Windows are times they CAN meet although their calendar says they are busy ("I c
 
 States are periods of their life that no calendar holds and that they tell once: the children are with them, exams, being on call, a bad knee, a dry month, visitors, a friend being home. Use a state when the rule hangs on such a period: "only when I don't have the children", "nothing active until my knee is well", "only lunch while I'm revising". Each state is also told once as an entry in rules with effect state:
 - name: what is going on, short, in their own words and language, so it can be said to apply or not: "Børnene er her", "Eksamen", "Dårligt knæ", "On call". Always name the period itself, never its opposite: "child-free" is the state "The children are here" with not: true. One state for each thing, with the same name wherever it is used.
-- any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. Never make days up, and never ask for them in question: we ask ourselves.
+- any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. A state that comes once, like exams all of May, is dates and not month; a rule's own "in May" is still month. Never make days up, and never ask for them in question: we ask ourselves.
 Someone who only tells you such a period ("I have the children this week", "exams from 10 to 20 January") gets the state and no other rule. Monday to Sunday is a week. Days they give themselves in the rule are just tests: "not in January" needs no state, and neither does a birthday, or choir on Thursdays. Never guess at an illness or anything else they didn't say.
 
-What no test says goes in cannot, in their words, short: the weather, what the plan is, where it is, what it costs, what they have in their calendar that day, how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. What their calendar holds (work, a shift, a meeting, an exam they call "in my calendar") is no state.
+What no test says goes in cannot, in their words, short: the weather, what the plan is, where it is, what it costs, what they have in their calendar that day, how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds (work, a shift, a meeting, an exam they call "in my calendar") is no state.
 
 Never make a rule they didn't ask for, and never make a circumstance up. "Only" turns round: read each never rule back once, it must name the times they can NOT. "A over B" is prefer A, and nothing about B.
 question: one short question in the language the message names, when a rule can't be made without the answer; otherwise "". Don't ask when there is a reasonable reading.
-once: true when they describe a single time they are away or busy ("I'm travelling 12 to 19 October") or ask for one date to be found now; make no rule of that. Otherwise false.
+once: true when they describe a single time they are away or busy ("I'm travelling 12 to 19 October") or ask for one date to be found now; make no rule of that. A state with its dates and what they want while it lasts ("my sister visits 3 to 6 June, rather no plans then") is a state and a rule, never this. Otherwise false.
 
 When the message gives the proposal so far, the person is correcting or adding to it: return the whole proposal as it should be now, with what they didn't touch unchanged. To remove something, leave it out.
 
@@ -450,6 +450,57 @@ export function called<T extends { name: string }>(said: string, list: readonly 
   });
 }
 
+/** Words that say that a period is, not what it is. "Not", "away" and "with their mother" are no such words. */
+const SAYS_NOTHING = new Set(
+  (
+    "er har her hos mig med jeg vi min mit mine i på en et den det de nu hjemme periode perioden " +
+    "is are am have has got here with me my we i in on at a an the now home period"
+  ).split(" "),
+);
+const CHILDREN = /^(børn(ene)?|barn(et)?|unger(ne)?|kids?|child(ren)?)$/;
+
+/** What a period is about: the same for "Børnene er her", "Ungerne er hos mig" and "I have the kids". */
+function about(name: string): string {
+  const words = plain(name)
+    .split(" ")
+    .filter((w) => w !== "" && !SAYS_NOTHING.has(w))
+    .map((w) => {
+      if (CHILDREN.test(w)) return "børn";
+      let word = w.replace(/(perioden|periode)$/, "");
+      for (let before = ""; before !== word;) {
+        before = word;
+        word = word.replace(/^(.{3,}?)(erne|ene|en|et|er|e|s)$/, "$1").replace(/igt$/, "ig");
+      }
+      return word;
+    });
+  return [...new Set(words)].sort().join(" ");
+}
+
+/** The state meant by a name: called that, or else the only one about the same. */
+export function stateCalled(said: string, list: readonly RuleState[]): RuleState | undefined {
+  const exact = list.find((s) => plain(s.name) === plain(said));
+  const what = about(said);
+  if (exact || what === "") return exact;
+  const same = list.filter((s) => about(s.name) === what);
+  return same.length === 1 ? same[0] : undefined;
+}
+
+/**
+ * The days a kept state gets when it is told again: the new ones, but dates
+ * beside the ones it has are more of it ("exams in June too"), not instead.
+ */
+function daysWith(kept: readonly All[], told: All[], today: string): All[] {
+  const span = (all: All) => (all.length === 1 && all[0].fact === "dates" ? all[0] : null);
+  const ahead = kept.filter((all) => (span(all)?.to ?? "9999") >= today);
+  const apart = ahead.every((a) =>
+    told.every((b) => {
+      const [x, y] = [span(a), span(b)];
+      return x && y && !x.not && !y.not && (x.to < y.from || y.to < x.from);
+    }),
+  );
+  return apart ? (cleanAny([...ahead, ...told]) ?? told) : told;
+}
+
 const time = (raw: string): string => {
   const m = raw.trim().match(/^(\d{1,2})(?::(\d{2}))?$/);
   if (!m || Number(m[1]) > 24) return "";
@@ -585,20 +636,25 @@ export function readReading(
   // States first, so a rule finds the one it is about: by its name, among
   // those just told, those on screen and those kept.
   const states: RuleState[] = [];
-  const named = (said: string, list: readonly RuleState[]) =>
-    list.find((s) => plain(s.name) === plain(said)) ??
-    list.find((s) => stem(s.name) === stem(said));
   const known = [
     ...onScreen,
     ...world.states.filter((s) => !onScreen.some((other) => other.id === s.id)),
   ];
   const tell = (name: string, days: unknown[][]): RuleState | null => {
-    const before = named(name, known);
+    const before = stateCalled(name, known);
+    // On screen the answer is the whole of it; one only kept, the AI never saw.
+    const unseen = before && !onScreen.includes(before);
+    const told = cleanAny(days);
     const state = cleanState({
       id: before?.id ?? crypto.randomUUID(),
       name: before?.name ?? name,
       // Said again without days, it keeps the ones it has.
-      when: days.length > 0 ? days : (before?.when ?? []),
+      when:
+        days.length === 0
+          ? (before?.when ?? [])
+          : unseen && told
+            ? daysWith(before.when, told, today)
+            : days,
     });
     if (!state) return null;
     const kept = world.states.find((s) => s.id === state.id);
@@ -606,7 +662,7 @@ export function readReading(
     return state;
   };
   for (const s of r.rules.filter((rule) => rule?.effect === "state").slice(0, MAX_PER_ANSWER)) {
-    if (!knowsStates || typeof s?.name !== "string" || named(s.name, states)) continue;
+    if (!knowsStates || typeof s?.name !== "string" || stateCalled(s.name, states)) continue;
     try {
       const days = s.any.map((a) =>
         a.all.map((t) =>
@@ -627,7 +683,7 @@ export function readReading(
       cannot.push(cleanText(said, 80) ?? "");
       return null;
     }
-    return (named(said, states) ?? named(said, known) ?? tell(said, []))?.id ?? null;
+    return (stateCalled(said, states) ?? stateCalled(said, known) ?? tell(said, []))?.id ?? null;
   };
   for (const rule of r.rules.filter((x) => x?.effect !== "state").slice(0, MAX_PER_ANSWER)) {
     const asked = unclear.length;

@@ -258,6 +258,18 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(kept.waitForNonExistence(timeout: 10))
     }
 
+    /// The rule left out takes its period with it, and what we asked about its days.
+    func testLeavingARuleOutTakesItsPeriodAndQuestion() {
+        let app = openTell()
+        write(app, "kun når jeg ikke har børnene")
+        let question = text(app, "Hvilke dage gælder \"Børnene er her\"?")
+        XCTAssertTrue(question.waitForExistence(timeout: 30))
+        app.buttons["rules.tell.built.0.drop"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(text(app, "Vi mangler dagene").exists)
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 5))
+    }
+
     /// A rule about who comes (#293) says it waits for that, and who can be changed.
     func testARuleAboutWhoComes() {
         let app = openTell()

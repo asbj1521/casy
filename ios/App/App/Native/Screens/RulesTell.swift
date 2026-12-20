@@ -186,7 +186,7 @@ struct RulesScreen: View {
                         said.state.name, icon: "calendar-range", detail: stateDetail(said), id: "rules.tell.state.\(i)",
                         edit: { editingState = said },
                         // One a rule here asks about goes with the rule.
-                        drop: asks(about: said.id) ? nil : { states.removeAll { $0.id == said.id } })
+                        drop: asks(about: said.id) ? nil : { keepStates(states.filter { $0.id != said.id }) })
                 }
             }
         }
@@ -197,14 +197,20 @@ struct RulesScreen: View {
     /// A rule left out, with the periods only it asked about.
     private func drop(_ said: SaidRule) {
         built.removeAll { $0.id == said.id }
-        states.removeAll { said.rule.asks(about: $0.id) && !asks(about: $0.id) }
+        keepStates(states.filter { !said.rule.asks(about: $0.id) || asks(about: $0.id) })
+    }
+
+    /// The periods as they are now. With none left without days, our question about them is gone too.
+    private func keepStates(_ now: [SaidState]) {
+        let daysMissing = { (list: [SaidState]) in list.contains(where: \.state.when.isEmpty) }
+        if asked, daysMissing(states), !daysMissing(now) { message = nil }
+        states = now
     }
 
     /// A proposed period changed: the rules that ask about it are said again, and
     /// what we asked about its days is answered.
     private func changeState(_ changed: SaidState) {
-        states = states.map { $0.id == changed.id ? changed : $0 }
-        if asked, !states.contains(where: \.state.when.isEmpty) { message = nil }
+        keepStates(states.map { $0.id == changed.id ? changed : $0 })
         let (rules, all) = (built.map(\.rule).filter { $0.asks(about: changed.id) }, states.map(\.state))
         Task {
             guard let api = await Native.api() else { return }
