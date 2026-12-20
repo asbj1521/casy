@@ -36,6 +36,7 @@ import UIKit
         self.ask = ask
         leaving = false
         look.lit = true
+        look.mic = true
         before = scene.windows.first { $0.isKeyWindow }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .normal + 5
@@ -98,7 +99,10 @@ import UIKit
     private func leave(then: @escaping () -> Void = {}) {
         guard window != nil, !leaving else { return }
         leaving = true
-        withAnimation(.easeOut(duration: 0.3)) { look.lit = false }
+        withAnimation(.easeOut(duration: 0.3)) {
+            look.lit = false
+            look.mic = true
+        }
         move(to: from.minY, duration: 0.3, curve: 7) { [weak self] in
             self?.finish()
             then()
@@ -161,6 +165,9 @@ import UIKit
 
 @Observable final class ComposerLook {
     var lit = true
+    /// The sheet's microphone, seen only as the field leaves the sheet and as it
+    /// lands there again: on the keyboard it can't be pressed, so it isn't shown.
+    var mic = true
 }
 
 private struct PlanComposerView: View {
@@ -179,7 +186,10 @@ private struct PlanComposerView: View {
     var body: some View {
         field
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onAppear { focused = true }
+            .onAppear {
+                focused = true
+                withAnimation(.easeOut(duration: 0.15)) { look.mic = false }
+            }
             .onChange(of: focused) { _, now in if !now { focusLost() } }
     }
 
@@ -212,8 +222,9 @@ private struct PlanComposerView: View {
                         .accessibilityLabel(CasyStrings.aiStart)
                         .accessibilityIdentifier("plan.compose.ai")
                     } else {
-                        // As the sheet's field shows it; speaking is from the sheet.
+                        // Its place is kept, so the words never move as ✨ comes.
                         LucideIcon("mic", size: 20).foregroundStyle(Theme.primary.color).frame(width: 36, height: 36)
+                            .opacity(look.mic ? 1 : 0)
                             .accessibilityHidden(true)
                     }
                 }
