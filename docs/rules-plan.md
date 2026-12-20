@@ -239,7 +239,11 @@ Nothing here needs code of its own:
 
 **Too many rules, no dates left.** Every rule shows the next dates it takes, before you save. When a search finds nothing, you are told which of your own rules stopped it, with a switch to set one aside this once. Others only see that nothing fits, as today.
 
-**The AI gets it wrong.** The plain sentence, the dates, and each part can be tapped and changed (the group, the hours). If a part didn't fit, we say which, and never drop it silently. A rule with a missing piece is sent back to the AI once before you see it.
+**The AI gets it wrong.** It is asked three times at once, and our code compares what the three rules do to the same dates, not how they are worded. If they agree, the rule is shown. If they differ, the date they disagree about becomes the question: "You have a family lunch that Saturday. Does that count as your one thing?" Tried on 84 sentences, 24 of them new: about 7 in 100 single readings were wrong, 11 sentences had at least one wrong reading, comparing caught 9 of those, and one sentence was questioned without need. Of the two it missed, one could be read both ways, and the other shows that the comparison must try every test in the rule both true and false. Three readings cost about a third of a cent. The question itself has not been tried.
+
+Six of those 11 came from tests that overlap: a birthday as a date or as a state, "one thing" as a plan or as anything in the calendar, "choir on Thursdays" as a Thursday or as a calendar event. Step 1 gives each of these one way to be said, and our code checks for the mix-ups we know. Corrections people make show where to look next; an eval case made from one is always rewritten with made-up details.
+
+After that, the person is the last check. The plain sentence, the dates, and each part can be tapped and changed (the group, the hours). If a part didn't fit, we say which, and never drop it silently. A rule with a missing piece is sent back to the AI once before you see it.
 
 **Older apps and the website.** The old list is replaced whole when an older app saves, so the new rules get a column of their own, as Tider du kan did. The server still turns rules into busy time, so older apps and the website obey them without an update. They can't send the event's type before searching, so V tests are "don't know yet" for them.
 
