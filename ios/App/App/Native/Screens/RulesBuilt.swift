@@ -28,8 +28,8 @@ func builtDetail(_ said: SaidRule) -> String {
 /// The line under a period's name (#293): its days in words, and the next of them.
 func stateDetail(_ said: SaidState) -> String {
     guard !said.state.when.isEmpty else { return CasyStrings.rulesBuilt("days") }
-    let next = said.next.map(shortDate).joined(separator: ", ")
-    return capitalize(said.say) + (next.isEmpty ? "" : "\n" + CasyStrings.rulesBuilt("next") + ": " + next)
+    // The rule that asks about it already shows the next days.
+    return capitalize(said.say)
 }
 
 extension BuiltRule {

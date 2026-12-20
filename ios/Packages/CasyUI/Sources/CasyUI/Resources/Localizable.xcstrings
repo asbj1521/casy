@@ -26000,13 +26000,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Perioder"
+            "value": "Perioder, dine regler bruger"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Periods"
+            "value": "Periods your rules use"
           }
         }
       }
@@ -26017,13 +26017,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kun du kan se dem. Dage, der er gået, sletter vi."
+            "value": "Noget, kalenderen ikke ved, fx at du har børnene. Kun du kan se dem. Dage, der er gået, sletter vi."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only you can see them. We delete days that have passed."
+            "value": "Something your calendar doesn't know, like having the children. Only you can see them. We delete days that have passed."
           }
         }
       }

@@ -1434,10 +1434,10 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.built.coming.any": { da: "Mindst én af dem", en: "At least one of them" },
   "rules.built.coming.all": { da: "Alle sammen", en: "All of them" },
   "rules.built.coming.you": { da: "Du tæller selv med.", en: "You count too." },
-  "rules.states.title": { da: "Perioder", en: "Periods" },
+  "rules.states.title": { da: "Perioder, dine regler bruger", en: "Periods your rules use" },
   "rules.states.footnote": {
-    da: "Kun du kan se dem. Dage, der er gået, sletter vi.",
-    en: "Only you can see them. We delete days that have passed.",
+    da: "Noget, kalenderen ikke ved, fx at du har børnene. Kun du kan se dem. Dage, der er gået, sletter vi.",
+    en: "Something your calendar doesn't know, like having the children. Only you can see them. We delete days that have passed.",
   },
   "rules.states.saving": {
     da: "Kun du kan se perioder. Handler en om helbred, er Gem dit ja til, at vi gemmer den.",
