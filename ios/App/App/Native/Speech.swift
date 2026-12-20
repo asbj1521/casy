@@ -32,8 +32,8 @@ final class SpeechInput {
         failure = nil
         transcript = Transcript()
         #if DEBUG
-            // The simulator has no microphone to speak into.
-            if TestLaunch.isActive { return }
+            // Tests don't speak, but for the one that checks the microphone (#290).
+            if TestLaunch.isActive && !TestLaunch.realMic { return }
         #endif
         guard await AVAudioApplication.requestRecordPermission(), await Self.speechAllowed() else {
             failure = CasyStrings.micDenied
@@ -84,10 +84,23 @@ final class SpeechInput {
         if audio.isRunning { audio.stop() }
     }
 
-    private static func speechAllowed() async -> Bool {
+    // iOS calls back from its own threads: with the answer about speech, and with
+    // each piece of sound. A closure written in this main-thread class counts as
+    // the main thread's, and Swift 6 stops the app when it runs anywhere else
+    // (#290), so each such closure is made in a `nonisolated` function.
+
+    nonisolated private static func speechAllowed() async -> Bool {
         await withCheckedContinuation { done in
             SFSpeechRecognizer.requestAuthorization { done.resume(returning: $0 == .authorized) }
         }
+    }
+
+    /// The microphone's own format. With no sound to be had (in a call, say) it is
+    /// empty, and listening to it would stop the app: an error in words instead.
+    private func microphoneFormat() throws -> AVAudioFormat {
+        let format = audio.inputNode.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw CancellationError() }
+        return format
     }
 
     private func heard(_ text: String, earlier: String = "") {
@@ -106,6 +119,10 @@ final class SpeechInput {
             try await request.downloadAndInstall()
         }
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+            return nil
+        }
+        let microphone = try microphoneFormat()
+        guard let converter = AVAudioConverter(from: microphone, to: format) else {
             return nil
         }
         let results = Task { [weak self] in
@@ -128,22 +145,26 @@ final class SpeechInput {
         let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         try await analyzer.start(inputSequence: stream)
-        let microphone = audio.inputNode.outputFormat(forBus: 0)
-        guard let converter = AVAudioConverter(from: microphone, to: format) else {
-            results.cancel()
-            return nil
-        }
-        audio.inputNode.installTap(onBus: 0, bufferSize: 4096, format: microphone) { buffer, _ in
-            if let converted = Self.convert(buffer, with: converter, to: format) {
-                input.yield(AnalyzerInput(buffer: converted))
-            }
-        }
+        Self.send(audio.inputNode, in: microphone, through: converter, as: format, to: input)
         audio.prepare()
         try audio.start()
         return {
             input.finish()
             try? await analyzer.finalizeAndFinishThroughEndOfInput()
             _ = await results.value
+        }
+    }
+
+    /// Each piece of sound to the dictation, on the audio thread.
+    @available(iOS 26, *)
+    nonisolated private static func send(
+        _ node: AVAudioInputNode, in microphone: AVAudioFormat, through converter: AVAudioConverter,
+        as format: AVAudioFormat, to input: AsyncStream<AnalyzerInput>.Continuation
+    ) {
+        node.installTap(onBus: 0, bufferSize: 4096, format: microphone) { buffer, _ in
+            if let converted = convert(buffer, with: converter, to: format) {
+                input.yield(AnalyzerInput(buffer: converted))
+            }
         }
     }
 
@@ -174,10 +195,11 @@ final class SpeechInput {
         guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
             throw CancellationError()
         }
+        let microphone = try microphoneFormat()
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-        let task = recognizer.recognitionTask(with: request) { [weak self] result, error in
+        let task = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
             let text = result?.bestTranscription.formattedString
             let failed = error != nil && result == nil
             Task { @MainActor in
@@ -189,15 +211,21 @@ final class SpeechInput {
                 }
             }
         }
-        let microphone = audio.inputNode.outputFormat(forBus: 0)
-        audio.inputNode.installTap(onBus: 0, bufferSize: 4096, format: microphone) { buffer, _ in
-            request.append(buffer)
-        }
+        Self.send(audio.inputNode, in: microphone, to: request)
         audio.prepare()
         try audio.start()
         return {
             request.endAudio()
             task.finish()
+        }
+    }
+
+    /// Each piece of sound to the older recognizer, on the audio thread.
+    nonisolated private static func send(
+        _ node: AVAudioInputNode, in microphone: AVAudioFormat, to request: SFSpeechAudioBufferRecognitionRequest
+    ) {
+        node.installTap(onBus: 0, bufferSize: 4096, format: microphone) { buffer, _ in
+            request.append(buffer)
         }
     }
 }

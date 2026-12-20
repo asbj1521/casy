@@ -26,6 +26,9 @@
         /// The welcome opens on its animation, as the page does with
         /// `__casySkipIntro`, unless `-casyKeepIntro YES` asks for the intro.
         static var skipIntro: Bool { isActive && !defaults.bool(forKey: "casyKeepIntro") }
+        /// `-casyRealMic YES` (#290): speaking uses the simulator's microphone and
+        /// iOS's own questions about it; other tests never start it.
+        static var realMic: Bool { defaults.bool(forKey: "casyRealMic") }
         static var screen: String? { defaults.string(forKey: "casyOpenScreen") }
         /// `-casyOpenPath /events`: an address arriving as a notification's tap would (#202).
         static var path: String? { defaults.string(forKey: "casyOpenPath") }

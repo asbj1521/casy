@@ -463,6 +463,7 @@ struct TellComposer: View {
                             await speech.toggle()
                         }
                     }
+                    .accessibilityIdentifier("tell.mic")
                     Spacer(minLength: 8)
                     if let cancel {
                         Button {

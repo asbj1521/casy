@@ -14,6 +14,7 @@ Rules for code in them:
 
 - Every date is Danish time, or a zone passed in. Never `Calendar.current` or `TimeZone.current`: the tests run in New York so a slip fails. The app passes in the device's zone where it matters (`yourTime`).
 - Every choice between iOS 26 and earlier is made in CasyUI, never with `#available` in a screen.
+- A closure iOS calls from its own threads (a permission's answer, the microphone's sound) is made in a `nonisolated` function. Written inside a `@MainActor` type it counts as the main thread's, the compiler says nothing, and Swift 6 stops the app when it runs (#290, `Speech.swift`).
 - A successful answer of the wrong shape is an error, never a crash. Words a screen only displays (a provider, a status) stay strings, so a new value from the server can't stop an answer from reading.
 - Dates are written from the names in `Format.swift`, not the system's formatter, whose wording changes between iOS versions.
 - New copy goes into `Localizable.xcstrings` in Danish and English. A test fails on a missing language, a dash, an emoji or "iCloud".

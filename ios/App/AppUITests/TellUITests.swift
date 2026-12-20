@@ -82,6 +82,56 @@ final class TellUITests: XCTestCase {
 
     func testTheSheetStaysGlass() { neverWhole("dark") }
 
+    /// The microphone pressed, and iOS's questions about it (and then about
+    /// speech, the first time on a simulator) answered, until it listens or says why not.
+    func speak(allowing: Bool) -> (app: XCUIApplication, mic: XCUIElement) {
+        // Asked afresh, whatever an earlier test answered.
+        XCUIApplication().resetAuthorizationStatus(for: .microphone)
+        let app = launch(["-casyRealMic", "YES"])
+        let mic = app.buttons["tell.mic"]
+        XCTAssertTrue(mic.waitForExistence(timeout: 10))
+        mic.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let denied = text(app, containing: "mikrofon")
+        let failed = text(app, containing: "Talegenkendelsen virkede ikke")
+        let end = Date().addingTimeInterval(60)
+        while Date() < end, app.state == .runningForeground, !mic.isSelected, !denied.exists, !failed.exists {
+            let buttons = springboard.alerts.firstMatch.buttons
+            let count = buttons.count
+            // iOS puts no first and yes last.
+            if count > 0 { buttons.element(boundBy: allowing ? count - 1 : 0).tap() }
+            usleep(300_000)
+        }
+        XCTAssertEqual(app.state, .runningForeground, "the app is still there after iOS's answers")
+        return (app, mic)
+    }
+
+    /// Speaking never takes the app down (#290): iOS answers the permission
+    /// questions, and hands over the sound, away from the main thread.
+    func testTheMicrophoneStartsWithoutACrash() {
+        let (app, mic) = speak(allowing: true)
+        // Long enough for the first sound to arrive, or for the recognizer to give up.
+        let failed = text(app, containing: "Talegenkendelsen virkede ikke")
+        let gaveUp = failed.waitForExistence(timeout: 2)
+        XCTAssertEqual(app.state, .runningForeground, "and after the first sound")
+        // The simulators' Danish speech model may not load (20 Dec 2026), and the app says so
+        // in words. Hearing what is said is checked on a real phone.
+        if gaveUp {
+            XCTAssertFalse(mic.isSelected, "it doesn't look as if it listens")
+            return
+        }
+        XCTAssertTrue(mic.isSelected, "it listens")
+        mic.tap()
+        XCTAssertTrue(mic.wait(for: \.isSelected, toEqual: false, timeout: 10), "pressed again, it stops")
+    }
+
+    /// A no to the microphone is said in words (#290).
+    func testANoToTheMicrophoneIsSaid() {
+        let (app, mic) = speak(allowing: false)
+        XCTAssertTrue(text(app, containing: "mikrofon").exists, "why it doesn't listen")
+        XCTAssertFalse(mic.isSelected)
+    }
+
     /// Said, checked and kept: the sheet closes on it.
     func testADescriptionIsReadCheckedAndKept() {
         let app = launch()
