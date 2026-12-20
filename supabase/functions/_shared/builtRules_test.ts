@@ -318,3 +318,103 @@ Deno.test("a year for a full group with every rule used is quick", () => {
   // Well under this on any machine; a search must never wait for rules.
   assertEquals(performance.now() - started < 2000, true);
 });
+
+Deno.test("who is coming: one of them, all of them, and so many", () => {
+  const all: Moments = [[0, 9e15]];
+  const coming = (...ids: string[]) =>
+    new Map(
+      ["anna", "mikkel"].map((id) => [
+        id,
+        ids.includes(id) ? { yes: all, may: all } : { yes: [], may: [] },
+      ]),
+    );
+  const at = "2027-04-07 18:00-20:00";
+  const onlyMikkel = rule("never", [
+    [{ fact: "coming", people: ["mikkel"], all: false, not: true }],
+  ]);
+  assertEquals(onlyMikkel.except, [[{ fact: "coming", people: ["mikkel"], all: false }]]);
+  assertEquals(takes(onlyMikkel, at, { ...FOOTBALL, coming: coming("mikkel") }), false);
+  assertEquals(takes(onlyMikkel, at, { ...FOOTBALL, coming: coming("anna") }), true);
+  assertEquals(takes(onlyMikkel, at), false, "nobody knows yet, so nothing is taken");
+  assertEquals(takes(onlyMikkel, at, FAMILY), true, "he isn't in that group");
+  const both = { fact: "coming", people: ["mikkel", "anna"], all: true };
+  const either = { ...both, all: false };
+  assertEquals(
+    takes(rule("never", [[]], [[both]]), at, { ...FOOTBALL, coming: coming("anna") }),
+    true,
+  );
+  assertEquals(
+    takes(rule("never", [[]], [[either]]), at, { ...FOOTBALL, coming: coming("anna") }),
+    false,
+  );
+  // The person themself is one of "us", and not one of "two of them".
+  const few = rule("never", [[{ fact: "comingCount", min: 1, max: 2 }]]);
+  assertEquals(takes(few, at, { ...FOOTBALL, coming: coming("anna") }), true);
+  assertEquals(takes(few, at, { ...FOOTBALL, coming: coming("anna", "mikkel") }), false);
+  assertEquals(takes(few, at), false);
+  const twoOf = { fact: "comingCount", min: 2, max: 2, of: ["anna", "mikkel"] };
+  assertEquals(
+    takes(rule("never", [[]], [[twoOf]]), at, { ...FOOTBALL, coming: coming("anna") }),
+    true,
+  );
+});
+
+Deno.test("a rule never says no because a certain person is coming", () => {
+  const coming = { fact: "coming", people: ["jonas"], all: false };
+  const bad = (any: unknown[], except: unknown[] = [], effect = "never") =>
+    cleanBuilt({ id: "r", effect, any, except }) === null;
+  assertEquals(bad([[coming]]), true);
+  assertEquals(bad([[coming]], [], "rather"), true);
+  assertEquals(bad([[coming, { fact: "comingCount", min: 1, max: 2 }]]), true, "just me and Jonas");
+  assertEquals(bad([[]], [[{ ...coming, not: true }]]), true);
+  assertEquals(bad([[{ fact: "comingCount", min: 1, max: 2, of: ["jonas", "ida"] }]]), true);
+  assertEquals(bad([[{ ...coming, not: true }]]), false, "only if Jonas is there");
+  assertEquals(bad([[{ fact: "comingCount", min: 0, max: 1, of: ["jonas", "ida"] }]]), false);
+  assertEquals(bad([[{ fact: "comingCount", min: 9, max: 20 }]]), false, "a crowd is nobody");
+  assertEquals(bad([[coming]], [], "prefer"), false);
+});
+
+Deno.test("counts turn round, and ones that say nothing are refused", () => {
+  const not = (t: Record<string, unknown>) =>
+    cleanBuilt({
+      id: "r",
+      effect: "prefer",
+      any: [[{ ...t, not: true }], [weekday(1)]],
+      except: [],
+    })?.any[0][0];
+  assertEquals(not({ fact: "comingCount", min: 1, max: 3 }), {
+    fact: "comingCount",
+    min: 4,
+    max: 20,
+  });
+  assertEquals(not({ fact: "comingCount", min: 2, max: 3, of: ["a", "b", "c"] }), {
+    fact: "comingCount",
+    min: 0,
+    max: 1,
+    of: ["a", "b", "c"],
+  });
+  for (const t of [
+    { fact: "comingCount", min: 1, max: 20 },
+    { fact: "comingCount", min: 0, max: 2, of: ["a", "b"] },
+    { fact: "comingCount", min: 3, max: 3, of: ["a", "b"] },
+    { fact: "coming", people: [], all: false },
+    { fact: "state", state: "" },
+  ])
+    assertEquals(cleanBuilt({ id: "r", effect: "never", any: [[t]], except: [] }), null);
+});
+
+Deno.test("a state holds on its days, and takes nothing while it has none", () => {
+  const exams = rule("never", [[{ fact: "state", state: "exams" }]]);
+  const childFree = rule("never", [[{ fact: "state", state: "exams" }]], [[weekday(6)]]);
+  const states = (when: Test[][]) => ({ ...FOOTBALL, states: new Map([["exams", when]]) });
+  const january: Test = { fact: "dates", from: "2028-01-10", to: "2028-01-20" };
+  assertEquals(takes(exams, "2028-01-12 18:00-20:00", states([[january]])), true);
+  assertEquals(takes(exams, "2028-01-25 18:00-20:00", states([[january]])), false);
+  assertEquals(takes(childFree, "2028-01-15 18:00-20:00", states([[january]])), false);
+  assertEquals(takes(exams, "2028-01-12 18:00-20:00", states([])), false);
+  assertEquals(takes(exams, "2028-01-12 18:00-20:00"), false, "a deleted one");
+  // "Only during it" takes nothing either, until we know when it is.
+  const only = rule("never", [[]], [[{ fact: "state", state: "exams" }]]);
+  assertEquals(takes(only, "2028-01-25 18:00-20:00", states([])), false);
+  assertEquals(takes(only, "2028-01-25 18:00-20:00", states([[january]])), true);
+});

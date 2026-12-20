@@ -313,9 +313,11 @@
     {
       "lang": "da",
       "say": "Kun hvis vi er mindst fire der kan komme",
-      "when": [["2027-04-07 18:00-20:00", "ok"]],
-      "message": true,
-      "none": true
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "block", "Fodbold", ["Mikkel"]],
+        ["2027-04-07 18:00-20:00", "ok", "Sejlgruppen", ["Per", "Bo"]]
+      ]
     },
     {
       "lang": "da",
@@ -370,6 +372,146 @@
       "when": [],
       "none": true,
       "message": true
+    },
+    {
+      "lang": "da",
+      "say": "Ikke fodbold uden Mikkel",
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "block", "Fodbold", ["Mikkel"]],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", ["Anna"]],
+        ["2027-04-07 18:00-20:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Brætspil only if Ida or Emil can make it",
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok", "Brætspil", ["Ida"]],
+        ["2027-04-07 18:00-20:00", "block", "Brætspil", ["Ida", "Emil"]],
+        ["2027-04-07 18:00-20:00", "ok", "Familien", ["Karen", "Ole"]]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg gider ikke brætspil medmindre både Ida og Emil kommer",
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok", "Brætspil"],
+        ["2027-04-07 18:00-20:00", "block", "Brætspil", ["Ida"]],
+        ["2027-04-07 18:00-20:00", "block", "Brætspil", ["Emil"]]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Not if it's only three of us or fewer",
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "block", "Fodbold", ["Jonas"]],
+        ["2027-04-07 18:00-20:00", "block", "Fodbold", ["Jonas", "Anna"]]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Sailing is only fun if at least two of Per, Bo and Lis are in, otherwise skip Sejlgruppen for me",
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok", "Sejlgruppen", ["Per"]],
+        ["2027-04-07 18:00-20:00", "block", "Sejlgruppen", ["Per", "Bo"]],
+        ["2027-04-07 18:00-20:00", "ok", "Sejlgruppen", ["Kim", "Eva", "Tom", "Mia"]]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "På fredage vil jeg kun med fodbold, hvis Anna er med",
+      "when": [
+        ["2027-04-09 18:00-20:00", "block", "Fodbold", ["Anna"]],
+        ["2027-04-09 18:00-20:00", "ok", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", ["Anna"]]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Preferably when Mikkel can come",
+      "when": [
+        ["2027-04-07 18:00-20:00", "like", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", ["Mikkel"]]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "I don't want to come if Jonas is there",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
+      "none": true,
+      "message": true
+    },
+    {
+      "lang": "da",
+      "say": "Aldrig hvis Lars kommer med",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
+      "none": true,
+      "message": true
+    },
+    {
+      "lang": "en",
+      "say": "Only plans when I don't have the kids",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "states": 1,
+      "message": true
+    },
+    {
+      "lang": "da",
+      "say": "Jeg har børnene i ulige uger, og når de er her, kan jeg ikke på hverdagsaftener",
+      "when": [
+        ["2027-04-14 18:00-20:00", "block"],
+        ["2027-04-07 18:00-20:00", "ok"],
+        ["2027-04-14 12:00-13:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "No evenings while I'm on call. I'm on call from 12 to 18 April",
+      "when": [
+        ["2027-04-14 18:00-20:00", "block"],
+        ["2027-04-14 12:00-13:00", "ok"],
+        ["2027-04-21 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Børnene er hos mig i lige uger",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "none": true,
+      "states": 1
+    },
+    {
+      "lang": "en",
+      "say": "I have an exam period from 10 to 20 May",
+      "when": [["2027-05-12 18:00-20:00", "ok"]],
+      "none": true,
+      "states": 1
+    },
+    {
+      "lang": "da",
+      "say": "Når min mor er på besøg, vil jeg helst ikke lave planer. Hun kommer 1. til 4. maj",
+      "when": [
+        ["2027-05-02 18:00-20:00", "block"],
+        ["2027-05-07 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ingen aftener i min eksamensperiode",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "states": 1,
+      "message": true
+    },
+    {
+      "lang": "en",
+      "say": "Nothing in January",
+      "when": [
+        ["2028-01-12 18:00-20:00", "block"],
+        ["2027-04-07 18:00-20:00", "ok"]
+      ],
+      "states": 0
     }
   ]
 }

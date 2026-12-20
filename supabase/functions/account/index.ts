@@ -23,6 +23,10 @@
  * - built: their rules built from tests (#292), each in words with the days it
  *   is about (_shared/saidRule.ts); built-set: the whole list replaced by
  *   `built`, checked whole; built-say: `built` said the same way, nothing kept.
+ * - states: what their rules can ask about that no calendar holds (#293,
+ *   "exams"), with its days; states-set: the whole list replaced by `states`,
+ *   checked whole; states-say: `states` said the same way, nothing kept.
+ *   built-say takes `states` too, for a rule about one not kept yet.
  * - available: their available windows (#66, times free despite their
  *   calendar); available-set: the whole list replaced by `available`, checked
  *   whole (_shared/availableWindows.ts), answered as saved.
@@ -48,7 +52,8 @@ import { cleanRules, storedRules } from "../_shared/personalRules.ts";
 import { cleanWindows, storedWindows } from "../_shared/availableWindows.ts";
 import { type BuiltRule, cleanBuiltRules, storedBuilt } from "../_shared/builtRules.ts";
 import { contextsIn, namesIn, ruleWorld } from "../_shared/ruleWorld.ts";
-import { daysAhead, said, type SaidRule } from "../_shared/saidRule.ts";
+import { daysAhead, said, type SaidRule, saidState, type SaidState } from "../_shared/saidRule.ts";
+import { cleanStates, firstEnd, type RuleState, storedStates } from "../_shared/ruleStates.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { type Lang, langOf } from "../_shared/i18n.ts";
@@ -156,7 +161,8 @@ serve("account", async (req, body) => {
     case "built-say":
     case "built-set": {
       const built = cleanBuiltRules(body.built);
-      if (!built) throw new HttpError(400, "Those rules can't be saved.");
+      const unsaved = body.states === undefined ? undefined : cleanStates(body.states);
+      if (!built || unsaved === null) throw new HttpError(400, "Those rules can't be saved.");
       if (body.action === "built-set") {
         // Only this column, as for the available windows below.
         const { error } = await db
@@ -167,7 +173,37 @@ serve("account", async (req, body) => {
           );
         if (error) throw error;
       }
-      return { built: await inWords(db, profileId, built, langOf(req)) };
+      return { built: await inWords(db, profileId, built, langOf(req), unsaved) };
+    }
+    case "states": {
+      const { data, error } = await db
+        .from("personal_rules")
+        .select("states")
+        .eq("profile_id", profileId)
+        .maybeSingle();
+      if (error) throw error;
+      return {
+        states: await statesInWords(db, profileId, storedStates(data?.states), langOf(req)),
+      };
+    }
+    case "states-say":
+    case "states-set": {
+      const states = cleanStates(body.states);
+      if (!states) throw new HttpError(400, "Those periods can't be saved.");
+      if (body.action === "states-set") {
+        // Only these columns, as for the available windows below.
+        const { error } = await db.from("personal_rules").upsert(
+          {
+            profile_id: profileId,
+            states,
+            states_end: firstEnd(states),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "profile_id" },
+        );
+        if (error) throw error;
+      }
+      return { states: await statesInWords(db, profileId, states, langOf(req)) };
     }
     case "available": {
       const { data, error } = await db
@@ -206,10 +242,38 @@ serve("account", async (req, body) => {
 });
 
 /** Rules as a screen shows them: in words, with the days each is about. */
-async function inWords(db: Db, me: string, built: BuiltRule[], lang: Lang): Promise<SaidRule[]> {
+async function inWords(
+  db: Db,
+  me: string,
+  built: BuiltRule[],
+  lang: Lang,
+  unsaved: RuleState[] = [],
+): Promise<SaidRule[]> {
   if (built.length === 0) return [];
   const world = await ruleWorld(db, me);
+  const changed = new Set(unsaved.map((s) => s.id));
+  world.states = [...unsaved, ...world.states.filter((s) => !changed.has(s.id))];
   const now = Date.now();
   const days = daysAhead(now);
   return built.map((r) => said(r, namesIn(world), contextsIn(world, now), now, lang, days));
+}
+
+/** States as a screen shows them: their days in words, and whether a rule asks about each. */
+async function statesInWords(
+  db: Db,
+  me: string,
+  states: RuleState[],
+  lang: Lang,
+): Promise<SaidState[]> {
+  if (states.length === 0) return [];
+  const { data, error } = await db
+    .from("personal_rules")
+    .select("built")
+    .eq("profile_id", me)
+    .maybeSingle();
+  if (error) throw error;
+  const now = Date.now();
+  const days = daysAhead(now);
+  const rules = storedBuilt(data?.built);
+  return states.map((s) => saidState(s, rules, now, lang, days));
 }

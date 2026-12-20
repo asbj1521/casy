@@ -10,20 +10,26 @@ import {
   type BuiltRule,
   type Context,
   Days,
+  dependsOnPeople,
   holds,
   MAX_GROUP,
+  type Moments,
   overlap,
+  statesAsked,
   type Test,
   union,
 } from "./builtRules.ts";
 import type { HolidayName } from "./danishDays.ts";
 import type { Lang } from "./i18n.ts";
+import { type RuleState, statesById } from "./ruleStates.ts";
 import { DEFAULT_ZONE } from "./timezones.ts";
 
 /** What the ids in a rule are called, and the groups it could meet. */
 export interface Names {
   groups: ReadonlyMap<string, string>;
   people: ReadonlyMap<string, string>;
+  /** The person's own states (#293). */
+  states: ReadonlyMap<string, string>;
 }
 
 const DAYS = {
@@ -147,6 +153,10 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
         return da
           ? `med grupper uden ${personNames(test.people, names, lang)}`
           : `with groups without ${personNames(test.people, names, lang)}`;
+      case "coming":
+        return comingWords(test.people, test.all, true, names, lang);
+      case "state":
+        return stateWords(test.state, true, names, lang);
       case "dark":
         return da ? "mens det er lyst" : "while it is light";
       case "notice":
@@ -225,23 +235,67 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
         : `with groups ${personNames(test.people, names, lang)} is in`;
     case "groupSize": {
       const { min, max } = test;
-      const size =
-        min === max
-          ? String(min)
-          : max === MAX_GROUP
-            ? da
-              ? `mindst ${min}`
-              : `at least ${min}`
-            : min === 1
-              ? da
-                ? `højst ${max}`
-                : `at most ${max}`
-              : da
-                ? `${min} til ${max}`
-                : `${min} to ${max}`;
+      const size = howMany(min, max, 1, MAX_GROUP, lang);
       return da ? `med grupper på ${size}` : `with groups of ${size}`;
     }
+    case "coming":
+      return comingWords(test.people, test.all, false, names, lang);
+    case "comingCount": {
+      const { min, max, of } = test;
+      if (!of) {
+        const size = howMany(min, max, 1, MAX_GROUP, lang);
+        return da ? `når vi er ${size}` : `when there are ${size} of us`;
+      }
+      const size = howMany(min, max, 0, of.length, lang);
+      const who = personNames(of, names, lang, false);
+      if (max === 0) return da ? `når ingen af ${who} kommer` : `when none of ${who} come`;
+      return da ? `når ${size} af ${who} kommer` : `when ${size} of ${who} come`;
+    }
+    case "state":
+      return stateWords(test.state, false, names, lang);
   }
+}
+
+/** "mindst 4", "højst 3", "2", "3 til 5". */
+function howMany(min: number, max: number, least: number, most: number, lang: Lang): string {
+  const da = lang === "da";
+  if (min === max) return String(min);
+  if (max >= most) return da ? `mindst ${min}` : `at least ${min}`;
+  if (min <= least) return da ? `højst ${max}` : `at most ${max}`;
+  return da ? `${min} til ${max}` : `${min} to ${max}`;
+}
+
+/** "når Anders kommer", "når hverken Anders eller Ida kommer". */
+function comingWords(
+  people: string[],
+  all: boolean,
+  not: boolean,
+  names: Names,
+  lang: Lang,
+): string {
+  const da = lang === "da";
+  const who = personNames(people, names, lang, !all);
+  if (people.length === 1) {
+    if (da) return `når ${who} ${not ? "ikke kommer" : "kommer"}`;
+    return `when ${who} ${not ? "isn't coming" : "is coming"}`;
+  }
+  if (all) {
+    const two = people.length === 2;
+    if (da) return `når ${not ? "ikke " : ""}${two ? "både" : "alle af"} ${who} kommer`;
+    return `when ${not ? "not " : ""}${two ? "both" : "all of"} ${who} are coming`;
+  }
+  if (da) return not ? `når hverken ${who} kommer` : `når ${who} kommer`;
+  return not ? `when neither ${who} is coming` : `when ${who} is coming`;
+}
+
+function stateWords(id: string, not: boolean, names: Names, lang: Lang): string {
+  const name = names.states.get(id);
+  if (lang === "da") {
+    const what = name ? `"${name}"` : "en periode, du har slettet,";
+    return `når ${what} ${not ? "ikke gælder" : "gælder"}`;
+  }
+  const what = name ? `"${name}"` : "a period you deleted";
+  return `when ${what} ${not ? "doesn't apply" : "applies"}`;
 }
 
 function groupNames(ids: string[], names: Names, lang: Lang): string {
@@ -249,9 +303,9 @@ function groupNames(ids: string[], names: Names, lang: Lang): string {
   return list([...new Set(ids.map((id) => names.groups.get(id) ?? gone))], lang, true);
 }
 
-function personNames(ids: string[], names: Names, lang: Lang): string {
+function personNames(ids: string[], names: Names, lang: Lang, or = true): string {
   const gone = lang === "da" ? "en, der ikke er her længere" : "someone who is gone";
-  return list([...new Set(ids.map((id) => names.people.get(id) ?? gone))], lang, true);
+  return list([...new Set(ids.map((id) => names.people.get(id) ?? gone))], lang, or);
 }
 
 /** Who, then which days, then which hours: the order people say them in. */
@@ -272,6 +326,9 @@ const ORDER: Test["fact"][] = [
   "clock",
   "dark",
   "notice",
+  "coming",
+  "comingCount",
+  "state",
 ];
 
 /**
@@ -353,6 +410,12 @@ export interface SaidRule {
   only: boolean;
   /** A never rule that leaves next to nothing, whoever the plan is with. */
   leavesNothing: boolean;
+  /**
+   * What its days hang on that isn't known until a date is looked for (who is
+   * coming, #293), or at all (a state without days). `next` is then the days
+   * it may hold on.
+   */
+  depends: "people" | "days" | null;
 }
 
 /** The calendar ahead, shared by every rule said at once. */
@@ -366,22 +429,18 @@ export function said(
   lang: Lang,
   days = daysAhead(now),
 ): SaidRule {
-  const held = contexts.map((c) => holds(rule, days.range, (t) => days.truth(t, c)).yes);
+  const truths = contexts.map((c) => holds(rule, days.range, (t) => days.truth(t, c)));
+  const held = truths.map((t) => t.yes);
+  const dayless = statesAsked(rule).some((id) => !contexts[0]?.states?.get(id)?.length);
+  const depends = dependsOnPeople(rule) ? "people" : dayless ? "days" : null;
   const only = isAlways(rule);
   const about = only
     ? contexts.map((c) => {
         const left = { any: rule.except, except: [] };
-        return holds(left, days.range, (t) => days.truth(t, c)).yes;
+        return holds(left, days.range, (t) => days.truth(t, c)).may;
       })
-    : held;
-  const somewhere = overlap(union(...about), [[now, days.range[1]]]);
-  const next: string[] = [];
-  let at = 0;
-  for (const day of days.all) {
-    while (at < somewhere.length && somewhere[at][1] <= day.start) at++;
-    if (at >= somewhere.length || next.length === SHOWN) break;
-    if (somewhere[at][0] < day.end) next.push(day.iso);
-  }
+    : truths.map((t) => t.may);
+  const next = nextDays(union(...about), now, days);
   const waking = days.all
     .slice(1, 91)
     .map((d): [number, number] => [d.start + WAKING_FROM, d.start + WAKING_TO]);
@@ -394,5 +453,54 @@ export function said(
       all.map((t, i) => ({ text: testWords(t, names, lang), in: where, all: a, test: i })),
     ),
   );
-  return { rule, say: sayRule(rule, names, lang), tests, next, only, leavesNothing };
+  return { rule, say: sayRule(rule, names, lang), tests, next, only, leavesNothing, depends };
+}
+
+/** The first days any of it falls on, from now. */
+function nextDays(moments: Moments, now: number, days: Days): string[] {
+  const somewhere = overlap(moments, [[now, days.range[1]]]);
+  const next: string[] = [];
+  let at = 0;
+  for (const day of days.all) {
+    while (at < somewhere.length && somewhere[at][1] <= day.start) at++;
+    if (at >= somewhere.length || next.length === SHOWN) break;
+    if (somewhere[at][0] < day.end) next.push(day.iso);
+  }
+  return next;
+}
+
+/** A state (#293) and everything a screen shows of it. */
+export interface SaidState {
+  state: RuleState;
+  /** Its days in words: "i lige uger". Empty while it has none. */
+  say: string;
+  /** Each of its tests in words; `in` is always "any". */
+  tests: SaidTest[];
+  /** The next days it is, at most three. */
+  next: string[];
+  /** Whether any of the rules given asks about it. */
+  used: boolean;
+}
+
+export function saidState(
+  state: RuleState,
+  rules: readonly BuiltRule[],
+  now: number,
+  lang: Lang,
+  days = daysAhead(now),
+): SaidState {
+  const none: Names = { groups: new Map(), people: new Map(), states: new Map() };
+  const nobody: Context = { groupId: null, memberIds: [], now, states: statesById([state]) };
+  const held = days.truth({ fact: "state", state: state.id }, nobody).yes;
+  return {
+    state,
+    say: state.when
+      .map((all) => allWords(all, none, lang))
+      .join(lang === "da" ? ", eller " : ", or "),
+    tests: state.when.flatMap((all, a) =>
+      all.map((t, i) => ({ text: testWords(t, none, lang), in: "any" as const, all: a, test: i })),
+    ),
+    next: nextDays(held, now, days),
+    used: rules.some((r) => statesAsked(r).includes(state.id)),
+  };
 }

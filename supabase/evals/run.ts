@@ -77,6 +77,7 @@ import {
   rulesFromAnswer,
 } from "../functions/_shared/rulesAi.ts";
 import { builtBlocks, preferred } from "../functions/_shared/builtRules.ts";
+import { statesById } from "../functions/_shared/ruleStates.ts";
 import {
   BUILT_MAX_TOKENS,
   BUILT_SCHEMA,
@@ -91,7 +92,7 @@ import {
 } from "../functions/_shared/builtRulesAi.ts";
 import { clock } from "../functions/_shared/personalRules.ts";
 import { namesIn, type RuleWorld } from "../functions/_shared/ruleWorld.ts";
-import { sayRule } from "../functions/_shared/saidRule.ts";
+import { saidState, sayRule } from "../functions/_shared/saidRule.ts";
 import { DEFAULT_ZONE, wallClockToUtc } from "../functions/_shared/timezones.ts";
 import { STRAIN, type Strain } from "../functions/_shared/eventVocabulary.ts";
 import {
@@ -845,8 +846,13 @@ async function tripLegs(): Promise<Result[]> {
 interface BuiltCase {
   lang: "da" | "en";
   say: string;
-  /** "2027-04-07 18:00-20:00", block, ok or like, and the group (the first when not said). */
-  when: [string, "block" | "ok" | "like", string?][];
+  /**
+   * "2027-04-07 18:00-20:00", block, ok or like, the group (the first when not
+   * said), and who of it can't come (everyone can when not said, #293).
+   */
+  when: [string, "block" | "ok" | "like", string?, string[]?][];
+  /** How many states it tells of; not looked at when not said. */
+  states?: number;
   /** No rule at all, or a remark. */
   none?: boolean;
   message?: boolean;
@@ -871,8 +877,9 @@ async function rulesBuilt(): Promise<Result[]> {
     people: Object.values(file.groups)
       .flat()
       .map((name) => ({ id: name, name })),
+    states: [],
   };
-  const verdict = (reading: Reading, when: string, group: string) => {
+  const verdict = (reading: Reading, when: string, group: string, away: string[]) => {
     const [date, hours] = when.split(" ");
     const [y, m, d] = date.split("-").map(Number);
     const [start, end] = hours
@@ -880,28 +887,48 @@ async function rulesBuilt(): Promise<Result[]> {
       .map((h) => wallClockToUtc(DEFAULT_ZONE, y, m, d, ...clock(h)).getTime());
     const span = { start, end: end <= start ? end + 86_400_000 : end };
     const { id, memberIds } = world.groups.find((g) => g.name === group)!;
-    const context = { groupId: id, memberIds, now };
+    const all: [number, number][] = [[span.start - 86_400_000, span.end + 86_400_000]];
+    const coming = new Map(
+      memberIds
+        .filter((other) => other !== world.me)
+        .map((other) => {
+          const free = away.includes(other) ? [] : all;
+          return [other, { yes: free, may: free }];
+        }),
+    );
+    const states = statesById(reading.states);
+    const context = { groupId: id, memberIds, now, coming, states };
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
     return preferred(reading.built, context, [span])[0] ? "like" : "ok";
   };
   const wrong = (reading: Reading, c: BuiltCase) => {
-    const failures = c.when.flatMap(([when, want, group]) => {
-      const got = verdict(reading, when, group ?? world.groups[0].name);
+    const failures = c.when.flatMap(([when, want, group, away]) => {
+      const got = verdict(reading, when, group ?? world.groups[0].name, away ?? []);
       return got === want
         ? []
-        : [`${when}${group ? ` (${group})` : ""}: wanted ${want}, got ${got}`];
+        : [
+            `${when}${group ? ` (${group})` : ""}${away ? ` without ${away}` : ""}: wanted ${want}, got ${got}`,
+          ];
     });
     const habits = reading.rules.map((r) => r.kind).sort();
     if (String(habits) !== String([...(c.habits ?? [])].sort())) failures.push(`habits: ${habits}`);
     if (reading.windows.length !== (c.windows ?? 0))
       failures.push(`windows: ${reading.windows.length}`);
+    if (c.states !== undefined && reading.states.length !== c.states)
+      failures.push(`states: ${reading.states.map((s) => s.name)}`);
     if (c.none && reading.built.length > 0) failures.push("expected no rule");
     if (!!remark(reading, c.lang) !== !!c.message && !(c.none && !c.message)) {
       failures.push(`message: ${remark(reading, c.lang)}`);
     }
     if (failures.length > 0) {
-      failures.push(...reading.built.map((r) => `  ${sayRule(r, namesIn(world), c.lang)}`));
+      const names = namesIn({ ...world, states: reading.states });
+      failures.push(...reading.built.map((r) => `  ${sayRule(r, names, c.lang)}`));
+      failures.push(
+        ...reading.states.map(
+          (s) => `  ${s.name}: ${saidState(s, [], now, c.lang).say || "no days"}`,
+        ),
+      );
     }
     return failures;
   };
@@ -932,7 +959,10 @@ async function rulesBuilt(): Promise<Result[]> {
       return { name: c.say, failures };
     }
     const choices = readings.map(
-      (r) => r.built.map((b) => sayRule(b, namesIn(world), c.lang)).join(" + ") || "no rule",
+      (r) =>
+        r.built
+          .map((b) => sayRule(b, namesIn({ ...world, states: r.states }), c.lang))
+          .join(" + ") || "no rule",
     );
     console.log(
       `  [asked] ${c.say}\n     ${choices.join("\n     ")}\n     differ ${doubt?.at} ${doubt?.group ?? ""}`,

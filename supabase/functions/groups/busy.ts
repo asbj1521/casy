@@ -8,9 +8,11 @@ import {
   priorityFor,
   type EventPriority,
 } from "../_shared/eventPriority.ts";
-import { builtBlocks, Days, storedBuilt } from "../_shared/builtRules.ts";
+import { builtBlocks, Days, dependsOnPeople, storedBuilt } from "../_shared/builtRules.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
+import { statesById, storedStates } from "../_shared/ruleStates.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
+import { type Asking, comingBlocks } from "../_shared/whoComes.ts";
 
 export const PAGE_SIZE = 1000; // PostgREST's default row cap per request
 
@@ -167,7 +169,7 @@ export async function groupBusy(
   // Each member's personal rules and available windows (#66), one row each.
   const { data: ruleRows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, rules, available, built")
+    .select("profile_id, rules, available, built, states")
     .in("profile_id", memberIds);
   if (rulesErr) throw rulesErr;
 
@@ -223,6 +225,7 @@ export async function groupBusy(
   // the rest of their time (a buffer goes around it, an early start comes from
   // it, plans agreed are counted). Last, so it sees everything above.
   const ruleOwners = new Set<string>();
+  const hasTimes = new Set([...[...sourceById.values()].map((s) => s.owner), ...entryOwners]);
   if (rules) {
     // Include the complete weeks at both boundaries and the previous night.
     const margin = 8 * 24 * 3600_000;
@@ -235,6 +238,8 @@ export async function groupBusy(
     // Rules built from tests (#292) ask about the plan itself: which group, how many.
     const plan = { groupId, memberIds, now: Date.now() };
     let days: Days | undefined;
+    // Those that ask who is coming (#293) wait until everyone's time is known.
+    const asking: Asking[] = [];
     for (const row of ruleRows ?? []) {
       const own = busyByMember.get(row.profile_id);
       const theirs = storedRules(row.rules);
@@ -246,7 +251,16 @@ export async function groupBusy(
       if (built.length === 0) continue;
       // One calendar for everyone's rules: they ask the same few things of the same days.
       days ??= new Days(from.getTime(), to.getTime());
-      own.push(...builtBlocks(built, plan, from, to, days));
+      const states = statesById(storedStates(row.states));
+      const waiting = built.filter(dependsOnPeople);
+      const now = built.filter((r) => !waiting.includes(r));
+      own.push(...builtBlocks(now, { ...plan, states }, from, to, days));
+      if (waiting.length > 0) asking.push({ id: row.profile_id, rules: waiting, states });
+    }
+    if (days && asking.length > 0) {
+      const known = (id: string) => hasTimes.has(id);
+      const blocks = comingBlocks(asking, busyByMember, known, plan, from, to, days);
+      for (const [id, theirs] of blocks) busyByMember.get(id)?.push(...theirs);
     }
   }
 
@@ -255,9 +269,7 @@ export async function groupBusy(
   // quietly counting them as available. Someone who has told Casy their own
   // time, or set rules for it (#66), has told it what it knows, so they are
   // searched too.
-  const hasCalendar = new Set(
-    [...sourceById.values()].map((s) => s.owner).concat([...entryOwners], [...ruleOwners]),
-  );
+  const hasCalendar = new Set([...hasTimes, ...ruleOwners]);
 
   // Whose calendars are outdated, and since when: each member's least
   // recently updated account among the calendars that count. Only for those

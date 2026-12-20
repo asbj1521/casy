@@ -1,0 +1,55 @@
+{
+  "rules": [],
+  "windows": [],
+  "states": [
+    {
+      "state": {
+        "id": "ai-kids",
+        "name": "Børnene er her",
+        "when": []
+      },
+      "say": "",
+      "tests": [],
+      "next": [],
+      "used": true
+    }
+  ],
+  "built": [
+    {
+      "rule": {
+        "id": "ai-child-free",
+        "effect": "never",
+        "any": [
+          [
+            {
+              "fact": "state",
+              "state": "ai-kids"
+            }
+          ]
+        ],
+        "except": []
+      },
+      "say": "Aldrig når \"Børnene er her\" gælder",
+      "tests": [
+        {
+          "text": "når \"Børnene er her\" gælder",
+          "in": "any",
+          "all": 0,
+          "test": 0
+        }
+      ],
+      "next": [
+        "2026-10-07",
+        "2026-10-08",
+        "2026-10-09"
+      ],
+      "only": false,
+      "leavesNothing": false,
+      "depends": "days"
+    }
+  ],
+  "message": "Hvilke dage gælder \"Børnene er her\"?",
+  "alternatives": [],
+  "doubt": null,
+  "left": 29
+}

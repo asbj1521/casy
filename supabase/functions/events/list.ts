@@ -4,6 +4,7 @@ import { currentDate, type EventMode } from "../_shared/events.ts";
 import { pictureLinks } from "../_shared/pictures.ts";
 import { cleanProfile } from "../_shared/profileAi.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
+import { ruleNotes } from "./ruleNotes.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
 
 /** How many events the list returns, newest first. Plenty for a person's groups. */
@@ -198,6 +199,8 @@ export async function listEvents(
       !id ? NO_NAME : (nameById.get(id) ?? (id === profileId ? callerName : NO_NAME)),
       lang,
     );
+  // Your own rules that the answers have made say no to a date (#293): yours alone.
+  const notes = await ruleNotes(db, profileId, proposals, inviteesOf, answerOf, nameOf, lang);
 
   return proposals.map((p) => {
     const date = current.get(p.id) ?? null;
@@ -266,6 +269,7 @@ export async function listEvents(
           p.event_proposal_dates.some((d) => answerOf.get(`${d.id}:${r.profileId}`) === "declined"),
         ),
       ),
+      ...(notes.has(p.id) ? { ruleNotes: notes.get(p.id)! } : {}),
       // Weekly (#94): the coming weeks someone can't make (named) or that are off.
       ...(weeksOf.has(p.id)
         ? {

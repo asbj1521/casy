@@ -1,6 +1,7 @@
 {
   "rules": [],
   "windows": [],
+  "states": [],
   "built": [
     {
       "rule": {
@@ -44,7 +45,8 @@
         "2026-10-10"
       ],
       "only": false,
-      "leavesNothing": false
+      "leavesNothing": false,
+      "depends": null
     }
   ],
   "message": null,
@@ -52,6 +54,7 @@
     {
       "rules": [],
       "windows": [],
+      "states": [],
       "built": [
         {
           "rule": {
@@ -95,7 +98,8 @@
             "2026-10-10"
           ],
           "only": false,
-          "leavesNothing": false
+          "leavesNothing": false,
+          "depends": null
         }
       ],
       "message": null
@@ -103,6 +107,7 @@
     {
       "rules": [],
       "windows": [],
+      "states": [],
       "built": [
         {
           "rule": {
@@ -159,7 +164,8 @@
             "2026-10-17"
           ],
           "only": false,
-          "leavesNothing": false
+          "leavesNothing": false,
+          "depends": null
         }
       ],
       "message": null

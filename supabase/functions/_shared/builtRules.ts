@@ -62,6 +62,12 @@ export type Test = { not?: true } & (
   /** One of these people is in the group, whether they can come or not. */
   | { fact: "member"; people: string[] }
   | { fact: "groupSize"; min: number; max: number }
+  /** One of these people is coming, or all of them (#293). */
+  | { fact: "coming"; people: string[]; all: boolean }
+  /** How many are coming, the person among them; with `of`, how many of those people. */
+  | { fact: "comingCount"; min: number; max: number; of?: string[] }
+  /** One of the person's own states (ruleStates.ts): "the children are here". */
+  | { fact: "state"; state: string }
 );
 
 /** Tests that must all be true at once. */
@@ -82,6 +88,10 @@ export interface Context {
   /** Everyone in it, the person among them. */
   memberIds: readonly string[];
   now: number;
+  /** When each of the others can come (whoComes.ts); someone not in it, nobody knows. */
+  coming?: ReadonlyMap<string, Truth>;
+  /** The days of the person's own states, by id; none is a state whose days we don't know. */
+  states?: ReadonlyMap<string, All[]>;
 }
 
 export const MAX_BUILT = 30;
@@ -200,6 +210,27 @@ function bare(t: Record<string, unknown>): Test | null {
       if (!whole(min, 1, MAX_GROUP) || !whole(max, 1, MAX_GROUP) || min > max) return null;
       return min === 1 && max === MAX_GROUP ? null : { fact: "groupSize", min, max };
     }
+    case "coming": {
+      const people = ids(t.people);
+      if (!people || typeof t.all !== "boolean") return null;
+      return { fact: "coming", people, all: people.length > 1 && t.all };
+    }
+    case "comingCount": {
+      const of = t.of === undefined ? undefined : ids(t.of);
+      if (of === null) return null;
+      // Of everyone the person is always one; of some of them it may be none.
+      const least = of ? 0 : 1;
+      const most = of ? of.length : MAX_GROUP;
+      const { min, max } = t;
+      if (!whole(min, least, most) || !whole(max, least, MAX_GROUP) || min > max) return null;
+      if (min === least && max >= most) return null;
+      const upTo = Math.min(max, most);
+      return { fact: "comingCount", min, max: upTo, ...(of ? { of } : {}) };
+    }
+    case "state":
+      return typeof t.state === "string" && ID.test(t.state)
+        ? { fact: "state", state: t.state }
+        : null;
     default:
       return null;
   }
@@ -228,13 +259,19 @@ function turned(test: Test): Test {
       if (test.min === 1) return { fact: "groupSize", min: test.max + 1, max: MAX_GROUP };
       if (test.max === MAX_GROUP) return { fact: "groupSize", min: 1, max: test.min - 1 };
       return { ...test, not: true };
+    case "comingCount": {
+      const [least, most] = test.of ? [0, test.of.length] : [1, MAX_GROUP];
+      if (test.min === least) return { ...test, min: test.max + 1, max: most };
+      if (test.max === most) return { ...test, min: least, max: test.min - 1 };
+      return { ...test, not: true };
+    }
     default:
       return { ...test, not: true };
   }
 }
 
 /** Alternatives as stored: each once, and none that another already covers by being always true. */
-function cleanAny(value: unknown): All[] | null {
+export function cleanAny(value: unknown): All[] | null {
   if (!Array.isArray(value) || value.length > MAX_ALTERNATIVES) return null;
   const out: All[] = [];
   const seen = new Set<string>();
@@ -283,13 +320,53 @@ export function cleanBuilt(value: unknown): BuiltRule | null {
   return { id: r.id, effect, any, except };
 }
 
-/** Whether a rule against a date is so because of who is in the group. */
-function shutsOut(any: All[], except: All[]): boolean {
+/**
+ * Whether a rule against a date is so because a certain person is there: the
+ * group's member, or coming, or among "two of these". "Only if Anders comes"
+ * is the other way round, and fine.
+ */
+export function shutsOut(any: All[], except: All[]): boolean {
   return (
-    any.some((all) => all.some((t) => t.fact === "member" && !t.not)) ||
-    except.some((all) => all.some((t) => t.fact === "member" && t.not))
+    any.some((all) => all.some((t) => leansOn(t).there)) ||
+    except.some((all) => all.some((t) => leansOn(t).away))
   );
 }
+
+/** Whether a test can be true because certain people are there, and because they aren't. */
+function leansOn(t: Test): { there: boolean; away: boolean } {
+  let there = false;
+  let away = false;
+  if (t.fact === "member" || t.fact === "coming") there = true;
+  if (t.fact === "comingCount" && t.of) {
+    there = t.min > 0;
+    away = t.max < t.of.length;
+  }
+  return t.not ? { there: away, away: there } : { there, away };
+}
+
+const asksWho = (t: Test) => t.fact === "coming" || t.fact === "comingCount";
+
+/** Whether a rule asks who is coming, so it changes with the others' time and answers. */
+export const dependsOnPeople = (rule: Pick<BuiltRule, "any" | "except">): boolean =>
+  [...rule.any, ...rule.except].some((all) => all.some(asksWho));
+
+/** The people a rule asks about the coming of. */
+export const peopleAsked = (rule: Pick<BuiltRule, "any" | "except">): string[] => [
+  ...new Set(
+    [...rule.any, ...rule.except]
+      .flat()
+      .flatMap((t) =>
+        t.fact === "coming" ? t.people : t.fact === "comingCount" ? (t.of ?? []) : [],
+      ),
+  ),
+];
+
+/** The states a rule asks about. */
+export const statesAsked = (rule: Pick<BuiltRule, "any" | "except">): string[] => [
+  ...new Set(
+    [...rule.any, ...rule.except].flat().flatMap((t) => (t.fact === "state" ? [t.state] : [])),
+  ),
+];
 
 /** A person's rules as sent, checked whole: null if any is wrong, there are too many, or ids repeat. */
 export function cleanBuiltRules(value: unknown): BuiltRule[] | null {
@@ -366,6 +443,30 @@ export const either = (a: Truth, b: Truth): Truth => ({
   yes: union(a.yes, b.yes),
   may: union(a.may, b.may),
 });
+
+/** Where at least `n` of the lists are true at once. */
+function atLeast(lists: readonly Moments[], n: number, range: [number, number]): Moments {
+  if (n <= 0) return [range];
+  if (n > lists.length) return [];
+  const edges = lists
+    .flatMap((list) =>
+      list.flatMap(([s, e]): [number, number][] => [
+        [s, 1],
+        [e, -1],
+      ]),
+    )
+    .sort((a, b) => a[0] - b[0]);
+  const out: Moments = [];
+  let count = 0;
+  for (let i = 0; i < edges.length;) {
+    const at = edges[i][0];
+    const before = count;
+    while (i < edges.length && edges[i][0] === at) count += edges[i++][1];
+    if (before < n && count >= n) out.push([at, at]);
+    else if (before >= n && count < n) out[out.length - 1][1] = at;
+  }
+  return out;
+}
 
 /** What certainly isn't is certain; what may be may also not be. */
 export const opposite = (a: Truth, range: [number, number]): Truth => ({
@@ -446,12 +547,54 @@ export class Days {
   }
 
   truth(test: Test, context: Context): Truth {
+    switch (test.fact) {
+      case "coming":
+        return this.howMany(test.people, test.all ? test.people.length : 1, Infinity, context);
+      case "comingCount": {
+        if (test.of) return this.howMany(test.of, test.min, test.max, context);
+        const others = context.coming ? [...context.coming.keys()] : context.memberIds.slice(1);
+        return this.howMany(others, test.min - 1, test.max - 1, context);
+      }
+      case "state": {
+        const when = context.states?.get(test.state) ?? [];
+        if (when.length === 0) return { yes: [], may: [this.range] };
+        return holds({ any: when, except: [] }, this.range, (t) => this.truth(t, context));
+      }
+    }
     const key = JSON.stringify({ ...test, not: undefined });
     // Who it is for changes between searches of the same days; the calendar doesn't.
     const asked = ["group", "member", "groupSize", "notice"].includes(test.fact);
     const moments = (asked ? null : this.known.get(key)) ?? this.moments(test, context);
     if (!asked) this.known.set(key, moments);
     return { yes: moments, may: moments };
+  }
+
+  /** Where between `min` and `max` of these people are coming. */
+  private howMany(
+    people: readonly string[],
+    min: number,
+    max: number,
+    { coming, memberIds }: Context,
+  ): Truth {
+    // Someone who isn't in the group isn't coming; about the others we may not know.
+    const unknown = (id: string): Truth => ({
+      yes: [],
+      may: memberIds.includes(id) ? [this.range] : [],
+    });
+    const each = people.map((id) => coming?.get(id) ?? unknown(id));
+    const from = (n: number): Truth => ({
+      yes: atLeast(
+        each.map((t) => t.yes),
+        n,
+        this.range,
+      ),
+      may: atLeast(
+        each.map((t) => t.may),
+        n,
+        this.range,
+      ),
+    });
+    return max >= people.length ? from(min) : both(from(min), opposite(from(max + 1), this.range));
   }
 
   private moments(test: Test, context: Context): Moments {
@@ -539,6 +682,11 @@ export class Days {
         const size = context.memberIds.length;
         return whole(size >= test.min && size <= test.max);
       }
+      // Answered in `truth`, where what nobody knows yet can be said.
+      case "coming":
+      case "comingCount":
+      case "state":
+        return [];
     }
   }
 }

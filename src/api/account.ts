@@ -179,6 +179,8 @@ export interface MyData {
   personalRules?: { count: number };
   /** Times you said you can do despite your calendar (#66, set in the iPhone app); missing from an older function. */
   availableWindows?: { count: number };
+  /** Periods of your life your rules can ask about (#293, set in the iPhone app); missing from an older function. */
+  ruleStates?: { count: number };
   /** Why you couldn't make a date (#66, said in the iPhone app); missing from an older function. */
   declineReasons?: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */

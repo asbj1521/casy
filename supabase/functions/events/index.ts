@@ -23,7 +23,8 @@
  * What members see of each other here: names, and who has accepted or
  * declined which date. Never an email, a calendar or an event title from
  * anyone's calendar. Why someone can't (reason, #66) goes to the suggester
- * alone, and back to the person who gave it.
+ * alone, and back to the person who gave it. Someone's rule that no longer
+ * fits who is coming (#293, ruleNotes.ts) is told to them alone.
  *
  * Agreed events also go into people's primary calendars (calendarWrites.ts):
  * on an "Add to my calendar" click (add-to-calendar), or on their own for
@@ -60,6 +61,7 @@ import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { langOf } from "../_shared/i18n.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { listEvents } from "./list.ts";
+import { tellRuleOwners } from "./ruleNotes.ts";
 import { ruleOf, seriesTimes } from "../_shared/series.ts";
 import { eventDetails, invitedMembers, storeMatchScores } from "./suggest.ts";
 
@@ -83,6 +85,10 @@ serve("events", async (req, body) => {
     afterResponse("calendar writes after an event change", () =>
       catchUpWrites(db, encryptionKeyFromEnv(), { proposalId }),
     );
+
+  // After an answer or someone leaving: whoever's rule asks who is coming (#293).
+  const checkRulesLater = (proposalId: string) =>
+    afterResponse("rules after an answer", () => tellRuleOwners(db, proposalId, profileId));
 
   switch (action) {
     case "list": {
@@ -219,6 +225,7 @@ serve("events", async (req, body) => {
       if (outcome === "scheduled" || outcome === "moved" || outcome === "undecided") {
         syncCalendarsLater(proposalId);
       }
+      checkRulesLater(proposalId);
       return { outcome, ...(await list()) };
     }
 
@@ -467,6 +474,7 @@ serve("events", async (req, body) => {
         // in go everyone else's automatic adds.
         await unwantEverywhere(db, proposalId, profileId);
         syncCalendarsLater(proposalId);
+        checkRulesLater(proposalId);
       }
       return await list();
     }

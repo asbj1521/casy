@@ -18,6 +18,7 @@ import type { OverviewBlock, OverviewCalendar } from "@/lib/calendarOverview";
 import type { StoredEntry } from "@/lib/casyEntries";
 import type { EventCategory } from "@/types";
 import type { BuiltRule } from "../supabase/functions/_shared/builtRules.ts";
+import type { RuleState } from "../supabase/functions/_shared/ruleStates.ts";
 
 /** The frozen "now": Wednesday 7 October 2026, 10:00 Danish time. */
 export const NOW = "2026-10-07T08:00:00.000Z";
@@ -569,6 +570,8 @@ export interface World {
   rules: unknown[];
   /** Rules built from tests (#292); none by default. */
   built: BuiltRule[];
+  /** States told once (#293); none by default. */
+  states: RuleState[];
   /** Available windows (#66, times free despite the calendar), as kept; none by default. */
   available: unknown[];
   /** The corrections sent to Casy, as admin mode lists them (#122). */
@@ -632,6 +635,7 @@ export function makeWorld(options: WorldOptions): World {
     pushOff: [],
     rules: [],
     built: [],
+    states: [],
     available: [],
     corrections: [],
     admin: false,
@@ -745,6 +749,7 @@ export function myData(world: World): MyData {
     groupPictures: { count: 0 },
     personalRules: { count: world.rules.length + world.built.length },
     availableWindows: { count: world.available.length },
+    ruleStates: { count: world.states.length },
     declineReasons: {
       count: world.events.filter((e) => e.reasons?.some((r) => r.profileId === ME.id)).length,
     },

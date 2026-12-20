@@ -13,7 +13,12 @@ import type { AiPlan } from "@/lib/aiPlan";
 import type { CasyEntry } from "@/lib/casyEntries";
 // A rule's words and days are the real server's: the app shows them as they come.
 import { type BuiltRule, cleanBuiltRules } from "../supabase/functions/_shared/builtRules.ts";
-import { said } from "../supabase/functions/_shared/saidRule.ts";
+import {
+  cleanStates,
+  type RuleState,
+  statesById,
+} from "../supabase/functions/_shared/ruleStates.ts";
+import { said, saidState } from "../supabase/functions/_shared/saidRule.ts";
 import { adminOverview, groupBusy, ME, myData, myOverview, NOW, type World } from "./world";
 
 /** One transparent pixel, for an invite with a picture. */
@@ -327,9 +332,18 @@ export class FakeBackend {
         if (action === "built") return ok({ built: this.inWords(w.built, params) });
         if (action === "built-say" || action === "built-set") {
           const built = cleanBuiltRules(body.built);
-          if (!built) return fail(400, "Reglerne kunne ikke gemmes.");
+          const unsaved = cleanStates(body.states ?? []);
+          if (!built || !unsaved) return fail(400, "Reglerne kunne ikke gemmes.");
           if (action === "built-set") w.built = built;
-          return ok({ built: this.inWords(built, params) });
+          return ok({ built: this.inWords(built, params, unsaved) });
+        }
+        // States told once (#293), checked and said as the real function does.
+        if (action === "states") return ok({ states: this.statesInWords(w.states, params) });
+        if (action === "states-say" || action === "states-set") {
+          const states = cleanStates(body.states);
+          if (!states) return fail(400, "Perioderne kunne ikke gemmes.");
+          if (action === "states-set") w.states = states;
+          return ok({ states: this.statesInWords(states, params) });
         }
         // Available windows (#66): kept as sent, like the rules.
         if (action === "available") return ok({ available: w.available });
@@ -474,16 +488,34 @@ export class FakeBackend {
     });
   }
 
-  private inWords(built: BuiltRule[], params: URLSearchParams) {
+  private statesInWords(
+    states: RuleState[],
+    params: URLSearchParams,
+    rules: BuiltRule[] = this.world.built,
+  ) {
+    const lang = params.get("lang") === "da" ? "da" : "en";
+    return states.map((s) => saidState(s, rules, Date.parse(NOW), lang));
+  }
+
+  private inWords(built: BuiltRule[], params: URLSearchParams, unsaved: RuleState[] = []) {
+    const kept = this.world.states.filter((s) => !unsaved.some((u) => u.id === s.id));
+    const all = [...unsaved, ...kept];
+    const states = statesById(all);
     const groups = this.world.groups;
     const now = Date.parse(NOW);
     const names = {
       groups: new Map(groups.map((g) => [g.id, g.name])),
       people: new Map(groups.flatMap((g) => g.members.map((m) => [m.profileId, m.name] as const))),
+      states: new Map(all.map((s) => [s.id, s.name])),
     };
     const contexts = [
-      ...groups.map((g) => ({ groupId: g.id, memberIds: g.members.map((m) => m.profileId), now })),
-      { groupId: null, memberIds: [ME.id], now },
+      ...groups.map((g) => ({
+        groupId: g.id,
+        memberIds: g.members.map((m) => m.profileId),
+        now,
+        states,
+      })),
+      { groupId: null, memberIds: [ME.id], now, states },
     ];
     const lang = params.get("lang") === "da" ? "da" : "en";
     return built.map((rule) => said(rule, names, contexts, now, lang));
@@ -491,13 +523,15 @@ export class FakeBackend {
 
   /**
    * Say any rule (#292): "ikke fredagsbar uden Freja" is one rule of several
-   * tests, "ikke løb tidligt" is read in two ways to pick between, and
-   * everything else is as for an older app.
+   * tests, "ikke løb tidligt" is read in two ways to pick between, "kun når
+   * jeg ikke har børnene" tells of a state without days (#293), then asked for
+   * and answered with "lige uger", and everything else is as for an older app.
    */
   private builtRulesAi(body: Record<string, unknown>, params: URLSearchParams): Answer {
     const said = (message: string | null, ...built: BuiltRule[]) => ({
       rules: [],
       windows: [],
+      states: [] as unknown[],
       built: this.inWords(built, params),
       message,
     });
@@ -535,11 +569,38 @@ export class FakeBackend {
       const doubt = { at: "2026-10-08T07:00:00.000Z", group: "Løbeklubben" };
       return ok({ ...readings[0], alternatives: readings, doubt, left: 28 });
     }
+    if (body.text === "kun når jeg ikke har børnene" || body.text === "lige uger") {
+      const days = body.text === "lige uger";
+      const kids: RuleState = {
+        id: "ai-kids",
+        name: "Børnene er her",
+        when: days ? [[{ fact: "parity", odd: false }]] : [],
+      };
+      const rule: BuiltRule = {
+        id: "ai-child-free",
+        effect: "never",
+        any: [[{ fact: "state", state: kids.id }]],
+        except: [],
+      };
+      return ok({
+        ...said(days ? null : 'Hvilke dage gælder "Børnene er her"?'),
+        built: this.inWords([rule], params, [kids]),
+        states: this.statesInWords([kids], params, [rule]),
+        ...one,
+      });
+    }
     const answer = this.rulesAi(body);
     if (answer.status !== 200) return answer;
-    const current = body.current as { built?: BuiltRule[] } | undefined;
-    const built = this.inWords(current?.built ?? [], params);
-    return ok({ ...(answer.json as object), built, alternatives: [], doubt: null });
+    const current = body.current as { built?: BuiltRule[]; states?: RuleState[] } | undefined;
+    const states = cleanStates(current?.states ?? []) ?? [];
+    const rules = current?.built ?? [];
+    return ok({
+      ...(answer.json as object),
+      built: this.inWords(rules, params, states),
+      states: this.statesInWords(states, params, rules),
+      alternatives: [],
+      doubt: null,
+    });
   }
 
   /**

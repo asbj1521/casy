@@ -11,30 +11,38 @@
  * Sent: what the person wrote, today's date, the language, and the proposal on
  * screen when they change one. Never their groups or friends: the answer says
  * "fodbold" as they did, and which group that is, is found here. A group or
- * person already in the proposal goes as a number ("#1").
+ * person already in the proposal goes as a number ("#1"). Nor the states they
+ * have told us (#293, ruleStates.ts), which may be about health: one is found
+ * here by the name they say, and only those in the proposal on screen go along.
  */
 import { type AvailableWindow, storedWindows } from "./availableWindows.ts";
 import {
   type All,
   asFixedKind,
   type BuiltRule,
+  cleanAny,
   cleanBuilt,
   type Context,
   Days,
+  dependsOnPeople,
   EFFECTS,
   type Effect,
   MAX_GROUP,
   type Moments,
   outside,
   overlap,
+  shutsOut,
+  statesAsked,
   storedBuilt,
   type Test,
+  type Truth,
   union,
   whenHeld,
 } from "./builtRules.ts";
 import { withoutDashes } from "./entries.ts";
 import type { Lang } from "./i18n.ts";
 import { localAt, type PersonalRule, storedRules } from "./personalRules.ts";
+import { cleanState, type RuleState, statesById, storedStates } from "./ruleStates.ts";
 import { contextsIn, type RuleWorld } from "./ruleWorld.ts";
 import { cleanProposal, MAX_PER_ANSWER, readRulesRequest, type RulesRequest } from "./rulesAi.ts";
 import { cleanText } from "./text.ts";
@@ -75,6 +83,9 @@ const FACTS = [
   "group",
   "member",
   "groupSize",
+  "coming",
+  "comingCount",
+  "state",
 ] as const;
 
 const TEST = closed({
@@ -91,7 +102,14 @@ const LISTS = { type: "array", items: closed({ all: { type: "array", items: TEST
 export const BUILT_SCHEMA = closed({
   rules: {
     type: "array",
-    items: closed({ effect: { type: "string", enum: [...EFFECTS] }, any: LISTS, except: LISTS }),
+    // A state (#293) is an entry of its own effect: a list of its own, with the
+    // tests' shape once more, is more than the API will compile.
+    items: closed({
+      effect: { type: "string", enum: [...EFFECTS, "state"] },
+      name: text,
+      any: LISTS,
+      except: LISTS,
+    }),
   },
   habits: {
     type: "array",
@@ -130,6 +148,7 @@ Effects:
 - never: they can't be met then. Also for "only": "only at weekends" is never, with the times that are fine in except.
 - rather: they would rather not, but it may give way ("helst ikke", "preferably not", "try to avoid").
 - prefer: they like these dates better than others ("helst om fredagen", "gerne", "best if").
+- state: no rule at all, but a period of their life they tell about. See States. name is only for this one, "" for the others.
 
 The circumstances are "any": a list of alternatives, and the rule holds when one of them does. Each alternative is "all": tests that must all be true at the same time. Nearly always there is one alternative. Use two only for a real "or" between different kinds of test; a choice within one test (Monday or Tuesday) goes in that test's list. An empty "all" means always.
 "except" has the same shape: when one of its alternatives holds, the rule doesn't. Every "unless", "except" and "but ... is fine" goes there, said as it is, without not. "Never in July, but weekday evenings are fine" is never, any: month 7, except: weekday 1 to 5 and clock 17:00 to 05:00. An "only" with two parts is one too: "only Saturdays before noon" is never, any: always, except: weekday 6 and clock 05:00 to 12:00. Empty when there is none. An exception is never a rule of its own.
@@ -148,9 +167,12 @@ Each test has a fact, and only the fields named for it; leave the others "", 0, 
 - squeezedDay: a working day between a holiday and the weekend ("indeklemt dag").
 - dark: it is dark outside. Home before dark is never with dark.
 - notice: the plan is fewer than number days away from now. "I need three days' notice" is never with notice 3. "Not more than two months ahead" is never with notice 60, not: true.
-- group: the plan is with this group: who, as they call it. Groups are often named after what they do: "med fodbold", "brætspil", "the sailing lot", "drengene", "familien" and "kollegerne" are groups. A name written "#1" is a group or person already chosen: keep it exactly.
+- group: the plan is with this group: who, as they call it. "That day is for the family, not for others" is never that day, with the group in except. Groups are often named after what they do: "med fodbold", "brætspil", "the sailing lot", "drengene", "familien" and "kollegerne" are groups. A name written "#1" is a group or person already chosen: keep it exactly.
 - member: these people are in the group that meets, whether they can come or not: "groups Mikkel is in". Not for who is coming.
-- groupSize: how many the group has, from and to as numbers, "" for no limit. Not for how many are coming.
+- groupSize: how many the group has, from and to as numbers, "" for no limit. Only when they speak of the group itself ("big groups", "groups of more than six").
+- coming: these people are coming to the plan: who, as they call them. One of them is enough; list ["all"] when every one of them must be there. "Only if Anders comes" is never, with coming Anders in except. "Not without Anders" is the same. "If Sofie or Ida can" is one test with both names.
+- comingCount: how many are coming, the person themself counted, from and to as numbers, "" for no limit: "not if it's only three of us" is never with comingCount to 3, "at least four of us" is never with comingCount 4 or more in except. With names in who it counts only those people, the person themself not counted: "if two of Anders, Ida and Bo are in" is who those three and from 2.
+- state: one of the person's states holds: who is its name. See States.
 
 Today's date is in the message. A day or month without a year is the next one that is not in the past. "The next two weeks" starts today and is 14 days.
 
@@ -163,7 +185,12 @@ strength is never or rather.
 
 Windows are times they CAN meet although their calendar says they are busy ("I can do Fridays in November from 17, even though work is booked"). Only when they say so. from and to: dates, a year at most. days: the weekdays, 1 to 7. start and end: hours on the same day, both "" for whole days; "from 17" is "17:00" to "23:00". includeNever: true only when it goes even for what they never skip.
 
-What no test says goes in cannot, in their words, short: who is coming, how many are coming, the weather, what the plan is, where it is, what it costs, what they have in their calendar that day, how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar.
+States are periods of their life that no calendar holds and that they tell once: the children are with them, exams, being on call, a bad knee, a dry month, visitors, a friend being home. Use a state when the rule hangs on such a period: "only when I don't have the children", "nothing active until my knee is well", "only lunch while I'm revising". Each state is also told once as an entry in rules with effect state:
+- name: what is going on, short, in their own words and language, so it can be said to apply or not: "Børnene er her", "Eksamen", "Dårligt knæ", "On call". Always name the period itself, never its opposite: "child-free" is the state "The children are here" with not: true. One state for each thing, with the same name wherever it is used.
+- any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. Never make days up, and never ask for them in question: we ask ourselves.
+Someone who only tells you such a period ("I have the children this week", "exams from 10 to 20 January") gets the state and no other rule. Monday to Sunday is a week. Days they give themselves in the rule are just tests: "not in January" needs no state, and neither does a birthday, or choir on Thursdays. Never guess at an illness or anything else they didn't say.
+
+What no test says goes in cannot, in their words, short: the weather, what the plan is, where it is, what it costs, what they have in their calendar that day, how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. What their calendar holds (work, a shift, a meeting, an exam they call "in my calendar") is no state.
 
 Never make a rule they didn't ask for, and never make a circumstance up. "Only" turns round: read each never rule back once, it must name the times they can NOT. "A over B" is prefer A, and nothing about B.
 question: one short question in the language the message names, when a rule can't be made without the answer; otherwise "". Don't ask when there is a reasonable reading.
@@ -176,21 +203,33 @@ Examples:
 "The first Monday of the month is out": never, all: weekday 1; nthInMonth 1.
 "Den 14. maj har min mor fødselsdag, så der kan jeg ikke": never, all: yearly 05-14 to 05-14.
 "Every other Thursday from 8 April I have choir, so not those evenings": never, all: weekday 4; weeks number 2 from the 8th of April; clock 17:00 to 05:00.
+"Ikke fodbold uden Mikkel": never, all: group fodbold; except: coming Mikkel.
+"I have the kids in even weeks, so only weekends without them": state, name "The kids are here", all: weeks even; never, all: state "The kids are here"; never, any: always, except: weekday 6, 7.
 "Not with my colleagues if it rains": no rule, cannot: "if it rains".`;
 
 // ---------------------------------------------------------------------------
 // The message.
 
 export interface BuiltRequest extends RulesRequest {
-  /** The built rules in the proposal on screen. */
+  /** The built rules in the proposal on screen, and its states. */
   built: BuiltRule[];
+  states: RuleState[];
+  /** Whether the app can show and keep states; one from before #293 can't. */
+  knowsStates: boolean;
 }
 
 /** A request from an app that knows built rules (`built` is there), or null when it isn't valid. */
 export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | null {
   const request = readRulesRequest(body);
   const current = body.current as Record<string, unknown> | null | undefined;
-  return request && { ...request, built: storedBuilt(current?.built).slice(0, MAX_PER_ANSWER) };
+  return (
+    request && {
+      ...request,
+      built: storedBuilt(current?.built).slice(0, MAX_PER_ANSWER),
+      states: storedStates(current?.states).slice(0, MAX_PER_ANSWER),
+      knowsStates: body.states === true,
+    }
+  );
 }
 
 /** The groups and people in a proposal, each with the number it goes to the AI as. */
@@ -198,7 +237,15 @@ export function numbered(rules: readonly BuiltRule[]): string[] {
   const ids = rules.flatMap((r) =>
     [...r.any, ...r.except]
       .flat()
-      .flatMap((t) => (t.fact === "group" ? t.groups : t.fact === "member" ? t.people : [])),
+      .flatMap((t) =>
+        t.fact === "group"
+          ? t.groups
+          : t.fact === "member" || t.fact === "coming"
+            ? t.people
+            : t.fact === "comingCount"
+              ? (t.of ?? [])
+              : [],
+      ),
   );
   return [...new Set(ids)];
 }
@@ -213,7 +260,11 @@ interface WireTest {
   number: number;
 }
 
-function testToWire(test: Test, ids: string[]): Partial<WireTest> {
+function testToWire(
+  test: Test,
+  ids: string[],
+  states: readonly RuleState[] = [],
+): Partial<WireTest> {
   const not = test.not ? { not: true } : {};
   const who = (list: string[]) => list.map((id) => `#${ids.indexOf(id) + 1}`);
   switch (test.fact) {
@@ -254,6 +305,25 @@ function testToWire(test: Test, ids: string[]): Partial<WireTest> {
         from: test.min === 1 ? "" : String(test.min),
         to: test.max === MAX_GROUP ? "" : String(test.max),
       };
+    case "coming":
+      return {
+        fact: "coming",
+        ...not,
+        who: who(test.people),
+        ...(test.all ? { list: ["all"] } : {}),
+      };
+    case "comingCount":
+      return {
+        fact: "comingCount",
+        ...not,
+        ...(test.of ? { who: who(test.of) } : {}),
+        from: test.min <= (test.of ? 0 : 1) ? "" : String(test.min),
+        to: test.max >= (test.of?.length ?? MAX_GROUP) ? "" : String(test.max),
+      };
+    case "state": {
+      const state = states.find((s) => s.id === test.state);
+      return { fact: "state", ...not, who: state ? [state.name] : [] };
+    }
   }
 }
 
@@ -266,10 +336,12 @@ export function buildBuiltMessage(request: BuiltRequest, lang: Lang, nowMs: numb
     `Today is ${today}, Danish time (${localAt(nowMs, DEFAULT_ZONE).day.iso}).`,
     `Language for the question: ${lang === "da" ? "Danish" : "English"}.`,
   ];
-  const { current, built } = request;
-  if (current || built.length > 0) {
+  const { current, built, states } = request;
+  const refining = !!current || built.length + states.length > 0;
+  if (refining) {
     const ids = numbered(built);
-    const lists = (all: All[]) => all.map((a) => ({ all: a.map((t) => testToWire(t, ids)) }));
+    const lists = (all: All[]) =>
+      all.map((a) => ({ all: a.map((t) => testToWire(t, ids, states)) }));
     // The fixed kinds the tests say go as tests too, so there is one way to say each thing.
     const fixed = (current?.rules ?? []).map((r) => ({ rule: r, tests: testsOf(r) }));
     const proposal = {
@@ -278,7 +350,16 @@ export function buildBuiltMessage(request: BuiltRequest, lang: Lang, nowMs: numb
         ...fixed.flatMap(({ rule, tests }) =>
           tests ? [{ effect: rule.strength, any: [tests], except: [] }] : [],
         ),
-      ].map((r) => ({ effect: r.effect, any: lists(r.any), except: lists(r.except) })),
+      ]
+        .map((r) => ({
+          effect: r.effect as string,
+          name: "",
+          any: lists(r.any),
+          except: lists(r.except),
+        }))
+        .concat(
+          states.map((s) => ({ effect: "state", name: s.name, any: lists(s.when), except: [] })),
+        ),
       habits: fixed.flatMap(({ rule, tests }) => (tests ? [] : [{ ...rule, id: undefined }])),
       windows: (current?.windows ?? []).map((w) => ({ ...w, id: undefined })),
     };
@@ -288,7 +369,7 @@ export function buildBuiltMessage(request: BuiltRequest, lang: Lang, nowMs: numb
     lines.push(`Written earlier: <description>${earlier}</description>`);
   }
   lines.push(
-    current || built.length > 0 ? "What the person adds now:" : "The description:",
+    refining ? "What the person adds now:" : "The description:",
     `<description>${request.text}</description>`,
   );
   return lines.join("\n");
@@ -323,6 +404,10 @@ export interface Reading {
   /** The habits, and later the rules a fixed kind says as well. */
   rules: PersonalRule[];
   windows: AvailableWindow[];
+  /** States told or asked about that aren't kept yet, or not with these days (#293). */
+  states: RuleState[];
+  /** A rule against whoever is with a certain person was left out (shutsOut). */
+  against: boolean;
   /** Names that are no group or person we know, or more than one. */
   unclear: { said: string; what: "group" | "person"; options: string[]; found: boolean }[];
   /** What no test says, in the person's words. */
@@ -375,6 +460,7 @@ const time = (raw: string): string => {
 function testFromWire(
   t: WireTest,
   find: (said: string, what: "group" | "person") => string[],
+  stateOf: (said: string) => string | null,
 ): unknown {
   const numbers = (Array.isArray(t.list) ? t.list : []).map(Number);
   const upTo = (raw: string, otherwise: number) => (raw === "" ? otherwise : Number(raw));
@@ -415,6 +501,22 @@ function testFromWire(
       return { fact: "member", not, people: t.who.flatMap((w) => find(w, "person")) };
     case "groupSize":
       return { fact: "groupSize", not, min: upTo(t.from, 1), max: upTo(t.to, MAX_GROUP) };
+    case "coming": {
+      const people = t.who.flatMap((w) => find(w, "person"));
+      return { fact: "coming", not, people, all: t.list.includes("all") };
+    }
+    case "comingCount": {
+      const of = t.who.flatMap((w) => find(w, "person"));
+      return {
+        fact: "comingCount",
+        not,
+        min: upTo(t.from, of.length > 0 ? 0 : 1),
+        max: upTo(t.to, of.length > 0 ? of.length : MAX_GROUP),
+        ...(of.length > 0 ? { of } : {}),
+      };
+    }
+    case "state":
+      return { fact: "state", not, state: stateOf(t.who[0] ?? "") };
     default:
       return null;
   }
@@ -431,10 +533,19 @@ export function readReading(
   world: RuleWorld,
   ids: string[],
   nowMs: number,
+  { states: onScreen, knowsStates }: Pick<BuiltRequest, "states" | "knowsStates"> = {
+    states: [],
+    knowsStates: true,
+  },
 ): Reading | null {
   if (stopReason !== "end_turn" || !answer) return null;
   let r: {
-    rules: { effect: Effect; any: { all: WireTest[] }[]; except: { all: WireTest[] }[] }[];
+    rules: {
+      effect: Effect | "state";
+      name?: string;
+      any: { all: WireTest[] }[];
+      except: { all: WireTest[] }[];
+    }[];
     habits: unknown[];
     windows: unknown[];
     cannot: string[];
@@ -469,10 +580,59 @@ export function readReading(
   };
   const today = localAt(nowMs, DEFAULT_ZONE).day.iso;
   const built: BuiltRule[] = [];
-  for (const rule of r.rules.slice(0, MAX_PER_ANSWER)) {
+  let against = false;
+
+  // States first, so a rule finds the one it is about: by its name, among
+  // those just told, those on screen and those kept.
+  const states: RuleState[] = [];
+  const named = (said: string, list: readonly RuleState[]) =>
+    list.find((s) => plain(s.name) === plain(said)) ??
+    list.find((s) => stem(s.name) === stem(said));
+  const known = [
+    ...onScreen,
+    ...world.states.filter((s) => !onScreen.some((other) => other.id === s.id)),
+  ];
+  const tell = (name: string, days: unknown[][]): RuleState | null => {
+    const before = named(name, known);
+    const state = cleanState({
+      id: before?.id ?? crypto.randomUUID(),
+      name: before?.name ?? name,
+      // Said again without days, it keeps the ones it has.
+      when: days.length > 0 ? days : (before?.when ?? []),
+    });
+    if (!state) return null;
+    const kept = world.states.find((s) => s.id === state.id);
+    if (!kept || JSON.stringify(kept) !== JSON.stringify(state)) states.push(state);
+    return state;
+  };
+  for (const s of r.rules.filter((rule) => rule?.effect === "state").slice(0, MAX_PER_ANSWER)) {
+    if (!knowsStates || typeof s?.name !== "string" || named(s.name, states)) continue;
+    try {
+      const days = s.any.map((a) =>
+        a.all.map((t) =>
+          testFromWire(
+            t,
+            () => [],
+            () => null,
+          ),
+        ),
+      );
+      if (!tell(s.name, days)) tell(s.name, []);
+    } catch {
+      tell(s.name, []);
+    }
+  }
+  const stateOf = (said: string): string | null => {
+    if (!knowsStates) {
+      cannot.push(cleanText(said, 80) ?? "");
+      return null;
+    }
+    return (named(said, states) ?? named(said, known) ?? tell(said, []))?.id ?? null;
+  };
+  for (const rule of r.rules.filter((x) => x?.effect !== "state").slice(0, MAX_PER_ANSWER)) {
     const asked = unclear.length;
     const lists = (all: { all: WireTest[] }[]) =>
-      all.map((a) => a.all.map((t) => testFromWire(t, find)));
+      all.map((a) => a.all.map((t) => testFromWire(t, find, stateOf)));
     let any: unknown[][];
     let except: unknown[][];
     try {
@@ -483,7 +643,9 @@ export function readReading(
     // A name we must ask about: the rule waits for the answer.
     if (unclear.length > asked) continue;
     const clean = cleanBuilt({ id: crypto.randomUUID(), effect: rule.effect, any, except });
+    const [when, unless] = [cleanAny(any), cleanAny(except)];
     if (clean && !gone(clean, today)) built.push(clean);
+    else if (!clean && when && unless && shutsOut(when, unless)) against = true;
     else if (!clean && cannot.length === 0) cannot.push("");
   }
   // The habits and windows through the checks of the older skill.
@@ -496,6 +658,8 @@ export function readReading(
     built,
     rules: rest.rules,
     windows: rest.windows,
+    states,
+    against,
     unclear,
     cannot,
     question: question === null ? null : withoutDashes(question),
@@ -513,14 +677,22 @@ const gone = (rule: BuiltRule, today: string) =>
 /** How far ahead the readings are compared: far enough for every date of the year to come by. */
 const COMPARED_MS = 400 * 86_400_000;
 
+/** The states as they would be with this reading: the kept ones, and what it tells. */
+export function statesWith(world: RuleWorld, reading: Reading): RuleState[] {
+  const told = new Set(reading.states.map((s) => s.id));
+  return [...reading.states, ...world.states.filter((s) => !told.has(s.id))];
+}
+
 /**
  * Plans the readings are tried on: the person's own groups, a group of every
  * size, and one with each person a rule names, so every test in a rule is
- * tried both true and false.
+ * tried both true and false. When a rule asks who is coming, each of them with
+ * everybody there, with one of the named ones missing, and with only so many.
  */
 function trials(world: RuleWorld, readings: readonly Reading[], now: number): Context[] {
-  const named = numbered(readings.flatMap((r) => r.built));
-  return [
+  const rules = readings.flatMap((r) => r.built);
+  const named = numbered(rules);
+  const plans: Context[] = [
     ...contextsIn(world, now),
     ...Array.from({ length: 12 }, (_, i) => ({
       groupId: null,
@@ -532,6 +704,59 @@ function trials(world: RuleWorld, readings: readonly Reading[], now: number): Co
       { groupId: null, memberIds: [world.me, id], now },
     ]),
   ];
+  if (!rules.some(dependsOnPeople)) return plans;
+  const all: Moments = [[now - COMPARED_MS, now + 2 * COMPARED_MS]];
+  const [there, away]: Truth[] = [
+    { yes: all, may: all },
+    { yes: [], may: [] },
+  ];
+  const people = named.filter((id) => !world.groups.some((g) => g.id === id));
+  const coming = (ids: string[], is: (id: string, i: number) => boolean) =>
+    new Map(ids.map((id, i) => [id, is(id, i) ? there : away]));
+  const groups = [...new Set([null, ...world.groups.map((g) => g.id)])].filter(
+    (id) => id === null || named.includes(id),
+  );
+  const crowd = [...people, ...Array.from({ length: 9 }, (_, n) => `nobody-${n}`)];
+  return [
+    ...plans,
+    ...groups.flatMap((groupId) => [
+      ...people.flatMap((one) => [
+        {
+          groupId,
+          memberIds: [world.me, ...crowd],
+          now,
+          coming: coming(crowd, (id) => id !== one),
+        },
+        {
+          groupId,
+          memberIds: [world.me, ...crowd],
+          now,
+          coming: coming(crowd, (id) => id === one),
+        },
+      ]),
+      ...Array.from({ length: 10 }, (_, n) => ({
+        groupId,
+        memberIds: [world.me, ...crowd],
+        now,
+        // The named ones last, so a count is told apart from a name.
+        coming: coming(crowd, (_, i) => crowd.length - i <= n),
+      })),
+    ]),
+  ];
+}
+
+/** Each plan as a reading sees it: with its states, and one without days tried as always and never. */
+function inStates(contexts: readonly Context[], world: RuleWorld, reading: Reading): Context[] {
+  const states = statesWith(world, reading);
+  const ids = reading.built.flatMap(statesAsked);
+  const dayless = states.filter((s) => s.when.length === 0 && ids.includes(s.id));
+  const map = statesById(states);
+  if (dayless.length === 0) return contexts.map((c) => ({ ...c, states: map }));
+  const over: All[] = [[{ fact: "dates", from: "2000-01-01", to: "2000-01-01" }]];
+  return ([[[]], over] as All[][]).flatMap((when) => {
+    const tried = new Map([...map, ...dayless.map((s): [string, All[]] => [s.id, when])]);
+    return contexts.map((c) => ({ ...c, states: tried }));
+  });
 }
 
 const taken = (reading: Reading, days: Days, context: Context): Record<Effect, Moments> => ({
@@ -564,7 +789,15 @@ export function compare(all: readonly Reading[], world: RuleWorld, now: number):
   for (const reading of all) {
     const key = (rules: Reading["rules"]) =>
       [
-        ...contexts.map((c) => JSON.stringify(taken(reading, days, c))),
+        ...inStates(contexts, world, reading).map((c) => JSON.stringify(taken(reading, days, c))),
+        // A state a rule asks about is in what the rule does. Of the others, their
+        // days; what one is called is the person's to change.
+        JSON.stringify(
+          reading.states
+            .filter((s) => !reading.built.flatMap(statesAsked).includes(s.id))
+            .map((s) => JSON.stringify(s.when))
+            .sort(),
+        ),
         bare(rules),
         bare(reading.windows),
         // Asking about a name, or saying nothing at all, is not the same as a rule.
@@ -583,7 +816,8 @@ export function compare(all: readonly Reading[], world: RuleWorld, now: number):
   const sorted = [...groups.values()]
     .sort((a, b) => b.votes - a.votes)
     .filter((g, i, list) => list.findIndex((other) => other.but === g.but) === i);
-  const some = (r: Reading) => r.built.length + r.rules.length + r.windows.length > 0;
+  const some = (r: Reading) =>
+    r.built.length + r.rules.length + r.windows.length + r.states.length > 0;
   // One that came to nothing is no choice beside ones that came to something.
   const useful = sorted.filter((g) => some(g.reading));
   const readings = (
@@ -604,8 +838,10 @@ function firstDoubt(
 ): Doubt | null {
   const waking: Moments = days.all.map((d) => [d.start + 4 * 3_600_000, d.start + 17 * 3_600_000]);
   const contexts = contextsIn(world, now);
+  const [statesA, statesB] = [a, b].map((r) => statesById(statesWith(world, r)));
   const first = contexts.map((context) => {
-    const [x, y] = [taken(a, days, context), taken(b, days, context)];
+    const x = taken(a, days, { ...context, states: statesA });
+    const y = taken(b, days, { ...context, states: statesB });
     const starts = (["never", "rather", "prefer"] as const).flatMap((effect) => {
       const only = (p: Moments, q: Moments) => overlap(p, outside(q, days.range));
       const differ = [...only(x[effect], y[effect]), ...only(y[effect], x[effect])];
@@ -631,7 +867,7 @@ function firstDoubt(
 // What is said back.
 
 /** A reading's rules as they are shown and saved: what a fixed kind says as well is that kind. */
-export function settled(reading: Reading): Pick<Reading, "built" | "rules" | "windows"> {
+export function settled(reading: Reading): Pick<Reading, "built" | "rules" | "windows" | "states"> {
   const fixed = reading.built.map((rule) => ({ rule, kind: asFixedKind(rule) }));
   return {
     built: fixed.filter((f) => !f.kind).map((f) => f.rule),
@@ -640,6 +876,7 @@ export function settled(reading: Reading): Pick<Reading, "built" | "rules" | "wi
       MAX_PER_ANSWER,
     ),
     windows: storedWindows(reading.windows),
+    states: reading.states,
   };
 }
 
@@ -672,6 +909,17 @@ export function remark(reading: Reading, lang: Lang): string | null {
       : `We can't find "${said}" in your groups. What are they called in the app?`;
   }
   if (reading.question) return reading.question;
+  const dayless = reading.states.find((s) => s.when.length === 0);
+  if (dayless) {
+    return da
+      ? `Hvilke dage gælder "${dayless.name}"?`
+      : `Which days does "${dayless.name}" apply?`;
+  }
+  if (reading.against) {
+    return da
+      ? "En regel, der siger nej, fordi en bestemt person er med, laver vi ikke: personen ville kunne regne den ud."
+      : "We don't make rules that say no because a certain person is there: they could work it out.";
+  }
   const parts = reading.cannot.filter((c) => c !== "").map((c) => `"${withoutDashes(c)}"`);
   if (parts.length > 0) {
     const said = parts.slice(0, 3).join(", ");

@@ -1,6 +1,7 @@
 {
   "rules": [],
   "windows": [],
+  "states": [],
   "built": [
     {
       "rule": {
@@ -84,7 +85,8 @@
         "2026-10-23"
       ],
       "only": false,
-      "leavesNothing": false
+      "leavesNothing": false,
+      "depends": null
     }
   ],
   "message": null,

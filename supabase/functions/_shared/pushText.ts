@@ -23,7 +23,8 @@ export type PushTopic =
   | "new_dates"
   | "reminder"
   | "week_clash"
-  | "week_cancelled";
+  | "week_cancelled"
+  | "rule_check";
 
 type Lang = "da" | "en";
 
@@ -166,6 +167,19 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
           ? `${week.charAt(0).toUpperCase()}${week.slice(1)} er aflyst. For få kan komme.`
           : `${week} is off. Too few can come.`,
         url: details,
+        thread,
+      };
+    }
+    // One of your own rules no longer fits who is coming (#293). Only to you, and
+    // the rule itself is never on the lock screen.
+    case "rule_check": {
+      const missing = actor && actor !== NO_NAME ? actor : null;
+      return {
+        title: event,
+        body: da
+          ? `${missing ? `${missing} kommer ikke` : "Det er ændret, hvem der kommer"}. Passer det dig stadig?`
+          : `${missing ? `Not coming: ${missing}` : "Who is coming has changed"}. Does it still suit you?`,
+        url: facts.chosenAt === null ? dates : details,
         thread,
       };
     }

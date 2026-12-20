@@ -30,6 +30,7 @@ const world: RuleWorld = {
     { id: "p-anna", name: "Anna" },
     { id: "p-ole", name: "Ole" },
   ],
+  states: [],
 };
 
 /** A test as the model writes it, every unused field empty. */
@@ -44,9 +45,18 @@ const wire = (fact: string, fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 const lists = (...all: unknown[][]) => all.map((a) => ({ all: a }));
-const answer = (fields: Record<string, unknown>) =>
+/** `states` are told as entries of their own effect among the rules. */
+const answer = ({ states, rules, ...fields }: Record<string, unknown>) =>
   JSON.stringify({
-    rules: [],
+    rules: [
+      ...((states ?? []) as { name: string; days: unknown }[]).map((s) => ({
+        effect: "state",
+        name: s.name,
+        any: s.days,
+        except: [],
+      })),
+      ...((rules ?? []) as unknown[]),
+    ],
     habits: [],
     windows: [],
     cannot: [],
@@ -328,4 +338,108 @@ Deno.test("a fixed kind as tests is the same rule again", () => {
     assertEquals(settled(reading).rules, [rule]);
   }
   assertEquals(testsOf({ id: "x", strength: "never", kind: "perWeek", max: 2 }), null);
+});
+
+const only = (...unless: unknown[]) => never([[]], [unless]);
+const KIDS = { name: "Børnene er her", days: lists([wire("weeks", { list: ["even"] })]) };
+const kidsHere = wire("state", { who: ["Børnene er her"] });
+
+Deno.test("who is coming is found here, and a rule against someone is said so", () => {
+  const { built } = read(only(wire("coming", { who: ["Mikkel"] })));
+  assertEquals(built[0].except, [[{ fact: "coming", people: ["p-mikkel"], all: false }]]);
+  const count = read(never([[wire("comingCount", { to: "3" })]])).built[0];
+  assertEquals(count.any, [[{ fact: "comingCount", min: 1, max: 3 }]]);
+  const of = read(only(wire("comingCount", { who: ["Mikkel", "Anna", "Ole"], from: "2" })))
+    .built[0];
+  assertEquals(of.except, [
+    [{ fact: "comingCount", min: 2, max: 3, of: ["p-anna", "p-mikkel", "p-ole"] }],
+  ]);
+  const against = read(never([[wire("coming", { who: ["Mikkel"] })]]));
+  assertEquals([against.built, against.against], [[], true]);
+  assertStringIncludes(remark(against, "da")!, "bestemt person");
+  const nobody = read(only(wire("coming", { who: ["Jonas"] })));
+  assertEquals([nobody.built.length, nobody.unclear[0].said], [0, "Jonas"]);
+});
+
+Deno.test("a state told is found by its name, with its days", () => {
+  const { states, built, cannot } = read({ ...never([[kidsHere]]), states: [KIDS] });
+  assertEquals(cannot, []);
+  assertEquals(states[0].when, [[{ fact: "parity", odd: false }]]);
+  assertEquals(built[0].any, [[{ fact: "state", state: states[0].id }]]);
+  const reading = read({ ...never([[kidsHere]]), states: [{ ...KIDS, days: [] }] });
+  assertEquals(remark(reading, "da"), 'Hvilke dage gælder "Børnene er her"?');
+  assertEquals(remark(read({ states: [KIDS] }), "da"), null);
+});
+
+Deno.test("a state already kept is used as it is, and only new days change it", () => {
+  const kept = {
+    id: "s-kids",
+    name: "Børnene er her",
+    when: [[{ fact: "parity" as const, odd: true }]],
+  };
+  const knows = { ...world, states: [kept] };
+  const again = (states: unknown[]) =>
+    readReading("end_turn", answer({ ...never([[kidsHere]]), states }), knows, [], now)!;
+  const same = again([{ name: "børnene er her", days: [] }]);
+  assertEquals([same.states, same.built[0].any], [[], [[{ fact: "state", state: "s-kids" }]]]);
+  assertEquals(again([]).built[0].any, [[{ fact: "state", state: "s-kids" }]]);
+  assertEquals(again([KIDS]).states, [{ ...kept, when: [[{ fact: "parity", odd: false }]] }]);
+});
+
+Deno.test("an app from before states gets none of them", () => {
+  const old = readReading(
+    "end_turn",
+    answer({ ...never([[kidsHere]]), states: [KIDS] }),
+    world,
+    [],
+    now,
+    { states: [], knowsStates: false },
+  )!;
+  assertEquals([old.states, old.built, old.cannot], [[], [], ["Børnene er her"]]);
+});
+
+Deno.test(
+  "readings are told apart by who comes and by what a state is, not what it is called",
+  () => {
+    const same = (a: Reading, b: Reading) => compare([a, b], world, now).readings.length === 1;
+    const mikkel = wire("coming", { who: ["Mikkel"] });
+    assertEquals(same(read(only(mikkel)), read(never([[{ ...mikkel, not: true }]]))), true);
+    assertEquals(same(read(only(mikkel)), read(only(wire("coming", { who: ["Anna"] })))), false);
+    assertEquals(same(read(only(mikkel)), read(only(wire("member", { who: ["Mikkel"] })))), false);
+    const both = (list: string[]) => read(only(wire("coming", { who: ["Mikkel", "Anna"], list })));
+    assertEquals(same(both([]), both(["all"])), false);
+    const four = wire("comingCount", { from: "4" });
+    assertEquals(same(read(only(four)), read(only(wire("groupSize", { from: "4" })))), false);
+    assertEquals(same(read(only(four)), read(only(wire("comingCount", { from: "5" })))), false);
+
+    const state = (name: string, days: unknown[], not = false) =>
+      read({ ...never([[wire("state", { who: [name], not })]]), states: [{ name, days }] });
+    assertEquals(same(state("Børnene er her", KIDS.days), state("Har børn", KIDS.days)), true);
+    assertEquals(same(state("Eksamen", []), state("Eksamensperiode", [])), true);
+    assertEquals(
+      same(state("Eksamen", []), state("Eksamen", [], true)),
+      false,
+      "in it, or out of it",
+    );
+    assertEquals(same(state("Eksamen", []), state("Eksamen", KIDS.days)), false);
+  },
+);
+
+Deno.test("only the states on screen go to the AI, never the kept ones", () => {
+  const id = "s-1";
+  const request = readBuiltRequest({
+    text: "og i marts",
+    built: true,
+    states: true,
+    current: {
+      rules: [],
+      windows: [],
+      built: [{ id: "r", effect: "never", any: [[{ fact: "state", state: id }]], except: [] }],
+      states: [{ id, name: "Eksamen", when: [] }],
+    },
+  })!;
+  const message = buildBuiltMessage(request, "da", now);
+  assertStringIncludes(message, '{"effect":"state","name":"Eksamen","any":[],"except":[]}');
+  assertStringIncludes(message, '"fact":"state","who":["Eksamen"]');
+  assertEquals(message.includes(id), false);
 });

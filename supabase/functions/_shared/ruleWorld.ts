@@ -1,9 +1,10 @@
 /**
- * What a person's built rules (#292) can be about: their groups and the people
- * in them, by name. For saying a rule in words, and for finding which group or
+ * What a person's built rules (#292) can be about: their groups, the people in
+ * them and their own states (#293), by name. For saying a rule in words, and for finding which group or
  * person someone meant. The names never leave for the AI (builtRulesAi.ts).
  */
 import type { Context } from "./builtRules.ts";
+import { type RuleState, statesById, storedStates } from "./ruleStates.ts";
 import type { Names } from "./saidRule.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
@@ -13,14 +14,20 @@ export interface RuleWorld {
   groups: { id: string; name: string; memberIds: string[] }[];
   /** Everyone else in those groups. */
   people: { id: string; name: string }[];
+  states: RuleState[];
 }
 
 export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
-  const { data, error } = await db
-    .from("group_members")
-    .select("friend_groups(id, name, hidden, created_at, group_members(profile_id))")
-    .eq("profile_id", me);
+  const [{ data, error }, kept] = await Promise.all([
+    db
+      .from("group_members")
+      .select("friend_groups(id, name, hidden, created_at, group_members(profile_id))")
+      .eq("profile_id", me),
+    db.from("personal_rules").select("states").eq("profile_id", me).maybeSingle(),
+  ]);
   if (error) throw error;
+  if (kept.error) throw kept.error;
+  const states = storedStates(kept.data?.states);
   type Row = {
     friend_groups: {
       id: string;
@@ -41,7 +48,7 @@ export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
       memberIds: g.group_members.map((m) => m.profile_id),
     }));
   const others = [...new Set(groups.flatMap((g) => g.memberIds))].filter((id) => id !== me);
-  if (others.length === 0) return { me, groups, people: [] };
+  if (others.length === 0) return { me, groups, people: [], states };
   const { data: profiles, error: namesErr } = await db
     .from("profiles")
     .select("id, display_name")
@@ -53,16 +60,21 @@ export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
     people: (profiles as { id: string; display_name: string | null }[]).flatMap((p) =>
       p.display_name ? [{ id: p.id, name: p.display_name }] : [],
     ),
+    states,
   };
 }
 
 export const namesIn = (world: RuleWorld): Names => ({
   groups: new Map(world.groups.map((g) => [g.id, g.name])),
   people: new Map(world.people.map((p) => [p.id, p.name])),
+  states: new Map(world.states.map((s) => [s.id, s.name])),
 });
 
 /** Every plan a rule could meet: with each group, and with friends outside one. */
-export const contextsIn = (world: RuleWorld, now: number): Context[] => [
-  ...world.groups.map((g) => ({ groupId: g.id, memberIds: g.memberIds, now })),
-  { groupId: null, memberIds: [world.me], now },
-];
+export function contextsIn(world: RuleWorld, now: number): Context[] {
+  const states = statesById(world.states);
+  return [
+    ...world.groups.map((g) => ({ groupId: g.id, memberIds: g.memberIds, now, states })),
+    { groupId: null, memberIds: [world.me], now, states },
+  ];
+}

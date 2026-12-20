@@ -4,9 +4,18 @@
  * a score per date, never whose facts cost what. Dates people said they
  * prefer (#292, builtRules.ts) count too, less than an important event does.
  */
-import { type BuiltRule, preferred, storedBuilt } from "./builtRules.ts";
+import { groupBusy } from "../groups/busy.ts";
+import {
+  type BuiltRule,
+  type Context,
+  dependsOnPeople,
+  preferred,
+  storedBuilt,
+  type Truth,
+} from "./builtRules.ts";
 import { type DayFact, impactOn, matchScore, type PlannedProfile } from "./dayScores.ts";
 import { EFFECTS, type Effect } from "./eventVocabulary.ts";
+import { statesById, storedStates } from "./ruleStates.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
 /** Every member of a group, for an event that doesn't name who it is for. */
@@ -66,23 +75,66 @@ export async function preferenceCosts(
   if (memberIds.length === 0 || dates.length === 0) return { costs, counted };
   const { data, error } = await db
     .from("personal_rules")
-    .select("profile_id, built")
+    .select("profile_id, built, states")
     .in("profile_id", memberIds);
   if (error) throw error;
-  const wishes = ((data ?? []) as { profile_id: string; built: unknown }[])
-    .map((row) => ({ id: row.profile_id, rules: storedBuilt(row.built) }))
-    .filter(({ rules }) => rules.some((r: BuiltRule) => r.effect === "prefer"));
+  const wishes = ((data ?? []) as { profile_id: string; built: unknown; states: unknown }[])
+    .map((row) => ({
+      id: row.profile_id,
+      rules: storedBuilt(row.built).filter((r: BuiltRule) => r.effect === "prefer"),
+      states: statesById(storedStates(row.states)),
+    }))
+    .filter(({ rules }) => rules.length > 0);
   if (wishes.length === 0) return { costs, counted };
   // A rule can ask how big the group is: all of it, not only those invited.
   const everyone = await groupMemberIds(db, groupId);
   const spans = dates.map((d) => ({ start: Date.parse(d.start), end: Date.parse(d.end) }));
-  for (const { id, rules } of wishes) {
-    const liked = preferred(rules, { groupId, memberIds: everyone, now: Date.now() }, spans);
+  // "Best when Anders is there" (#293): who is free on each date, asked only then.
+  const free = wishes.some(({ rules }) => rules.some(dependsOnPeople))
+    ? await freeOn(db, groupId, everyone, spans)
+    : null;
+  for (const { id, rules, states } of wishes) {
+    const context: Context = { groupId, memberIds: everyone, now: Date.now(), states };
+    const liked = free
+      ? spans.map((span, i) => {
+          const coming = new Map([...free[i]].filter(([other]) => other !== id));
+          return preferred(rules, { ...context, coming }, [span])[0];
+        })
+      : preferred(rules, context, spans);
     if (!liked.includes(true) || !liked.includes(false)) continue;
     counted.push(id);
     liked.forEach((yes, i) => (costs[i] += yes ? 0 : NOT_PREFERRED));
   }
   return { costs, counted };
+}
+
+/** Who can come to each date: free for all of it, or we don't know. */
+async function freeOn(
+  db: Db,
+  groupId: string,
+  memberIds: string[],
+  dates: { start: number; end: number }[],
+): Promise<Map<string, Truth>[]> {
+  const from = new Date(Math.min(...dates.map((d) => d.start)));
+  const to = new Date(Math.max(...dates.map((d) => d.end)));
+  const { busy, connected } = await groupBusy(db, groupId, memberIds, from, to);
+  return dates.map(({ start, end }) => {
+    const all: [number, number][] = [[start - 86_400_000, end + 86_400_000]];
+    return new Map(
+      memberIds.map((id) => {
+        const there = (busy[id] ?? []).filter(
+          (b) => Date.parse(b.start) < end && Date.parse(b.end) > start,
+        );
+        return [
+          id,
+          {
+            yes: connected[id] && there.length === 0 ? all : [],
+            may: there.every((b) => b.priority === "skip") ? all : [],
+          },
+        ];
+      }),
+    );
+  });
 }
 
 /**

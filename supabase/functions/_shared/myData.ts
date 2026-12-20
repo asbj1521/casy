@@ -14,6 +14,7 @@ import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
 import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./entries.ts";
 import { type BuiltRule, storedBuilt } from "./builtRules.ts";
+import { type RuleState, storedStates } from "./ruleStates.ts";
 import { type PersonalRule, storedRules } from "./personalRules.ts";
 import { type AvailableWindow, storedWindows } from "./availableWindows.ts";
 import { PRESET_COLUMNS, type PresetRow, presetFrom, type StoredPreset } from "./presets.ts";
@@ -106,6 +107,8 @@ export interface MyData {
   personalRules: { count: number };
   /** Times you said you can do despite your calendar (#66): how many. Missing from an older function. */
   availableWindows: { count: number };
+  /** Periods of your life your rules can ask about (#293): how many; they are in the download. */
+  ruleStates: { count: number };
   /** Why you couldn't make a date (#66), told to whoever suggested it. Missing from an older function. */
   declineReasons: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
@@ -144,6 +147,8 @@ export interface MyDataExport extends MyData {
   personalRulesSaved: PersonalRule[];
   /** Your rules built from tests (#292), as the app keeps them: groups and people by id. */
   builtRulesSaved: BuiltRule[];
+  /** The periods of your life your rules can ask about (#293), with their days. */
+  statesSaved: RuleState[];
   /** Your available windows (#66), as the app keeps them. */
   availableWindowsSaved: AvailableWindow[];
   /** Why you couldn't make a date (#66): for which event, and what you said. */
@@ -415,7 +420,11 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
         .eq("profile_id", me)
         .not("picture_path", "is", null),
     ),
-    db.from("personal_rules").select("rules, available, built").eq("profile_id", me).maybeSingle(),
+    db
+      .from("personal_rules")
+      .select("rules, available, built, states")
+      .eq("profile_id", me)
+      .maybeSingle(),
     count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
@@ -489,6 +498,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       count: storedRules(rulesRow.data?.rules).length + storedBuilt(rulesRow.data?.built).length,
     },
     availableWindows: { count: storedWindows(rulesRow.data?.available).length },
+    ruleStates: { count: storedStates(rulesRow.data?.states).length },
     declineReasons: { count: reasonsCount },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
@@ -510,10 +520,15 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
 async function savedRules(
   db: Db,
   me: string,
-): Promise<{ rules: PersonalRule[]; windows: AvailableWindow[]; built: BuiltRule[] }> {
+): Promise<{
+  rules: PersonalRule[];
+  windows: AvailableWindow[];
+  built: BuiltRule[];
+  states: RuleState[];
+}> {
   const { data, error } = await db
     .from("personal_rules")
-    .select("rules, available, built")
+    .select("rules, available, built, states")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
@@ -521,6 +536,7 @@ async function savedRules(
     rules: storedRules(data?.rules),
     windows: storedWindows(data?.available),
     built: storedBuilt(data?.built),
+    states: storedStates(data?.states),
   };
 }
 
@@ -535,9 +551,9 @@ export async function exportMyData(
 ): Promise<MyDataExport> {
   const data = await readMyData(db, caller, now);
   const saved =
-    data.personalRules.count > 0 || data.availableWindows.count > 0
+    data.personalRules.count + data.availableWindows.count + data.ruleStates.count > 0
       ? await savedRules(db, caller.id)
-      : { rules: [], windows: [], built: [] };
+      : { rules: [], windows: [], built: [], states: [] };
   const { data: sources, error } = await db
     .from("calendar_sources")
     .select("id, display_name, custom_name, calendar_connections!inner(profile_id)")
@@ -624,6 +640,7 @@ export async function exportMyData(
     shortcutsSaved: (presets as PresetRow[]).map(presetFrom),
     personalRulesSaved: saved.rules,
     builtRulesSaved: saved.built,
+    statesSaved: saved.states,
     availableWindowsSaved: saved.windows,
     declineReasonsSaved: (reasons as unknown as ReasonRow[]).map((r) => ({
       event: r.event_invitees?.event_proposals?.title ?? "",

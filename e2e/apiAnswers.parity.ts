@@ -197,6 +197,14 @@ const ASKED: [
     undefined,
     { lang: "da" },
   ],
+  [
+    "rules-ai-states",
+    DEFAULT_WORLD,
+    "rules-ai",
+    { text: "kun når jeg ikke har børnene", built: true, states: true },
+    undefined,
+    { lang: "da" },
+  ],
   ["reason-ai", DEFAULT_WORLD, "reason-ai", { text: "Jeg har eksamen" }],
   ["entries-ai", DEFAULT_WORLD, "entries-ai", { text: "Jeg rejser", earlier: [], current: null }],
   [

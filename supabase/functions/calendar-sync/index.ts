@@ -22,6 +22,7 @@
 import { requireCaller } from "../_shared/auth.ts";
 import { catchUpWrites } from "../_shared/calendarWrites.ts";
 import { watchSeries } from "./series.ts";
+import { forgetPastStates } from "./states.ts";
 import { afterResponse, HttpError, json, serve } from "../_shared/http.ts";
 import {
   claimDue,
@@ -106,6 +107,12 @@ async function runScheduled(db: Db, targets: SyncTarget[], key: string): Promise
     if (looked > 0) console.log(`weekly series: ${looked} checked`);
   } catch (err) {
     console.error("checking weekly series failed", err);
+  }
+  // The days of people's states that have passed (#293) are deleted.
+  try {
+    await forgetPastStates(db);
+  } catch (err) {
+    console.error("forgetting past states failed", err);
   }
   // Busy times first; calendar writes get what is left of the budget.
   await catchUpWrites(db, key, {}, Math.max(10_000, SCHEDULED_BUDGET_MS - (Date.now() - started)));
