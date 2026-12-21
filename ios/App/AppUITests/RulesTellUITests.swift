@@ -248,10 +248,16 @@ final class RulesTellUITests: XCTestCase {
         app.buttons["rules.save"].tap()
         XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
         app.buttons["rules.tell.save"].tap()
-        XCTAssertTrue(week.waitForExistence(timeout: 10))
-        if !week.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
+        XCTAssertFalse(week.exists, "Dine regler itself is only the rules")
         shot("rules-winter-week")
+        app.buttons["rules.built.0"].tap()
+        XCTAssertTrue(week.waitForExistence(timeout: 10), "asked in the rule")
+        for _ in 0..<3 where !week.isHittable { app.swipeUp() }
         week.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "13.\u{a0}feb")).firstMatch.waitForExistence(timeout: 10))
+        shot("rules-winter-week-rule")
+        app.navigationBars.buttons.firstMatch.tap()
         // Week 8 of 2027 begins with Saturday the 20th, so the week before it with the 13th.
         XCTAssertTrue(text(app, "13.\u{a0}feb").waitForExistence(timeout: 10), "the rule shows its days")
         shot("rules-winter-week-kept")

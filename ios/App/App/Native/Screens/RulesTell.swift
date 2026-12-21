@@ -132,7 +132,7 @@ struct RulesScreen: View {
                     if model.winterWeek != nil,
                         built.contains(where: \.rule.asksWinter) || states.contains(where: \.state.asksWinter)
                     {
-                        WinterWeekRows(title: CasyStrings.rulesSchool("ask"), picked: sayWinterAgain)
+                        WinterWeekRows(picked: sayWinterAgain)
                             .allowsHitTesting(!pending && !saving)
                     }
                     if built.contains(where: \.leavesNothing) {

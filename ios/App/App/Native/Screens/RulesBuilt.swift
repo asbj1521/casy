@@ -357,6 +357,10 @@ struct BuiltEditor: View {
                 BuiltRuleParts(
                     said: said, busy: saying != nil, edit: { editing = $0 },
                     drop: { place in say { $0[place] = nil } }, setEffect: { value in say { $0.effect = value } })
+                // One only proposed has it on the proposal itself.
+                if change == nil, model.winterWeek != nil, asksWinter {
+                    WinterWeekRows(picked: { say(again: true) { _ in } })
+                }
                 if !isNew {
                     CardList {
                         Button { removing = true } label: {
@@ -401,11 +405,16 @@ struct BuiltEditor: View {
         proposed + (model.states ?? []).filter { kept in !proposed.contains { $0.id == kept.id } }
     }
 
-    /// The rule changed and said again; as it was when it can't be like that.
-    private func say(_ edit: (inout BuiltRule) -> Void) {
+    /// Whether it is about the winter holiday (#298), itself or through a period.
+    private var asksWinter: Bool {
+        said.rule.asksWinter || states.contains { $0.state.asksWinter && said.rule.asks(about: $0.id) }
+    }
+
+    /// The rule changed (or its days, `again`) and said again; as it was when it can't be like that.
+    private func say(again: Bool = false, _ edit: (inout BuiltRule) -> Void) {
         var rule = said.rule
         edit(&rule)
-        guard rule != said.rule, saying == nil else { return }
+        guard again || rule != said.rule, saying == nil else { return }
         failure = nil
         saying = Task {
             defer { saying = nil }
@@ -1184,6 +1193,9 @@ struct StateEditor: View {
                         }
                     }
                 }
+                if change == nil, model.winterWeek != nil, said.state.asksWinter {
+                    WinterWeekRows(picked: { say(again: true) { _ in } })
+                }
                 CardList(CasyStrings.rulesStates("add"), footnote: CasyStrings.rulesStates("saving")) {
                     ForEach(fresh, id: \.fact) { test in
                         Button { adding = test } label: {
@@ -1244,10 +1256,10 @@ struct StateEditor: View {
         }
     }
 
-    private func say(_ edit: (inout RuleState) -> Void) {
+    private func say(again: Bool = false, _ edit: (inout RuleState) -> Void) {
         var state = said.state
         edit(&state)
-        guard state != said.state, saying == nil else { return }
+        guard again || state != said.state, saying == nil else { return }
         failure = nil
         saying = Task {
             defer { saying = nil }

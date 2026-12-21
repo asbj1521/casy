@@ -168,11 +168,6 @@ final class RulesModel {
         if let said = try? await periods { states = said }
     }
 
-    /// Whether anything of yours is about the winter holiday, so we must know its week.
-    var asksWinter: Bool {
-        (built ?? []).contains { $0.rule.asksWinter } || (states ?? []).contains { $0.state.asksWinter }
-    }
-
     /// `state` saved in its place (or added); throws what went wrong, the list as it was.
     func put(_ state: RuleState) async throws {
         try await save(Self.put((states ?? []).map(\.state), state))
@@ -436,8 +431,6 @@ struct KeptRules: View {
                     .accessibilityIdentifier("rules.town")
                 }
             }
-            // The same for the winter holiday.
-            if model.winterWeek != nil, model.asksWinter { WinterWeekRows(title: CasyStrings.rulesSchool("title")) }
             if let states = model.states, !states.isEmpty {
                 CardList(CasyStrings.rulesStates("title"), footnote: CasyStrings.rulesStates("footnote")) {
                     ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
@@ -472,40 +465,46 @@ struct KeptRules: View {
 }
 
 /// The week the winter holiday is in where you live (#298): week 7 or 8 a tap,
-/// another on a wheel. Kept at once; `picked` after each.
+/// another on a wheel that is folded away until its row is pressed. Kept at once;
+/// `picked` after each. Shown where a rule about it is made or opened, never on Dine regler itself.
 struct WinterWeekRows: View {
-    let title: String
     var picked: () -> Void = {}
     private let model = RulesModel.shared
-    /// The weeks a school can have it in, as the server takes them.
-    private static let weeks = Array(5...12)
-    @State private var other = false
+    private static let usual = [7, 8]
+    /// The other weeks a school can have it in, as the server takes them.
+    private static let others = [5, 6, 9, 10, 11, 12]
+    @State private var turning = false
+    /// Picked and on its way to be kept.
+    @State private var picking: Int?
     @State private var saving: Task<Void, Never>?
     @State private var failure: String?
 
-    private var week: Int? { model.winterWeek?.week }
-    private var otherPicked: Bool { other || week.map { ![7, 8].contains($0) } == true }
+    private var week: Int? { picking ?? model.winterWeek?.week }
+    /// The week, when it is none of the usual.
+    private var other: Int? { week.flatMap { Self.usual.contains($0) ? nil : $0 } }
 
     var body: some View {
-        CardList(title, footnote: CasyStrings.rulesSchool("footnote")) {
-            ForEach([7, 8], id: \.self) { n in
-                PickRow(CasyStrings.rulesSchoolWeek(n), picked: !otherPicked && week == n) {
-                    other = false
-                    save(n)
+        CardList(CasyStrings.rulesSchool("ask"), footnote: CasyStrings.rulesSchool("footnote")) {
+            ForEach(Self.usual, id: \.self) { n in
+                PickRow(CasyStrings.rulesSchoolWeek(n), picked: week == n) {
+                    withAnimation(.smooth(duration: 0.25)) { turning = false }
+                    keep(n)
                 }
                 .accessibilityIdentifier("rules.winter.\(n)")
             }
-            PickRow(CasyStrings.rulesSchool("other"), picked: otherPicked) {
-                other = true
-                if let week, ![7, 8].contains(week) { return }
-                save(9)
-            }
+            PickRow(
+                label: CasyStrings.rulesSchool("other"), detail: turning ? nil : other.map(CasyStrings.rulesSchoolWeek),
+                picked: other != nil,
+                action: {
+                    withAnimation(.smooth(duration: 0.25)) { turning = other == nil || !turning }
+                    if other == nil { keep(9) }
+                },
+                leading: { EmptyView() }
+            )
             .accessibilityIdentifier("rules.winter.other")
-            if otherPicked {
-                Picker("", selection: Binding(get: { week ?? 9 }, set: { save($0) })) {
-                    ForEach(Self.weeks.filter { ![7, 8].contains($0) }, id: \.self) {
-                        Text(CasyStrings.rulesSchoolWeek($0)).tag($0)
-                    }
+            if turning {
+                Picker("", selection: Binding(get: { other ?? 9 }, set: { keep($0) })) {
+                    ForEach(Self.others, id: \.self) { Text(CasyStrings.rulesSchoolWeek($0)).tag($0) }
                 }
                 .pickerStyle(.wheel)
                 .frame(height: 120)
@@ -515,21 +514,24 @@ struct WinterWeekRows: View {
         if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 8) }
     }
 
-    /// Kept as soon as it stands still: a wheel turned past several weeks saves the last.
-    private func save(_ n: Int) {
-        guard n != week || saving != nil else { return }
+    /// Kept once it stands still: a wheel turned past several weeks saves the last.
+    private func keep(_ n: Int) {
+        guard n != week else { return }
         saving?.cancel()
         failure = nil
+        picking = n
         saving = Task {
-            try? await Task.sleep(for: .milliseconds(400))
+            try? await Task.sleep(for: .milliseconds(Self.usual.contains(n) ? 0 : 400))
             guard !Task.isCancelled else { return }
             do {
                 try await model.setWinterWeek(n)
+                guard !Task.isCancelled else { return }
                 picked()
             } catch {
+                guard !Task.isCancelled else { return }
                 failure = error.localizedDescription
             }
-            saving = nil
+            picking = nil
         }
     }
 }

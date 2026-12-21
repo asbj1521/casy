@@ -25484,23 +25484,6 @@
         }
       }
     },
-    "rules.school.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vinterferien"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The winter holiday"
-          }
-        }
-      }
-    },
     "rules.school.ask": {
       "extractionState": "manual",
       "localizations": {
