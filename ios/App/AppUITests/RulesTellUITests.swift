@@ -58,21 +58,29 @@ final class RulesTellUITests: XCTestCase {
         let app = openTell()
         XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
         write(app, "ikke dagen efter en nattevagt")
-        XCTAssertTrue(text(app, "Aldrig dagen efter en nattevagt").waitForExistence(timeout: 30))
-        XCTAssertTrue(text(app, "Afhænger af din kalender").exists, "the phone hasn't looked yet")
+        // The line under it is there once the rule has been put together.
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "Afhænger af din kalender").waitForExistence(timeout: 30), "the phone hasn't looked yet")
         shot("rules-named")
         text(app, "Aldrig dagen efter en nattevagt").tap()
-        let part = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "dagen efter en nattevagt")).firstMatch
-        XCTAssertTrue(part.waitForExistence(timeout: 10))
-        part.tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        text(app, "Dagen efter en nattevagt").tap()
         XCTAssertTrue(app.navigationBars["Noget i din kalender"].waitForExistence(timeout: 10))
         shot("rules-named-editor")
         app.buttons["Vagt"].tap()
         XCTAssertFalse(app.buttons["rules.test.save"].isEnabled, "it must be about something")
         app.buttons["Eksamen"].tap()
         XCTAssertTrue(app.buttons["rules.test.save"].isEnabled)
+        app.swipeUp()
+        shot("rules-named-editor-end")
         app.buttons["rules.test.save"].tap()
         XCTAssertTrue(text(app, "en eksamen").waitForExistence(timeout: 10))
+        app.buttons["rules.save"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        let kept = app.buttons["rules.built.0"]
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
+        XCTAssertTrue(kept.label.contains("eksamen"), kept.label)
     }
 
     /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.
