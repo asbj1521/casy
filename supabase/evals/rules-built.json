@@ -7,6 +7,30 @@
     "Sejlgruppen": ["Per", "Bo", "Lis", "Kim", "Eva", "Tom", "Mia"],
     "Kollegerne": ["Lars", "Nina", "Omar"]
   },
+  "own": {
+    "busy": [
+      ["2027-04-05 08:00-16:00", "work"],
+      ["2027-04-06 08:00-16:00", "work"],
+      ["2027-04-07 10:00-16:00", "work"],
+      ["2027-04-08 09:00-10:00"],
+      ["2027-04-08 10:30-11:30"],
+      ["2027-04-08 12:00-13:00"],
+      ["2027-04-08 14:00-15:00"],
+      ["2027-04-09 09:00-10:00"]
+    ],
+    "plans": [
+      ["2027-04-12 19:00-22:00", "Fodbold"],
+      ["2027-04-13 19:00-01:00", "Familien"],
+      ["2027-04-17 12:00-15:00", "Familien"],
+      ["2027-04-24 12:00-15:00", "Brætspil"],
+      ["2027-05-08 12:00-15:00", "Familien"],
+      ["2027-05-15 12:00-15:00", "Brætspil"],
+      ["2027-05-22 12:00-15:00", "Familien"],
+      ["2027-05-29 12:00-15:00", "Brætspil"]
+    ],
+    "away": [["2027-04-19 08:00", "2027-04-21 20:00"]],
+    "known": ["Mikkel"]
+  },
   "cases": [
     {
       "lang": "da",
@@ -536,6 +560,127 @@
         ["2027-08-01 18:00-20:00", "block"],
         ["2027-08-04 18:00-20:00", "ok"]
       ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke på dage hvor jeg arbejder",
+      "when": [
+        ["2027-04-05 18:00-20:00", "block"],
+        ["2027-04-10 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun på mine fridage",
+      "when": [
+        ["2027-04-06 18:00-20:00", "block"],
+        ["2027-04-10 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun på helt tomme dage",
+      "when": [
+        ["2027-04-09 18:00-20:00", "block"],
+        ["2027-04-10 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg skal have en times luft efter arbejde",
+      "when": [
+        ["2027-04-05 16:30-18:00", "block"],
+        ["2027-04-05 17:30-19:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ingen sene aftener hvis jeg møder tidligt næste dag",
+      "when": [
+        ["2027-04-05 22:00-23:30", "block"],
+        ["2027-04-05 19:00-21:00", "ok"],
+        ["2027-04-09 22:00-23:30", "ok"]
+      ],
+      "habits": ["earlyStart"]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke dagen efter en sen aften",
+      "when": [
+        ["2027-04-14 18:00-20:00", "block"],
+        ["2027-04-15 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke tre aftener i træk",
+      "when": [
+        ["2027-04-14 18:00-20:00", "block"],
+        ["2027-04-16 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg vil have mindst én fri weekend om måneden",
+      "when": [
+        ["2027-05-01 18:00-20:00", "block"],
+        ["2027-04-10 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke den dag jeg kommer hjem fra rejse",
+      "when": [
+        ["2027-04-21 21:00-23:00", "block"],
+        ["2027-04-22 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke de samme mennesker to gange på en uge",
+      "when": [
+        ["2027-04-15 18:00-20:00", "block", "Fodbold"],
+        ["2027-04-15 18:00-20:00", "ok", "Brætspil"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Fodbold højst én gang om måneden",
+      "when": [
+        ["2027-04-28 18:00-20:00", "block", "Fodbold"],
+        ["2027-04-28 18:00-20:00", "ok", "Brætspil"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun hvis der kommer nogen jeg kender",
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok"],
+        ["2027-04-07 18:00-20:00", "block", "Fodbold", ["Mikkel"]]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Not if I've already got four meetings that day",
+      "when": [
+        ["2027-04-08 18:00-20:00", "block"],
+        ["2027-04-07 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "I need an hour's air after work",
+      "when": [
+        ["2027-04-06 16:15-18:00", "block"],
+        ["2027-04-06 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ingen fodbold dagen efter en nattevagt",
+      "when": [["2027-04-14 18:00-20:00", "ok", "Fodbold"]],
+      "none": true,
+      "message": true
     }
   ]
 }

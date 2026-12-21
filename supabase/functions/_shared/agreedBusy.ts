@@ -15,6 +15,7 @@ const MAX_TIMES = 800;
 export interface AgreedInvite {
   profile_id: string;
   event_proposals: {
+    group_id?: string;
     /** A repeating event (#94) is busy every time from its agreed date. */
     settings?: { repeat?: unknown; timeZone?: string } | null;
     event_proposal_dates: {
@@ -37,8 +38,9 @@ export function agreedBusy(
   declined: ReadonlySet<string>,
   from: Date,
   to: Date,
-): Map<string, { start: string; end: string }[]> {
-  const busy = new Map<string, { start: string; end: string }[]>();
+  withGroup = false,
+): Map<string, { start: string; end: string; groupId?: string }[]> {
+  const busy = new Map<string, { start: string; end: string; groupId?: string }[]>();
   for (const invite of invites) {
     const date = currentDate(invite.event_proposals.event_proposal_dates);
     if (!date) continue;
@@ -48,6 +50,11 @@ export function agreedBusy(
     const settings = invite.event_proposals.settings;
     const rule = settings?.repeat ? ruleOf(settings.repeat) : null;
     const blocks = busy.get(invite.profile_id) ?? [];
+    // Which group, only for rules (#294); never sent with the busy times.
+    const group =
+      withGroup && invite.event_proposals.group_id
+        ? { groupId: invite.event_proposals.group_id }
+        : {};
     for (let k = 0; k < (rule ? MAX_TIMES : 1); k++) {
       const s = k === 0 ? start : repeatAt(start, k, rule!, settings?.timeZone);
       if (s >= to.getTime()) break;
@@ -55,8 +62,8 @@ export function agreedBusy(
       if (s + length <= from.getTime()) continue;
       blocks.push(
         k === 0
-          ? { start: date.starts_at, end: date.ends_at }
-          : { start: new Date(s).toISOString(), end: new Date(s + length).toISOString() },
+          ? { start: date.starts_at, end: date.ends_at, ...group }
+          : { start: new Date(s).toISOString(), end: new Date(s + length).toISOString(), ...group },
       );
     }
     if (blocks.length > 0) busy.set(invite.profile_id, blocks);

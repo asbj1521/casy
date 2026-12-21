@@ -10,6 +10,7 @@ import {
   type BuiltRule,
   type Context,
   Days,
+  dependsOnOwn,
   dependsOnPeople,
   holds,
   MAX_GROUP,
@@ -157,6 +158,10 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
         return comingWords(test.people, test.all, true, names, lang);
       case "state":
         return stateWords(test.state, true, names, lang);
+      case "workDay":
+      case "emptyDay":
+      case "knownComing":
+        return ownWords(plain, true, lang);
       case "dark":
         return da ? "mens det er lyst" : "while it is light";
       case "notice":
@@ -253,6 +258,137 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
     }
     case "state":
       return stateWords(test.state, false, names, lang);
+    default:
+      return ownWords(test, false, lang);
+  }
+}
+
+/** A test about your own time (#294), in words; `not` only for the ones with an opposite of their own. */
+function ownWords(test: Test, not: boolean, lang: Lang): string {
+  const da = lang === "da";
+  const thing = (what: "anything" | "work" | "plan") =>
+    ({
+      anything: da ? "noget i din kalender" : "something in your calendar",
+      work: da ? "arbejde eller skole" : "work or school",
+      plan: da ? "en aftale" : "a plan",
+    })[what];
+  const minutes = (n: number) => {
+    if (n === 60) return da ? "en time" : "an hour";
+    if (n % 60 === 0) return da ? `${n / 60} timer` : `${n / 60} hours`;
+    return da ? `${n} minutter` : `${n} minutes`;
+  };
+  switch (test.fact) {
+    case "workDay": {
+      const both = test.kinds.length === 2;
+      if (not) {
+        if (da)
+          return both
+            ? "på dage, hvor du har fri"
+            : test.kinds[0] === "work"
+              ? "på dage, hvor du ikke arbejder"
+              : "på dage uden skole";
+        return both
+          ? "on your days off"
+          : test.kinds[0] === "work"
+            ? "on days you don't work"
+            : "on days without school";
+      }
+      if (da)
+        return both
+          ? "på dage med arbejde eller skole"
+          : test.kinds[0] === "work"
+            ? "på dage, hvor du arbejder"
+            : "på dage med skole";
+      return both
+        ? "on days with work or school"
+        : test.kinds[0] === "work"
+          ? "on days you work"
+          : "on school days";
+    }
+    case "emptyDay":
+      if (not)
+        return da ? "på dage med noget i din kalender" : "on days with something in your calendar";
+      return da ? "på helt tomme dage" : "on completely empty days";
+    case "knownComing":
+      if (not) return da ? "når ingen, du kender, kommer" : "when nobody you know is coming";
+      return da ? "når en, du kender, kommer" : "when someone you know is coming";
+    case "near": {
+      const what = thing(test.what);
+      const [b, a] = [minutes(test.before), minutes(test.after)];
+      if (test.before > 0 && test.after > 0) {
+        return da ? `i ${b} før og ${a} efter ${what}` : `${b} before and ${a} after ${what}`;
+      }
+      if (test.before > 0) {
+        return da ? `i ${b} før ${what}` : `in the ${b.replace(/^an /, "")} before ${what}`;
+      }
+      return da ? `i ${a} efter ${what}` : `for ${a} after ${what}`;
+    }
+    case "earlyNext":
+      return da
+        ? `når du har ${thing(test.what)} før kl. ${test.before} dagen efter`
+        : `when you have ${thing(test.what)} before ${test.before} the next day`;
+    case "lateBefore":
+      return da
+        ? `dagen efter ${thing(test.what)}, der sluttede efter kl. ${test.after}`
+        : `the day after ${thing(test.what)} that ended after ${test.after}`;
+    case "already": {
+      const n = test.atLeast;
+      const what = test.hours
+        ? da
+          ? `${n} ${n === 1 ? "times" : "timers"} ${test.what === "plans" ? "aftaler" : "ting i kalenderen"}`
+          : `${n} hour${n === 1 ? "" : "s"} of ${test.what === "plans" ? "plans" : "things in your calendar"}`
+        : test.what === "plans"
+          ? da
+            ? n === 1
+              ? "en aftale"
+              : `${n} aftaler`
+            : n === 1
+              ? "a plan"
+              : `${n} plans`
+          : da
+            ? n === 1
+              ? "noget i kalenderen"
+              : `${n} ting i kalenderen`
+            : n === 1
+              ? "something in your calendar"
+              : `${n} things in your calendar`;
+      const group = test.sameGroup ? (da ? " med samme gruppe" : " with the same group") : "";
+      const when = {
+        day: da ? "samme dag" : "that day",
+        week: da ? "samme uge" : "that week",
+        weekend: da ? "samme weekend" : "that weekend",
+        month: da ? "samme måned" : "that month",
+        days: da ? `inden for ${test.within} dage` : `within ${test.within} days`,
+      }[test.per];
+      return da
+        ? `når du allerede har ${what}${group} ${when}`
+        : `when you already have ${what}${group} ${when}`;
+    }
+    case "row":
+      return da
+        ? `når det bliver ${test.days} dage i træk med aftaler`
+        : `when it would make ${test.days} days in a row with plans`;
+    case "keepFree": {
+      const weekend = test.per === "weekend";
+      if (test.keep === 1) {
+        return da
+          ? `når det tager din sidste frie ${weekend ? "weekend i måneden" : "aften i ugen"}`
+          : `when it takes your last free ${weekend ? "weekend that month" : "evening that week"}`;
+      }
+      return da
+        ? `når du ellers får under ${test.keep} frie ${weekend ? "weekender i måneden" : "aftener i ugen"}`
+        : `when it would leave fewer than ${test.keep} free ${weekend ? "weekends that month" : "evenings that week"}`;
+    }
+    case "away":
+      return {
+        during: da ? "mens du er væk" : "while you are away",
+        leave: da ? "den dag, du rejser" : "the day you leave",
+        home: da ? "den dag, du kommer hjem" : "the day you come home",
+        before: da ? "dagen før, du rejser" : "the day before you leave",
+        after: da ? "dagen efter, du er kommet hjem" : "the day after you come home",
+      }[test.when];
+    default:
+      return "";
   }
 }
 
@@ -329,6 +465,16 @@ const ORDER: Test["fact"][] = [
   "coming",
   "comingCount",
   "state",
+  "knownComing",
+  "workDay",
+  "emptyDay",
+  "away",
+  "earlyNext",
+  "lateBefore",
+  "near",
+  "already",
+  "row",
+  "keepFree",
 ];
 
 /**
@@ -415,7 +561,7 @@ export interface SaidRule {
    * coming, #293), or at all (a state without days). `next` is then the days
    * it may hold on.
    */
-  depends: "people" | "days" | null;
+  depends: "people" | "days" | "calendar" | null;
 }
 
 /** The calendar ahead, shared by every rule said at once. */
@@ -432,7 +578,13 @@ export function said(
   const truths = contexts.map((c) => holds(rule, days.range, (t) => days.truth(t, c)));
   const held = truths.map((t) => t.yes);
   const dayless = statesAsked(rule).some((id) => !contexts[0]?.states?.get(id)?.length);
-  const depends = dependsOnPeople(rule) ? "people" : dayless ? "days" : null;
+  const depends = dependsOnPeople(rule)
+    ? "people"
+    : dependsOnOwn(rule) && !contexts[0]?.own
+      ? "calendar"
+      : dayless
+        ? "days"
+        : null;
   const only = isAlways(rule);
   const about = only
     ? contexts.map((c) => {

@@ -8,13 +8,58 @@ import {
   priorityFor,
   type EventPriority,
 } from "../_shared/eventPriority.ts";
-import { builtBlocks, Days, dependsOnPeople, storedBuilt } from "../_shared/builtRules.ts";
+import {
+  builtBlocks,
+  Days,
+  dependsOnOwn,
+  dependsOnPeople,
+  storedBuilt,
+} from "../_shared/builtRules.ts";
+import type { OwnTime } from "../_shared/ownTime.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
 import { statesById, storedStates } from "../_shared/ruleStates.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 import { type Asking, comingBlocks } from "../_shared/whoComes.ts";
 
 export const PAGE_SIZE = 1000; // PostgREST's default row cap per request
+
+/** How far before and after a search its rules look at your own time (#294): a month, for "a free weekend a month". */
+const OWN_MARGIN_MS = 32 * 24 * 3600_000;
+
+/**
+ * The people each of these has been to a plan in the app with (#294, "only if
+ * someone I know is coming"). Not the friends list: everyone in a group is on
+ * that already.
+ */
+async function knownPeople(db: Db, ids: string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>(ids.map((id) => [id, new Set()]));
+  if (ids.length === 0) return out;
+  const { data: mine, error } = await db
+    .from("event_invitees")
+    .select("profile_id, proposal_id, event_proposals!inner(status)")
+    .in("profile_id", ids)
+    .eq("event_proposals.status", "scheduled")
+    .limit(PAGE_SIZE);
+  if (error) throw error;
+  const proposals = [...new Set((mine ?? []).map((m) => m.proposal_id as string))];
+  if (proposals.length === 0) return out;
+  const { data: all, error: allErr } = await db
+    .from("event_invitees")
+    .select("profile_id, proposal_id")
+    .in("proposal_id", proposals)
+    .limit(PAGE_SIZE * 5);
+  if (allErr) throw allErr;
+  const byProposal = new Map<string, string[]>();
+  for (const i of all ?? []) {
+    byProposal.set(i.proposal_id, [...(byProposal.get(i.proposal_id) ?? []), i.profile_id]);
+  }
+  for (const m of mine ?? []) {
+    for (const other of byProposal.get(m.proposal_id) ?? []) {
+      if (other !== m.profile_id) out.get(m.profile_id)?.add(other);
+    }
+  }
+  return out;
+}
 
 export const MAX_PAGES = 20; // a whole group's year, bounded
 
@@ -85,8 +130,14 @@ export async function groupBusy(
   // A shift tomorrow can protect tonight. Keep lookahead private to the engine.
   const lookahead = new Map<string, SentBlock[]>();
   const horizon = rules ? new Date(to.getTime() + 26 * 3600_000) : to;
+  // The week before, for rules about your own time (#294): plans already that
+  // week, a late night before. Kept apart, as the lookahead is.
+  const lookback = new Map<string, SentBlock[]>();
+  const since = rules ? new Date(from.getTime() - OWN_MARGIN_MS) : from;
   function collect(member: string, block: SentBlock) {
-    if (Date.parse(block.start) < to.getTime()) {
+    if (Date.parse(block.end) <= from.getTime()) {
+      lookback.set(member, [...(lookback.get(member) ?? []), block]);
+    } else if (Date.parse(block.start) < to.getTime()) {
       busyByMember.get(member)?.push(block);
     } else if (block.category) {
       const extra = lookahead.get(member) ?? [];
@@ -105,7 +156,7 @@ export async function groupBusy(
         .select("source_id, start_at, end_at", withCount ? { count: "exact" } : undefined)
         .in("source_id", sourceIds)
         .lt("start_at", horizon.toISOString())
-        .gt("end_at", from.toISOString())
+        .gt("end_at", since.toISOString())
         .order("start_at", { ascending: true })
         .order("id", { ascending: true }) // stable paging when start times tie
         .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
@@ -150,11 +201,12 @@ export async function groupBusy(
     .select("profile_id, kind, start_at, end_at, purpose, priority")
     .in("profile_id", memberIds)
     .lt("start_at", horizon.toISOString())
-    .gt("end_at", from.toISOString())
+    .gt("end_at", since.toISOString())
     .limit(PAGE_SIZE);
   if (entriesErr) throw entriesErr;
   for (const e of entries) {
-    if (Date.parse(e.start_at) < to.getTime()) entryOwners.add(e.profile_id);
+    const inRange = Date.parse(e.start_at) < to.getTime() && Date.parse(e.end_at) > from.getTime();
+    if (inRange) entryOwners.add(e.profile_id);
     const priority = e.priority ?? (e.kind === "away" ? "never" : "normal");
     const block: SentBlock = {
       start: e.start_at,
@@ -187,13 +239,22 @@ export async function groupBusy(
     if (ahead) lookahead.set(row.profile_id, freeByWindows(ahead, windows, pinned));
   }
 
+  // Each member's calendars and entries as they are now, before plans and
+  // rules are added: what rules about their own time look at (#294).
+  const calendarTime = new Map(
+    memberIds.map((id) => [
+      id,
+      [...(lookback.get(id) ?? []), ...(busyByMember.get(id) ?? []), ...(lookahead.get(id) ?? [])],
+    ]),
+  );
+
   // Events Casy agreed on (#172): busy for those going, even if they were
   // never put into a calendar, so a new plan doesn't land on one. Only the
   // times, as with a calendar; a no to the decided date means not going.
   const { data: agreed, error: agreedErr } = await db
     .from("event_invitees")
     .select(
-      "profile_id, event_proposals!inner(status, settings, event_proposal_dates(id, starts_at, ends_at, declined_at, created_at, chosen_at))",
+      "profile_id, event_proposals!inner(group_id, status, settings, event_proposal_dates(id, starts_at, ends_at, declined_at, created_at, chosen_at))",
     )
     .in("profile_id", memberIds)
     .eq("event_proposals.status", "scheduled")
@@ -227,14 +288,40 @@ export async function groupBusy(
   const ruleOwners = new Set<string>();
   const hasTimes = new Set([...[...sourceById.values()].map((s) => s.owner), ...entryOwners]);
   if (rules) {
-    // Include the complete weeks at both boundaries and the previous night.
-    const margin = 8 * 24 * 3600_000;
+    // Include the complete weeks (and months) at both boundaries and the previous night.
     const context = agreedBusy(
       invites,
       declined,
-      new Date(from.getTime() - margin),
-      new Date(to.getTime() + margin),
+      new Date(from.getTime() - OWN_MARGIN_MS),
+      new Date(to.getTime() + OWN_MARGIN_MS),
+      true,
     );
+    const plansOf = (id: string) =>
+      (context.get(id) ?? []).map((p) => ({
+        start: Date.parse(p.start),
+        end: Date.parse(p.end),
+        groupId: p.groupId ?? null,
+      }));
+    const asksOwn = (ruleRows ?? []).filter((row) => storedBuilt(row.built).some(dependsOnOwn));
+    const knownBy = await knownPeople(
+      db,
+      asksOwn.map((row) => row.profile_id as string),
+    );
+    const ownTime = (id: string): OwnTime => {
+      const blocks = calendarTime.get(id) ?? [];
+      const span = (b: SentBlock) => ({ start: Date.parse(b.start), end: Date.parse(b.end) });
+      return {
+        busy: blocks
+          .filter((b) => !away.has(b))
+          .map((b) => ({
+            ...span(b),
+            ...(b.category === "work" || b.category === "school" ? { work: b.category } : {}),
+          })),
+        plans: plansOf(id),
+        away: blocks.filter((b) => away.has(b)).map(span),
+        known: knownBy.get(id) ?? new Set(),
+      };
+    };
     // Rules built from tests (#292) ask about the plan itself: which group, how many.
     const plan = { groupId, memberIds, now: Date.now() };
     let days: Days | undefined;
@@ -252,10 +339,12 @@ export async function groupBusy(
       // One calendar for everyone's rules: they ask the same few things of the same days.
       days ??= new Days(from.getTime(), to.getTime());
       const states = statesById(storedStates(row.states));
+      const mine = built.some(dependsOnOwn) ? ownTime(row.profile_id) : undefined;
       const waiting = built.filter(dependsOnPeople);
       const now = built.filter((r) => !waiting.includes(r));
-      own.push(...builtBlocks(now, { ...plan, states }, from, to, days));
-      if (waiting.length > 0) asking.push({ id: row.profile_id, rules: waiting, states });
+      own.push(...builtBlocks(now, { ...plan, states, own: mine }, from, to, days));
+      if (waiting.length > 0)
+        asking.push({ id: row.profile_id, rules: waiting, states, own: mine });
     }
     if (days && asking.length > 0) {
       const known = (id: string) => hasTimes.has(id);

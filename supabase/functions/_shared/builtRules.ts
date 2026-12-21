@@ -22,6 +22,7 @@ import { daylight, HOLIDAYS, type HolidayName, holidayOn } from "./danishDays.ts
 import {
   addDays,
   at,
+  BUFFER_MINUTES,
   clock as hourMinute,
   type Day,
   localAt,
@@ -30,6 +31,15 @@ import {
   validDate,
 } from "./personalRules.ts";
 import { DEFAULT_ZONE } from "./timezones.ts";
+import {
+  AWAY_WHEN,
+  OWN_FACTS,
+  type OwnTest,
+  type OwnTime,
+  ownMoments,
+  PERIODS,
+  THINGS,
+} from "./ownTime.ts";
 
 export const EFFECTS = ["never", "rather", "prefer"] as const;
 export type Effect = (typeof EFFECTS)[number];
@@ -68,6 +78,8 @@ export type Test = { not?: true } & (
   | { fact: "comingCount"; min: number; max: number; of?: string[] }
   /** One of the person's own states (ruleStates.ts): "the children are here". */
   | { fact: "state"; state: string }
+  /** What is already in your own calendar (#294, ownTime.ts). */
+  | OwnTest
 );
 
 /** Tests that must all be true at once. */
@@ -92,6 +104,8 @@ export interface Context {
   coming?: ReadonlyMap<string, Truth>;
   /** The days of the person's own states, by id; none is a state whose days we don't know. */
   states?: ReadonlyMap<string, All[]>;
+  /** The person's own time (#294); without it, tests about it are "don't know yet". */
+  own?: OwnTime;
 }
 
 export const MAX_BUILT = 30;
@@ -231,6 +245,48 @@ function bare(t: Record<string, unknown>): Test | null {
       return typeof t.state === "string" && ID.test(t.state)
         ? { fact: "state", state: t.state }
         : null;
+    case "workDay": {
+      const kinds = ["work", "school"].filter((k) => Array.isArray(t.kinds) && t.kinds.includes(k));
+      return kinds.length > 0 ? { fact: "workDay", kinds: kinds as ("work" | "school")[] } : null;
+    }
+    case "emptyDay":
+      return { fact: "emptyDay" };
+    case "near": {
+      const { what, before, after } = t;
+      if (!THINGS.includes(what as never) || !whole(before, 0, 720) || !whole(after, 0, 720)) {
+        return null;
+      }
+      return before + after > 0 ? { fact: "near", what: what as never, before, after } : null;
+    }
+    case "earlyNext":
+      return THINGS.includes(t.what as never) && typeof t.before === "string" && TIME.test(t.before)
+        ? { fact: "earlyNext", what: t.what as never, before: t.before }
+        : null;
+    case "lateBefore":
+      return THINGS.includes(t.what as never) && typeof t.after === "string" && TIME.test(t.after)
+        ? { fact: "lateBefore", what: t.what as never, after: t.after }
+        : null;
+    case "already": {
+      const { what, per, within, atLeast, hours, sameGroup } = t;
+      if (what !== "plans" && what !== "busy") return null;
+      if (!PERIODS.includes(per as never) || typeof hours !== "boolean") return null;
+      if (typeof sameGroup !== "boolean" || (sameGroup && what !== "plans")) return null;
+      if (!whole(atLeast, 1, hours ? 200 : 50)) return null;
+      const days = per === "days" ? within : 0;
+      if (!whole(days, per === "days" ? 1 : 0, 60)) return null;
+      return { fact: "already", what, per: per as never, within: days, atLeast, hours, sameGroup };
+    }
+    case "row":
+      return whole(t.days, 2, 14) ? { fact: "row", days: t.days } : null;
+    case "keepFree":
+      return (t.per === "weekend" || t.per === "evening") &&
+        whole(t.keep, 1, t.per === "weekend" ? 4 : 6)
+        ? { fact: "keepFree", per: t.per, keep: t.keep }
+        : null;
+    case "away":
+      return AWAY_WHEN.includes(t.when as never) ? { fact: "away", when: t.when as never } : null;
+    case "knownComing":
+      return { fact: "knownComing" };
     default:
       return null;
   }
@@ -339,7 +395,7 @@ export function shutsOut(any: All[], except: All[]): boolean {
 function leansOn(t: Test): { there: boolean; away: boolean } {
   let there = false;
   let away = false;
-  if (t.fact === "member" || t.fact === "coming") there = true;
+  if (t.fact === "member" || t.fact === "coming" || t.fact === "knownComing") there = true;
   if (t.fact === "comingCount" && t.of) {
     there = t.min > 0;
     away = t.max < t.of.length;
@@ -347,7 +403,15 @@ function leansOn(t: Test): { there: boolean; away: boolean } {
   return t.not ? { there: away, away: there } : { there, away };
 }
 
-const asksWho = (t: Test) => t.fact === "coming" || t.fact === "comingCount";
+const asksWho = (t: Test) =>
+  t.fact === "coming" || t.fact === "comingCount" || t.fact === "knownComing";
+
+const ownFact = (t: Test) =>
+  (OWN_FACTS as readonly string[]).includes(t.fact) || t.fact === "knownComing";
+
+/** Whether a rule asks about the person's own time (#294), so it needs it to say anything. */
+export const dependsOnOwn = (rule: Pick<BuiltRule, "any" | "except">): boolean =>
+  [...rule.any, ...rule.except].some((all) => all.some(ownFact));
 
 /** Whether a rule asks who is coming, so it changes with the others' time and answers. */
 export const dependsOnPeople = (rule: Pick<BuiltRule, "any" | "except">): boolean =>
@@ -558,6 +622,27 @@ export class Days {
         const others = context.coming ? [...context.coming.keys()] : context.memberIds.slice(1);
         return this.howMany(others, test.min - 1, test.max - 1, context);
       }
+      case "knownComing": {
+        if (!context.own) return { yes: [], may: [this.range] };
+        const known = context.memberIds.filter((id) => context.own!.known.has(id));
+        return this.howMany(known, 1, Infinity, context);
+      }
+      case "workDay":
+      case "emptyDay":
+      case "near":
+      case "earlyNext":
+      case "lateBefore":
+      case "already":
+      case "row":
+      case "keepFree":
+      case "away": {
+        if (!context.own) return { yes: [], may: [this.range] };
+        const moments = overlap(
+          union(ownMoments(test, context.own, this.days, this.zone, context.groupId)),
+          [this.range],
+        );
+        return { yes: moments, may: moments };
+      }
       case "state": {
         const when = context.states?.get(test.state) ?? [];
         if (when.length === 0) return { yes: [], may: [this.range] };
@@ -689,6 +774,16 @@ export class Days {
       case "coming":
       case "comingCount":
       case "state":
+      case "knownComing":
+      case "workDay":
+      case "emptyDay":
+      case "near":
+      case "earlyNext":
+      case "lateBefore":
+      case "already":
+      case "row":
+      case "keepFree":
+      case "away":
         return [];
     }
   }
@@ -777,6 +872,23 @@ export function asFixedKind(rule: BuiltRule): PersonalRule | null {
   const tests = [...rule.any[0]].sort((a, b) => (a.fact < b.fact ? -1 : 1));
   if (tests.length > 2 || tests.some((t) => t.not)) return null;
   const [a, b] = tests;
+  // Your own time (#294): the habits the fixed kinds have had all along.
+  if (a.fact === "near" && !b && a.what === "anything" && a.before === a.after) {
+    return BUFFER_MINUTES.includes(a.before)
+      ? { ...base, kind: "buffer", minutes: a.before }
+      : null;
+  }
+  if (a.fact === "already" && !b) {
+    const plain = a.what === "plans" && a.per === "week" && !a.hours && !a.sameGroup;
+    return plain && a.atLeast <= 14 ? { ...base, kind: "perWeek", max: a.atLeast } : null;
+  }
+  if (a.fact === "clock" && b?.fact === "earlyNext" && b.what === "work" && a.to === DAY_STARTS) {
+    const quarter = (time: string) => Number(time.slice(3)) % 15 === 0;
+    const fits = a.from >= "16:00" && b.before >= "05:00" && b.before < "15:00";
+    return fits && quarter(a.from) && quarter(b.before)
+      ? { ...base, kind: "earlyStart", evening: a.from, morning: b.before }
+      : null;
+  }
   if (a.fact === "weekday" && !b) return { ...base, kind: "dayFree", days: a.days };
   if (a.fact === "clock" && (!b || b.fact === "weekday")) {
     const days = b?.fact === "weekday" ? b.days : [1, 2, 3, 4, 5, 6, 7];

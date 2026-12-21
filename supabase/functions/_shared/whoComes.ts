@@ -52,6 +52,7 @@ export interface Asking {
   /** Only those that ask (dependsOnPeople). */
   rules: BuiltRule[];
   states: Context["states"];
+  own?: Context["own"];
 }
 
 type RuleBlock = ReturnType<typeof builtBlocks>[number];
@@ -93,9 +94,9 @@ export function comingBlocks(
 
   /** Everyone's rules once over; whether that took any more time away. */
   const round = (which: (rule: BuiltRule) => boolean): boolean => {
-    const found = asking.map(({ id, rules, states }) => {
+    const found = asking.map(({ id, rules, states, own }) => {
       const others = new Map([...coming].filter(([other]) => other !== id));
-      const context: Context = { ...plan, coming: others, states };
+      const context: Context = { ...plan, coming: others, states, own };
       return { id, blocks: builtBlocks(rules.filter(which), context, from, to, days) };
     });
     let more = false;

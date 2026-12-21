@@ -41,12 +41,13 @@ import {
 } from "./builtRules.ts";
 import { withoutDashes } from "./entries.ts";
 import type { Lang } from "./i18n.ts";
-import { localAt, type PersonalRule, storedRules } from "./personalRules.ts";
+import { addDays, localAt, type PersonalRule, storedRules } from "./personalRules.ts";
+import type { OwnTime } from "./ownTime.ts";
 import { cleanState, type RuleState, statesById, storedStates } from "./ruleStates.ts";
 import { contextsIn, type RuleWorld } from "./ruleWorld.ts";
 import { cleanProposal, MAX_PER_ANSWER, readRulesRequest, type RulesRequest } from "./rulesAi.ts";
 import { cleanText } from "./text.ts";
-import { DEFAULT_ZONE } from "./timezones.ts";
+import { DEFAULT_ZONE, wallClockToUtc } from "./timezones.ts";
 
 /** How many times a sentence is read. */
 export const READINGS = 3;
@@ -86,6 +87,17 @@ const FACTS = [
   "coming",
   "comingCount",
   "state",
+  "workDay",
+  "dayOff",
+  "emptyDay",
+  "near",
+  "earlyNext",
+  "lateBefore",
+  "already",
+  "row",
+  "keepFree",
+  "away",
+  "knownComing",
 ] as const;
 
 const TEST = closed({
@@ -174,14 +186,22 @@ Each test has a fact, and only the fields named for it; leave the others "", 0, 
 - comingCount: how many are coming, the person themself counted, from and to as numbers, "" for no limit: "not if it's only three of us" is never with comingCount to 3, "at least four of us" ("vi skal være mindst fire") is never with comingCount 4 or more in except. With names in who it counts only those people, the person themself not counted: "if two of Anders, Ida and Bo are in" is who those three and from 2.
 - state: one of the person's states holds: who is its name. See States.
 
+Their own time: what is already in their calendar and their plans in the app. These are worked out from it later, so use them whenever a wish hangs on what they have on.
+- workDay: a day with work or school in it. list ["work"], ["school"] or both.
+- dayOff: a day without work or school. "Only on my days off" is never, any: always, except: dayOff.
+- emptyDay: a day with nothing at all in their calendar.
+- near: within some minutes of something: list [what], from minutes before it, to minutes after it, "0" for none. what is "work" (work or school), "plan" (plans made in the app) or "anything". "An hour's air after work" is near work, to "60". Enough sleep, "nine hours between coming home and work", is near work, from "540".
+- earlyNext: the next day has what (list [what]) starting before to "HH:MM": "no late evenings before an early start" is never, earlyNext work to "09:00", clock 22:00 to 05:00.
+- lateBefore: the day after what (list [what]) ended after from "HH:MM": "nothing the day after a late night" is never, lateBefore plan from "23:00".
+- already: they already have at least number of something in the same period. list: "plans" (plans made in the app, the default for "plans", "aftaler", "things with friends") or "busy" (anything in their calendar: "meetings", "a full day"); then the period: "day", "week", "weekend", "month", or "days" with from the number of days either side; add "hours" to count hours instead, and "sameGroup" for only plans with the group being planned for. "At most two plans a week" is never, already plans week number 2. "Not the same people twice in a week" is never, already plans days from "6" sameGroup number 1. "Another plan the same day" is already plans day number 1. sameGroup counts only plans with the group being planned for, so a wish about one group needs that group too: "Fodbold at most once a month" is never, group Fodbold, already plans month sameGroup number 1.
+- row: it would make number days in a row with plans: "not three nights running" is never, row number 3.
+- keepFree: it would leave fewer than number free weekends that month (list ["weekend"]) or free evenings that week (list ["evening"]): "keep one weekend a month free" is never, keepFree weekend number 1.
+- away: list ["during"], ["leave"] (the day they leave), ["home"] (the day they come home), ["before"] (the day before they leave) or ["after"] (the day after they come home), from their trips and holidays.
+- knownComing: someone they know is coming. Only ever in except: "only if I know someone there" is never with knownComing in except. "Not if there are people I don't know" is the same.
+
 Today's date is in the message. A day or month without a year is the next one that is not in the past. "Until" or "til" a date includes that day. "The next two weeks" starts today and is 14 days.
 
-Habits are four rules of another kind, about what they already have on. Use them only when that is what they say:
-- buffer: room or a break before and after the things in their calendar. minutes: 15, 30, 45, 60, 90 or 120.
-- earlyStart: no late evening before early work or school. evening ("22:00" when not said) is when the evening ends, morning ("09:00" when not said) is what counts as early.
-- perWeek: at most max plans a week, with anyone.
-- restAfterLate: the morning after a late plan is kept free. evening ("23:00" when not said) is late, morning ("11:00" when not said) is how long.
-strength is never or rather.
+habits: keep the ones the proposal so far has, unchanged, and make no new ones: their own time is said with the tests above.
 
 Windows are times they CAN meet although their calendar says they are busy ("I can do Fridays in November from 17, even though work is booked"). Only when they say so. from and to: dates, a year at most. days: the weekdays, 1 to 7. start and end: hours on the same day, both "" for whole days; "from 17" is "17:00" to "23:00". includeNever: true only when it goes even for what they never skip.
 
@@ -190,7 +210,7 @@ States are periods of their life that no calendar holds and that they tell once:
 - any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. A state that comes once, like exams all of May, is dates and not month; a rule's own "in May" is still month. Never make days up, and never ask for them in question: we ask ourselves.
 Someone who only tells you such a period ("I have the children this week", "exams from 10 to 20 January") gets the state and no other rule. Monday to Sunday is a week. Days they give themselves in the rule are just tests: "not in January" needs no state, and neither does a birthday, or choir on Thursdays. Never guess at an illness or anything else they didn't say.
 
-What no test says goes in cannot, in their words, short: the weather, what the plan is, where it is, what it costs, what they have in their calendar that day, how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds (work, a shift, a meeting, an exam they call "in my calendar") is no state.
+What no test says goes in cannot, in their words, short: the weather, what the plan is, where it is, what it costs, what a thing in their calendar is called or is (a night shift, an exam, a match), how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a named thing in it (a night shift, an exam) goes in cannot for now.
 
 Never make a rule they didn't ask for, and never make a circumstance up. "Only" turns round: read each never rule back once, it must name the times they can NOT. "A over B" is prefer A, and nothing about B.
 question: one short question in the language the message names, when a rule can't be made without the answer; otherwise "". Don't ask when there is a reasonable reading.
@@ -324,6 +344,45 @@ function testToWire(
       const state = states.find((s) => s.id === test.state);
       return { fact: "state", ...not, who: state ? [state.name] : [] };
     }
+    case "workDay":
+      // A day off has a name of its own: said with not, it was misread.
+      return test.not && test.kinds.length === 2
+        ? { fact: "dayOff" }
+        : { fact: "workDay", ...not, list: test.kinds };
+    case "emptyDay":
+    case "knownComing":
+      return { fact: test.fact, ...not };
+    case "near":
+      return {
+        fact: "near",
+        ...not,
+        list: [test.what],
+        from: String(test.before),
+        to: String(test.after),
+      };
+    case "earlyNext":
+      return { fact: "earlyNext", ...not, list: [test.what], to: test.before };
+    case "lateBefore":
+      return { fact: "lateBefore", ...not, list: [test.what], from: test.after };
+    case "already":
+      return {
+        fact: "already",
+        ...not,
+        list: [
+          test.what,
+          test.per,
+          ...(test.hours ? ["hours"] : []),
+          ...(test.sameGroup ? ["sameGroup"] : []),
+        ],
+        number: test.atLeast,
+        from: test.per === "days" ? String(test.within) : "",
+      };
+    case "row":
+      return { fact: "row", ...not, number: test.days };
+    case "keepFree":
+      return { fact: "keepFree", ...not, list: [test.per], number: test.keep };
+    case "away":
+      return { fact: "away", ...not, list: [test.when] };
   }
 }
 
@@ -568,6 +627,44 @@ function testFromWire(
     }
     case "state":
       return { fact: "state", not, state: stateOf(t.who[0] ?? "") };
+    case "workDay":
+      return { fact: "workDay", not, kinds: t.list };
+    case "dayOff":
+      return { fact: "workDay", not: !not, kinds: ["work", "school"] };
+    case "emptyDay":
+    case "knownComing":
+      return { fact: t.fact, not };
+    case "near":
+      return {
+        fact: "near",
+        not,
+        what: t.list[0] ?? "anything",
+        before: Number(t.from || 0),
+        after: Number(t.to || 0),
+      };
+    case "earlyNext":
+      return { fact: "earlyNext", not, what: t.list[0] ?? "work", before: time(t.to) };
+    case "lateBefore":
+      return { fact: "lateBefore", not, what: t.list[0] ?? "plan", after: time(t.from) };
+    case "already": {
+      const per = t.list.find((x) => ["day", "week", "weekend", "month", "days"].includes(x));
+      return {
+        fact: "already",
+        not,
+        what: t.list.includes("busy") ? "busy" : "plans",
+        per: per ?? "week",
+        within: per === "days" ? Number(t.from) : 0,
+        atLeast: t.number,
+        hours: t.list.includes("hours"),
+        sameGroup: t.list.includes("sameGroup"),
+      };
+    }
+    case "row":
+      return { fact: "row", not, days: t.number };
+    case "keepFree":
+      return { fact: "keepFree", not, per: t.list[0], keep: t.number };
+    case "away":
+      return { fact: "away", not, when: t.list[0] };
     default:
       return null;
   }
@@ -749,7 +846,7 @@ function trials(world: RuleWorld, readings: readonly Reading[], now: number): Co
   const rules = readings.flatMap((r) => r.built);
   const named = numbered(rules);
   const plans: Context[] = [
-    ...contextsIn(world, now),
+    ...withOwn(contextsIn(world, now), world, now),
     ...Array.from({ length: 12 }, (_, i) => ({
       groupId: null,
       memberIds: Array.from({ length: i + 1 }, (_, n) => `nobody-${n}`),
@@ -799,6 +896,49 @@ function trials(world: RuleWorld, readings: readonly Reading[], now: number): Co
       })),
     ]),
   ];
+}
+
+/**
+ * A made-up calendar to try rules about your own time on (#294): work and
+ * school, late plans and early starts, full weeks and empty ones, trips. The
+ * same every time, so two readings meet the same days.
+ */
+function madeUpTime(world: RuleWorld, now: number): OwnTime {
+  let seed = 1;
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const day = localAt(now, DEFAULT_ZONE).day;
+  const at = (n: number, hour: number) => {
+    const d = addDays(day, n);
+    return wallClockToUtc(DEFAULT_ZONE, d.y, d.m, d.d, Math.floor(hour), (hour % 1) * 60).getTime();
+  };
+  const own: OwnTime = { busy: [], plans: [], away: [], known: new Set() };
+  const groups = [...world.groups.map((g) => g.id), null];
+  for (let n = -40; n < 440; n++) {
+    const weekday = addDays(day, n).weekday;
+    if (n % 37 === 5) {
+      own.away.push({ start: at(n, 8), end: at(n + 3, 20) });
+      n += 3;
+      continue;
+    }
+    if (weekday <= 5 && next() < 0.75) {
+      const start = [7, 8, 8.5, 10][Math.floor(next() * 4)];
+      const work = weekday === 5 && next() < 0.5 ? "school" : "work";
+      own.busy.push({ start: at(n, start), end: at(n, start + 8), work });
+    }
+    if (next() < 0.25) own.busy.push({ start: at(n, 12 + next() * 6), end: at(n, 19) });
+    if (next() < 0.35) {
+      const start = 17 + Math.floor(next() * 4);
+      const group = groups[Math.floor(next() * groups.length)];
+      own.plans.push({ start: at(n, start), end: at(n, start + 2 + next() * 5), groupId: group });
+    }
+  }
+  world.people.forEach((p, i) => i % 2 === 0 && (own.known as Set<string>).add(p.id));
+  return own;
+}
+
+function withOwn(contexts: Context[], world: RuleWorld, now: number): Context[] {
+  const own = madeUpTime(world, now);
+  return contexts.map((c) => ({ ...c, own }));
 }
 
 /** Each plan as a reading sees it: with its states, and one without days tried as always and never. */
@@ -893,7 +1033,7 @@ function firstDoubt(
   now: number,
 ): Doubt | null {
   const waking: Moments = days.all.map((d) => [d.start + 4 * 3_600_000, d.start + 17 * 3_600_000]);
-  const contexts = contextsIn(world, now);
+  const contexts = withOwn(contextsIn(world, now), world, now);
   const [statesA, statesB] = [a, b].map((r) => statesById(statesWith(world, r)));
   const first = contexts.map((context) => {
     const x = taken(a, days, { ...context, states: statesA });

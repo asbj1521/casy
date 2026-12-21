@@ -21,6 +21,7 @@ private func shortDate(_ day: String) -> String {
 func builtDetail(_ said: SaidRule) -> String {
     if said.depends == "people" { return CasyStrings.rulesBuilt("people") }
     if said.depends == "days" { return CasyStrings.rulesBuilt("days") }
+    if said.depends == "calendar" { return CasyStrings.rulesBuilt("calendar") }
     guard !said.next.isEmpty else { return CasyStrings.rulesBuilt("none") }
     return CasyStrings.rulesBuilt(said.only ? "left" : "next") + ": " + said.next.map(shortDate).joined(separator: ", ")
 }
@@ -58,7 +59,12 @@ private func factIcon(_ fact: String) -> String {
     case "dark": "moon"
     case "notice": "hourglass"
     case "group", "groupSize", "comingCount": "users"
-    case "member", "coming": "user"
+    case "member", "coming", "knownComing": "user"
+    case "workDay": "calendar-days"
+    case "emptyDay", "keepFree": "calendar-x"
+    case "near", "earlyNext", "lateBefore": "clock"
+    case "already", "row": "list-checks"
+    case "away": "plane"
     default: "list-checks"
     }
 }
@@ -394,6 +400,7 @@ struct TestEditor: View {
     static let facts: Set<String> = [
         "weekday", "clock", "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "holiday",
         "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
+        "workDay", "emptyDay", "near", "earlyNext", "lateBefore", "already", "row", "keepFree", "away", "knownComing",
     ]
 
     let start: RuleTest
@@ -416,7 +423,10 @@ struct TestEditor: View {
     }
 
     /// The kinds whose opposite is another pick ("not on Mondays" is the other days).
-    private var turnsByPicking: Bool { ["weekday", "month", "clock", "parity", "groupSize", "comingCount"].contains(test.fact) }
+    private var turnsByPicking: Bool {
+        // Someone you know is only ever "only if": its opposite would be against people.
+        ["weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing"].contains(test.fact)
+    }
 
     private var valid: Bool {
         switch test.fact {
@@ -426,6 +436,8 @@ struct TestEditor: View {
         case "nth": !test[numbers: "nth"].isEmpty
         case "group": !test[strings: "groups"].isEmpty
         case "member", "coming": !test[strings: "people"].isEmpty
+        case "workDay": !test[strings: "kinds"].isEmpty
+        case "near": (test[number: "before"] ?? 0) + (test[number: "after"] ?? 0) > 0
         // All of them is no test.
         case "comingCount": test[number: "min"] ?? 0 > least || test[number: "max"] ?? 0 < most
         case "monthDay":
@@ -548,18 +560,102 @@ struct TestEditor: View {
                     PickRow(said.state.name, picked: test["state"] == said.id) { test["state"] = said.id }
                 }
             }
+        case "workDay":
+            CardList(spaced: false) {
+                ForEach(["work", "school"], id: \.self) { kind in
+                    many(CasyStrings.rulesBuilt("own.\(kind)"), kind, $test[strings: "kinds"])
+                }
+            }
+        case "near":
+            whatRows
+            CardList {
+                stepper("before", CasyStrings.rulesBuilt("own.before"), 0...720, step: 15)
+                stepper("after", CasyStrings.rulesBuilt("own.after"), 0...720, step: 15)
+            }
+        case "earlyNext", "lateBefore":
+            whatRows
+            CardList(CasyStrings.rulesBuilt("own.time")) {
+                timeWheel(test.fact == "earlyNext" ? "before" : "after")
+            }
+        case "already":
+            CardList(spaced: false) {
+                ForEach(["plans", "busy"], id: \.self) { what in
+                    PickRow(CasyStrings.rulesBuilt(what == "plans" ? "own.what.plan" : "own.what.anything"), picked: test["what"] == what) {
+                        test["what"] = what
+                        if what == "busy" { test[flag: "sameGroup"] = false }
+                    }
+                }
+            }
+            CardList {
+                ForEach(["day", "week", "weekend", "month", "days"], id: \.self) { per in
+                    PickRow(CasyStrings.rulesBuilt("own.per.\(per)"), picked: test["per"] == per) {
+                        test["per"] = per
+                        test[number: "within"] = per == "days" ? max(1, test[number: "within"] ?? 0) : 0
+                    }
+                }
+            }
+            CardList {
+                if test["per"] == "days" { stepper("within", CasyStrings.rulesBuilt("own.within"), 1...60) }
+                stepper("atLeast", CasyStrings.rulesBuilt("own.atLeast"), 1...(test[flag: "hours"] ? 200 : 50))
+                CardRow(CasyStrings.rulesBuilt("own.hours"), leading: { EmptyView() }) {
+                    Toggle(CasyStrings.rulesBuilt("own.hours"), isOn: $test[flag: "hours"]).labelsHidden().tint(Theme.primary.color)
+                }
+                if test["what"] == "plans" {
+                    CardRow(CasyStrings.rulesBuilt("own.sameGroup"), leading: { EmptyView() }) {
+                        Toggle(CasyStrings.rulesBuilt("own.sameGroup"), isOn: $test[flag: "sameGroup"]).labelsHidden().tint(Theme.primary.color)
+                    }
+                }
+            }
+        case "row":
+            CardList(spaced: false) { stepper("days", CasyStrings.rulesBuilt("own.rowDays"), 2...14) }
+        case "keepFree":
+            CardList(spaced: false) {
+                ForEach(["weekend", "evening"], id: \.self) { per in
+                    PickRow(CasyStrings.rulesBuilt("own.keep.\(per)"), picked: test["per"] == per) {
+                        test["per"] = per
+                        test[number: "keep"] = min(test[number: "keep"] ?? 1, per == "weekend" ? 4 : 6)
+                    }
+                }
+            }
+            CardList { stepper("keep", CasyStrings.rulesBuilt("own.keep"), 1...(test["per"] == "weekend" ? 4 : 6)) }
+        case "away":
+            CardList(spaced: false) {
+                ForEach(["during", "leave", "home", "before", "after"], id: \.self) { when in
+                    PickRow(CasyStrings.rulesBuilt("own.away.\(when)"), picked: test["when"] == when) { test["when"] = when }
+                }
+            }
         default: EmptyView()
         }
+    }
+
+    /// What a test about your own time looks at: anything, work or school, or plans in the app.
+    private var whatRows: some View {
+        CardList(spaced: false) {
+            ForEach(["anything", "work", "plan"], id: \.self) { what in
+                PickRow(CasyStrings.rulesBuilt("own.what.\(what)"), picked: test["what"] == what) { test["what"] = what }
+            }
+        }
+    }
+
+    /// A time of day in quarter hours.
+    private func timeWheel(_ key: String) -> some View {
+        let times = (0..<96).map { String(format: "%02d:%02d", $0 / 4, ($0 % 4) * 15) }
+        return Picker("", selection: Binding(get: { test[key] ?? "09:00" }, set: { test[key] = $0 })) {
+            ForEach(times, id: \.self) { Text($0).tag($0) }
+        }
+        .pickerStyle(.wheel)
+        .frame(height: 120)
+        .accessibilityIdentifier("rules.test.\(key)")
     }
 
     private func text(_ key: String, _ fallback: String) -> Binding<String> {
         Binding(get: { test[key] ?? fallback }, set: { test[key] = $0 })
     }
 
-    private func stepper(_ key: String, _ label: String, _ range: ClosedRange<Int>) -> some View {
+    private func stepper(_ key: String, _ label: String, _ range: ClosedRange<Int>, step: Int = 1) -> some View {
         let value = Binding(get: { test[number: key] ?? range.lowerBound }, set: { test[number: key] = $0 })
         return CardRow(label, value: "\(value.wrappedValue)", leading: { EmptyView() }) {
-            Stepper(label, value: value, in: range).labelsHidden().accessibilityIdentifier("rules.test.\(key)")
+            Stepper(label, value: value, in: range, step: step).labelsHidden().accessibilityIdentifier("rules.test.\(key)")
         }
         .accessibilityElement(children: .contain)
     }

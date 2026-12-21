@@ -76,7 +76,7 @@ import {
   RULES_SYSTEM_PROMPT,
   rulesFromAnswer,
 } from "../functions/_shared/rulesAi.ts";
-import { builtBlocks, preferred } from "../functions/_shared/builtRules.ts";
+import { asFixedKind, builtBlocks, preferred } from "../functions/_shared/builtRules.ts";
 import { statesById } from "../functions/_shared/ruleStates.ts";
 import {
   BUILT_MAX_TOKENS,
@@ -90,6 +90,7 @@ import {
   readReading,
   remark,
 } from "../functions/_shared/builtRulesAi.ts";
+import type { OwnTime } from "../functions/_shared/ownTime.ts";
 import { clock } from "../functions/_shared/personalRules.ts";
 import { namesIn, type RuleWorld } from "../functions/_shared/ruleWorld.ts";
 import { saidState, sayRule } from "../functions/_shared/saidRule.ts";
@@ -864,6 +865,13 @@ async function rulesBuilt(): Promise<Result[]> {
   const file = (await load("rules-built.json")) as {
     now: string;
     groups: Record<string, string[]>;
+    /** A made-up calendar for rules about your own time (#294): "2027-04-05 08:00-16:00". */
+    own: {
+      busy: [string, ("work" | "school")?][];
+      plans: [string, string][];
+      away: [string, string][];
+      known: string[];
+    };
     cases: BuiltCase[];
   };
   const now = Date.parse(file.now);
@@ -878,6 +886,25 @@ async function rulesBuilt(): Promise<Result[]> {
       .flat()
       .map((name) => ({ id: name, name })),
     states: [],
+  };
+  const local = (at: string) => {
+    const [date, hm] = at.split(" ");
+    const [y, m, d] = date.split("-").map(Number);
+    return wallClockToUtc(DEFAULT_ZONE, y, m, d, ...clock(hm)).getTime();
+  };
+  const spanOf = (text: string) => {
+    const [date, hours] = text.split(" ");
+    const [a, b] = hours.split("-").map((h) => local(`${date} ${h}`));
+    return { start: a, end: b <= a ? b + 86_400_000 : b };
+  };
+  const own: OwnTime = {
+    busy: file.own.busy.map(([text, work]) => ({ ...spanOf(text), ...(work ? { work } : {}) })),
+    plans: file.own.plans.map(([text, group]) => ({
+      ...spanOf(text),
+      groupId: world.groups.find((g) => g.name === group)?.id ?? null,
+    })),
+    away: file.own.away.map(([a, b]) => ({ start: local(a), end: local(b) })),
+    known: new Set(file.own.known),
   };
   const verdict = (reading: Reading, when: string, group: string, away: string[]) => {
     const [date, hours] = when.split(" ");
@@ -897,7 +924,7 @@ async function rulesBuilt(): Promise<Result[]> {
         }),
     );
     const states = statesById(reading.states);
-    const context = { groupId: id, memberIds, now, coming, states };
+    const context = { groupId: id, memberIds, now, coming, states, own };
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
     return preferred(reading.built, context, [span])[0] ? "like" : "ok";
@@ -911,7 +938,12 @@ async function rulesBuilt(): Promise<Result[]> {
             `${when}${group ? ` (${group})` : ""}${away ? ` without ${away}` : ""}: wanted ${want}, got ${got}`,
           ];
     });
-    const habits = reading.rules.map((r) => r.kind).sort();
+    // Your own time's simple forms come as built rules and are saved as the fixed kinds (#294).
+    const fixed = reading.built.flatMap((rule) => {
+      const kind = asFixedKind(rule)?.kind;
+      return kind === "buffer" || kind === "perWeek" || kind === "earlyStart" ? [kind] : [];
+    });
+    const habits = [...reading.rules.map((r) => r.kind), ...fixed].sort();
     if (String(habits) !== String([...(c.habits ?? [])].sort())) failures.push(`habits: ${habits}`);
     if (reading.windows.length !== (c.windows ?? 0))
       failures.push(`windows: ${reading.windows.length}`);
