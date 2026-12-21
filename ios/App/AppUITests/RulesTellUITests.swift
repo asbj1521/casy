@@ -237,7 +237,7 @@ final class RulesTellUITests: XCTestCase {
         shot("rules-school-asked")
         text(app, "Aldrig i vinterferien").tap()
         XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
-        XCTAssertTrue(text(app, "Vælg, om din vinterferie").exists)
+        XCTAssertTrue(text(app, "Vælg, hvornår du har vinterferie").exists)
         shot("rules-school")
         app.staticTexts["I vinterferien"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Skoleferier"].waitForExistence(timeout: 10))

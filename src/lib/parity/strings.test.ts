@@ -1428,8 +1428,8 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     en: "The week depends on your municipality. The other school holidays are nearly the same everywhere, but Christmas and summer can be a couple of days off.",
   },
   "rules.school.missing": {
-    da: "Vælg, om din vinterferie er i uge 7 eller 8",
-    en: "Pick whether your winter holiday is in week 7 or 8",
+    da: "Vælg, hvornår du har vinterferie",
+    en: "Pick when your winter holiday is",
   },
   "rules.school.failed": { da: "Ugen kunne ikke gemmes", en: "Couldn't save the week" },
   "rules.school.on": { da: "I ferien", en: "During it" },

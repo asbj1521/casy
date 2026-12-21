@@ -25575,13 +25575,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vælg, om din vinterferie er i uge 7 eller 8"
+            "value": "Vælg, hvornår du har vinterferie"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick whether your winter holiday is in week 7 or 8"
+            "value": "Pick when your winter holiday is"
           }
         }
       }
