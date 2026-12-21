@@ -362,7 +362,7 @@ Deno.test("who is coming is found here, and a rule against someone is said so", 
     world,
     [],
     now,
-    { states: [], knowsStates: true, knowsNamed: true, knowsAsks: false },
+    { states: [], knowsStates: true, knowsNamed: true, knowsAsks: false, knowsWeather: false },
   )!;
   assertEquals([old.built, old.against], [[], "left"]);
   assertStringIncludes(remark(against, "da")!, "bestemt person");
@@ -402,7 +402,7 @@ Deno.test("an app from before states gets none of them", () => {
     world,
     [],
     now,
-    { states: [], knowsStates: false, knowsNamed: false, knowsAsks: false },
+    { states: [], knowsStates: false, knowsNamed: false, knowsAsks: false, knowsWeather: false },
   )!;
   assertEquals([old.states, old.built, old.cannot], [[], [], ["Børnene er her"]]);
 });
@@ -495,7 +495,13 @@ Deno.test("more dates for a kept state are added, and others take their place", 
       { ...world, states: [exam] },
       [],
       now,
-      { states: onScreen, knowsStates: true, knowsNamed: true, knowsAsks: true },
+      {
+        states: onScreen,
+        knowsStates: true,
+        knowsNamed: true,
+        knowsAsks: true,
+        knowsWeather: true,
+      },
     )!.states.map((s) => s.when);
   assertEquals(told(june.from, june.to), [[[april], [june]]]);
   const moved = dates("2027-04-12", "2027-04-22");
@@ -522,6 +528,7 @@ Deno.test(
       knowsStates: true,
       knowsNamed: false,
       knowsAsks: false,
+      knowsWeather: false,
     })!;
     assertEquals([old.built.length, old.cannot.length], [0, 1]);
   },
@@ -594,4 +601,58 @@ Deno.test("a work day that doesn't say which is work or school", () => {
   assertEquals(read(never([[wire("workDay")]])).built[0].any, [
     [{ fact: "workDay", kinds: ["work", "school"] }],
   ]);
+});
+
+Deno.test("the weather is read, told apart, and left out for an app without a town", () => {
+  const rain = never([[wire("sky", { list: ["rain", "snow"] })]]);
+  const reading = read(rain);
+  assertEquals(reading.built[0].any, [[{ fact: "sky", is: ["rain", "snow"] }]]);
+  const warm = (from: string) => read(never([[]], [[wire("temperature", { from })]]));
+  assertEquals(warm("20").built[0].except, [[{ fact: "temperature", min: 20, max: 50 }]]);
+  assertEquals(compare([warm("20"), warm("20")], world, now).readings.length, 1);
+  assertEquals(compare([warm("20"), warm("21")], world, now).readings.length, 2);
+  // "No swimming under 20" is "only from 20", however it is put.
+  const under = read(never([[wire("temperature", { to: "19" })]]));
+  assertEquals(compare([warm("20"), under], world, now).readings.length, 1);
+  const windy = read(never([[wire("wind", { from: "10" })]]));
+  assertEquals(compare([windy, reading], world, now).readings.length, 2);
+  const old = readReading("end_turn", answer(rain), world, [], now, {
+    states: [],
+    knowsStates: true,
+    knowsNamed: true,
+    knowsAsks: true,
+    knowsWeather: false,
+  })!;
+  assertEquals([old.built, old.cannot], [[], [""]]);
+});
+
+Deno.test("who comes and the weather are tried together", () => {
+  const sunny = wire("sky", { list: ["sunny"] });
+  const coming = wire("coming", { who: ["Mikkel"] });
+  const one = read(never([[sunny]], [[coming]]));
+  const other = read(never([[sunny]]));
+  assertEquals(compare([one, other], world, now).readings.length, 2);
+});
+
+Deno.test("the AI's small slips are read for what they say, and never guessed at", () => {
+  const nine = wire("clock", { from: "21:00", to: "05:00" });
+  const ask = read({ rules: [{ effect: "ask", any: lists([nine]), except: lists([]) }] });
+  assertEquals([ask.built.length, ask.built[0].except], [1, []]);
+  assertEquals(read(never([[nine]], [[]])).built.length, 1);
+  // Of an "only" it may be the rule turned round.
+  const flags = { knowsStates: true, knowsNamed: true, knowsAsks: true, knowsWeather: true };
+  const only = { states: [], ...flags, text: "Kun efter ni" };
+  const turned = readReading("end_turn", answer(never([[nine]], [[]])), world, [], now, only)!;
+  assertEquals(turned.built, []);
+  const sail = read(never([[wire("event", { list: ["sailing", "sport"] })]]));
+  assertEquals(sail.built[0].any, [[{ fact: "event", is: ["sport"], words: ["sailing"] }]]);
+  assertEquals(read(never([[wire("already", { list: ["plans"], number: 1 })]])).built, []);
+});
+
+Deno.test("the same thing in other words is no doubt, two things are", () => {
+  const plan = (...who: string[]) => read(never([[wire("event", { who })]]));
+  assertEquals(compare([plan("grille"), plan("barbecue")], world, now).readings.length, 1);
+  assertEquals(compare([plan("gratis"), plan("gratis", "udenfor")], world, now).readings.length, 2);
+  const only = read(never([[]], [[wire("event", { who: ["gratis"] })]]));
+  assertEquals(compare([only, plan("koster penge")], world, now).readings.length, 2);
 });

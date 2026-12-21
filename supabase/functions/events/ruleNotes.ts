@@ -22,8 +22,10 @@ import { NO_NAME, type Lang } from "../_shared/i18n.ts";
 import { eventInfo, ownersAsking, readPlan } from "../_shared/eventReads.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import type { EventInfo } from "../_shared/eventAsks.ts";
+import { forecastsNear } from "../_shared/forecasts.ts";
 import { storedTimes } from "../_shared/namedTime.ts";
 import type { OwnTime } from "../_shared/ownTime.ts";
+import { asksWeather, type Part } from "../_shared/weather.ts";
 import { checkDate, type Found, isChecked } from "../_shared/ruleChecks.ts";
 import { statesById, storedStates } from "../_shared/ruleStates.ts";
 import { namesIn, ruleWorld } from "../_shared/ruleWorld.ts";
@@ -80,6 +82,7 @@ interface RulesRow {
   built: unknown;
   states: unknown;
   named: unknown;
+  town: string | null;
 }
 
 const EVENT =
@@ -119,6 +122,8 @@ interface OwnerTold {
   /** By date, then question. */
   answers: ReadonlyMap<string, ReadonlyMap<string, boolean>>;
   own?: OwnTime;
+  /** The forecast for their town (#297). */
+  weather?: readonly Part[];
 }
 
 /** Their answers about these dates, and their own time around them when a rule looks at it. */
@@ -139,12 +144,16 @@ async function told(db: Db, owner: RulesRow, dates: readonly EventDate[]): Promi
       answers.set(a.date_id, (answers.get(a.date_id) ?? new Map()).set(a.question, a.yes));
     }
   }
-  if (dates.length === 0 || !rules.some(dependsOnOwn)) return { answers };
-  const from = new Date(Math.min(...dates.map((d) => Date.parse(d.starts_at))));
+  if (dates.length === 0) return { answers };
+  const first = Math.min(...dates.map((d) => Date.parse(d.starts_at)));
+  const near = await forecastsNear(db, [{ rules, town: owner.town }], first);
+  const weather = near.get(owner.town ?? "");
+  if (!rules.some(dependsOnOwn)) return { answers, weather };
+  const from = new Date(first);
   const to = new Date(Math.max(...dates.map((d) => Date.parse(d.ends_at))));
   const id = owner.profile_id;
   const { own } = await groupBusy(db, "", [id], from, to, { rules: false, ownOf: id });
-  return { answers, own };
+  return { answers, own, weather };
 }
 
 /** Their time without this date itself: a plan is not "another plan the same day" as itself. */
@@ -161,7 +170,7 @@ function checkDates(
   invited: readonly string[],
   answerOf: ReadonlyMap<string, string>,
   now: number,
-  { answers, own }: OwnerTold,
+  { answers, own, weather }: OwnerTold,
   info?: EventInfo,
 ): (Found & { date: EventDate; mine: string | undefined })[] {
   const rules = checkedRules(owner);
@@ -190,6 +199,7 @@ function checkDates(
       own: without(own, span),
       event: info,
       answers: answers.get(date.id),
+      weather,
     };
     return checkDate(rules, context, span, days).map((found) => ({ ...found, date, mine }));
   });
@@ -224,7 +234,7 @@ export async function ruleNotes(
   if (open.length === 0) return out;
   const { data, error } = await db
     .from("personal_rules")
-    .select("profile_id, built, states, named")
+    .select("profile_id, built, states, named, town")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
@@ -391,7 +401,7 @@ export async function tellRuleOwners(
   if (!event || openDates(event, now).length === 0) return;
   const { data: rows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, built, states, named")
+    .select("profile_id, built, states, named, town")
     .in(
       "profile_id",
       event.event_invitees.map((i) => i.profile_id).filter((id) => id !== by),
@@ -446,7 +456,7 @@ export async function checkNearDates(db: Db, now = Date.now()): Promise<number> 
   for (let i = 0; i < everyone.length; i += 200) {
     const { data: some, error: rulesErr } = await db
       .from("personal_rules")
-      .select("profile_id, built, states, named")
+      .select("profile_id, built, states, named, town")
       .in("profile_id", everyone.slice(i, i + 200));
     if (rulesErr) throw rulesErr;
     rows.push(...(some as RulesRow[]).filter((r) => checkedRules(r).length > 0));
@@ -495,6 +505,11 @@ export async function checkNearDates(db: Db, now = Date.now()): Promise<number> 
   return sent;
 }
 
+/** A forecast further ahead than this turns too often to send anybody a notification about. */
+const WEATHER_MS = 4 * 86_400_000;
+const settledWeather = (f: Near, now: number) =>
+  !asksWeather(f.rule) || Date.parse(f.date.starts_at) - now < WEATHER_MS;
+
 type Near = Found & { date: EventDate };
 /** What is told as a date comes closer. */
 const NEAR: [stage: string, topic: string, is: (f: Near, now: number) => boolean][] = [
@@ -506,6 +521,11 @@ const NEAR: [stage: string, topic: string, is: (f: Near, now: number) => boolean
       f.answer === undefined &&
       Date.parse(f.date.starts_at) - now < ASK_BEFORE_MS,
   ],
-  ["tell", "rule_tell", (f) => f.kind === "tell"],
-  ["turned", "rule_turned", (f) => f.kind === "unmet"],
+  ["tell", "rule_tell", (f, now) => f.kind === "tell" && settledWeather(f, now)],
+  ["turned", "rule_turned", (f) => f.kind === "unmet" && !asksWeather(f.rule)],
+  [
+    "weather",
+    "rule_weather",
+    (f, now) => f.kind === "unmet" && asksWeather(f.rule) && settledWeather(f, now),
+  ],
 ];

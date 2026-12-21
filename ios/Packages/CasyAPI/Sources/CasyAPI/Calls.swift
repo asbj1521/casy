@@ -31,6 +31,20 @@ private struct BuiltSet: Encodable, Sendable {
     var states: [RuleState]?
 }
 
+private struct TownSet: Encodable, Sendable {
+    let action = "town-set"
+    let town: String?
+
+    private enum CodingKeys: String, CodingKey { case action, town }
+
+    /// None is sent as null, not left out.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(action, forKey: .action)
+        try c.encode(town, forKey: .town)
+    }
+}
+
 private struct RuleAsks: Decodable, Sendable {
     let asks: [RuleAsk]
 }
@@ -628,6 +642,8 @@ private struct ProposeRules: Encodable, Sendable {
     let named = true
     /// And shows a question or a private note about a date (#296).
     let asks = true
+    /// And can ask which town you live in, for the weather (#297).
+    let weather = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {
@@ -791,6 +807,16 @@ extension EdgeFunctions {
     /// When those things are, replacing what was sent before: times only, never a title.
     public func sendRuleTimes(_ times: [RuleTimes], errorMessage: String? = nil) async throws {
         let _: Ignored = try await call("account", body: RuleTimesSet(times: times), errorMessage: errorMessage)
+    }
+
+    /// The town you picked for the weather in your rules (#297), and the ones to pick from.
+    public func weatherTown(errorMessage: String? = nil) async throws -> WeatherTown {
+        try await call("account", body: Action(action: "town"), errorMessage: errorMessage)
+    }
+
+    /// Another town, or none.
+    public func setWeatherTown(_ id: String?, errorMessage: String? = nil) async throws {
+        let _: Ignored = try await call("account", body: TownSet(town: id), errorMessage: errorMessage)
     }
 
     /// Your periods (#293), in words.

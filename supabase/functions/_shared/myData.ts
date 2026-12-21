@@ -15,6 +15,7 @@ import { listBlocked } from "./safety.ts";
 import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./entries.ts";
 import { type BuiltRule, storedBuilt } from "./builtRules.ts";
 import { storedTimes } from "./namedTime.ts";
+import { townOf } from "./towns.ts";
 import { type RuleState, storedStates } from "./ruleStates.ts";
 import { type PersonalRule, storedRules } from "./personalRules.ts";
 import { type AvailableWindow, storedWindows } from "./availableWindows.ts";
@@ -112,6 +113,8 @@ export interface MyData {
   ruleStates: { count: number };
   /** Times your phone found in your calendar for your rules (#301): how many; they are in the download. */
   ruleTimes: { count: number };
+  /** The town you picked for the weather in your rules (#297), by name; null for none. */
+  weatherTown: string | null;
   /** What you answered to your rules' own questions (#296): how many answers. Missing from an older function. */
   ruleAnswers: { count: number };
   /** Why you couldn't make a date (#66), told to whoever suggested it. Missing from an older function. */
@@ -439,7 +442,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ),
     db
       .from("personal_rules")
-      .select("rules, available, built, states, named")
+      .select("rules, available, built, states, named, town")
       .eq("profile_id", me)
       .maybeSingle(),
     count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
@@ -519,6 +522,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ruleStates: { count: storedStates(rulesRow.data?.states).length },
     ruleTimes: { count: [...storedTimes(rulesRow.data?.named).values()].flat().length },
     declineReasons: { count: reasonsCount },
+    weatherTown: townOf(rulesRow.data?.town)?.name ?? null,
     ruleAnswers: { count: ruleAnswers },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
@@ -549,7 +553,7 @@ async function savedRules(
 }> {
   const { data, error } = await db
     .from("personal_rules")
-    .select("rules, available, built, states, named")
+    .select("rules, available, built, states, named, town")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;

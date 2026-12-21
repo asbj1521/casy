@@ -137,6 +137,42 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
     }
 
+    /// The weather (#297): a rule is changed by hand, and only then is a town asked for.
+    func testARuleAboutTheWeatherAsksForATown() {
+        let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["rules.town"].exists, "nobody needs it yet")
+        write(app, "ikke i regnvejr")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        text(app, "Aldrig når der er regn").tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Vælg din by").exists)
+        shot("rules-weather")
+        app.staticTexts["Når der er regn"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Vejret"].waitForExistence(timeout: 10))
+        text(app, "Sne").tap()
+        shot("rules-weather-editor")
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "Aldrig når der er regn eller sne").waitForExistence(timeout: 10))
+        app.buttons["rules.save"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        let town = app.buttons["rules.town"]
+        XCTAssertTrue(town.waitForExistence(timeout: 10))
+        if !town.isHittable { app.swipeUp() }
+        shot("rules-town")
+        town.tap()
+        let search = app.textFields["rules.town.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        shot("rules-town-picker")
+        search.tap()
+        search.typeText("aarh")
+        app.descendants(matching: .any)["rules.town.aarhus"].firstMatch.tap()
+        XCTAssertTrue(text(app, "Aarhus").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Vi ser på vejret").waitForExistence(timeout: 10), "the rule no longer waits for it")
+        shot("rules-town-kept")
+    }
+
     /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.
     func testRulesAreSaidCheckedAndKept() {
         let app = openTell()

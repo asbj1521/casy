@@ -19,6 +19,7 @@ import { needsPlan } from "../_shared/eventAsks.ts";
 import { eventInfo, ownersAsking, type Plan } from "../_shared/eventReads.ts";
 import { runSkill } from "../_shared/ai.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
+import { forecastsNear } from "../_shared/forecasts.ts";
 import { storedTimes } from "../_shared/namedTime.ts";
 import type { OwnTime } from "../_shared/ownTime.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
@@ -236,7 +237,7 @@ export async function groupBusy(
   // Each member's personal rules and available windows (#66), one row each.
   const { data: ruleRows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, rules, available, built, states, named")
+    .select("profile_id, rules, available, built, states, named, town")
     .in("profile_id", memberIds);
   if (rulesErr) throw rulesErr;
 
@@ -351,6 +352,12 @@ export async function groupBusy(
         ? await eventInfo(db, by, made ?? null, about, encryptionKeyFromEnv, runSkill)
         : undefined;
     const plan = { groupId, memberIds, now: Date.now(), event };
+    // Each member's own town's weather (#297), for those whose rules ask.
+    const forecasts = await forecastsNear(
+      db,
+      (ruleRows ?? []).map((row) => ({ rules: storedBuilt(row.built), town: row.town })),
+      from.getTime(),
+    );
     let days: Days | undefined;
     // Those that ask who is coming (#293) wait until everyone's time is known.
     const asking: Asking[] = [];
@@ -367,12 +374,13 @@ export async function groupBusy(
       days ??= new Days(from.getTime(), to.getTime());
       const states = statesById(storedStates(row.states));
       const named = storedTimes(row.named);
+      const weather = forecasts.get(row.town);
       const mine = built.some(dependsOnOwn) ? ownTime(row.profile_id) : undefined;
       const waiting = built.filter(dependsOnPeople);
       const now = built.filter((r) => !waiting.includes(r));
-      own.push(...builtBlocks(now, { ...plan, states, own: mine, named }, from, to, days));
+      own.push(...builtBlocks(now, { ...plan, states, own: mine, named, weather }, from, to, days));
       if (waiting.length > 0)
-        asking.push({ id: row.profile_id, rules: waiting, states, own: mine, named });
+        asking.push({ id: row.profile_id, rules: waiting, states, own: mine, named, weather });
     }
     if (days && asking.length > 0) {
       const known = (id: string) => hasTimes.has(id);

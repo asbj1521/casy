@@ -24,6 +24,8 @@ func builtDetail(_ said: SaidRule) -> String {
     if said.depends == "calendar" { return CasyStrings.rulesBuilt("calendar") }
     if said.depends == "event" { return CasyStrings.rulesBuilt("event") }
     if said.depends == "answer" { return CasyStrings.rulesBuilt("answer") }
+    if said.depends == "weather" { return CasyStrings.rulesWeather("weather") }
+    if said.depends == "town" { return CasyStrings.rulesWeather("missing") }
     guard !said.next.isEmpty else { return CasyStrings.rulesBuilt("none") }
     return CasyStrings.rulesBuilt(said.only ? "left" : "next") + ": " + said.next.map(shortDate).joined(separator: ", ")
 }
@@ -38,6 +40,11 @@ func stateDetail(_ said: SaidState) -> String {
 extension BuiltRule {
     /// Whether it asks about a named thing, which only this phone can find (#301).
     var asksPhone: Bool { (any + except).joined().contains { $0.fact == "named" } }
+
+    /// Whether it asks about the weather (#297), so we must know which town.
+    var asksWeather: Bool {
+        (any + except).joined().contains { ["sky", "temperature", "wind"].contains($0.fact) }
+    }
 
     /// Whether it asks about this period.
     func asks(about state: String) -> Bool {
@@ -79,6 +86,9 @@ private func factIcon(_ fact: String) -> String {
     case "repeats": "refresh-cw"
     case "by": "user"
     case "answer": "circle-question-mark"
+    case "sky": "cloud-sun"
+    case "temperature": "thermometer"
+    case "wind": "wind"
     default: "list-checks"
     }
 }
@@ -169,6 +179,15 @@ struct BuiltRuleParts: View {
         }
     }
 
+    /// What its days wait for, when showing any would say nothing.
+    private var waits: String? {
+        switch said.depends {
+        case "days": CasyStrings.rulesBuilt("days")
+        case "weather", "town": builtDetail(said)
+        default: nil
+        }
+    }
+
     /// The rule as it will be kept. While it is filled in, its words come with the tests.
     private var sentence: some View {
         let words = said.say.split(separator: " ")
@@ -184,8 +203,7 @@ struct BuiltRuleParts: View {
             if shown == nil || part == words.count {
                 NextDays(
                     title: CasyStrings.rulesBuilt(said.depends == "people" ? "may" : said.only ? "left" : "next"),
-                    days: said.depends == "days" ? [] : said.next,
-                    none: CasyStrings.rulesBuilt(said.depends == "days" ? "days" : "none"), busy: busy)
+                    days: waits == nil ? said.next : [], none: waits ?? CasyStrings.rulesBuilt("none"), busy: busy)
             }
             if said.leavesNothing {
                 Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true)
@@ -418,6 +436,7 @@ struct TestEditor: View {
         "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
         "workDay", "emptyDay", "near", "earlyNext", "lateBefore", "already", "row", "keepFree", "away", "knownComing",
         "named", "event", "place", "length", "repeats", "by", "answer",
+        "sky", "temperature", "wind",
     ]
 
     let start: RuleTest
@@ -442,7 +461,8 @@ struct TestEditor: View {
     /// The kinds whose opposite is another pick ("not on Mondays" is the other days).
     private var turnsByPicking: Bool {
         // Someone you know is only ever "only if": its opposite would be against people.
-        ["weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing", "length"].contains(test.fact)
+        ["weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing", "length", "temperature", "wind"]
+            .contains(test.fact)
     }
 
     private var valid: Bool {
@@ -459,6 +479,9 @@ struct TestEditor: View {
         case "place": !test[strings: "places"].isEmpty
         case "by": !test[strings: "people"].isEmpty
         case "answer": (test["question"] ?? "").contains { $0.isLetter || $0.isNumber }
+        case "sky": (1..<5).contains(test[strings: "is"].count)
+        case "temperature": test[number: "min"] ?? -50 > -50 || test[number: "max"] ?? 50 < 50
+        case "wind": test[number: "min"] ?? 0 > 0 || test[number: "max"] ?? 60 < 60
         case "length": test[number: "min"] ?? 0 > 0 || test[number: "max"] ?? 0 < PlanLength.most
         case "near": (test[number: "before"] ?? 0) + (test[number: "after"] ?? 0) > 0
         // All of them is no test.
@@ -654,6 +677,14 @@ struct TestEditor: View {
                 label: CasyStrings.rulesBuilt("place.where"), example: CasyStrings.rulesBuilt("place.example"), most: 3,
                 words: $test[strings: "places"])
         case "length": PlanLength(test: $test)
+        case "sky":
+            CardList(footnote: CasyStrings.rulesWeather("sky.footnote"), spaced: false) {
+                ForEach(["sunny", "cloudy", "rain", "snow", "thunder"], id: \.self) {
+                    many(CasyStrings.rulesWeather("sky.\($0)"), $0, $test[strings: "is"])
+                }
+            }
+        case "temperature": Measure(test: $test, limits: -50...50, common: -20...40, unit: "°")
+        case "wind": Measure(test: $test, limits: 0...60, common: 0...30, unit: " m/s")
         case "by": WhoRows(people: true, picked: $test[strings: "people"])
         case "answer":
             CasyField(
@@ -865,6 +896,36 @@ private struct PlanLength: View {
         return Picker("", selection: Binding(get: { value }, set: { test[number: key] = $0 })) {
             Text(CasyStrings.rulesBuilt("length.any")).tag(none)
             ForEach(steps, id: \.self) { Text(words($0)).tag($0) }
+        }
+        .pickerStyle(.wheel)
+        .frame(height: 120)
+        .accessibilityIdentifier("rules.test.\(key)")
+    }
+}
+
+/// Degrees or metres a second (#297): at least, at most, or between two.
+private struct Measure: View {
+    @Binding var test: RuleTest
+    /// The server's own, which are no limit at all.
+    let limits: ClosedRange<Int>
+    let common: ClosedRange<Int>
+    let unit: String
+
+    var body: some View {
+        CardList(CasyStrings.rulesBuilt("min"), spaced: false) { wheel("min", none: limits.lowerBound) }
+        CardList(CasyStrings.rulesBuilt("max"), footnote: CasyStrings.rulesWeather("sky.footnote")) {
+            wheel("max", none: limits.upperBound)
+        }
+    }
+
+    private func wheel(_ key: String, none: Int) -> some View {
+        let value = test[number: key] ?? none
+        let (low, high) = (test[number: "min"] ?? limits.lowerBound, test[number: "max"] ?? limits.upperBound)
+        let steps = (Array(common) + (value == none || common.contains(value) ? [] : [value])).sorted()
+            .filter { $0 != none && (key == "min" ? $0 <= high : $0 >= low) }
+        return Picker("", selection: Binding(get: { value }, set: { test[number: key] = $0 })) {
+            Text(CasyStrings.rulesBuilt("length.any")).tag(none)
+            ForEach(steps, id: \.self) { Text("\($0)\(unit)").tag($0) }
         }
         .pickerStyle(.wheel)
         .frame(height: 120)

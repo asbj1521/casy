@@ -18,6 +18,7 @@ import { EFFECTS, type Effect } from "./eventVocabulary.ts";
 import { runSkill } from "./ai.ts";
 import { eventInfo, ownersAsking, type Plan } from "./eventReads.ts";
 import { encryptionKeyFromEnv } from "./secretBox.ts";
+import { forecastsNear } from "./forecasts.ts";
 import { storedTimes } from "./namedTime.ts";
 import { statesById, storedStates } from "./ruleStates.ts";
 import type { Db } from "./supabaseAdmin.ts";
@@ -80,17 +81,24 @@ export async function preferenceCosts(
   if (memberIds.length === 0 || dates.length === 0) return { costs, counted };
   const { data, error } = await db
     .from("personal_rules")
-    .select("profile_id, built, states, named")
+    .select("profile_id, built, states, named, town")
     .in("profile_id", memberIds);
   if (error) throw error;
   const wishes = (
-    (data ?? []) as { profile_id: string; built: unknown; states: unknown; named: unknown }[]
+    (data ?? []) as {
+      profile_id: string;
+      built: unknown;
+      states: unknown;
+      named: unknown;
+      town: string | null;
+    }[]
   )
     .map((row) => ({
       id: row.profile_id,
       rules: storedBuilt(row.built).filter((r: BuiltRule) => r.effect === "prefer"),
       states: statesById(storedStates(row.states)),
       named: storedTimes(row.named),
+      town: row.town,
     }))
     .filter(({ rules }) => rules.length > 0);
   if (wishes.length === 0) return { costs, counted };
@@ -107,7 +115,9 @@ export async function preferenceCosts(
     made && asking.length > 0
       ? await eventInfo(db, made.by, made.plan, asking, encryptionKeyFromEnv, runSkill)
       : undefined;
-  for (const { id, rules, states, named } of wishes) {
+  // "Best when it's sunny" (#297).
+  const forecasts = await forecastsNear(db, wishes, Math.min(...spans.map((s) => s.start)));
+  for (const { id, rules, states, named, town } of wishes) {
     const context: Context = {
       groupId,
       memberIds: everyone,
@@ -115,6 +125,7 @@ export async function preferenceCosts(
       states,
       named,
       event,
+      weather: forecasts.get(town ?? ""),
     };
     const liked = free
       ? spans.map((span, i) => {

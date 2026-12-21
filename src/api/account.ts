@@ -183,6 +183,8 @@ export interface MyData {
   ruleStates?: { count: number };
   /** Times the phone found in your calendar for your rules (#301). */
   ruleTimes?: { count: number };
+  /** The town picked for the weather in your rules (#297), by name. */
+  weatherTown?: string | null;
   /** Why you couldn't make a date (#66, said in the iPhone app); missing from an older function. */
   declineReasons?: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */

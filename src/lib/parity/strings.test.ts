@@ -1380,6 +1380,44 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Et ja betyder, at det passer. Du bliver spurgt, når der er en dato, og kun du ser det.",
     en: "A yes means that it is so. You are asked when there is a date, and only you see it.",
   },
+  "rules.weather.title": { da: "Vejret", en: "The weather" },
+  "rules.weather.town": { da: "Din by", en: "Your town" },
+  "rules.weather.pick": { da: "Vælg", en: "Pick" },
+  "rules.weather.footnote": {
+    da: "Vejrudsigten er fra MET Norway og rækker cirka ni dage frem. Vi henter den for byen og siger ikke, hvem der spørger.",
+    en: "The forecast is from MET Norway and reaches about nine days ahead. We get it for the town and don't say who is asking.",
+  },
+  "rules.weather.search": { da: "Find din by", en: "Find your town" },
+  "rules.weather.search.example": { da: "Fx Aarhus", en: "E.g. Aarhus" },
+  "rules.weather.none": {
+    da: "Den by er ikke på listen. Prøv en større i nærheden.",
+    en: "That town isn't on the list. Try a larger one nearby.",
+  },
+  "rules.weather.near": {
+    da: "Mangler din by, så vælg den nærmeste.",
+    en: "If yours is missing, pick the nearest.",
+  },
+  "rules.weather.failed": { da: "Byen kunne ikke gemmes", en: "Couldn't save the town" },
+  "rules.weather.weather": {
+    da: "Vi ser på vejret, når datoen er tæt på",
+    en: "We look at the weather when the date is near",
+  },
+  "rules.weather.sky.sunny": { da: "Sol eller klart", en: "Sunny or clear" },
+  "rules.weather.sky.cloudy": { da: "Gråvejr", en: "Overcast" },
+  "rules.weather.sky.rain": { da: "Regn", en: "Rain" },
+  "rules.weather.sky.snow": { da: "Sne", en: "Snow" },
+  "rules.weather.sky.thunder": { da: "Torden", en: "Thunder" },
+  "rules.weather.sky.footnote": {
+    da: "Det gælder den del af dagen, planen ligger i: morgen, eftermiddag, aften eller nat.",
+    en: "For the part of the day the plan is in: morning, afternoon, evening or night.",
+  },
+  "rules.built.fact.sky": { da: "Vejret", en: "The weather" },
+  "rules.built.fact.temperature": { da: "Temperatur", en: "Temperature" },
+  "rules.built.fact.wind": { da: "Vind", en: "Wind" },
+  "rules.weather.missing": {
+    da: "Vælg din by, så vi kan se på vejret",
+    en: "Pick your town so we can look at the weather",
+  },
   "rules.built.notThatWay": {
     da: "Sådan kan reglen ikke være, så den står, som den gjorde.",
     en: "The rule can't be like that, so it is as it was.",
@@ -1541,6 +1579,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "myData.ruleTimes": { da: "Tider til dine regler", en: "Times for your rules" },
   // Who is coming, and periods told once (#293).
   "myData.ruleAnswers": { da: "Svar til dine regler", en: "Answers to your rules" },
+  "myData.weatherTown": { da: "Din by til vejret", en: "Your town for the weather" },
   "rules.built.may": { da: "Kan gælde", en: "May apply" },
   "rules.built.people": { da: "Afhænger af, hvem der kommer", en: "Depends on who's coming" },
   "rules.built.people.footnote": {

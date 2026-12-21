@@ -27,7 +27,8 @@ export type PushTopic =
   | "rule_check"
   | "rule_ask"
   | "rule_tell"
-  | "rule_turned";
+  | "rule_turned"
+  | "rule_weather";
 
 type Lang = "da" | "en";
 
@@ -211,6 +212,16 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
         body: da
           ? "En af dine regler passer ikke til datoen. Passer den dig stadig?"
           : "One of your rules doesn't fit the date. Does it still suit you?",
+        url: facts.chosenAt === null ? dates : details,
+        thread,
+      };
+    // The forecast (#297): what it says is no secret, whose rule it is about is.
+    case "rule_weather":
+      return {
+        title: event,
+        body: da
+          ? "Vejrudsigten passer ikke til en af dine regler. Passer datoen dig stadig?"
+          : "The forecast doesn't fit one of your rules. Does the date still suit you?",
         url: facts.chosenAt === null ? dates : details,
         thread,
       };

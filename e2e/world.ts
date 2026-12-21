@@ -20,6 +20,7 @@ import type { EventCategory } from "@/types";
 import type { BuiltRule } from "../supabase/functions/_shared/builtRules.ts";
 import type { StoredNamed } from "../supabase/functions/_shared/namedTime.ts";
 import type { RuleState } from "../supabase/functions/_shared/ruleStates.ts";
+import { townOf } from "../supabase/functions/_shared/towns.ts";
 
 /** The frozen "now": Wednesday 7 October 2026, 10:00 Danish time. */
 export const NOW = "2026-10-07T08:00:00.000Z";
@@ -575,6 +576,8 @@ export interface World {
   states: RuleState[];
   /** When the named things their rules ask about are, as the phone sent them (#301). */
   ruleTimes: StoredNamed;
+  /** The town picked for the weather in their rules (#297). */
+  town: string | null;
   /** Available windows (#66, times free despite the calendar), as kept; none by default. */
   available: unknown[];
   /** The corrections sent to Casy, as admin mode lists them (#122). */
@@ -639,6 +642,7 @@ export function makeWorld(options: WorldOptions): World {
     rules: [],
     built: [],
     states: [],
+    town: null,
     ruleTimes: {},
     available: [],
     corrections: [],
@@ -755,6 +759,7 @@ export function myData(world: World): MyData {
     availableWindows: { count: world.available.length },
     ruleStates: { count: world.states.length },
     ruleTimes: { count: Object.values(world.ruleTimes).flat().length },
+    weatherTown: townOf(world.town)?.name ?? null,
     declineReasons: {
       count: world.events.filter((e) => e.reasons?.some((r) => r.profileId === ME.id)).length,
     },

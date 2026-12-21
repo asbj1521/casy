@@ -3,7 +3,7 @@
  * agreed (#293, #296): said to them alone, and their answer is never changed.
  *
  * - `unmet`: a "never" that says no because of something learnt since the date
- *   was found: who is coming, what they answered, what the plan is.
+ *   was found: who is coming, what they answered, what the plan is, the forecast (#297).
  * - `question`: something only they can answer, where the answer decides what the
  *   rule says of this date. Still there once answered, so it can be changed.
  * - `ask` and `tell`: a rule that asks first, or that tells.
@@ -20,6 +20,7 @@ import {
   type Truth,
 } from "./builtRules.ts";
 import { asksEvent } from "./eventAsks.ts";
+import { asksWeather } from "./weather.ts";
 
 export interface Found {
   kind: "unmet" | "question" | "ask" | "tell";
@@ -33,7 +34,7 @@ export interface Found {
 
 /** Whether what a "never" says of a date can change after the date was found. */
 const canTurn = (rule: BuiltRule) =>
-  dependsOnPeople(rule) || asksEvent(rule) || questionsOf([rule]).length > 0;
+  dependsOnPeople(rule) || asksEvent(rule) || asksWeather(rule) || questionsOf([rule]).length > 0;
 
 /** Whether a rule has anything to say about a date that is already there. */
 export const isChecked = (rule: BuiltRule): boolean =>
@@ -65,6 +66,7 @@ export function checkDate(
     ),
     event: undefined,
     answers: undefined,
+    weather: undefined,
   };
   const out: Found[] = [];
   const asked = new Set<string>();

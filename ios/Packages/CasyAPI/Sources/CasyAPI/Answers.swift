@@ -557,11 +557,26 @@ public struct MyData: Codable, Sendable, Equatable {
     public var ruleTimes: Count?
     /// Answers to your rules' own questions (#296); missing from an older function.
     public var ruleAnswers: Count?
+    /// The town you picked for the weather in your rules (#297), by name.
+    public var weatherTown: String?
     /// Why you couldn't make a date (#66); missing from an older function.
     public var declineReasons: Count?
     public var safety: Safety
     public var friends: Count?
     public var ai: AI
+}
+
+/// The town the weather in your rules is for (#297), of the ones that can be picked.
+public struct WeatherTown: Decodable, Sendable, Equatable {
+    public struct Town: Decodable, Sendable, Equatable, Identifiable {
+        public let id: String
+        public let name: String
+    }
+
+    public var town: String?
+    public let towns: [Town]
+
+    public var name: String? { towns.first { $0.id == town }?.name }
 }
 
 /// A report of what someone wrote (#142): what, why and the text as it was,

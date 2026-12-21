@@ -300,6 +300,7 @@ public enum CasyStrings {
     public static var myDataToldCasy: String { text("myData.toldCasy") }
     public static var myDataShortcuts: String { text("myData.shortcuts") }
     public static var myDataRuleTimes: String { text("myData.ruleTimes") }
+    public static var myDataWeatherTown: String { text("myData.weatherTown") }
     public static var myDataRuleAnswers: String { text("myData.ruleAnswers") }
     public static var myDataShortcutPictures: String { text("myData.shortcutPictures") }
     public static var myDataGroupPictures: String { text("myData.groupPictures") }
@@ -1369,6 +1370,8 @@ public enum CasyStrings {
     public static func rulesBuilt(_ key: String, _ values: CVarArg...) -> String {
         String(format: text("rules.built.\(key)"), arguments: values)
     }
+    /// The weather in your rules (#297), and the town it is for.
+    public static func rulesWeather(_ key: String) -> String { text("rules.weather.\(key)") }
     /// The periods rules can ask about (#293).
     public static func rulesStates(_ key: String) -> String { text("rules.states.\(key)") }
     /// A date your own rule no longer fits, now that people have answered; `missing` is who it asks for.

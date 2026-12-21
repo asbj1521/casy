@@ -370,17 +370,192 @@
     },
     {
       "lang": "da",
-      "say": "Jeg vil ikke mødes med fodbold hvis Anders ikke kommer, hvis det er en fredag i april før 17 og solen skinner",
-      "when": [["2027-04-02 14:00-16:00", "ok", "Fodbold"]],
+      "say": "Jeg vil ikke mødes med fodbold hvis Mikkel ikke kommer, hvis det er en fredag i april før 17 og solen skinner",
+      "when": [
+        [
+          "2027-04-02 14:00-16:00",
+          "block",
+          "Fodbold",
+          ["Mikkel"],
+          { "weather": [["sunny"], 14, 3] }
+        ],
+        ["2027-04-02 14:00-16:00", "ok", "Fodbold", ["Mikkel"], { "weather": [["cloudy"], 14, 3] }],
+        ["2027-04-02 14:00-16:00", "ok", "Fodbold", [], { "weather": [["sunny"], 14, 3] }],
+        ["2027-04-02 18:00-20:00", "ok", "Fodbold", ["Mikkel"], { "weather": [["sunny"], 14, 3] }],
+        ["2027-04-02 14:00-16:00", "ok", "Fodbold", ["Mikkel"]]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Not with Kollegerne if it rains",
+      "when": [
+        ["2027-04-07 18:00-20:00", "block", "Kollegerne", [], { "weather": [["rain"], 9, 4] }],
+        ["2027-04-07 18:00-20:00", "ok", "Kollegerne", [], { "weather": [["sunny"], 9, 4] }],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "weather": [["rain"], 9, 4] }],
+        ["2027-04-07 18:00-20:00", "ok", "Kollegerne"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Not with Kollegerne if it takes more than an hour to get there",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
       "message": true,
       "none": true
     },
     {
+      "lang": "da",
+      "say": "Jeg gider kun grille, når solen skinner",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          { "fits": "grill", "weather": [["cloudy"], 15, 3] }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          { "fits": "grill", "weather": [["sunny"], 15, 3] }
+        ],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "weather": [["cloudy"], 15, 3] }],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "fits": "grill" }]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg cykler, så ikke hvis det regner eller stormer",
+      "when": [
+        ["2027-04-07 18:00-20:00", "block", "Fodbold", [], { "weather": [["rain"], 9, 4] }],
+        ["2027-04-07 18:00-20:00", "block", "Fodbold", [], { "weather": [["cloudy"], 9, 20] }],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "weather": [["cloudy"], 9, 4] }]
+      ]
+    },
+    {
       "lang": "en",
-      "say": "Not with my colleagues if it rains",
-      "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
-      "message": true,
-      "none": true
+      "say": "Swimming only when it's over 20 degrees",
+      "when": [
+        [
+          "2027-04-07 14:00-16:00",
+          "block",
+          "Fodbold",
+          [],
+          { "fits": "swim", "weather": [["sunny"], 17, 3] }
+        ],
+        [
+          "2027-04-07 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          { "fits": "swim", "weather": [["sunny"], 23, 3] }
+        ],
+        ["2027-04-07 14:00-16:00", "ok", "Fodbold", [], { "weather": [["sunny"], 17, 3] }]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ingen sejlads hvis det blæser mere end ti meter i sekundet",
+      "when": [
+        [
+          "2027-04-07 14:00-16:00",
+          "block",
+          "Fodbold",
+          [],
+          { "fits": "sejl", "weather": [["sunny"], 14, 13] }
+        ],
+        [
+          "2027-04-07 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          { "fits": "sejl", "weather": [["sunny"], 14, 7] }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Helst ikke noget udendørs, når det er under 10 grader",
+      "when": [
+        [
+          "2027-04-07 14:00-16:00",
+          "block",
+          "Fodbold",
+          [],
+          { "is": ["outdoors"], "weather": [["cloudy"], 6, 5] }
+        ],
+        [
+          "2027-04-07 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          { "is": ["outdoors"], "weather": [["cloudy"], 12, 5] }
+        ],
+        [
+          "2027-04-07 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          { "is": ["dinner"], "weather": [["cloudy"], 6, 5] }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Let me know if there's snow or thunder",
+      "when": [
+        [
+          "2027-04-07 14:00-16:00",
+          "tell",
+          "Fodbold",
+          [],
+          { "weather": [["cloudy", "snow"], -1, 5] }
+        ],
+        [
+          "2027-04-07 14:00-16:00",
+          "tell",
+          "Fodbold",
+          [],
+          { "weather": [["rain", "thunder"], 12, 5] }
+        ],
+        ["2027-04-07 14:00-16:00", "ok", "Fodbold", [], { "weather": [["rain"], 12, 5] }]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Weekender er bedst, hvis det er godt vejr",
+      "when": [
+        ["2027-04-10 14:00-16:00", "like", "Fodbold", [], { "weather": [["sunny"], 16, 3] }],
+        ["2027-04-10 14:00-16:00", "ok", "Fodbold", [], { "weather": [["rain"], 16, 3] }]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun udendørs ting fra maj til september, når der er over 15 grader",
+      "when": [
+        [
+          "2027-04-07 14:00-16:00",
+          "block",
+          "Fodbold",
+          [],
+          { "is": ["outdoors"], "weather": [["sunny"], 18, 3] }
+        ],
+        [
+          "2027-06-09 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          { "is": ["outdoors"], "weather": [["sunny"], 18, 3] }
+        ],
+        [
+          "2027-06-09 14:00-16:00",
+          "block",
+          "Fodbold",
+          [],
+          { "is": ["outdoors"], "weather": [["sunny"], 11, 3] }
+        ]
+      ]
     },
     {
       "lang": "da",

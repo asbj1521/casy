@@ -20,6 +20,7 @@ import {
   statesById,
 } from "../supabase/functions/_shared/ruleStates.ts";
 import { said, saidState } from "../supabase/functions/_shared/saidRule.ts";
+import { TOWNS, townOf } from "../supabase/functions/_shared/towns.ts";
 import { adminOverview, groupBusy, ME, myData, myOverview, NOW, type World } from "./world";
 
 /** One transparent pixel, for an invite with a picture. */
@@ -353,6 +354,15 @@ export class FakeBackend {
           if (action === "states-set") w.states = states;
           return ok({ states: this.statesInWords(states, params) });
         }
+        // The town for the weather in the rules (#297), from the real list.
+        if (action === "town") {
+          return ok({ town: w.town, towns: TOWNS.map(({ id, name }) => ({ id, name })) });
+        }
+        if (action === "town-set") {
+          if (body.town !== null && !townOf(body.town)) return fail(400, "Vælg en by fra listen.");
+          w.town = townOf(body.town)?.id ?? null;
+          return ok({ town: w.town });
+        }
         // Available windows (#66): kept as sent, like the rules.
         if (action === "available") return ok({ available: w.available });
         if (action === "available-set") {
@@ -516,6 +526,7 @@ export class FakeBackend {
       groups: new Map(groups.map((g) => [g.id, g.name])),
       people: new Map(groups.flatMap((g) => g.members.map((m) => [m.profileId, m.name] as const))),
       states: new Map(all.map((s) => [s.id, s.name])),
+      town: this.world.town ?? undefined,
     };
     const contexts = [
       ...groups.map((g) => ({
@@ -596,6 +607,15 @@ export class FakeBackend {
         effect: "never",
         any: [[]],
         except: [[{ fact: "answer", question: "Har du fået løn?" }]],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
+    if (body.text === "ikke i regnvejr") {
+      const rule: BuiltRule = {
+        id: "ai-rain",
+        effect: "never",
+        any: [[{ fact: "sky", is: ["rain"] }]],
+        except: [],
       };
       return ok({ ...said(null, rule), ...one });
     }

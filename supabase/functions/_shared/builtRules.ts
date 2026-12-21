@@ -33,6 +33,7 @@ import {
   MAX_LENGTH,
 } from "./eventAsks.ts";
 import { type AnswerTest, cleanAnswerTest, questionKey } from "./askMe.ts";
+import { cleanWeatherTest, fits, type Part, turnedWeather, type WeatherTest } from "./weather.ts";
 import { daylight, HOLIDAYS, type HolidayName, holidayOn } from "./danishDays.ts";
 import {
   addDays,
@@ -105,6 +106,8 @@ export type Test = { not?: true } & (
   | EventTest
   /** What only the person can answer (#296, askMe.ts). */
   | AnswerTest
+  /** The weather in their town (#297, weather.ts). */
+  | WeatherTest
 );
 
 /** Tests that must all be true at once. */
@@ -137,6 +140,8 @@ export interface Context {
   event?: EventInfo;
   /** What the person has answered about this date (#296), by `questionKey`; one not in it, we don't know. */
   answers?: ReadonlyMap<string, boolean>;
+  /** The forecast for the person's town (#297), as far as it goes; past it, we don't know. */
+  weather?: readonly Part[];
 }
 
 export const MAX_BUILT = 30;
@@ -328,6 +333,10 @@ function bare(t: Record<string, unknown>): Test | null {
       return cleanEventTest(t, ids);
     case "answer":
       return cleanAnswerTest(t);
+    case "sky":
+    case "temperature":
+    case "wind":
+      return cleanWeatherTest(t);
     default:
       return null;
   }
@@ -369,6 +378,9 @@ function turned(test: Test): Test {
       if (test.min === 0) return { fact: "length", min: test.max + 1, max: MAX_LENGTH };
       if (test.max === MAX_LENGTH) return { fact: "length", min: 0, max: test.min - 1 };
       return { ...test, not: true };
+    case "temperature":
+    case "wind":
+      return turnedWeather(test) ?? { ...test, not: true };
     default:
       return { ...test, not: true };
   }
@@ -710,6 +722,17 @@ export class Days {
         const says = context.answers?.get(questionKey(test.question));
         return { yes: says ? [this.range] : [], may: says === false ? [] : [this.range] };
       }
+      case "sky":
+      case "temperature":
+      case "wind": {
+        const parts = context.weather ?? [];
+        const where = (is: boolean): Moments =>
+          union(parts.filter((p) => fits(test, p) === is).map((p) => [p.start, p.end]));
+        return {
+          yes: overlap(where(true), [this.range]),
+          may: outside(where(false), this.range),
+        };
+      }
       case "state": {
         const when = context.states?.get(test.state) ?? [];
         if (when.length === 0) return { yes: [], may: [this.range] };
@@ -858,6 +881,9 @@ export class Days {
       case "repeats":
       case "by":
       case "answer":
+      case "sky":
+      case "temperature":
+      case "wind":
         return [];
     }
   }

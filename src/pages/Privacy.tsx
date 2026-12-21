@@ -177,6 +177,15 @@ const da: LegalCopy = {
               dig.
             </li>
             <li>
+              <Term>Din by til vejret:</Term> spørger en af dine regler til vejret, som &quot;ikke i
+              regnvejr&quot;, vælger du en by fra en liste. Vi gemmer kun byen, aldrig en adresse,
+              og kun du kan se den. Vi henter byens vejrudsigt hos MET Norway, Norges meteorologiske
+              institut, og siger hverken, hvem der spørger, eller hvorfor. Vi holder dine regler op
+              mod udsigten, når nogen finder en dato, og en gang om dagen op mod de aftaler, du skal
+              til, og siger det kun til dig. Du kan altid vælge en anden by, og den slettes med din
+              konto.
+            </li>
+            <li>
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
               af teksten (se AI). Mærkater, som AI&apos;en laver af dine aftaler, gemmes kun på din
               telefon. Hvornår dine vigtige aftaler starter og hvor vigtige de er, uden titel,
@@ -775,6 +784,15 @@ const en: LegalCopy = {
               and when you delete your account. If you have a rule that asks, or that you want to be
               told by, we check it once a day against the events you are going to, and tell only
               you.
+            </li>
+            <li>
+              <Term>Your town for the weather:</Term> if one of your rules asks about the weather,
+              like &quot;not in the rain&quot;, you pick a town from a list. We keep only the town,
+              never an address, and only you can see it. We get the town&apos;s forecast from MET
+              Norway, the Norwegian Meteorological Institute, and say neither who is asking nor why.
+              We check your rules against the forecast when somebody looks for a date, and once a
+              day against the events you are going to, and tell only you. You can always pick
+              another town, and it is deleted with your account.
             </li>
             <li>
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version

@@ -28,6 +28,7 @@ import type { Kind } from "./labelAi.ts";
 import { type NamedTest, waitsForPhone } from "./namedTime.ts";
 import { type RuleState, statesById } from "./ruleStates.ts";
 import { DEFAULT_ZONE } from "./timezones.ts";
+import { asksWeather, COLDEST, HOTTEST, MAX_WIND, type Sky, type WeatherTest } from "./weather.ts";
 
 /** What the ids in a rule are called, and the groups it could meet. */
 export interface Names {
@@ -35,6 +36,8 @@ export interface Names {
   people: ReadonlyMap<string, string>;
   /** The person's own states (#293). */
   states: ReadonlyMap<string, string>;
+  /** The person's own town (#297), for the weather; none picked yet. */
+  town?: string;
 }
 
 const DAYS = {
@@ -173,6 +176,8 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
         return eventWords(plain, true, names, lang);
       case "answer":
         return answerWords(test.question, false, lang);
+      case "sky":
+        return skyWords(test.is, true, lang);
       case "dark":
         return da ? "mens det er lyst" : "while it is light";
       case "notice":
@@ -279,6 +284,11 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
       return eventWords(test, false, names, lang);
     case "answer":
       return answerWords(test.question, true, lang);
+    case "sky":
+      return skyWords(test.is, false, lang);
+    case "temperature":
+    case "wind":
+      return measureWords(test, lang);
     default:
       return ownWords(test, false, lang);
   }
@@ -288,6 +298,51 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
 function answerWords(question: string, yes: boolean, lang: Lang): string {
   if (lang === "da") return `når du svarer ${yes ? "ja" : "nej"} til "${question}"`;
   return `when you answer ${yes ? "yes" : "no"} to "${question}"`;
+}
+
+const SKY_WORDS: Record<Lang, Record<Sky, string>> = {
+  da: {
+    sunny: "solskin eller klart vejr",
+    cloudy: "gråvejr",
+    rain: "regn",
+    snow: "sne",
+    thunder: "torden",
+  },
+  en: {
+    sunny: "sunny or clear",
+    cloudy: "overcast",
+    rain: "raining",
+    snow: "snowing",
+    thunder: "thundering",
+  },
+};
+
+/** "når der er regn eller sne", "when it isn't sunny or clear". */
+function skyWords(is: readonly Sky[], not: boolean, lang: Lang): string {
+  const what = list(
+    is.map((s) => SKY_WORDS[lang][s]),
+    lang,
+    true,
+  );
+  if (lang === "da") return `når der ${not ? "ikke er" : "er"} ${what}`;
+  return `when it ${not ? "isn't" : "is"} ${what}`;
+}
+
+/** "når der er mindst 20 grader", "when the wind is under 10 m/s". */
+function measureWords(test: Extract<WeatherTest, { min: number }>, lang: Lang): string {
+  const da = lang === "da";
+  const wind = test.fact === "wind";
+  const [least, most] = wind ? [0, MAX_WIND] : [COLDEST, HOTTEST];
+  const { min, max } = test;
+  // Whole numbers: up to 9 is under 10.
+  const size =
+    max === most
+      ? `${da ? "mindst" : "at least"} ${min}`
+      : min === least
+        ? `under ${max + 1}`
+        : `${min} ${da ? "til" : "to"} ${max}`;
+  if (wind) return da ? `når vinden er ${size} m/s` : `when the wind is ${size} m/s`;
+  return da ? `når der er ${size} grader` : `when it is ${size} degrees`;
 }
 
 /** What a plan is or involves (#295), as it is said after "når det er" or "when it is"; the rest say it whole. */
@@ -728,6 +783,9 @@ const ORDER: Test["fact"][] = [
   "row",
   "keepFree",
   "named",
+  "sky",
+  "temperature",
+  "wind",
   "answer",
 ];
 
@@ -834,10 +892,10 @@ export interface SaidRule {
   leavesNothing: boolean;
   /**
    * What its days hang on that isn't known until a date is looked for (who is
-   * coming, #293, what is planned, #295, or what they answer, #296), or at all (a state without days). `next` is then the days
-   * it may hold on.
+   * coming, #293, what is planned, #295, or what they answer, #296), only days before (the weather, #297), or at all
+   * (a state without days, weather without a town). `next` is then the days it may hold on.
    */
-  depends: "people" | "days" | "calendar" | "event" | "answer" | null;
+  depends: "people" | "days" | "calendar" | "event" | "answer" | "town" | "weather" | null;
 }
 
 /** The calendar ahead, shared by every rule said at once. */
@@ -854,17 +912,22 @@ export function said(
   const truths = contexts.map((c) => holds(rule, days.range, (t) => days.truth(t, c)));
   const held = truths.map((t) => t.yes);
   const dayless = statesAsked(rule).some((id) => !contexts[0]?.states?.get(id)?.length);
-  const depends = dependsOnPeople(rule)
-    ? "people"
-    : (dependsOnOwn(rule) && !contexts[0]?.own) || waitsForPhone(rule, contexts[0]?.named)
-      ? "calendar"
-      : dayless
-        ? "days"
-        : asksEvent(rule) && !contexts[0]?.event
-          ? "event"
-          : questionsOf([rule]).length > 0
-            ? "answer"
-            : null;
+  const depends =
+    asksWeather(rule) && !names.town
+      ? "town"
+      : dependsOnPeople(rule)
+        ? "people"
+        : (dependsOnOwn(rule) && !contexts[0]?.own) || waitsForPhone(rule, contexts[0]?.named)
+          ? "calendar"
+          : dayless
+            ? "days"
+            : asksEvent(rule) && !contexts[0]?.event
+              ? "event"
+              : questionsOf([rule]).length > 0
+                ? "answer"
+                : asksWeather(rule)
+                  ? "weather"
+                  : null;
   const only = isAlways(rule);
   const about = only
     ? contexts.map((c) => {

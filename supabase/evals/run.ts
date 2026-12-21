@@ -114,6 +114,7 @@ import { asksOf } from "../functions/_shared/namedTime.ts";
 import type { OwnTime } from "../functions/_shared/ownTime.ts";
 import { clock } from "../functions/_shared/personalRules.ts";
 import { namesIn, type RuleWorld } from "../functions/_shared/ruleWorld.ts";
+import type { Sky } from "../functions/_shared/weather.ts";
 import { saidState, sayRule } from "../functions/_shared/saidRule.ts";
 import { DEFAULT_ZONE, wallClockToUtc } from "../functions/_shared/timezones.ts";
 import { STRAIN, type Strain } from "../functions/_shared/eventVocabulary.ts";
@@ -916,6 +917,8 @@ interface CaseEvent {
   by?: string;
   /** What they answer to every question of the rule's (#296); not said: not yet. */
   answer?: boolean;
+  /** The weather all of it is in (#297): sky, degrees and metres a second; not said: no forecast yet. */
+  weather?: [Sky[], number, number];
 }
 
 interface BuiltCase {
@@ -934,6 +937,9 @@ interface BuiltCase {
   habits?: string[];
   windows?: number;
 }
+
+/** The app as it is now. */
+const KNOWS = { knowsStates: true, knowsNamed: true, knowsAsks: true, knowsWeather: true };
 
 async function rulesBuilt(): Promise<Result[]> {
   const file = (await load("rules-built.json")) as {
@@ -1040,7 +1046,27 @@ async function rulesBuilt(): Promise<Result[]> {
       e?.answer === undefined
         ? undefined
         : new Map(questionsOf(reading.built).map((q) => [questionKey(q), e.answer!]));
-    const context = { groupId: id, memberIds, now, coming, states, own, named, event, answers };
+    const weather = e?.weather && [
+      {
+        start: span.start - 86_400_000,
+        end: span.end + 86_400_000,
+        sky: e.weather[0],
+        temperature: e.weather[1],
+        wind: e.weather[2],
+      },
+    ];
+    const context = {
+      groupId: id,
+      memberIds,
+      now,
+      coming,
+      states,
+      own,
+      named,
+      event,
+      answers,
+      weather,
+    };
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
     const days = new Days(span.start, span.end);
@@ -1104,7 +1130,9 @@ async function rulesBuilt(): Promise<Result[]> {
         ),
       ),
     );
-    const all = answers.flatMap((a) => readReading(a.stop, a.text, world, [], now) ?? []);
+    const all = answers.flatMap(
+      (a) => readReading(a.stop, a.text, world, [], now, { ...request, ...KNOWS }) ?? [],
+    );
     if (all.length === 0) return { name: c.say, failures: ["no answer could be read"] };
     tally.readings += all.length;
     tally.misread += all.filter((r) => wrong(r, c).length > 0).length;
