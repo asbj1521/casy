@@ -89,6 +89,29 @@ final class RulesUITests: XCTestCase {
         XCTAssertFalse(row(app, "Helst ikke").exists)
     }
 
+    /// What was read stays on screen while it is read again (#303): when the screen
+    /// is left before the answer, and when there is none.
+    @MainActor
+    func testAKeptRuleStaysWhileItIsReadAgain() async throws {
+        let app = openRules()
+        add(app)
+        app.buttons["rules.kind.window"].tap()
+        app.buttons["rules.windows.save"].tap()
+        let window = app.buttons["rules.window.0"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+
+        for reads in ["slow", "failing"] {
+            var request = URLRequest(url: URL(string: "\(testBackend)/rules-reads")!)
+            request.httpMethod = "POST"
+            request.httpBody = Data(#"{"as":"\#(reads)"}"#.utf8)
+            _ = try await URLSession.shared.data(for: request)
+            reopen(app)
+            // Left at once for the screen before, and back.
+            reopen(app)
+            XCTAssertFalse(window.waitForNonExistence(timeout: 5), reads)
+        }
+    }
+
     func testEveryKindOpensItsSettings() {
         let app = openRules()
         add(app)

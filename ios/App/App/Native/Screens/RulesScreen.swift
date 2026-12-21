@@ -26,41 +26,84 @@ final class RulesModel {
     private(set) var winterWeek: WinterWeek?
     private(set) var failure: String?
 
+    /// Counted up by each read, so only the newest is shown, and by each change
+    /// kept, so a read begun before it never puts the old list back.
+    private var reads = 0
+    private var changes = 0
+
+    func reset() {
+        reads += 1
+        changes += 1
+        kept = nil
+        windows = nil
+        built = nil
+        states = nil
+        town = nil
+        winterWeek = nil
+        failure = nil
+    }
+
+    /// Reads it all again; what is shown stays until the answer is there, and
+    /// stays when there is none (#303). In a task of its own: the screen that
+    /// asked may be left before it is done, which cancels only the waiting.
     func load() async {
+        await Task { await read() }.value
+    }
+
+    private func read() async {
         guard let api = await Native.api() else { return }
-        async let rules = api.personalRules(errorMessage: CasyStrings.rulesLoadFailed)
-        async let windows = api.availableWindows(errorMessage: CasyStrings.rulesLoadFailed)
-        async let built = api.builtRules(errorMessage: CasyStrings.rulesLoadFailed)
-        async let states = api.ruleStates(errorMessage: CasyStrings.rulesLoadFailed)
-        async let place = api.weatherTown()
-        async let week = api.winterWeek()
-        // Without the windows or the built ones the rules still work. All are shown at once, so the count is right.
-        let times = try? await windows
-        let said = try? await built
-        let periods = try? await states
-        let town = try? await place
-        let winterWeek = try? await week
-        do {
-            kept = try await rules
-            failure = nil
-        } catch {
-            failure = error.localizedDescription
-        }
-        self.windows = times
-        self.built = said
-        self.states = periods
-        self.town = town
-        self.winterWeek = winterWeek
+        reads += 1
+        let mine = reads
+        var before: Int
+        repeat {
+            before = changes
+            async let rules = api.personalRules(errorMessage: CasyStrings.rulesLoadFailed)
+            async let windows = api.availableWindows(errorMessage: CasyStrings.rulesLoadFailed)
+            async let built = api.builtRules(errorMessage: CasyStrings.rulesLoadFailed)
+            async let states = api.ruleStates(errorMessage: CasyStrings.rulesLoadFailed)
+            async let place = api.weatherTown()
+            async let week = api.winterWeek()
+            // Without the windows or the built ones the rules still work. All are shown at once, so the count is right.
+            let times = try? await windows
+            let said = try? await built
+            let periods = try? await states
+            let town = try? await place
+            let winterWeek = try? await week
+            var list: PersonalRules?
+            var problem: String?
+            do { list = try await rules } catch { problem = error.localizedDescription }
+            guard mine == reads else { return }
+            // Something was saved meanwhile: these answers may be from before it.
+            if before != changes { continue }
+            kept = list ?? kept
+            self.windows = times ?? self.windows
+            self.built = said ?? self.built
+            self.states = periods ?? self.states
+            self.town = town ?? self.town
+            self.winterWeek = winterWeek ?? self.winterWeek
+            // Nothing to say while the rules read before are still there.
+            failure = kept == nil ? problem : nil
+        } while before != changes
         // A rule about a named thing (#301) is shown with its days once the phone has looked.
-        if said?.contains(where: { $0.depends == "calendar" && $0.rule.asksPhone }) == true { await look() }
+        if built?.contains(where: { $0.depends == "calendar" && $0.rule.asksPhone }) == true { await look() }
     }
 
     /// The phone looks for what the rules ask about, and they are said again with the days found.
     private func look(again: Bool = false) async {
-        guard await RuleTimesWork.shared.run(again: again), let api = await Native.api(),
-            let said = try? await api.builtRules(), said.map(\.id) == built?.map(\.id)
-        else { return }
-        built = said
+        guard await RuleTimesWork.shared.run(again: again), let api = await Native.api() else { return }
+        await sayAgain(api)
+    }
+
+    /// The built rules in the server's words once more, unless something is saved meanwhile.
+    private func sayAgain(_ api: EdgeFunctions) async {
+        let before = changes
+        if let said = try? await api.builtRules(), before == changes { built = said }
+    }
+
+    /// Something was kept: reads under way are out of date, and so are the dates found.
+    private func changed() {
+        changes += 1
+        PlanModel.shared.rulesChanged()
     }
 
     /// `rule` saved in its place (or added); throws what went wrong, the list as it was.
@@ -80,7 +123,7 @@ final class RulesModel {
         }
         kept = try await api.savePersonalRules(
             PersonalRules(rules: rules, unknown: kept?.unknown ?? []), errorMessage: CasyStrings.rulesSaveFailed)
-        PlanModel.shared.rulesChanged()
+        changed()
     }
 
     /// The kept rule a new one takes the place of: of the kinds there is only
@@ -139,7 +182,7 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
         built = try await api.saveBuiltRules(all, errorMessage: CasyStrings.rulesSaveFailed)
-        PlanModel.shared.rulesChanged()
+        changed()
         if all.contains(where: \.asksPhone) { Task { await look(again: true) } }
     }
 
@@ -150,8 +193,8 @@ final class RulesModel {
         }
         try await api.setWeatherTown(id, errorMessage: CasyStrings.rulesWeather("failed"))
         town?.town = id
-        PlanModel.shared.rulesChanged()
-        if let said = try? await api.builtRules() { built = said }
+        changed()
+        await sayAgain(api)
     }
 
     /// The week the winter holiday is in (#298); the rules are said again, with its days.
@@ -161,11 +204,11 @@ final class RulesModel {
         }
         try await api.setWinterWeek(week, errorMessage: CasyStrings.rulesSchool("failed"))
         winterWeek = WinterWeek(week: week)
-        PlanModel.shared.rulesChanged()
-        async let rules = api.builtRules()
-        async let periods = api.ruleStates()
-        if let said = try? await rules { built = said }
-        if let said = try? await periods { states = said }
+        changed()
+        let before = changes
+        async let rules: Void = sayAgain(api)
+        if let said = try? await api.ruleStates(), before == changes { states = said }
+        await rules
     }
 
     /// `state` saved in its place (or added); throws what went wrong, the list as it was.
@@ -189,9 +232,9 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
         states = try await api.saveRuleStates(all, errorMessage: CasyStrings.rulesSaveFailed)
-        PlanModel.shared.rulesChanged()
+        changed()
         // The rules that ask about them are said with their names and days.
-        if built?.isEmpty == false, let said = try? await api.builtRules() { built = said }
+        if built?.isEmpty == false { await sayAgain(api) }
     }
 
     /// `window` saved in its place (or added); throws what went wrong, the list as it was.
@@ -210,7 +253,7 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesWindowsSaveFailed)
         }
         windows = try await api.saveAvailableWindows(all, errorMessage: CasyStrings.rulesWindowsSaveFailed)
-        PlanModel.shared.rulesChanged()
+        changed()
     }
 }
 

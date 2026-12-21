@@ -263,6 +263,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                 AdminModel.shared.reset()
                 AdminReviewsModel.shared.reset()
                 EventsModel.shared.reset()
+                RulesModel.shared.reset()
                 CalendarsModel.shared.reset()
                 HomeModel.shared.reset()
             }

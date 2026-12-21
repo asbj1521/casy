@@ -16,6 +16,9 @@
  * and `{ ruleAsks: true }` with a question of hers and something she wanted to know (#296),
  * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
+ * POST /rules-reads makes the reads of what stands beside the rules (#303)
+ * `{ as: "slow" }` or `{ as: "failing" }`, until the next reset.
+ *
  * POST /someone makes a change as someone else would (#202): with `{ trips:
  * true }` two agreed events over several days, with `{ weekly: true }` the
  * agreed Løbetur every week (#94), otherwise a new vote from
@@ -42,6 +45,8 @@ import { DEFAULT_WORLD, makeWorld, PEOPLE } from "../../e2e/world";
 const PORT = Number(process.env.PORT ?? 4318);
 const SLOW = new Set((process.env.SLOW_ACTIONS ?? "").split(",").filter(Boolean));
 const PAUSE_MS = 3000;
+const RULE_READS = new Set(["available", "built", "states", "town", "winter-week"]);
+let ruleReads: "slow" | "failing" | null = null;
 
 let backend = new FakeBackend(makeWorld(DEFAULT_WORLD));
 
@@ -115,7 +120,12 @@ createServer((request, response) => {
       broadcastPulse();
       return send(200, {});
     }
+    if (url.pathname === "/rules-reads") {
+      ruleReads = (JSON.parse(text) as { as: "slow" | "failing" }).as;
+      return send(200, {});
+    }
     if (url.pathname === "/reset") {
+      ruleReads = null;
       const seed = (text ? JSON.parse(text) : {}) as {
         friends?: typeof backend.world.friends;
         admin?: boolean;
@@ -212,6 +222,8 @@ createServer((request, response) => {
     }
     if (!name) return send(404, { error: "Not a function" });
     const body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    const ruleRead = name === "account" && RULE_READS.has(String(body.action));
+    if (ruleRead && ruleReads === "failing") return send(500, { error: "Something went wrong" });
     const answer = backend.answer({ name, params: url.searchParams, body });
     console.log(
       `${name} ${String(body.action ?? "")} ${String(body.kind ?? "")} ${String(body.on ?? "")}`,
@@ -221,7 +233,8 @@ createServer((request, response) => {
       // The AI takes its time, so the app's filling in of Dine regler (#66) has a wait to play over.
       name === "rules-ai"
         ? 2000
-        : typeof body.action === "string" && SLOW.has(body.action)
+        : (typeof body.action === "string" && SLOW.has(body.action)) ||
+            (ruleRead && ruleReads === "slow")
           ? PAUSE_MS
           : 0,
     );
