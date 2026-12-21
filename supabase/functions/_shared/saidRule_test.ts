@@ -163,3 +163,20 @@ Deno.test("a state is said by its days, and whether a rule asks about it", () =>
   const none = saidState({ id: "t", name: "Eksamen", when: [] }, [rule], now, "da");
   assertEquals([none.say, none.next, none.used], ["", [], false]);
 });
+
+Deno.test("every day a rule is felt on, whole or in part, for its calendar (#304)", () => {
+  // Now is Sunday 28 March 2027 at 12:00.
+  const week = (all: { marks: { from: string; days: string } }) => all.marks.days.slice(0, 8);
+  const fridays = say("never", [[weekday(5)]]).all;
+  assertEquals([fridays.marks.from, week(fridays)], ["2027-03-28", "00000200"]);
+  assertEquals(week(say("never", [[weekday(5), clock("05:00", "19:00")]]).all), "00000100");
+  // With one of your groups is still felt.
+  assertEquals(week(say("never", [[weekday(5), group]]).all), "00000200");
+  // An "only" rule is felt on the days nobody can get.
+  assertEquals(week(say("never", [[]], [[weekday(6)]]).all), "22222202");
+  assertEquals(say("never", [[]], [[group]]).all.marks.days, "");
+  assertEquals(week(say("never", [[]], [[group, weekday(6)]]).all), "22222202");
+  // Ends with the last day marked, and is small enough to send for every rule.
+  const once = { fact: "dates", from: "2027-04-01", to: "2027-04-02" };
+  assertEquals(say("never", [[once]]).all.marks.days, "0000220".slice(0, 6));
+});

@@ -213,7 +213,7 @@ struct RuleFillStage: View {
                     case .kinds: RuleKindsList()
                     case .rule(let rule): RuleSettings(rule: .constant(rule))
                     case .window(let window): WindowSettings(window: .constant(window))
-                    case .built(let said, let shown): BuiltRuleParts(said: said, shown: shown)
+                    case .built(let said, let shown): RuleParts(said: said, rule: said.rule, shown: shown) { EmptyView() }
                     }
                 }
                 .padding(.horizontal, 16)

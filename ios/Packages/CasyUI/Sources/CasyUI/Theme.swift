@@ -106,6 +106,8 @@ public enum Theme {
     public static let red50 = CasyColor([254, 242, 242], [69, 10, 10])
     public static let red200 = CasyColor([254, 202, 202], [153, 27, 27])
     public static let red600 = CasyColor([220, 38, 38], [248, 113, 113])
+    /// A never rule's crosses (#304): a red that stays red in the dark.
+    public static let never = CasyColor([220, 38, 38], [255, 69, 58])
     public static let red700 = CasyColor([185, 28, 28], [252, 165, 165])
     public static let red800 = CasyColor([153, 27, 27], [254, 202, 202])
     public static let red900 = CasyColor([127, 29, 29], [254, 226, 226])

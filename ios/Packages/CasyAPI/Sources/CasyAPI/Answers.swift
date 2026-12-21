@@ -1078,6 +1078,13 @@ public struct SaidRule: Codable, Sendable, Equatable, Hashable, Identifiable {
         public var test: Int
     }
 
+    /// Days in a row from `from`, a figure for each: 0 for none of it, 1 for
+    /// some of the day, 2 for all of it.
+    public struct Marks: Codable, Sendable, Equatable, Hashable {
+        public var from: String
+        public var days: String
+    }
+
     public var rule: BuiltRule
     /// The whole rule as one sentence.
     public var say: String
@@ -1087,6 +1094,8 @@ public struct SaidRule: Codable, Sendable, Equatable, Hashable, Identifiable {
     /// (a rule that takes everything but some days) the days it leaves.
     public var next: [String]
     public var only: Bool
+    /// Every day it is felt on (#304); nil from an older function.
+    public var marks: Marks?
     /// It takes next to everything.
     public var leavesNothing: Bool
     /// What it waits for (#293): "people" (who comes; `next` are then days it may

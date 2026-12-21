@@ -921,6 +921,15 @@ export interface SaidTest {
   test: number;
 }
 
+/**
+ * Days in a row from `from`, a figure for each: 0 for none of it, 1 for some
+ * of the day, 2 for all its waking hours. Ends with the last day marked.
+ */
+export interface Marks {
+  from: string;
+  days: string;
+}
+
 /** A rule and everything a screen shows of it. */
 export interface SaidRule {
   rule: BuiltRule;
@@ -933,6 +942,8 @@ export interface SaidRule {
    */
   next: string[];
   only: boolean;
+  /** Every day it is felt on, for the calendar the app shows it in (#304). */
+  marks: Marks;
   /** A never rule that leaves next to nothing, whoever the plan is with. */
   leavesNothing: boolean;
   /**
@@ -987,6 +998,9 @@ export function said(
       })
     : truths.map((t) => t[sure]);
   const next = nextDays(union(...about), now, days);
+  // For an "only" rule the days nobody can get, whoever the plan is with: with one group
+  // it may leave a day the others can't have.
+  const felt = only ? held.reduce((all, one) => overlap(all, one), [days.range]) : union(...about);
   const waking = days.all
     .slice(1, 91)
     .map((d): [number, number] => [d.start + WAKING_FROM, d.start + WAKING_TO]);
@@ -999,7 +1013,34 @@ export function said(
       all.map((t, i) => ({ text: testWords(t, names, lang), in: where, all: a, test: i })),
     ),
   );
-  return { rule, say: sayRule(rule, names, lang), tests, next, only, leavesNothing, depends };
+  return {
+    rule,
+    say: sayRule(rule, names, lang),
+    tests,
+    next,
+    only,
+    marks: marksOf(felt, now, days),
+    leavesNothing,
+    depends,
+  };
+}
+
+function marksOf(moments: Moments, now: number, days: Days): Marks {
+  const left = days.all.filter((d) => d.end > now);
+  const length = (all: Moments) => all.reduce((sum, [s, e]) => sum + e - s, 0);
+  const somewhere = overlap(moments, [[now, days.range[1]]]);
+  let at = 0;
+  const marks = left.map((day) => {
+    while (at < somewhere.length && somewhere[at][1] <= day.start) at++;
+    const here: Moments = [];
+    for (let i = at; i < somewhere.length && somewhere[i][0] < day.end; i++)
+      here.push(somewhere[i]);
+    if (here.length === 0) return "0";
+    const waking: Moments = [[Math.max(now, day.start + WAKING_FROM), day.start + WAKING_TO]];
+    const awake = waking[0][1] - waking[0][0];
+    return awake > 0 && length(overlap(here, waking)) >= awake ? "2" : "1";
+  });
+  return { from: left[0]?.iso ?? "", days: marks.join("").replace(/0+$/, "") };
 }
 
 /** The first days any of it falls on, from now. */

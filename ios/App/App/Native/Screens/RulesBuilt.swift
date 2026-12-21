@@ -3,10 +3,9 @@ import CasyCore
 import CasyUI
 import SwiftUI
 
-// Rules built from tests (#292): a rule shown as one plain sentence with the
-// real dates it is about, both written by the server from the rule itself, and
-// each of its tests as a row to change or leave out. A test of a kind this app
-// doesn't know is shown in the server's words and can only be left out.
+// Rules built from tests (#292): the words about them, the settings of each
+// test, the periods they ask about, and the choice between readings. A rule
+// itself is opened in RulesSheet.swift.
 
 private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
@@ -114,140 +113,9 @@ func doubtLine(_ doubt: RulesProposal.Doubt) -> String {
     return doubt.group.map { CasyStrings.rulesBuilt("differWith", at, $0) } ?? CasyStrings.rulesBuilt("differ", at)
 }
 
-// MARK: - A rule and its parts
+// MARK: - A period's pieces
 
-/// The sentence and its dates, then the tests in the order they are said, as
-/// the editor shows them and the AI's filling in plays them.
-struct BuiltRuleParts: View {
-    let said: SaidRule
-    /// How many of the tests have been put in so far; nil for all of them.
-    var shown: Int?
-    var busy = false
-    var edit: (SaidRule.Test) -> Void = { _ in }
-    var drop: (SaidRule.Test) -> Void = { _ in }
-    var setEffect: (String) -> Void = { _ in }
-    @Environment(\.ruleFill) private var fill
-
-    private struct Section: Identifiable {
-        let id: String
-        let title: String
-        var tests: [(index: Int, test: SaidRule.Test)]
-    }
-
-    /// One section for each list of tests that must all fit at once.
-    private var sections: [Section] {
-        var out: [Section] = []
-        for (index, test) in said.tests.enumerated() where index < shown ?? .max {
-            let id = "\(test.in)-\(test.all)"
-            if let i = out.firstIndex(where: { $0.id == id }) {
-                out[i].tests.append((index, test))
-            } else {
-                let key = test.in == "except" ? "except" : test.all == 0 ? "when" : "orWhen"
-                out.append(Section(id: id, title: CasyStrings.rulesBuilt(key), tests: [(index, test)]))
-            }
-        }
-        return out
-    }
-
-    /// It holds at all times but the exceptions.
-    private var always: Bool { said.rule.any.allSatisfy(\.isEmpty) }
-
-    /// A rule must ask for something: its last test is changed, or the rule deleted.
-    private func canDrop(_ test: SaidRule.Test) -> Bool {
-        test.in == "except" ? !always || said.rule.except.count > 1 || said.rule.except[0].count > 1
-            : said.rule.any.count > 1 || said.rule.any[0].count > 1
-    }
-
-    var body: some View {
-        sentence
-        if always, shown == nil || shown! > 0 {
-            CardList(CasyStrings.rulesBuilt("when")) { CardRow(CasyStrings.rulesBuilt("always"), icon: "calendar-days") }
-        }
-        ForEach(sections) { section in
-            CardList(
-                section.title,
-                footnote: section.tests.count > 1 ? CasyStrings.rulesBuilt("together") : nil
-            ) {
-                ForEach(section.tests, id: \.index) { index, place in
-                    TestRow(
-                        index: index, text: place.text, fact: said.rule[place]?.fact ?? "", busy: busy,
-                        edit: { edit(place) }, drop: canDrop(place) ? { drop(place) } : nil)
-                }
-            }
-            .transition(.opacity)
-        }
-        CardList(CasyStrings.rulesBuilt("effect")) {
-            effect("never", CasyStrings.rulesNever, CasyStrings.rulesNeverDetail)
-            effect("rather", CasyStrings.rulesRather, CasyStrings.rulesRatherDetail)
-            effect("prefer", CasyStrings.rulesBuilt("prefer"), CasyStrings.rulesBuilt("prefer.detail"))
-            effect("ask", CasyStrings.rulesBuilt("ask"), CasyStrings.rulesBuilt("ask.detail"))
-            effect("tell", CasyStrings.rulesBuilt("tell"), CasyStrings.rulesBuilt("tell.detail"))
-        }
-        .id(RulePart.strength)
-        if said.depends == "people", shown == nil {
-            Text(CasyStrings.rulesBuilt("people.footnote"))
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.mutedForeground.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-        }
-    }
-
-    /// What its days wait for, when showing any would say nothing.
-    private var waits: String? {
-        switch said.depends {
-        case "days", "calendar", "answer", "weather", "town": builtDetail(said)
-        // The other holidays in it are known.
-        case "winterWeek" where said.next.isEmpty: builtDetail(said)
-        default: nil
-        }
-    }
-
-    /// The rule as it will be kept. While it is filled in, its words come with the tests.
-    private var sentence: some View {
-        let words = said.say.split(separator: " ")
-        let part = shown.map { said.tests.isEmpty ? words.count : words.count * $0 / said.tests.count } ?? words.count
-        let (here, coming) = (words.prefix(part).joined(separator: " "), words.dropFirst(part).joined(separator: " "))
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("\(Text(here))\(Text(coming.isEmpty ? "" : " " + coming).foregroundStyle(.clear))")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.foreground.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .opacity(busy ? 0.45 : 1)
-                .accessibilityIdentifier("rules.built.say")
-            if shown == nil || part == words.count {
-                NextDays(
-                    title: CasyStrings.rulesBuilt(
-                        said.depends == "people" || said.depends == "event" ? "may" : said.only ? "left" : "next"),
-                    days: waits == nil ? said.next : [], none: waits ?? CasyStrings.rulesBuilt("none"), busy: busy)
-            }
-            if said.leavesNothing {
-                Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            if busy { ProgressView().controlSize(.small).padding(12) }
-        }
-    }
-
-    private func effect(_ value: String, _ label: String, _ detail: String) -> some View {
-        // While it is filled in, the pick comes last.
-        let picked = said.rule.effect == value && (shown == nil || fill?.part == .strength)
-        return PickRow(
-            label: label, detail: detail, picked: picked, wrap: true, action: { setEffect(value) },
-            leading: { EmptyView() }
-        )
-        .litRow(fill?.part == .strength && picked)
-        .disabled(busy)
-        .accessibilityIdentifier("rules.built.effect.\(value)")
-    }
-}
-
-/// The next days a rule or a period is about, as small capsules; `none` when there are none.
+/// The next days a period is about, as small capsules; `none` when there are none.
 private struct NextDays: View {
     let title: String
     let days: [String]
@@ -316,141 +184,6 @@ private struct TestRow: View {
     }
 }
 
-/// One built rule: its sentence, its tests to change or leave out, and what it
-/// does. Every change is said again by the server before it can be saved, so
-/// the sentence and the dates are always the rule's own.
-struct BuiltEditor: View {
-    let start: SaidRule
-    let isNew: Bool
-    let finished: () -> Void
-    /// For one only proposed so far: handed back changed, nothing kept.
-    var change: ((SaidRule) -> Void)?
-    /// The periods proposed with it, not kept yet (#293).
-    var proposed: [SaidState] = []
-    private let model = RulesModel.shared
-    @Environment(\.closeSheet) private var closeSheet
-    @State private var said: SaidRule
-    @State private var saying: Task<Void, Never>?
-    @State private var busy = false
-    @State private var failure: String?
-    @State private var editing: SaidRule.Test?
-    @State private var removing = false
-
-    init(
-        start: SaidRule, isNew: Bool, finished: @escaping () -> Void, proposed: [SaidState] = [],
-        change: ((SaidRule) -> Void)? = nil
-    ) {
-        self.proposed = proposed
-        self.start = start
-        self.isNew = isNew
-        self.finished = finished
-        self.change = change
-        _said = State(initialValue: start)
-    }
-
-    private var changed: Bool { said.rule != start.rule }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let failure { Notice(failure, tone: .error, bare: true).padding(.bottom, 12) }
-                BuiltRuleParts(
-                    said: said, busy: saying != nil, edit: { editing = $0 },
-                    drop: { place in say { $0[place] = nil } }, setEffect: { value in say { $0.effect = value } })
-                // One only proposed has it on the proposal itself.
-                if change == nil, model.winterWeek != nil, asksWinter {
-                    WinterWeekRows(picked: { say(again: true) { _ in } })
-                }
-                if !isNew {
-                    CardList {
-                        Button { removing = true } label: {
-                            CardRow(CasyStrings.rulesDelete, icon: "trash", tone: .danger)
-                        }
-                        .buttonStyle(.cardRow)
-                        .accessibilityIdentifier("rules.delete")
-                    }
-                    .askFirst(
-                        AskWords(message: CasyStrings.rulesDeleteAsk, confirm: CasyStrings.rulesDeleteConfirm),
-                        isPresented: $removing
-                    ) {
-                        try await model.removeBuilt(start.id)
-                        finished()
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-        }
-        .accessibilityIdentifier("rules.built.editor")
-        .casyPushedBar(CasyStrings.rulesBuilt("title"), close: CasyStrings.cancel, action: closeSheet)
-        .safeAreaInset(edge: .bottom) {
-            FlowButton(busy: busy, action: save) { Text(change == nil ? CasyStrings.save : CasyStrings.tellUpdate) }
-                .disabled(saying != nil || !changed)
-                .accessibilityIdentifier("rules.save")
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
-        }
-        .navigationDestination(item: $editing) { place in
-            if let test = said.rule[place] {
-                TestEditor(start: test, states: states) { new in
-                    editing = nil
-                    if new != test { say { $0[place] = new } }
-                }
-            }
-        }
-    }
-
-    /// The periods it can ask about: the proposed, and the kept ones not among them.
-    private var states: [SaidState] {
-        proposed + (model.states ?? []).filter { kept in !proposed.contains { $0.id == kept.id } }
-    }
-
-    /// Whether it is about the winter holiday (#298), itself or through a period.
-    private var asksWinter: Bool {
-        said.rule.asksWinter || states.contains { $0.state.asksWinter && said.rule.asks(about: $0.id) }
-    }
-
-    /// The rule changed (or its days, `again`) and said again; as it was when it can't be like that.
-    private func say(again: Bool = false, _ edit: (inout BuiltRule) -> Void) {
-        var rule = said.rule
-        edit(&rule)
-        guard again || rule != said.rule, saying == nil else { return }
-        failure = nil
-        saying = Task {
-            defer { saying = nil }
-            do {
-                guard let api = await Native.api(), let new = try await api.sayBuiltRule(rule, states: proposed.map(\.state))
-                else {
-                    return failure = CasyStrings.rulesBuilt("sayFailed")
-                }
-                withAnimation(.smooth(duration: 0.25)) { said = new }
-            } catch APIError.failed(status: 400, _) {
-                failure = CasyStrings.rulesBuilt("notThatWay")
-            } catch {
-                failure = CasyStrings.rulesBuilt("sayFailed")
-            }
-        }
-    }
-
-    private func save() {
-        if let change {
-            change(said)
-            return finished()
-        }
-        busy = true
-        failure = nil
-        Task {
-            defer { busy = false }
-            do {
-                try await model.put(said.rule)
-                finished()
-            } catch {
-                failure = error.localizedDescription
-            }
-        }
-    }
-}
-
 // MARK: - One test
 
 /// The settings of one test, by its kind (`Test` in `_shared/builtRules.ts`,
@@ -470,13 +203,17 @@ struct TestEditor: View {
     let isNew: Bool
     /// The periods to pick from.
     let states: [SaidState]
+    /// Leaves it out of its rule, when it can be.
+    let drop: (() -> Void)?
     let done: (RuleTest) -> Void
     @Environment(\.closeSheet) private var closeSheet
     @State private var test: RuleTest
 
     init(
-        start: RuleTest, isNew: Bool = false, states: [SaidState] = [], done: @escaping (RuleTest) -> Void
+        start: RuleTest, isNew: Bool = false, states: [SaidState] = [], drop: (() -> Void)? = nil,
+        done: @escaping (RuleTest) -> Void
     ) {
+        self.drop = drop
         self.start = start
         self.isNew = isNew
         self.states = states
@@ -542,6 +279,15 @@ struct TestEditor: View {
                                 .accessibilityIdentifier("rules.test.not")
                         }
                         .accessibilityElement(children: .contain)
+                    }
+                }
+                if let drop {
+                    CardList {
+                        Button(action: drop) {
+                            CardRow(CasyStrings.rulesBuilt("remove"), icon: "trash", tone: .danger)
+                        }
+                        .buttonStyle(.cardRow)
+                        .accessibilityIdentifier("rules.test.remove")
                     }
                 }
             }
