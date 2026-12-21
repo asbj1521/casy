@@ -329,7 +329,7 @@ final class RulesTellUITests: XCTestCase {
 
         // A tap changes one, with nothing kept by it.
         text(app, "Aldrig mere end 2 aftaler om ugen").tap()
-        XCTAssertTrue(app.navigationBars["Aftaler om ugen"].waitForExistence(timeout: 10))
+        change(app)
         app.buttons["rules.plus"].tap()
         save(app)
         XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))

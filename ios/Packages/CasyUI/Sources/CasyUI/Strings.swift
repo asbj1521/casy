@@ -1465,6 +1465,7 @@ public enum CasyStrings {
     public static func rulesWindowsRange(_ from: String, _ to: String) -> String {
         String(format: text("rules.windows.range"), from, to)
     }
+    public static var rulesWindowsEdit: String { text("rules.windows.edit") }
     public static var rulesWindowsDelete: String { text("rules.windows.delete") }
     public static var rulesWindowsDeleteAsk: String { text("rules.windows.deleteAsk") }
     public static var rulesWindowsSaveFailed: String { text("rules.windows.saveFailed") }

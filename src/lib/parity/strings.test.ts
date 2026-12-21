@@ -1313,13 +1313,9 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "om aftenen fra %1$@ til %2$@",
     en: "in the evening from %1$@ to %2$@",
   },
-  "rules.prose.buffer.never": {
-    da: "Altid %d min. luft før og efter aftaler",
-    en: "Always %d min. of room before and after plans",
-  },
-  "rules.prose.buffer.rather": {
-    da: "Helst %d min. luft før og efter aftaler",
-    en: "Preferably %d min. of room before and after plans",
+  "rules.prose.buffer": {
+    da: "uden %d min. luft før og efter aftaler",
+    en: "without %d min. of room before and after plans",
   },
   "rules.prose.perWeek": { da: "mere end %d aftaler om ugen", en: "more than %d plans a week" },
   "rules.prose.perWeekOne": { da: "mere end 1 aftale om ugen", en: "more than 1 plan a week" },
@@ -1909,6 +1905,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.deleteConfirm": { da: "Slet", en: "Delete" },
   "rules.windows": { da: "Tider du kan", en: "Times you can" },
   "rules.windows.title": { da: "Tid du kan", en: "Time you can" },
+  "rules.windows.edit": { da: "Ret tid", en: "Edit time" },
   "rules.windows.detail": {
     da: "Din kalender tæller ikke med i den tid",
     en: "Your calendar doesn't count in that time",

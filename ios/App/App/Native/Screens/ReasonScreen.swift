@@ -179,7 +179,7 @@ struct ReasonSheet: View {
     private var suggestions: some View {
         CardList(CasyStrings.reasonRules, footnote: CasyStrings.reasonRulesFootnote) {
             ForEach(Array(suggested.enumerated()), id: \.element.id) { i, rule in
-                CardRow(ruleSummary(rule), icon: ruleIcon(rule.kind), detail: detail(rule), wrap: true) {
+                CardRow(ruleSummary(rule), detail: detail(rule), wrap: true, leading: { RuleBadge(rule.effect) }) {
                     Toggle(
                         ruleSummary(rule),
                         isOn: Binding(

@@ -65,17 +65,6 @@ extension BuiltRule {
     }
 }
 
-func builtIcon(_ rule: BuiltRule) -> String {
-    switch rule.effect {
-    case "never": "ban"
-    case "rather": "hand"
-    case "prefer": "star"
-    case "ask": "circle-question-mark"
-    case "tell": "bell"
-    default: "list-checks"
-    }
-}
-
 private func factIcon(_ fact: String) -> String {
     switch fact {
     case "weekday": "calendar-days"
@@ -543,10 +532,19 @@ struct TestEditor: View {
 
 /// A row that goes on and off a list of picks.
 @MainActor private func many<T: Equatable>(_ label: String, _ value: T, _ list: Binding<[T]>) -> some View {
+    many(label, value, list) { EmptyView() }
+}
+
+/// The same with something in front: a picture.
+@MainActor private func many<T: Equatable>(
+    _ label: String, _ value: T, _ list: Binding<[T]>, @ViewBuilder leading: @escaping () -> some View
+) -> some View {
     let picked = list.wrappedValue.contains(value)
-    return PickRow(label, picked: picked) {
-        if picked { list.wrappedValue.removeAll { $0 == value } } else { list.wrappedValue.append(value) }
-    }
+    return PickRow(
+        label: label, picked: picked,
+        action: {
+            if picked { list.wrappedValue.removeAll { $0 == value } } else { list.wrappedValue.append(value) }
+        }, leading: leading)
 }
 
 /// A named thing in your calendar (#301): what it is, or a word in its title,
@@ -835,30 +833,23 @@ private struct StartDay: View {
 private struct WhoRows: View {
     let people: Bool
     @Binding var picked: [String]
-    @State private var all: [(id: String, name: String)]?
-    @State private var failed = false
+    private let model = GroupsModel.shared
 
     var body: some View {
         SwiftUI.Group {
-            if let all {
+            if model.groups != nil {
                 CardList(spaced: false) {
-                    ForEach(all, id: \.id) { many($0.name, $0.id, $picked) }
+                    ForEach(people ? model.rulePeople : model.ruleGroups) { one in
+                        many(one.name, one.id, $picked) { one.avatar(.medium) }
+                    }
                 }
-            } else if failed {
+            } else if model.loadFailed {
                 Notice(CasyStrings.groupsLoadFailed, tone: .error, bare: true)
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 80)
             }
         }
-        .task {
-            guard let groups = try? await Native.api()?.groups().filter({ !$0.isHidden }) else { return failed = true }
-            guard people else { return all = groups.map { ($0.id, $0.name) } }
-            var seen: Set<String> = []
-            all = groups.flatMap(\.members)
-                .filter { !$0.isYou && seen.insert($0.profileId).inserted }
-                .map { ($0.profileId, $0.name) }
-                .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
-        }
+        .task { await model.load() }
     }
 }
 
@@ -1056,13 +1047,21 @@ struct RuleChoices: View {
         CardList(CasyStrings.rulesBuilt("choose"), footnote: doubt.map(doubtLine), spaced: false) {
             ForEach(Array(readings.enumerated()), id: \.offset) { i, reading in
                 Button { pick(reading) } label: {
-                    CardRow(lines(reading), detail: detail(reading), chevron: true, wrap: true)
+                    CardRow(
+                        lines(reading), detail: detail(reading), chevron: true, wrap: true,
+                        leading: { badge(reading) })
                 }
                 .buttonStyle(.cardRow)
                 .environment(\.cardRowWrapsLabel, true)
                 .accessibilityIdentifier("rules.choice.\(i)")
             }
         }
+    }
+
+    /// Its type, when everything in it is of the same one.
+    private func badge(_ r: RulesProposal.Reading) -> RuleBadge {
+        let types = Set(r.built.map(\.rule.effect) + r.rules.map(\.effect) + r.windows.map { _ in "can" })
+        return types.count == 1 ? RuleBadge(types.first!) : RuleBadge(icon: "list-checks")
     }
 
     private func lines(_ r: RulesProposal.Reading) -> String {

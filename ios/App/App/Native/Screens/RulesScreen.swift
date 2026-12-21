@@ -316,8 +316,7 @@ func ruleSummary(_ rule: PersonalRule) -> String {
                 rule.evenings == true ? "quietEvenings" : "quiet", formatDayMonth(noon(rule.from ?? ""), lang),
                 formatDayMonth(noon(rule.to ?? ""), lang))
         }
-    // Room is something to have, so it isn't said with Aldrig.
-    case .buffer: CasyStrings.rulesProse(never ? "buffer.never" : "buffer.rather", rule.minutes ?? 30)
+    case .buffer: CasyStrings.rulesProse("buffer", rule.minutes ?? 30)
     case .perWeek: rule.max == 1 ? CasyStrings.rulesProse("perWeekOne") : CasyStrings.rulesProse("perWeek", rule.max ?? 2)
     case .earlyStart: CasyStrings.rulesProse("earlyStart", rule.evening ?? "22:00", rule.morning ?? "09:00")
     case .restAfterLate:
@@ -327,7 +326,7 @@ func ruleSummary(_ rule: PersonalRule) -> String {
             CasyStrings.rulesProse("restEvening")
         }
     }
-    let said = rule.kind == .buffer ? tail : (never ? CasyStrings.rulesNever : CasyStrings.rulesRather) + " " + tail
+    let said = (never ? CasyStrings.rulesNever : CasyStrings.rulesRather) + " " + tail
     return said.trimmingCharacters(in: .whitespaces)
 }
 
@@ -433,7 +432,11 @@ struct KeptRules: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardList(footnote: CasyStrings.rulesFootnote, spaced: false) {
-                Button(action: add) { CardRow(CasyStrings.rulesAdd, icon: "plus", tone: .primary) }
+                Button(action: add) {
+                    CardRow(
+                        CasyStrings.rulesAdd, tone: .primary,
+                        leading: { RuleBadge(icon: "plus", color: Theme.primary.color) })
+                }
                     .buttonStyle(.cardRow)
                     // Never saved over a list that hasn't been read.
                     .disabled(model.list == nil)
@@ -443,20 +446,25 @@ struct KeptRules: View {
                     Button { withAnimation(.smooth(duration: 0.25)) { unfolded.toggle() } } label: {
                         CardRow(
                             CasyStrings.rulesTitle, value: "\(count)", expanded: unfolded,
-                            leading: { CardRowIcon("list-checks") })
+                            leading: { RuleBadge(icon: "list-checks") })
                     }
                     .buttonStyle(.cardRow)
                     .accessibilityIdentifier("rules.fold")
                 }
                 if !folds || unfolded {
                     ForEach(Array((model.built ?? []).enumerated()), id: \.element.id) { i, said in
-                        row(said.say, builtIcon(said.rule), builtDetail(said), said.id, "rules.built.\(i)") { .built(said) }
+                        row(said.say, RuleBadge(said.rule.effect), builtDetail(said), said.id, "rules.built.\(i)") {
+                            .built(said)
+                        }
                     }
                     ForEach(Array((model.list ?? []).enumerated()), id: \.element.id) { i, rule in
-                        row(ruleSummary(rule), ruleIcon(rule.kind), nil, rule.id, "rules.row.\(i)") { .rule(rule) }
+                        row(ruleSummary(rule), RuleBadge(rule.effect), nil, rule.id, "rules.row.\(i)") { .rule(rule) }
                     }
                     ForEach(Array((model.windows ?? []).enumerated()), id: \.element.id) { i, window in
-                        row(windowSentence(window), "calendar-check", windowDetail(window), window.id, "rules.window.\(i)") {
+                        row(
+                            windowSentence(window), RuleBadge("can"), windowDetail(window), window.id,
+                            "rules.window.\(i)"
+                        ) {
                             .window(window)
                         }
                     }
@@ -467,8 +475,8 @@ struct KeptRules: View {
                 CardList(CasyStrings.rulesWeather("title"), footnote: CasyStrings.rulesWeather("footnote")) {
                     Button { opened = .town } label: {
                         CardRow(
-                            CasyStrings.rulesWeather("town"), icon: "map-pin",
-                            value: town.name ?? CasyStrings.rulesWeather("pick"), chevron: true)
+                            CasyStrings.rulesWeather("town"), value: town.name ?? CasyStrings.rulesWeather("pick"),
+                            chevron: true, leading: { RuleBadge(icon: "map-pin") })
                     }
                     .buttonStyle(.cardRow)
                     .accessibilityIdentifier("rules.town")
@@ -477,7 +485,10 @@ struct KeptRules: View {
             if let states = model.states, !states.isEmpty {
                 CardList(CasyStrings.rulesStates("title"), footnote: CasyStrings.rulesStates("footnote")) {
                     ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
-                        row(said.state.name, "calendar-range", stateDetail(said), said.id, "rules.state.\(i)") {
+                        row(
+                            said.state.name, RuleBadge(icon: "calendar-range"), stateDetail(said), said.id,
+                            "rules.state.\(i)"
+                        ) {
                             .state(said)
                         }
                     }
@@ -496,10 +507,12 @@ struct KeptRules: View {
     }
 
     private func row(
-        _ sentence: String, _ icon: String, _ detail: String?, _ id: String, _ name: String,
+        _ sentence: String, _ badge: RuleBadge, _ detail: String?, _ id: String, _ name: String,
         open: @escaping () -> Opened
     ) -> some View {
-        Button { opened = open() } label: { CardRow(sentence, icon: icon, detail: detail, chevron: true, wrap: true) }
+        Button { opened = open() } label: {
+            CardRow(sentence, detail: detail, chevron: true, wrap: true, leading: { badge })
+        }
             .buttonStyle(.cardRow)
             .environment(\.cardRowWrapsLabel, true)
             .litRow(fresh.contains(id))
@@ -640,30 +653,6 @@ private struct TownPicker: View {
     }
 }
 
-/// The sentence at the top of a rule's settings, following every change.
-struct RuleSentence: View {
-    let text: String
-    var detail: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(text)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.foreground.color)
-            if let detail {
-                Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground.color)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .padding(.bottom, 24)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("rules.sentence")
-    }
-}
-
 /// Ny regel: the kinds as rows, each with an example, and a time you can last;
 /// a tap opens its editor.
 struct RuleKindsScreen: View {
@@ -714,7 +703,9 @@ struct RuleKindsList: View {
     private func row(
         _ kind: String, _ title: String, icon: String, detail: String, action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) { CardRow(title, icon: icon, detail: detail, chevron: true, wrap: true) }
+        Button(action: action) {
+            CardRow(title, detail: detail, chevron: true, wrap: true, leading: { RuleBadge(icon: icon) })
+        }
             .buttonStyle(.cardRow)
             .litRow(fill?.part == .kind(kind))
             .id(RulePart.kind(kind))
@@ -724,28 +715,81 @@ struct RuleKindsList: View {
 
 // MARK: - A rule's editor
 
-/// One rule's settings, then how firm it is; Gem along the bottom, and for a
-/// rule already kept, Slet regel last, asked first.
+/// A ready-made rule: one kept or proposed is looked at first, as a built one
+/// (#304), and changed from there; a new one goes straight to its settings.
 struct RuleEditor: View {
-    let start: PersonalRule
     let isNew: Bool
     let finished: () -> Void
     /// For one only proposed so far: handed back changed, nothing kept.
     var change: ((PersonalRule) -> Void)?
     private let model = RulesModel.shared
-    @Environment(\.closeSheet) private var closeSheet
     @State private var rule: PersonalRule
-    @State private var busy = false
-    @State private var failure: String?
-    @State private var removing = false
+    @State private var editing = false
 
     init(
         start: PersonalRule, isNew: Bool, finished: @escaping () -> Void, change: ((PersonalRule) -> Void)? = nil
     ) {
-        self.start = start
         self.isNew = isNew
         self.finished = finished
         self.change = change
+        _rule = State(initialValue: start)
+    }
+
+    var body: some View {
+        if isNew, change == nil {
+            RuleChange(start: rule, isNew: true, isKept: true) { _ in finished() }
+        } else {
+            look
+        }
+    }
+
+    private var look: some View {
+        RuleLookPage(
+            isKept: change == nil,
+            removal: isNew
+                ? nil
+                : .init(label: CasyStrings.rulesDelete, ask: CasyStrings.rulesDeleteAsk, id: "rules.delete") {
+                    try await model.remove(rule.id)
+                    finished()
+                },
+            edit: { editing = true }
+        ) {
+            // The room around a plan is drawn, not told.
+            RuleCard(
+                effect: rule.effect, text: ruleSummary(rule), days: rule.kind == .buffer ? nil : RuleDays(rule))
+            if rule.kind == .buffer { RulePreview(rule: rule) }
+        }
+        .navigationDestination(isPresented: $editing) {
+            RuleChange(start: rule, isNew: false, isKept: change == nil) { new in
+                if let change {
+                    change(new)
+                    finished()
+                } else {
+                    rule = new
+                    editing = false
+                }
+            }
+        }
+    }
+}
+
+/// Its settings, Gem along the bottom.
+private struct RuleChange: View {
+    let start: PersonalRule
+    let isNew: Bool
+    let isKept: Bool
+    let done: (PersonalRule) -> Void
+    private let model = RulesModel.shared
+    @Environment(\.closeSheet) private var closeSheet
+    @State private var rule: PersonalRule
+    @State private var busy = false
+    @State private var failure: String?
+
+    init(start: PersonalRule, isNew: Bool, isKept: Bool, done: @escaping (PersonalRule) -> Void) {
+        self.start = start
+        self.isNew = isNew
+        self.isKept = isKept
+        self.done = done
         _rule = State(initialValue: start)
     }
 
@@ -756,52 +800,33 @@ struct RuleEditor: View {
                     Notice(failure, tone: .error, bare: true).padding(.bottom, 12)
                 }
                 RuleSettings(rule: $rule)
-                if !isNew {
-                    CardList {
-                        Button { removing = true } label: {
-                            CardRow(CasyStrings.rulesDelete, icon: "trash", tone: .danger)
-                        }
-                        .buttonStyle(.cardRow)
-                        .accessibilityIdentifier("rules.delete")
-                    }
-                    .askFirst(
-                        AskWords(message: CasyStrings.rulesDeleteAsk, confirm: CasyStrings.rulesDeleteConfirm),
-                        isPresented: $removing
-                    ) {
-                        try await model.remove(start.id)
-                        finished()
-                    }
-                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
         .accessibilityIdentifier("rules.editor")
-        .casyPushedBar(CasyStrings.rulesKind(rule.kind.rawValue), close: CasyStrings.cancel, action: closeSheet)
+        .casyPushedBar(
+            isNew ? CasyStrings.rulesKind(rule.kind.rawValue) : CasyStrings.rulesBuilt("edit"),
+            close: CasyStrings.cancel, action: closeSheet)
         .safeAreaInset(edge: .bottom) {
-            FlowButton(busy: busy, action: save) { Text(change == nil ? CasyStrings.save : CasyStrings.tellUpdate) }
-                .disabled(!changed)
+            FlowButton(busy: busy, action: save) { Text(isKept ? CasyStrings.save : CasyStrings.tellUpdate) }
+                // A new rule can always be saved; a kept one once something changed.
+                .disabled(!isNew && rule == start)
                 .accessibilityIdentifier("rules.save")
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
         }
     }
 
-    /// A new rule can always be saved; a kept one once something changed.
-    private var changed: Bool { isNew || rule != start }
-
     private func save() {
-        if let change {
-            change(rule)
-            return finished()
-        }
+        guard isKept else { return done(rule) }
         busy = true
         failure = nil
         Task {
             defer { busy = false }
             do {
                 try await model.put(rule)
-                finished()
+                done(rule)
             } catch {
                 failure = error.localizedDescription
             }
@@ -809,44 +834,33 @@ struct RuleEditor: View {
     }
 }
 
-/// A rule's settings and how firm it is: what its editor holds, and what the
-/// AI's filling in plays (`ruleFill`).
+/// A rule's words, its type and its settings: what Ret regel holds, and what the
+/// AI's filling in plays (`ruleFill`). Laid out as a built rule's (`RuleParts`).
 struct RuleSettings: View {
     @Binding var rule: PersonalRule
     @Environment(\.ruleFill) private var fill
     private var part: RulePart? { fill?.part }
 
     var body: some View {
-        RuleSentence(text: ruleSummary(rule))
+        RuleCard(effect: rule.effect, text: ruleSummary(rule))
+        RuleTypes(effects: ["never", "rather"], picked: rule.effect) {
+            rule.strength = PersonalRule.Strength(rawValue: $0) ?? rule.strength
+        }
         settings
         RulePreview(rule: rule)
-        CardList(CasyStrings.rulesStrength) {
-            strength(.never, CasyStrings.rulesNever, CasyStrings.rulesNeverDetail)
-            strength(.rather, CasyStrings.rulesRather, CasyStrings.rulesRatherDetail)
-        }
-        .id(RulePart.strength)
-    }
-
-    private func strength(_ value: PersonalRule.Strength, _ label: String, _ detail: String) -> some View {
-        PickRow(
-            label: label, detail: detail, picked: rule.strength == value, wrap: true,
-            action: { rule.strength = value }, leading: { EmptyView() }
-        )
-        .litRow(part == .strength && rule.strength == value)
-        .accessibilityIdentifier("rules.strength.\(value.rawValue)")
     }
 
     @ViewBuilder private var settings: some View {
         switch rule.kind {
         case .notBefore, .notAfter:
-            CardList(CasyStrings.rulesTime, spaced: false) { TimeWheels(time: binding(\.time, "10:00")).litRow(part == .time).id(RulePart.time) }
+            CardList(CasyStrings.rulesTime) { TimeWheels(time: binding(\.time, "10:00")).litRow(part == .time).id(RulePart.time) }
             CardList(CasyStrings.rulesDays) { dayChips([6, 7]) }
         case .dayFree:
-            CardList(CasyStrings.rulesDays, spaced: false) { dayChips([7]) }
+            CardList(CasyStrings.rulesDays) { dayChips([7]) }
         case .quiet:
-            QuietCalendar(rule: $rule).litRing(part == .dates, radius: 18).id(RulePart.dates)
+            QuietCalendar(rule: $rule).litRing(part == .dates, radius: 16).padding(.top, 24).id(RulePart.dates)
         case .buffer:
-            CardList(CasyStrings.rulesRoom, spaced: false) {
+            CardList(CasyStrings.rulesRoom) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 88))], spacing: 8) {
                     ForEach([15, 30, 45, 60, 90, 120], id: \.self) { m in
                         let picked = rule.minutes == m
@@ -866,9 +880,9 @@ struct RuleSettings: View {
                 .litRow(part == .amount)
             }
         case .perWeek:
-            WeeklyLimit(count: binding(\.max, 2), lit: part == .amount)
+            VStack(spacing: 0) { WeeklyLimit(count: binding(\.max, 2), lit: part == .amount) }.padding(.top, 24)
         case .earlyStart, .restAfterLate:
-            NightRule(rule: $rule)
+            NightRule(rule: $rule).padding(.top, 24)
         }
     }
 
@@ -1044,7 +1058,7 @@ private struct NightRule: View {
                         rule.morning = active ? value : morning
                     }), hours: active ? 5..<15 : 16..<24)
                     .id(active)
-                    .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16))
+                    .ruleSurface()
                 }
                 Text(words(rule.kind.rawValue)).font(.subheadline).foregroundStyle(Theme.mutedForeground.color)
             }
@@ -1070,7 +1084,7 @@ private struct NightRule: View {
             }
             .frame(maxWidth: .infinity, minHeight: 130)
             .padding(.vertical, 8)
-            .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16))
+            .ruleSurface()
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.primary.color.opacity(open ? 1 : 0), lineWidth: 2))
         }
         .buttonStyle(.plain)
@@ -1113,8 +1127,8 @@ private struct WeeklyLimit: View {
             .accessibilityHidden(true)
         }
         .padding(16)
-        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 18))
-        .litRing(lit, radius: 18)
+        .ruleSurface()
+        .litRing(lit, radius: 16)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: count)
         .sensoryFeedback(.selection, trigger: count)
         Text(words("perWeek")).font(.subheadline).foregroundStyle(Theme.mutedForeground.color)
@@ -1155,7 +1169,7 @@ private struct QuietCalendar: View {
                 .font(.footnote).foregroundStyle(Theme.mutedForeground.color).multilineTextAlignment(.center)
         }
         .padding(8)
-        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 18))
+        .ruleSurface()
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: rule.evenings)
     }
 }
@@ -1331,32 +1345,96 @@ func windowMeetsNeverRule(_ window: AvailableWindow, _ rules: [PersonalRule]) ->
     }
 }
 
-/// One window: its dates, days and hours, and whether it frees what is never
-/// skipped; Gem along the bottom, and for a window already kept, Slet tid last, asked first.
+/// A time you can, opened as a rule is: looked at first, unless it is new.
 struct WindowEditor: View {
-    let start: AvailableWindow
     let isNew: Bool
     let finished: () -> Void
     /// For one only proposed so far: handed back changed, nothing kept.
     var change: ((AvailableWindow) -> Void)?
     private let model = RulesModel.shared
-    @Environment(\.closeSheet) private var closeSheet
     @State private var window: AvailableWindow
-    @State private var busy = false
-    @State private var failure: String?
-    @State private var removing = false
+    @State private var editing = false
 
     init(
         start: AvailableWindow, isNew: Bool, finished: @escaping () -> Void, change: ((AvailableWindow) -> Void)? = nil
     ) {
-        self.start = start
         self.isNew = isNew
         self.finished = finished
         self.change = change
         _window = State(initialValue: start)
     }
 
-    private var changed: Bool { isNew || window != start }
+    var body: some View {
+        if isNew, change == nil {
+            WindowChange(start: window, isNew: true, isKept: true) { _ in finished() }
+        } else {
+            look
+        }
+    }
+
+    private var look: some View {
+        RuleLookPage(
+            title: CasyStrings.rulesWindowsTitle, editLabel: CasyStrings.rulesWindowsEdit, isKept: change == nil,
+            removal: isNew
+                ? nil
+                : .init(
+                    label: CasyStrings.rulesWindowsDelete, ask: CasyStrings.rulesWindowsDeleteAsk,
+                    id: "rules.windows.delete"
+                ) {
+                    try await model.removeWindow(window.id)
+                    finished()
+                },
+            edit: { editing = true }
+        ) {
+            RuleCard(effect: "can", text: windowSentence(window), detail: windowDetail(window), days: RuleDays(window))
+            WindowClash(window: window)
+        }
+        .navigationDestination(isPresented: $editing) {
+            WindowChange(start: window, isNew: false, isKept: change == nil) { new in
+                if let change {
+                    change(new)
+                    finished()
+                } else {
+                    window = new
+                    editing = false
+                }
+            }
+        }
+    }
+}
+
+/// Said when a rule set to Aldrig still covers some of it.
+private struct WindowClash: View {
+    let window: AvailableWindow
+
+    var body: some View {
+        if windowMeetsNeverRule(window, RulesModel.shared.list ?? []) {
+            Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true)
+                .padding(.top, 12)
+                .accessibilityIdentifier("rules.windows.clash")
+        }
+    }
+}
+
+/// Its dates, days and hours, and whether it frees what is never skipped; Gem along the bottom.
+private struct WindowChange: View {
+    let start: AvailableWindow
+    let isNew: Bool
+    let isKept: Bool
+    let done: (AvailableWindow) -> Void
+    private let model = RulesModel.shared
+    @Environment(\.closeSheet) private var closeSheet
+    @State private var window: AvailableWindow
+    @State private var busy = false
+    @State private var failure: String?
+
+    init(start: AvailableWindow, isNew: Bool, isKept: Bool, done: @escaping (AvailableWindow) -> Void) {
+        self.start = start
+        self.isNew = isNew
+        self.isKept = isKept
+        self.done = done
+        _window = State(initialValue: start)
+    }
 
     var body: some View {
         ScrollView {
@@ -1365,36 +1443,18 @@ struct WindowEditor: View {
                     Notice(failure, tone: .error, bare: true).padding(.bottom, 12)
                 }
                 WindowSettings(window: $window)
-                if windowMeetsNeverRule(window, model.list ?? []) {
-                    Notice(CasyStrings.rulesWindowsClash, tone: .info, bare: true)
-                        .padding(.top, 12)
-                        .accessibilityIdentifier("rules.windows.clash")
-                }
-                if !isNew {
-                    CardList {
-                        Button { removing = true } label: {
-                            CardRow(CasyStrings.rulesWindowsDelete, icon: "trash", tone: .danger)
-                        }
-                        .buttonStyle(.cardRow)
-                        .accessibilityIdentifier("rules.windows.delete")
-                    }
-                    .askFirst(
-                        AskWords(message: CasyStrings.rulesWindowsDeleteAsk, confirm: CasyStrings.rulesDeleteConfirm),
-                        isPresented: $removing
-                    ) {
-                        try await model.removeWindow(start.id)
-                        finished()
-                    }
-                }
+                WindowClash(window: window)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
         .accessibilityIdentifier("rules.windows.editor")
-        .casyPushedBar(CasyStrings.rulesWindowsTitle, close: CasyStrings.cancel, action: closeSheet)
+        .casyPushedBar(
+            isNew ? CasyStrings.rulesWindowsTitle : CasyStrings.rulesWindowsEdit, close: CasyStrings.cancel,
+            action: closeSheet)
         .safeAreaInset(edge: .bottom) {
-            FlowButton(busy: busy, action: save) { Text(change == nil ? CasyStrings.save : CasyStrings.tellUpdate) }
-                .disabled(!changed || !window.hoursValid)
+            FlowButton(busy: busy, action: save) { Text(isKept ? CasyStrings.save : CasyStrings.tellUpdate) }
+                .disabled((!isNew && window == start) || !window.hoursValid)
                 .accessibilityIdentifier("rules.windows.save")
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -1402,17 +1462,14 @@ struct WindowEditor: View {
     }
 
     private func save() {
-        if let change {
-            change(window)
-            return finished()
-        }
+        guard isKept else { return done(window) }
         busy = true
         failure = nil
         Task {
             defer { busy = false }
             do {
                 try await model.put(window)
-                finished()
+                done(window)
             } catch {
                 failure = error.localizedDescription
             }
@@ -1435,8 +1492,8 @@ struct WindowSettings: View {
     private var endActive: Bool { fill == nil ? endPicked : part == .endTime }
 
     var body: some View {
-        RuleSentence(text: windowSentence(window), detail: windowDetail(window))
-        CardList(CasyStrings.rulesWindowsDates, footnote: CasyStrings.rulesWindowsFootnote, spaced: false) {
+        RuleCard(effect: "can", text: windowSentence(window), detail: windowDetail(window))
+        CardList(CasyStrings.rulesWindowsDates, footnote: CasyStrings.rulesWindowsFootnote) {
             RangeCalendar(from: $window.from, to: $window.to).padding(8).litRow(part == .dates).id(RulePart.dates)
         }
         CardList(CasyStrings.rulesDays) {

@@ -23512,6 +23512,23 @@
         }
       }
     },
+    "rules.windows.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ret tid"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit time"
+          }
+        }
+      }
+    },
     "rules.windows.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -27065,36 +27082,19 @@
         }
       }
     },
-    "rules.prose.buffer.never": {
+    "rules.prose.buffer": {
       "extractionState": "manual",
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Altid %d min. luft før og efter aftaler"
+            "value": "uden %d min. luft før og efter aftaler"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Always %d min. of room before and after plans"
-          }
-        }
-      }
-    },
-    "rules.prose.buffer.rather": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Helst %d min. luft før og efter aftaler"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preferably %d min. of room before and after plans"
+            "value": "without %d min. of room before and after plans"
           }
         }
       }

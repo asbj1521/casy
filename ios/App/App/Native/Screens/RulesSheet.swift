@@ -19,7 +19,8 @@ enum RuleLook {
         switch effect {
         case "never": Theme.never.color
         case "rather": Theme.amber600.color
-        case "prefer": Theme.emerald600.color
+        // A time you can is no type, but is shown beside them.
+        case "prefer", "can": Theme.emerald600.color
         case "tell": Theme.sky700.color
         default: Theme.primary.color
         }
@@ -29,6 +30,7 @@ enum RuleLook {
         switch effect {
         case "never": CasyStrings.rulesNever
         case "rather": CasyStrings.rulesRather
+        case "can": CasyStrings.rulesWindowsTitle
         default: CasyStrings.rulesBuilt(effect)
         }
     }
@@ -46,21 +48,22 @@ enum RuleLook {
         }
     }
 
-    /// How the server begins a sentence (`sayRule`), the longer first: what is said in the rule's colour.
+    /// How a sentence begins (the server's `sayRule`, and `ruleSummary`), the longer first: what is
+    /// said in the rule's colour.
     private static let leads = [
         "Du bliver spurgt først", "Du får besked", "Helst ikke", "Helst kun", "Aldrig", "Helst", "Kun",
         "You are asked first", "You are told", "Preferably only", "Preferably not", "Rather not", "Preferably",
-        "Never", "Only",
+        "Never", "Only", "Du kan", "You can",
     ]
 
-    static func sentence(_ said: SaidRule) -> Text {
-        guard let lead = leads.first(where: { said.say.hasPrefix($0 + " ") }) else { return Text(said.say) }
-        let first = Text(lead).foregroundStyle(color(said.rule.effect)).fontWeight(.semibold)
-        return Text("\(first)\(Text(said.say.dropFirst(lead.count)))")
+    static func sentence(_ text: String, _ effect: String) -> Text {
+        guard let lead = leads.first(where: { text.hasPrefix($0 + " ") }) else { return Text(text) }
+        let first = Text(lead).foregroundStyle(color(effect)).fontWeight(.semibold)
+        return Text("\(first)\(Text(text.dropFirst(lead.count)))")
     }
 }
 
-/// A cross, a line, a star, a question mark or a bell.
+/// A cross, a line, a star, a question mark or a bell; a tick for a time you can.
 struct RuleMark: View {
     let effect: String
     let size: CGFloat
@@ -71,6 +74,7 @@ struct RuleMark: View {
         case "never": Strokes(both: true).stroke(style: line).frame(width: size, height: size)
         case "rather": Strokes(both: false).stroke(style: line).frame(width: size, height: size)
         case "prefer": Image(systemName: "star.fill").font(.system(size: size))
+        case "can": Image(systemName: "checkmark").font(.system(size: size, weight: .bold))
         case "tell": LucideIcon("bell", size: size * 1.2)
         default: Text(verbatim: "?").font(.system(size: size * 1.3, weight: .bold))
         }
@@ -94,12 +98,69 @@ struct RuleMark: View {
     }
 }
 
+/// What stands in front of a rule wherever there is one: its type's mark in a
+/// round field of its colour. Anything else in the same lists (a period, a kind
+/// to pick) has its icon in the same round field, without a type's colour.
+struct RuleBadge: View {
+    private enum Face { case type(String), icon(String, Color) }
+    private let face: Face
+    private let size: CGFloat
+
+    init(_ effect: String, size: CGFloat = 30) {
+        face = .type(effect)
+        self.size = size
+    }
+
+    init(icon: String, color: Color = Theme.mutedForeground.color) {
+        face = .icon(icon, color)
+        size = 30
+    }
+
+    var body: some View {
+        // Unlike a row's icon it stays at the largest text sizes: it says the rule's type.
+        mark
+            .frame(width: size, height: size)
+            .background(color.opacity(0.18), in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    private var color: Color {
+        switch face {
+        case .type(let effect): RuleLook.color(effect)
+        case .icon(_, let color): color
+        }
+    }
+
+    @ViewBuilder private var mark: some View {
+        switch face {
+        case .type(let effect): RuleMark(effect: effect, size: size * 0.38).foregroundStyle(color)
+        case .icon(let name, _): LucideIcon(name, size: 16).foregroundStyle(color)
+        }
+    }
+}
+
+extension PersonalRule {
+    /// Its type, as a built rule's effect.
+    var effect: String { strength.rawValue }
+}
+
+extension View {
+    /// A card that is no list, with the lists' own ground and outline.
+    func ruleSurface() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return background(Theme.card.color, in: shape).overlay(shape.strokeBorder(Theme.border.color, lineWidth: 1))
+    }
+}
+
 // MARK: - The rule itself
 
 /// What the rule says beside its mark, and under it the month it is felt in.
+/// The same card for a built rule, a ready-made one and a time you can.
 struct RuleCard: View {
-    let said: SaidRule
-    var calendar = false
+    let effect: String
+    let text: String
+    var detail: String?
+    var days: RuleDays?
     /// Its words are on their way.
     var busy = false
     /// While the AI fills it in, the share of its words said so far.
@@ -108,29 +169,30 @@ struct RuleCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                RuleMark(effect: said.rule.effect, size: 13)
-                    .foregroundStyle(RuleLook.color(said.rule.effect))
-                    .frame(width: 34, height: 34)
-                    .background(RuleLook.color(said.rule.effect).opacity(0.18), in: Circle())
-                    .accessibilityHidden(true)
-                sentence
-                    .font(.system(size: 17))
-                    .foregroundStyle(Theme.foreground.color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .opacity(busy ? 0.45 : 1)
-                    .accessibilityIdentifier("rules.built.say")
+                RuleBadge(effect, size: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    sentence
+                        .font(.system(size: 17))
+                        .foregroundStyle(Theme.foreground.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(busy ? 0.45 : 1)
+                        .accessibilityIdentifier("rules.built.say")
+                    if let detail {
+                        Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground.color)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(16)
-            if calendar { RuleDays(said: said) }
+            if let days { days }
         }
-        .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .ruleSurface()
     }
 
     /// The room is there from the start, so nothing moves as the words come.
     private var sentence: Text {
-        guard part < 1 else { return RuleLook.sentence(said) }
-        let words = said.say.split(separator: " ")
+        guard part < 1 else { return RuleLook.sentence(text, effect) }
+        let words = text.split(separator: " ")
         let here = Int(Double(words.count) * part)
         let coming = Text((here > 0 ? " " : "") + words.dropFirst(here).joined(separator: " ")).foregroundStyle(.clear)
         return Text("\(Text(words.prefix(here).joined(separator: " ")))\(coming)")
@@ -139,12 +201,42 @@ struct RuleCard: View {
 
 /// The days the rule is felt on, marked in a month to leaf through; one line
 /// when there are no days to show.
-private struct RuleDays: View {
-    let said: SaidRule
+struct RuleDays: View {
+    let effect: String
+    let days: RuleMarks
+    let line: String?
+
+    init(_ said: SaidRule) {
+        effect = said.rule.effect
+        days = RuleMarks(said)
+        line = switch said.depends {
+        case "days", "calendar", "answer", "weather", "town": builtDetail(said)
+        default: days.isEmpty ? builtDetail(said) : days.everyDayInPart ? CasyStrings.rulesBuilt("everyDay") : nil
+        }
+    }
+
+    /// A ready-made rule's days are in the rule itself; the kinds that hang on
+    /// your plans say what they go by.
+    init(_ rule: PersonalRule) {
+        effect = rule.effect
+        days = RuleMarks(rule)
+        line = switch rule.kind {
+        case .notBefore, .notAfter, .dayFree, .quiet:
+            days.isEmpty
+                ? CasyStrings.rulesBuilt("none") : days.everyDayInPart ? CasyStrings.rulesBuilt("everyDay") : nil
+        case .restAfterLate where rule.morning == nil: CasyStrings.rulesPreview("legacy")
+        case .buffer, .perWeek, .earlyStart, .restAfterLate: CasyStrings.rulesPreview(rule.kind.rawValue)
+        }
+    }
+
+    init(_ window: AvailableWindow) {
+        effect = "can"
+        days = RuleMarks(window)
+        line = days.isEmpty ? CasyStrings.rulesBuilt("none") : nil
+    }
 
     var body: some View {
-        let days = RuleMarks(said)
-        if let line = line(days) {
+        if let line {
             Text(line)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.mutedForeground.color)
@@ -153,20 +245,11 @@ private struct RuleDays: View {
                 .padding(.bottom, 16)
                 .accessibilityIdentifier("rules.built.dates")
         } else {
-            RuleMonth(effect: said.rule.effect, days: days)
+            RuleMonth(effect: effect, days: days)
                 .padding(.horizontal, 8)
                 .padding(.bottom, 10)
                 // Another first day is another month to open on.
                 .id(days.first)
-        }
-    }
-
-    private func line(_ days: RuleMarks) -> String? {
-        switch said.depends {
-        case "days", "calendar", "answer", "weather", "town": return builtDetail(said)
-        default:
-            if days.isEmpty { return builtDetail(said) }
-            return days.everyDayInPart ? CasyStrings.rulesBuilt("everyDay") : nil
         }
     }
 }
@@ -192,7 +275,34 @@ struct RuleMarks: Equatable {
         everyDayInPart = marks.days.count > 60 && marks.days.dropFirst().allSatisfy { $0 == "1" }
     }
 
+    init(_ rule: PersonalRule) {
+        switch rule.kind {
+        case .notBefore, .notAfter:
+            add(weekdays: rule.days ?? [], 1)
+            everyDayInPart = Set(rule.days ?? []).count == 7
+        case .dayFree: add(weekdays: rule.days ?? [], 2)
+        case .quiet: add(weekdays: Array(1...7), from: rule.from, to: rule.to, rule.evenings == true ? 1 : 2)
+        case .buffer, .perWeek, .earlyStart, .restAfterLate: break
+        }
+    }
+
+    init(_ window: AvailableWindow) {
+        add(weekdays: window.days, from: window.from, to: window.to, window.wholeDay ? 2 : 1)
+    }
+
     var isEmpty: Bool { level.isEmpty }
+
+    /// Those weekdays (1 Monday) from today and a year on, within the dates given.
+    private mutating func add(weekdays: [Int], from: String? = nil, to: String? = nil, _ mark: Int) {
+        let today = startOfDay(Native.now, appTimeZone)
+        for i in 0..<365 {
+            let date = addDays(today, i, appTimeZone)
+            let key = dayKey(date, appTimeZone)
+            if let to, key > to { return }
+            if let from, key < from { continue }
+            if weekdays.contains((dayOfWeek(date, appTimeZone) + 6) % 7 + 1) { add(key, mark) }
+        }
+    }
 
     private mutating func add(_ day: String, _ mark: Int) {
         level[day] = mark
@@ -294,7 +404,60 @@ private struct RuleMonth: View {
 // MARK: - Looking at it
 
 /// Din regel: what it says and where it is felt, Ret regel along the bottom
-/// and, for one kept, Slet regel under the card.
+/// and, for one kept, Slet regel under the card. The same page for every rule.
+struct RuleLookPage<Content: View>: View {
+    struct Removal {
+        let label: String
+        let ask: String
+        let id: String
+        let action: () async throws -> Void
+    }
+
+    var title = CasyStrings.rulesBuilt("title")
+    var editLabel = CasyStrings.rulesBuilt("edit")
+    /// Kept already, not only proposed.
+    let isKept: Bool
+    var removal: Removal?
+    let edit: () -> Void
+    @ViewBuilder let content: Content
+    @Environment(\.closeSheet) private var closeSheet
+    @State private var removing = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                content
+                if let removal {
+                    Button { removing = true } label: {
+                        Text(removal.label)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.red600.color)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 12)
+                    .accessibilityIdentifier(removal.id)
+                    .askFirst(
+                        AskWords(message: removal.ask, confirm: CasyStrings.rulesDeleteConfirm),
+                        isPresented: $removing, action: removal.action)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .accessibilityIdentifier("rules.built.look")
+        .casyPushedBar(title, close: isKept ? CasyStrings.done : CasyStrings.cancel, action: closeSheet)
+        .safeAreaInset(edge: .bottom) {
+            FlowButton(action: edit) { Text(editLabel) }
+                .accessibilityIdentifier("rules.edit")
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+        }
+    }
+}
+
+/// A built rule looked at, and Ret regel from there.
 struct BuiltEditor: View {
     let start: SaidRule
     let isNew: Bool
@@ -304,11 +467,9 @@ struct BuiltEditor: View {
     /// The periods proposed with it, not kept yet (#293).
     var proposed: [SaidState] = []
     private let model = RulesModel.shared
-    @Environment(\.closeSheet) private var closeSheet
     @State private var said: SaidRule
     @State private var editing = false
     @State private var picking = false
-    @State private var removing = false
 
     init(
         start: SaidRule, isNew: Bool, finished: @escaping () -> Void, proposed: [SaidState] = [],
@@ -325,56 +486,32 @@ struct BuiltEditor: View {
     private var states: [SaidState] { ruleStates(proposed, model.states) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                RuleCard(said: said, calendar: true)
-                if said.leavesNothing {
-                    Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true).padding(.top, 12)
-                }
-                if said.depends == "people" {
-                    Text(CasyStrings.rulesBuilt("people.footnote"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.mutedForeground.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                }
-                // Missing, it is asked for here; one only proposed has it on the proposal itself.
-                if change == nil, let week = model.winterWeek, week.week == nil, asksWinter(said.rule, states) {
-                    CardList { WinterWeekRow { picking = true } }
-                }
-                if !isNew {
-                    Button { removing = true } label: {
-                        Text(CasyStrings.rulesDelete)
-                            .font(.system(size: 15))
-                            .foregroundStyle(Theme.red600.color)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 12)
-                    .accessibilityIdentifier("rules.delete")
-                    .askFirst(
-                        AskWords(message: CasyStrings.rulesDeleteAsk, confirm: CasyStrings.rulesDeleteConfirm),
-                        isPresented: $removing
-                    ) {
-                        try await model.removeBuilt(start.id)
-                        finished()
-                    }
-                }
+        RuleLookPage(
+            isKept: change == nil,
+            removal: isNew
+                ? nil
+                : .init(label: CasyStrings.rulesDelete, ask: CasyStrings.rulesDeleteAsk, id: "rules.delete") {
+                    try await model.removeBuilt(start.id)
+                    finished()
+                },
+            edit: { editing = true }
+        ) {
+            RuleCard(effect: said.rule.effect, text: said.say, days: RuleDays(said))
+            if said.leavesNothing {
+                Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true).padding(.top, 12)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-        }
-        .accessibilityIdentifier("rules.built.look")
-        .casyPushedBar(
-            CasyStrings.rulesBuilt("title"), close: change == nil ? CasyStrings.done : CasyStrings.cancel,
-            action: closeSheet)
-        .safeAreaInset(edge: .bottom) {
-            FlowButton(action: { editing = true }) { Text(CasyStrings.rulesBuilt("edit")) }
-                .accessibilityIdentifier("rules.edit")
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+            if said.depends == "people" {
+                Text(CasyStrings.rulesBuilt("people.footnote"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.mutedForeground.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+            }
+            // Missing, it is asked for here; one only proposed has it on the proposal itself.
+            if change == nil, let week = model.winterWeek, week.week == nil, asksWinter(said.rule, states) {
+                CardList { WinterWeekRow { picking = true } }
+            }
         }
         .navigationDestination(isPresented: $editing) {
             BuiltChange(start: said, proposed: proposed, isKept: change == nil) { new in
@@ -553,6 +690,50 @@ extension BuiltRule {
     }
 }
 
+/// The types as their marks, the picked one in its colour. A ready-made rule has
+/// only the first two.
+struct RuleTypes: View {
+    var effects = RuleLook.effects
+    let picked: String
+    let set: (String) -> Void
+    @Environment(\.ruleFill) private var fill
+
+    var body: some View {
+        CardList(footnote: picked.isEmpty ? " " : RuleLook.detail(picked)) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(effects, id: \.self) { effect in
+                    let on = effect == picked
+                    Button { set(effect) } label: {
+                        VStack(spacing: 7) {
+                            RuleMark(effect: effect, size: 16)
+                                .foregroundStyle(on ? RuleLook.color(effect) : Theme.mutedForeground.color)
+                                .frame(width: 46, height: 46)
+                                .background(on ? RuleLook.color(effect).opacity(0.2) : Theme.secondary.color, in: Circle())
+                                .overlay(Circle().stroke(RuleLook.color(effect), lineWidth: on ? 2 : 0))
+                            Text(RuleLook.short(effect))
+                                .font(.system(size: 12, weight: on ? .semibold : .regular))
+                                .foregroundStyle(on ? Theme.foreground.color : Theme.mutedForeground.color)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(RuleLook.name(effect))
+                    .accessibilityHint(RuleLook.detail(effect))
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityIdentifier("rules.built.effect.\(effect)")
+                }
+            }
+            .padding(.vertical, 14)
+            .padding(.horizontal, 4)
+            .litRow(fill?.part == .strength)
+        }
+        .id(RulePart.strength)
+    }
+}
+
 /// A rule's parts, as Ret regel shows them and the AI's filling in plays them.
 struct RuleParts<More: View>: View {
     let said: SaidRule
@@ -592,51 +773,14 @@ struct RuleParts<More: View>: View {
 
     var body: some View {
         RuleCard(
-            said: said, busy: busy,
+            effect: said.rule.effect, text: said.say, busy: busy,
             part: shown.map { said.tests.isEmpty ? 1 : Double($0) / Double(said.tests.count) } ?? 1)
-        types
+        // While it is filled in, the pick comes last.
+        RuleTypes(picked: shown == nil || fill?.part == .strength ? rule.effect : "", set: setEffect)
         ForEach(sections) { section in
             parts(section).transition(.opacity)
         }
         more
-    }
-
-    /// The five types as their marks, the picked one in its colour.
-    private var types: some View {
-        // While it is filled in, the pick comes last.
-        let picked = shown == nil || fill?.part == .strength ? rule.effect : ""
-        return CardList(footnote: picked.isEmpty ? " " : RuleLook.detail(picked)) {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(RuleLook.effects, id: \.self) { effect in
-                    let on = effect == picked
-                    Button { setEffect(effect) } label: {
-                        VStack(spacing: 7) {
-                            RuleMark(effect: effect, size: 16)
-                                .foregroundStyle(on ? RuleLook.color(effect) : Theme.mutedForeground.color)
-                                .frame(width: 46, height: 46)
-                                .background(on ? RuleLook.color(effect).opacity(0.2) : Theme.secondary.color, in: Circle())
-                                .overlay(Circle().stroke(RuleLook.color(effect), lineWidth: on ? 2 : 0))
-                            Text(RuleLook.short(effect))
-                                .font(.system(size: 12, weight: on ? .semibold : .regular))
-                                .foregroundStyle(on ? Theme.foreground.color : Theme.mutedForeground.color)
-                                .multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(RuleLook.name(effect))
-                    .accessibilityHint(RuleLook.detail(effect))
-                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityIdentifier("rules.built.effect.\(effect)")
-                }
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 4)
-            .litRow(fill?.part == .strength)
-        }
-        .id(RulePart.strength)
     }
 
     /// The weekdays are changed where they stand; everything else is a row.
@@ -660,6 +804,7 @@ struct RuleParts<More: View>: View {
                 ForEach(rows, id: \.index) { part in
                     RulePartRow(
                         index: part.index, text: part.place.text, fact: rule[part.place]?.fact ?? "",
+                        who: rule[part.place].map { $0[strings: "groups"] + $0[strings: "people"] } ?? [],
                         edit: { edit(part.place) },
                         drop: rule.canDrop(part.place) ? { set(part.place, nil) } : nil)
                 }
@@ -686,6 +831,8 @@ private struct RulePartRow: View {
     let index: Int
     let text: String
     let fact: String
+    /// The groups or people picked, whose pictures are shown.
+    let who: [String]
     let edit: () -> Void
     let drop: (() -> Void)?
     @Environment(\.ruleFill) private var fill
@@ -700,7 +847,7 @@ private struct RulePartRow: View {
 
     var body: some View {
         if TestEditor.facts.contains(fact) {
-            Button(action: edit) { ValueRow(CasyStrings.rulesBuilt("fact.\(fact)"), value) }
+            Button(action: edit) { ValueRow(CasyStrings.rulesBuilt("fact.\(fact)"), value, who: who) }
                 .buttonStyle(.cardRow)
                 .litRow(fill?.part == .test(index))
                 .id(RulePart.test(index))
@@ -721,24 +868,38 @@ private struct RulePartRow: View {
 private struct ValueRow: View {
     let name: String
     let value: String
-    var color = Theme.foreground.color
+    let color: Color
+    let who: [String]
+    private let groups = GroupsModel.shared
     @Environment(\.cardRowIsFirst) private var isFirst
+    @Environment(\.dynamicTypeSize) private var textSize
 
-    init(_ name: String, _ value: String, color: Color = Theme.foreground.color) {
+    init(_ name: String, _ value: String, color: Color = Theme.foreground.color, who: [String] = []) {
         self.name = name
         self.value = value
         self.color = color
+        self.who = who
+    }
+
+    private var faces: [RuleFace] {
+        guard !who.isEmpty, !textSize.isAccessibilitySize else { return [] }
+        return Array((groups.ruleGroups + groups.rulePeople).filter { who.contains($0.id) }.prefix(3))
     }
 
     var body: some View {
         HStack(spacing: 12) {
             Text(name).font(.system(size: 15)).foregroundStyle(Theme.mutedForeground.color).layoutPriority(1)
-            Text(value)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(color)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            HStack(spacing: 8) {
+                if !faces.isEmpty {
+                    HStack(spacing: -7) { ForEach(faces) { $0.avatar(.small) } }
+                }
+                Text(value)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(color)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
             LucideIcon("chevron-right", size: 16).foregroundStyle(Theme.mutedForeground.color.opacity(0.6))
         }
         .padding(.vertical, 10)
@@ -748,6 +909,37 @@ private struct ValueRow: View {
         .padding(.leading, 16)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .task { if !who.isEmpty, groups.groups == nil { await groups.load() } }
+    }
+}
+
+// MARK: - Pictures
+
+/// A group or a person a rule can be about, with their picture.
+struct RuleFace: Identifiable {
+    let id: String
+    let name: String
+    let index: Int
+    let url: String?
+
+    func avatar(_ size: AvatarSize) -> Avatar {
+        Avatar(name: name, index: index, size: size, url: url.flatMap(URL.init(string:)))
+    }
+}
+
+extension GroupsModel {
+    /// Coloured by their place in Grupper, as everywhere else.
+    var ruleGroups: [RuleFace] {
+        (groups ?? []).enumerated().map { RuleFace(id: $1.id, name: $1.name, index: $0, url: $1.pictureUrl) }
+    }
+
+    /// The people in your groups, each once, by name.
+    var rulePeople: [RuleFace] {
+        var seen: Set<String> = []
+        return (groups ?? []).flatMap(\.members)
+            .filter { !$0.isYou && seen.insert($0.profileId).inserted }
+            .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+            .enumerated().map { RuleFace(id: $1.profileId, name: $1.name, index: $0, url: $1.avatarUrl) }
     }
 }
 

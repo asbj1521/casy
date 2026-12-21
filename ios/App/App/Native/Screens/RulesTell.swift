@@ -235,7 +235,7 @@ struct RulesScreen: View {
         ) {
             ForEach(Array(built.enumerated()), id: \.element.id) { i, said in
                 row(
-                    said.say, icon: builtIcon(said.rule),
+                    said.say, badge: RuleBadge(said.rule.effect),
                     // What is missing is said once, on the period.
                     detail: said.depends == "days" ? nil : builtDetail(said), id: "rules.tell.built.\(i)",
                     edit: { editingBuilt = said }, drop: { drop(said) }
@@ -244,19 +244,20 @@ struct RulesScreen: View {
             // Periods sit under the rules in the same card: they are part of what we understood.
             ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
                 row(
-                    said.state.name, icon: "calendar-range", detail: stateDetail(said), id: "rules.tell.state.\(i)",
+                    said.state.name, badge: RuleBadge(icon: "calendar-range"), detail: stateDetail(said), id: "rules.tell.state.\(i)",
                     edit: { editingState = said },
                     // One a rule here asks about goes with the rule.
                     drop: asks(about: said.id) ? nil : { keepStates(states.filter { $0.id != said.id }) })
             }
             ForEach(Array(rules.enumerated()), id: \.element.id) { i, rule in
                 row(
-                    ruleSummary(rule), icon: ruleIcon(rule.kind), detail: detail(rule), id: "rules.tell.rule.\(i)",
+                    ruleSummary(rule), badge: RuleBadge(rule.effect), detail: detail(rule), id: "rules.tell.rule.\(i)",
                     edit: { editing = rule }, drop: { rules.removeAll { $0.id == rule.id } })
             }
             ForEach(Array(windows.enumerated()), id: \.element.id) { i, window in
                 row(
-                    windowSentence(window), icon: "calendar-check", detail: windowDetail(window), id: "rules.tell.window.\(i)",
+                    windowSentence(window), badge: RuleBadge("can"), detail: windowDetail(window),
+                    id: "rules.tell.window.\(i)",
                     edit: { editingWindow = window }, drop: { windows.removeAll { $0.id == window.id } })
             }
         }
@@ -268,11 +269,11 @@ struct RulesScreen: View {
     }
 
     private func row(
-        _ title: String, icon: String, detail: String?, id: String, edit: @escaping () -> Void,
+        _ title: String, badge: RuleBadge, detail: String?, id: String, edit: @escaping () -> Void,
         drop: (() -> Void)?
     ) -> some View {
         let still = pending || saving
-        return CardRow(title, icon: icon, detail: detail, chevron: true, wrap: true) {
+        return CardRow(title, detail: detail, chevron: true, wrap: true, leading: { badge }) {
             if let drop {
                 RowIconButton(icon: "x", label: CasyStrings.rulesTellDrop(title), action: drop)
                     .disabled(still)
