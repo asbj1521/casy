@@ -207,3 +207,19 @@ Deno.test("what can't be: no air, a count of none, an unknown thing", () => {
   );
   assertEquals(bad({ fact: "row", days: 1 }), null);
 });
+
+Deno.test("an all-day entry is about its own dates, not the evening before them", () => {
+  const whole = { ...span("2027-04-10 00:00", "2027-04-11 00:00") };
+  const ctx = {
+    ...context,
+    own: { ...own, busy: [{ ...whole, work: "work" }], plans: [], away: [whole] },
+  };
+  const day = (test: unknown) => taken([test], [], ctx);
+  assertEquals(day({ fact: "workDay", kinds: ["work"] }), ["04-10"]);
+  assertEquals(day({ fact: "away", when: "leave" }), ["04-10"]);
+  assertEquals(day({ fact: "away", when: "before" }), ["04-09"]);
+  assertEquals(day({ fact: "emptyDay" }).includes("04-09"), true);
+  assertEquals(day({ fact: "lateBefore", what: "anything", after: "23:00" }), []);
+  const busy = { fact: "already", what: "busy", per: "day", within: 0, atLeast: 1 };
+  assertEquals(day({ ...busy, hours: false, sameGroup: false }), ["04-10"]);
+});

@@ -101,11 +101,26 @@ function dayOf(ms: number, zone: string): Day {
   return localAt(ms - 5 * 60 * 60_000, zone).day;
 }
 
+/**
+ * Whether a span is whole days: an all-day entry runs from midnight, and is
+ * about its own dates, not the night before the first of them.
+ */
+export function wholeDays(span: Span, zone: string): boolean {
+  if (span.end - span.start < NO_AIR_FROM_MS) return false;
+  const { hour, minute } = localAt(span.start, zone);
+  return hour === 0 && minute === 0;
+}
+
+/** The day a span begins on. */
+export function firstDay(span: Span, zone: string): Day {
+  return wholeDays(span, zone) ? localAt(span.start, zone).day : dayOf(span.start, zone);
+}
+
 /** Every 05:00 day a span touches. */
-function daysOf(span: Span, zone: string): string[] {
+export function daysOf(span: Span, zone: string): string[] {
   const out: string[] = [];
   const last = dayOf(span.end - 1, zone).iso;
-  for (let day = dayOf(span.start, zone); day.iso <= last; day = addDays(day, 1)) {
+  for (let day = firstDay(span, zone); day.iso <= last; day = addDays(day, 1)) {
     out.push(day.iso);
   }
   return out;
@@ -169,7 +184,8 @@ export function ownMoments(
       return where((d) => early.has(d.iso));
     }
     case "lateBefore": {
-      const list = things(own, test.what);
+      // A whole day isn't something that ended late.
+      const list = things(own, test.what).filter((s) => !wholeDays(s, zone));
       const [h, m] = clock(test.after);
       return where((d) => {
         // The day before, from its 05:00; a time before 05:00 is in its night, on this date.
@@ -189,7 +205,7 @@ export function ownMoments(
       );
       const amount = new Map<string, number>();
       for (const s of list) {
-        const key = dayOf(s.start, zone);
+        const key = firstDay(s, zone);
         amount.set(
           key.iso,
           (amount.get(key.iso) ?? 0) + (test.hours ? (s.end - s.start) / 3_600_000 : 1),
