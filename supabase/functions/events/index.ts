@@ -62,7 +62,7 @@ import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { langOf } from "../_shared/i18n.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { listEvents } from "./list.ts";
-import { tellRuleOwners } from "./ruleNotes.ts";
+import { answerRule, tellRuleOwners } from "./ruleNotes.ts";
 import { ruleOf, seriesTimes } from "../_shared/series.ts";
 import { eventDetails, invitedMembers, storeMatchScores } from "./suggest.ts";
 
@@ -239,6 +239,16 @@ serve("events", async (req, body) => {
       if (!reason) throw new HttpError(400, "Pick a reason, or write a short one.");
       refuseBlockedWords(reason.line);
       await saveReason(db, proposalId, profileId, reason);
+      return await list();
+    }
+
+    // Yes or no to a question in a rule of your own, for one date (#296); null takes it back.
+    case "rule-answer": {
+      if (typeof body.yes !== "boolean" && body.yes !== null) {
+        throw new HttpError(400, "yes must be true, false or null");
+      }
+      const dateId = requireString(body, "dateId");
+      await answerRule(db, profileId, dateId, requireString(body, "question"), body.yes);
       return await list();
     }
 

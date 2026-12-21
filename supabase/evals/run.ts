@@ -89,7 +89,14 @@ import {
   RULES_SYSTEM_PROMPT,
   rulesFromAnswer,
 } from "../functions/_shared/rulesAi.ts";
-import { asFixedKind, builtBlocks, preferred } from "../functions/_shared/builtRules.ts";
+import { questionKey, questionsOf } from "../functions/_shared/askMe.ts";
+import {
+  asFixedKind,
+  builtBlocks,
+  Days,
+  preferred,
+  whenHeld,
+} from "../functions/_shared/builtRules.ts";
 import { statesById } from "../functions/_shared/ruleStates.ts";
 import {
   BUILT_MAX_TOKENS,
@@ -907,16 +914,18 @@ interface CaseEvent {
   minutes?: number;
   repeats?: boolean;
   by?: string;
+  /** What they answer to every question of the rule's (#296); not said: not yet. */
+  answer?: boolean;
 }
 
 interface BuiltCase {
   lang: "da" | "en";
   say: string;
   /**
-   * "2027-04-07 18:00-20:00", block, ok or like, the group (the first when not
+   * "2027-04-07 18:00-20:00", block, ok, like, ask or tell (#296), the group (the first when not
    * said), and who of it can't come (everyone can when not said, #293).
    */
-  when: [string, "block" | "ok" | "like", string?, string[]?, CaseEvent?][];
+  when: [string, "block" | "ok" | "like" | "ask" | "tell", string?, string[]?, CaseEvent?][];
   /** How many states it tells of; not looked at when not said. */
   states?: number;
   /** No rule at all, or a remark. */
@@ -1027,9 +1036,18 @@ async function rulesBuilt(): Promise<Result[]> {
       ]),
     );
     const event = e && planned(reading, e);
-    const context = { groupId: id, memberIds, now, coming, states, own, named, event };
+    const answers =
+      e?.answer === undefined
+        ? undefined
+        : new Map(questionsOf(reading.built).map((q) => [questionKey(q), e.answer!]));
+    const context = { groupId: id, memberIds, now, coming, states, own, named, event, answers };
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
+    const days = new Days(span.start, span.end);
+    for (const effect of ["ask", "tell"] as const) {
+      const held = whenHeld(reading.built, effect, days, context);
+      if (held.some(([s, e]) => s < span.end && e > span.start)) return effect;
+    }
     return preferred(reading.built, context, [span])[0] ? "like" : "ok";
   };
   const wrong = (reading: Reading, c: BuiltCase) => {

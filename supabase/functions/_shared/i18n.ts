@@ -101,6 +101,7 @@ export const DANISH: Record<string, string> = {
     "Du kan ikke lade dig selv være ude af din egen aftale.",
   "Those event settings aren't valid.": "Aftalens indstillinger er ikke gyldige.",
   "You weren't asked about that event.": "Du blev ikke spurgt om den aftale.",
+  "That question is no longer asked.": "Det spørgsmål bliver ikke stillet længere.",
   "That event is no longer waiting for answers.": "Aftalen venter ikke længere på svar.",
   "That date has already begun.": "Den dato er allerede begyndt.",
   "Those dates aren't valid any more. Search again.": "Datoerne er ikke gyldige længere. Søg igen.",

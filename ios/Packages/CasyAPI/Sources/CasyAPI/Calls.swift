@@ -300,6 +300,23 @@ private struct GiveReason: Encodable, Sendable {
     let line: String?
 }
 
+private struct RuleAnswer: Encodable, Sendable {
+    let dateId: String
+    let question: String
+    let yes: Bool?
+
+    private enum Keys: String, CodingKey { case action, dateId, question, yes }
+
+    /// `yes` always goes, as null to take it back.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode("rule-answer", forKey: .action)
+        try c.encode(dateId, forKey: .dateId)
+        try c.encode(question, forKey: .question)
+        try c.encode(yes, forKey: .yes)
+    }
+}
+
 private struct SetPrimary: Encodable, Sendable {
     let action = "set"
     let calendarId: String?
@@ -609,6 +626,8 @@ private struct ProposeRules: Encodable, Sendable {
     let states = true
     /// And finds named things in the phone's calendar for them (#301).
     let named = true
+    /// And shows a question or a private note about a date (#296).
+    let asks = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {
@@ -1239,6 +1258,15 @@ extension EdgeFunctions {
     ) async throws -> [SuggestedEvent] {
         let answer: EventsAnswer = try await call(
             "events", body: GiveReason(proposalId: id, kind: kind, line: line), errorMessage: errorMessage)
+        return answer.events
+    }
+
+    /// Yes or no to a question in a rule of your own about one date (#296); nil takes it back.
+    public func answerRule(
+        dateId: String, question: String, yes: Bool?, errorMessage: String? = nil
+    ) async throws -> [SuggestedEvent] {
+        let answer: EventsAnswer = try await call(
+            "events", body: RuleAnswer(dateId: dateId, question: question, yes: yes), errorMessage: errorMessage)
         return answer.events
     }
 

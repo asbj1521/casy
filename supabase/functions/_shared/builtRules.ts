@@ -32,6 +32,7 @@ import {
   type EventTest,
   MAX_LENGTH,
 } from "./eventAsks.ts";
+import { type AnswerTest, cleanAnswerTest, questionKey } from "./askMe.ts";
 import { daylight, HOLIDAYS, type HolidayName, holidayOn } from "./danishDays.ts";
 import {
   addDays,
@@ -55,7 +56,11 @@ import {
   THINGS,
 } from "./ownTime.ts";
 
-export const EFFECTS = ["never", "rather", "prefer"] as const;
+/**
+ * `ask` and `tell` (#296) take no time away: the date stays possible, and the
+ * person alone is asked, or told, when there is one that the rule is about.
+ */
+export const EFFECTS = ["never", "rather", "prefer", "ask", "tell"] as const;
 export type Effect = (typeof EFFECTS)[number];
 
 export type Test = { not?: true } & (
@@ -98,6 +103,8 @@ export type Test = { not?: true } & (
   | NamedTest
   /** What the plan itself is (#295, eventAsks.ts). */
   | EventTest
+  /** What only the person can answer (#296, askMe.ts). */
+  | AnswerTest
 );
 
 /** Tests that must all be true at once. */
@@ -128,6 +135,8 @@ export interface Context {
   named?: NamedTimes;
   /** The plan itself (#295); without it, tests about it are "don't know yet". */
   event?: EventInfo;
+  /** What the person has answered about this date (#296), by `questionKey`; one not in it, we don't know. */
+  answers?: ReadonlyMap<string, boolean>;
 }
 
 export const MAX_BUILT = 30;
@@ -317,6 +326,8 @@ function bare(t: Record<string, unknown>): Test | null {
     case "repeats":
     case "by":
       return cleanEventTest(t, ids);
+    case "answer":
+      return cleanAnswerTest(t);
     default:
       return null;
   }
@@ -389,6 +400,7 @@ export function cleanAny(value: unknown): All[] | null {
  * Refused, beside what makes no sense: a rule that always holds (nobody means
  * never meeting anyone), and one that shuts out whoever is with a certain
  * person. That is never a silent block (docs/rules-plan.md): they could work it out.
+ * Being told of it, only the person themself, is fine (#296).
  */
 export function cleanBuilt(value: unknown): BuiltRule | null {
   if (typeof value !== "object" || value === null) return null;
@@ -409,7 +421,7 @@ export function cleanBuilt(value: unknown): BuiltRule | null {
     if (!except) return null;
   }
   if (any[0].length === 0 && except.length === 0) return null;
-  if (effect !== "prefer" && shutsOut(any, except)) return null;
+  if ((effect === "never" || effect === "rather") && shutsOut(any, except)) return null;
   return { id: r.id, effect, any, except };
 }
 
@@ -694,6 +706,10 @@ export class Days {
         const says = eventSays(test, context.event);
         return { yes: says ? [this.range] : [], may: says === false ? [] : [this.range] };
       }
+      case "answer": {
+        const says = context.answers?.get(questionKey(test.question));
+        return { yes: says ? [this.range] : [], may: says === false ? [] : [this.range] };
+      }
       case "state": {
         const when = context.states?.get(test.state) ?? [];
         if (when.length === 0) return { yes: [], may: [this.range] };
@@ -841,6 +857,7 @@ export class Days {
       case "length":
       case "repeats":
       case "by":
+      case "answer":
         return [];
     }
   }
@@ -924,7 +941,8 @@ export function preferred(
  * Null when it takes more than that.
  */
 export function asFixedKind(rule: BuiltRule): PersonalRule | null {
-  if (rule.effect === "prefer" || rule.any.length !== 1 || rule.except.length > 0) return null;
+  if (rule.effect !== "never" && rule.effect !== "rather") return null;
+  if (rule.any.length !== 1 || rule.except.length > 0) return null;
   const base = { id: rule.id, strength: rule.effect } as const;
   const tests = [...rule.any[0]].sort((a, b) => (a.fact < b.fact ? -1 : 1));
   if (tests.length > 2 || tests.some((t) => t.not)) return null;

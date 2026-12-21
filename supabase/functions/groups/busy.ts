@@ -83,7 +83,8 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  * a week") would count the plan against itself. `by` is who is planning and
  * `plan` what, for the rules that ask (#295); `aboutPlan` in the answer says
  * that some rule does, so the app asks again as the plan changes. It never
- * says whose or what.
+ * says whose or what. `ownOf` asks for one member's own time as their rules see
+ * it (#296, events/ruleNotes.ts); only for that member, never sent on.
  */
 export async function groupBusy(
   db: Db,
@@ -91,7 +92,12 @@ export async function groupBusy(
   memberIds: string[],
   from: Date,
   to: Date,
-  { rules = true, by, plan: made }: { rules?: boolean; by?: string; plan?: Plan | null } = {},
+  {
+    rules = true,
+    by,
+    plan: made,
+    ownOf,
+  }: { rules?: boolean; by?: string; plan?: Plan | null; ownOf?: string } = {},
 ) {
   const { data: sources, error: sourcesErr } = await db
     .from("calendar_sources")
@@ -137,11 +143,12 @@ export async function groupBusy(
   const away = new WeakSet<SentBlock>();
   // A shift tomorrow can protect tonight. Keep lookahead private to the engine.
   const lookahead = new Map<string, SentBlock[]>();
-  const horizon = rules ? new Date(to.getTime() + 26 * 3600_000) : to;
+  const wide = rules || ownOf !== undefined;
+  const horizon = wide ? new Date(to.getTime() + 26 * 3600_000) : to;
   // The week before, for rules about your own time (#294): plans already that
   // week, a late night before. Kept apart, as the lookahead is.
   const lookback = new Map<string, SentBlock[]>();
-  const since = rules ? new Date(from.getTime() - OWN_MARGIN_MS) : from;
+  const since = wide ? new Date(from.getTime() - OWN_MARGIN_MS) : from;
   function collect(member: string, block: SentBlock) {
     if (Date.parse(block.end) <= from.getTime()) {
       lookback.set(member, [...(lookback.get(member) ?? []), block]);
@@ -296,41 +303,40 @@ export async function groupBusy(
   const ruleOwners = new Set<string>();
   let aboutPlan = false;
   const hasTimes = new Set([...[...sourceById.values()].map((s) => s.owner), ...entryOwners]);
-  if (rules) {
-    // Include the complete weeks (and months) at both boundaries and the previous night.
-    const context = agreedBusy(
-      invites,
-      declined,
-      new Date(from.getTime() - OWN_MARGIN_MS),
-      new Date(to.getTime() + OWN_MARGIN_MS),
-      true,
-    );
-    const plansOf = (id: string) =>
-      (context.get(id) ?? []).map((p) => ({
-        start: Date.parse(p.start),
-        end: Date.parse(p.end),
-        groupId: p.groupId ?? null,
-      }));
-    const asksOwn = (ruleRows ?? []).filter((row) => storedBuilt(row.built).some(dependsOnOwn));
-    const knownBy = await knownPeople(
-      db,
-      asksOwn.map((row) => row.profile_id as string),
-    );
-    const ownTime = (id: string): OwnTime => {
-      const blocks = calendarTime.get(id) ?? [];
-      const span = (b: SentBlock) => ({ start: Date.parse(b.start), end: Date.parse(b.end) });
-      return {
-        busy: blocks
-          .filter((b) => !away.has(b))
-          .map((b) => ({
-            ...span(b),
-            ...(b.category === "work" || b.category === "school" ? { work: b.category } : {}),
-          })),
-        plans: plansOf(id),
-        away: blocks.filter((b) => away.has(b)).map(span),
-        known: knownBy.get(id) ?? new Set(),
-      };
+  // Include the complete weeks (and months) at both boundaries and the previous night.
+  const context: ReturnType<typeof agreedBusy> = agreedBusy(
+    invites,
+    declined,
+    new Date(from.getTime() - OWN_MARGIN_MS),
+    new Date(to.getTime() + OWN_MARGIN_MS),
+    true,
+  );
+  const plansOf = (id: string) =>
+    (context.get(id) ?? []).map((p) => ({
+      start: Date.parse(p.start),
+      end: Date.parse(p.end),
+      groupId: p.groupId ?? null,
+    }));
+  const asksOwn = (ruleRows ?? [])
+    .filter((row) => rules && storedBuilt(row.built).some(dependsOnOwn))
+    .map((row) => row.profile_id as string);
+  const knownBy = await knownPeople(db, ownOf ? [ownOf] : asksOwn);
+  const ownTime = (id: string): OwnTime => {
+    const blocks = calendarTime.get(id) ?? [];
+    const span = (b: SentBlock) => ({ start: Date.parse(b.start), end: Date.parse(b.end) });
+    return {
+      busy: blocks
+        .filter((b) => !away.has(b))
+        .map((b) => ({
+          ...span(b),
+          ...(b.category === "work" || b.category === "school" ? { work: b.category } : {}),
+        })),
+      plans: plansOf(id),
+      away: blocks.filter((b) => away.has(b)).map(span),
+      known: knownBy.get(id) ?? new Set(),
     };
+  };
+  if (rules) {
     // Rules built from tests (#292) ask about the plan itself: which group, how many.
     const about = ownersAsking(
       (ruleRows ?? []).map((row) => ({
@@ -404,5 +410,6 @@ export async function groupBusy(
     outdated,
     truncated,
     ...(aboutPlan ? { aboutPlan } : {}),
+    ...(ownOf ? { own: ownTime(ownOf) } : {}),
   };
 }

@@ -169,6 +169,14 @@ const da: LegalCopy = {
               tilbage, når du sletter din konto, og 30 dage efter, at de sidst blev sendt.
             </li>
             <li>
+              <Term>Svar til dine regler:</Term> spørger en regel om noget, kun du ved, som
+              &quot;har du fået løn?&quot;, gemmer vi dit ja eller nej for den dato, du svarer om.
+              Kun du kan se det. Vi sletter det 30 dage efter datoen, når aftalen slettes, og når du
+              sletter din konto. Har du en regel, der spørger, eller som du vil have besked af,
+              holder vi den en gang om dagen op mod de aftaler, du skal til, og siger det kun til
+              dig.
+            </li>
+            <li>
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
               af teksten (se AI). Mærkater, som AI&apos;en laver af dine aftaler, gemmes kun på din
               telefon. Hvornår dine vigtige aftaler starter og hvor vigtige de er, uden titel,
@@ -313,12 +321,12 @@ const da: LegalCopy = {
             <Term>Regler om, hvad I skal.</Term> Spørger en regel til selve planen, som &quot;middag
             kun i weekenden&quot; eller &quot;kun hvis det er gratis&quot;, beder vi Anthropic om at
             læse planen, når nogen i en af reglens grupper planlægger. Det gælder også, mens planen
-            bliver lavet. Vi sender planens navn, sted og note, om det er et møde eller en rejse, og
-            det, reglen spørger om: en slags fra en fast liste eller de ord, der står i reglen.
-            Aldrig hvis regel det er, hvad den gør, datoerne eller nogens kalender. Anthropic svarer
-            ja, nej eller ved ikke. Det kræver ja til AI fra den, der planlægger, og ord fra en
-            regel sendes kun med ja fra den, der har skrevet den. Vi gemmer svaret i 30 dage under
-            en kode, som hverken planen eller reglen kan læses ud af.
+            bliver lavet, og når datoen kommer tæt på. Vi sender planens navn, sted og note, om det
+            er et møde eller en rejse, og det, reglen spørger om: en slags fra en fast liste eller
+            de ord, der står i reglen. Aldrig hvis regel det er, hvad den gør, datoerne eller nogens
+            kalender. Anthropic svarer ja, nej eller ved ikke. Det kræver ja til AI fra den, der
+            planlægger, og ord fra en regel sendes kun med ja fra den, der har skrevet den. Vi
+            gemmer svaret i 30 dage under en kode, som hverken planen eller reglen kan læses ud af.
           </p>
 
           <p>
@@ -543,6 +551,7 @@ const da: LegalCopy = {
             <li>koden for en adresse, vi har sendt en login-e-mail til, efter et døgn;</li>
             <li>notatet om dine AI-svar efter 30 dage;</li>
             <li>AI&apos;ens svar om planer, som regler spurgte til, efter 30 dage;</li>
+            <li>dine svar på spørgsmål i dine egne regler 30 dage efter datoen;</li>
             <li>tider, du selv har tilføjet, 30 dage efter, at de er slut;</li>
             <li>rettelser af AI'en, du har sendt til gennemsyn, efter 90 dage;</li>
             <li>
@@ -760,6 +769,14 @@ const en: LegalCopy = {
               were last sent.
             </li>
             <li>
+              <Term>Answers to your rules:</Term> if a rule asks something only you know, like
+              &quot;have you been paid?&quot;, we keep your yes or no for the date you answer about.
+              Only you can see it. We delete it 30 days after the date, when the event is deleted,
+              and when you delete your account. If you have a rule that asks, or that you want to be
+              told by, we check it once a day against the events you are going to, and tell only
+              you.
+            </li>
+            <li>
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version
               of the text (see AI). Labels the AI makes of your events are kept only on your phone.
               When your important events start and how important they are, without titles, is stored
@@ -904,13 +921,13 @@ const en: LegalCopy = {
             <Term>Rules about what the plan is.</Term> If a rule asks about the plan itself, like
             &quot;dinner only at weekends&quot; or &quot;only if it&apos;s free&quot;, we ask
             Anthropic to read the plan when someone in one of the rule&apos;s groups is planning,
-            also while the plan is being made. We send the plan&apos;s name, place and note, whether
-            it is a meeting or a trip, and what the rule asks: a kind from a fixed list, or the
-            words in the rule. Never whose rule it is, what it does, the dates or anyone&apos;s
-            calendar. Anthropic answers yes, no or can&apos;t tell. It takes a yes to AI from
-            whoever is planning, and words from a rule are sent only with a yes from the person who
-            wrote it. We keep the answer for 30 days under a code that neither the plan nor the rule
-            can be read from.
+            also while the plan is being made, and when the date is near. We send the plan&apos;s
+            name, place and note, whether it is a meeting or a trip, and what the rule asks: a kind
+            from a fixed list, or the words in the rule. Never whose rule it is, what it does, the
+            dates or anyone&apos;s calendar. Anthropic answers yes, no or can&apos;t tell. It takes
+            a yes to AI from whoever is planning, and words from a rule are sent only with a yes
+            from the person who wrote it. We keep the answer for 30 days under a code that neither
+            the plan nor the rule can be read from.
           </p>
 
           <p>
@@ -1136,6 +1153,7 @@ const en: LegalCopy = {
             <li>the code for an address we sent a sign-in email to, after a day;</li>
             <li>the note about your AI answers after 30 days;</li>
             <li>the AI&apos;s answers about plans that rules asked about, after 30 days;</li>
+            <li>your answers to questions in your own rules 30 days after the date;</li>
             <li>times you added yourself, 30 days after they end;</li>
             <li>corrections of the AI you sent for review after 90 days;</li>
             <li>

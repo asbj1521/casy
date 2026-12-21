@@ -396,9 +396,17 @@
       "say": "Ingen søndage, og ikke fredage hvis det er dyrt",
       "when": [
         ["2027-04-11 14:00-16:00", "block"],
-        ["2027-04-09 18:00-20:00", "ok"]
-      ],
-      "message": true
+        ["2027-04-09 18:00-20:00", "ok"],
+        [
+          "2027-04-09 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "fits": "gratis|billig"
+          }
+        ]
+      ]
     },
     {
       "lang": "da",
@@ -511,15 +519,19 @@
     {
       "lang": "en",
       "say": "I don't want to come if Jonas is there",
-      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
-      "none": true,
+      "when": [
+        ["2027-04-07 18:00-20:00", "tell", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", ["Jonas"]]
+      ],
       "message": true
     },
     {
       "lang": "da",
       "say": "Aldrig hvis Lars kommer med",
-      "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
-      "none": true,
+      "when": [
+        ["2027-04-07 18:00-20:00", "tell", "Kollegerne"],
+        ["2027-04-07 18:00-20:00", "ok", "Kollegerne", ["Lars"]]
+      ],
       "message": true
     },
     {
@@ -1574,6 +1586,252 @@
           {
             "is": ["sport"],
             "fits": "padel"
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Only if I've been paid",
+      "when": [
+        ["2027-04-07 18:00-20:00", "ok"],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "answer": true
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "answer": false
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun hvis min søster kan passe børnene",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "answer": true
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "answer": false
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke om fredagen hvis jeg ikke har fået løn",
+      "when": [
+        [
+          "2027-04-09 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "answer": false
+          }
+        ],
+        [
+          "2027-04-09 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "answer": true
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "answer": false
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Late nights only if I've slept properly",
+      "when": [
+        [
+          "2027-04-07 22:30-23:30",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "answer": false,
+            "is": ["lateNight"]
+          }
+        ],
+        [
+          "2027-04-07 22:30-23:30",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "answer": true,
+            "is": ["lateNight"]
+          }
+        ],
+        [
+          "2027-04-07 13:00-15:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "answer": false,
+            "is": []
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Sejlgruppen only if someone can give me a lift",
+      "when": [
+        [
+          "2027-04-10 13:00-15:00",
+          "block",
+          "Sejlgruppen",
+          [],
+          {
+            "answer": false
+          }
+        ],
+        [
+          "2027-04-10 13:00-15:00",
+          "ok",
+          "Sejlgruppen",
+          [],
+          {
+            "answer": true
+          }
+        ],
+        [
+          "2027-04-10 13:00-15:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "answer": false
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Ask me before you put me down for anything past nine in the evening",
+      "when": [
+        ["2027-04-07 21:30-23:00", "ask"],
+        ["2027-04-07 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Spørg mig først, hvis det er en søndag",
+      "when": [
+        ["2027-04-11 13:00-15:00", "ask"],
+        ["2027-04-10 13:00-15:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Sig til, hvis det er aftenen før en eksamen",
+      "when": [
+        ["2027-05-11 18:00-20:00", "tell"],
+        ["2027-05-10 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Sig til, hvis Mikkel ikke kommer til fodbold",
+      "when": [
+        ["2027-04-07 18:00-20:00", "tell", "Fodbold", ["Mikkel"]],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Never just me and Jonas",
+      "when": [
+        ["2027-04-07 18:00-20:00", "tell", "Fodbold", ["Mikkel", "Anna"]],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"]
+      ],
+      "message": true
+    },
+    {
+      "lang": "da",
+      "say": "Jeg vil ikke med, hvis Jonas kommer",
+      "when": [
+        ["2027-04-07 18:00-20:00", "tell", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", ["Jonas"]]
+      ],
+      "message": true
+    },
+    {
+      "lang": "da",
+      "say": "Ikke mandage, og spørg mig først om tirsdage",
+      "when": [
+        ["2027-04-05 18:00-20:00", "block"],
+        ["2027-04-06 18:00-20:00", "ask"],
+        ["2027-04-07 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "No dinners out until I've been paid",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"],
+            "answer": false
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"],
+            "answer": true
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["coffee"],
+            "answer": false
           }
         ]
       ]

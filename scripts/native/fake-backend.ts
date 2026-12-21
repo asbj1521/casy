@@ -13,6 +13,7 @@
  * app too old, so the page asks it to update (#281), and `{ phoneCalendar:
  * { externalId, name } }` with that calendar on this phone (the app's labels, #282),
  * and `{ ruleNotes: true }` with dates that no longer fit Mia's rules about who comes (#293),
+ * and `{ ruleAsks: true }` with a question of hers and something she wanted to know (#296),
  * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
  * POST /someone makes a change as someone else would (#202): with `{ trips:
@@ -127,6 +128,7 @@ createServer((request, response) => {
         entries?: typeof backend.world.entries;
         reasons?: boolean;
         ruleNotes?: boolean;
+        ruleAsks?: boolean;
       };
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
@@ -150,6 +152,16 @@ createServer((request, response) => {
         for (const event of backend.world.events) {
           const date = event.candidates[0] ?? event.currentDate;
           if (date) event.ruleNotes = [{ dateId: date.id, say, missing: ["Freja"] }];
+        }
+      }
+      if (seed.ruleAsks) {
+        for (const event of backend.world.events) {
+          const date = event.candidates[0] ?? event.currentDate;
+          if (!date) continue;
+          event.ruleAsks = [
+            { dateId: date.id, kind: "tell", say: "dagen før en eksamen" },
+            { dateId: date.id, kind: "question", say: "", question: "Har du fået løn?" },
+          ];
         }
       }
       // The app's own labels test (#282, TestPhone.swift): a calendar it made on the

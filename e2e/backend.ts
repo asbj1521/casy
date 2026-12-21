@@ -590,6 +590,15 @@ export class FakeBackend {
       };
       return ok({ ...said(null, rule), ...one });
     }
+    if (body.text === "kun hvis jeg har fået løn") {
+      const rule: BuiltRule = {
+        id: "ai-paid",
+        effect: "never",
+        any: [[]],
+        except: [[{ fact: "answer", question: "Har du fået løn?" }]],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
     if (body.text === "kun middag i weekenden") {
       const rule: BuiltRule = {
         id: "ai-dinner",
@@ -1226,6 +1235,17 @@ export class FakeBackend {
         scores: dates.map((d) => w.dateScores[d.start] ?? 100),
         counted: Object.keys(w.dateScores).length > 0 ? 2 : 0,
       });
+    }
+    // A question in a rule of your own, answered for one date (#296); null takes it back.
+    if (action === "rule-answer") {
+      const ask = w.events
+        .flatMap((e) => e.ruleAsks ?? [])
+        .find((a) => a.dateId === body.dateId && a.question === body.question);
+      if (!ask) return fail(400, "Det spørgsmål bliver ikke stillet længere.");
+      if (typeof body.yes === "boolean") ask.answer = body.yes;
+      else delete ask.answer;
+      this.changed();
+      return ok(list());
     }
     const event = w.events.find((e) => e.id === body.proposalId);
     if (!event) return fail(404, "Event not found");

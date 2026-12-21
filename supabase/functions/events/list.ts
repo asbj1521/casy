@@ -199,7 +199,8 @@ export async function listEvents(
       !id ? NO_NAME : (nameById.get(id) ?? (id === profileId ? callerName : NO_NAME)),
       lang,
     );
-  // Your own rules that the answers have made say no to a date (#293): yours alone.
+  // Your own rules on these dates (#293, #296): one that now says no, a question, what you
+  // wanted to know. Yours alone.
   const notes = await ruleNotes(db, profileId, proposals, inviteesOf, answerOf, nameOf, lang);
 
   return proposals.map((p) => {
@@ -269,7 +270,8 @@ export async function listEvents(
           p.event_proposal_dates.some((d) => answerOf.get(`${d.id}:${r.profileId}`) === "declined"),
         ),
       ),
-      ...(notes.has(p.id) ? { ruleNotes: notes.get(p.id)! } : {}),
+      ...(notes.get(p.id)?.ruleNotes.length ? { ruleNotes: notes.get(p.id)!.ruleNotes } : {}),
+      ...(notes.get(p.id)?.ruleAsks.length ? { ruleAsks: notes.get(p.id)!.ruleAsks } : {}),
       // Weekly (#94): the coming weeks someone can't make (named) or that are off.
       ...(weeksOf.has(p.id)
         ? {

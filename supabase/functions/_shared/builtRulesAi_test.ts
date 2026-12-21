@@ -205,8 +205,6 @@ Deno.test("what can't be a rule is said, never dropped quietly", () => {
     [refused.built, remark(refused, "en")],
     [[], "We couldn't make a rule of some of it. Try saying it another way."],
   );
-  // Shutting someone out is no rule either.
-  assertEquals(read(never([[wire("member", { who: ["Anna"] })]])).built, []);
   assertStringIncludes(remark(read({ once: true }), "da")!, "Tilføj til kalender");
   assertEquals(remark(read({ question: "Hvornår — cirka?" }), "da"), "Hvornår, cirka?");
   assertEquals(remark(read(never([[friday]])), "da"), null);
@@ -356,7 +354,17 @@ Deno.test("who is coming is found here, and a rule against someone is said so", 
     [{ fact: "comingCount", min: 2, max: 3, of: ["p-anna", "p-mikkel", "p-ole"] }],
   ]);
   const against = read(never([[wire("coming", { who: ["Mikkel"] })]]));
-  assertEquals([against.built, against.against], [[], true]);
+  // Told of it, and only they (#296); an app that can't tell gets no rule.
+  assertEquals([against.built.map((r) => r.effect), against.against], [["tell"], "told"]);
+  const old = readReading(
+    "end_turn",
+    answer(never([[wire("coming", { who: ["Mikkel"] })]])),
+    world,
+    [],
+    now,
+    { states: [], knowsStates: true, knowsNamed: true, knowsAsks: false },
+  )!;
+  assertEquals([old.built, old.against], [[], "left"]);
   assertStringIncludes(remark(against, "da")!, "bestemt person");
   const nobody = read(only(wire("coming", { who: ["Jonas"] })));
   assertEquals([nobody.built.length, nobody.unclear[0].said], [0, "Jonas"]);
@@ -394,7 +402,7 @@ Deno.test("an app from before states gets none of them", () => {
     world,
     [],
     now,
-    { states: [], knowsStates: false, knowsNamed: false },
+    { states: [], knowsStates: false, knowsNamed: false, knowsAsks: false },
   )!;
   assertEquals([old.states, old.built, old.cannot], [[], [], ["Børnene er her"]]);
 });
@@ -487,7 +495,7 @@ Deno.test("more dates for a kept state are added, and others take their place", 
       { ...world, states: [exam] },
       [],
       now,
-      { states: onScreen, knowsStates: true, knowsNamed: true },
+      { states: onScreen, knowsStates: true, knowsNamed: true, knowsAsks: true },
     )!.states.map((s) => s.when);
   assertEquals(told(june.from, june.to), [[[april], [june]]]);
   const moved = dates("2027-04-12", "2027-04-22");
@@ -513,6 +521,7 @@ Deno.test(
       states: [],
       knowsStates: true,
       knowsNamed: false,
+      knowsAsks: false,
     })!;
     assertEquals([old.built.length, old.cannot.length], [0, 1]);
   },
@@ -541,7 +550,25 @@ Deno.test("what the plan is comes out as it is stored, and goes back the same wa
   }
   const by = read(never([[friday]], [[wire("by", { who: ["Mikkel"] })]]));
   assertEquals(by.built[0].except, [[{ fact: "by", people: ["p-mikkel"] }]]);
-  assertEquals(read(never([[wire("by", { who: ["Mikkel"] })]])).against, true);
+  assertEquals(read(never([[wire("by", { who: ["Mikkel"] })]])).against, "told");
+});
+
+Deno.test("a question only they can answer is kept as one, and goes back the same way", () => {
+  const { built } = read(never([[]], [[wire("ask", { who: ["har du fået løn"] })]]));
+  assertEquals(built[0].except, [[{ fact: "answer", question: "Har du fået løn?" }]]);
+  const request = readBuiltRequest({ text: "x", current: { rules: [], built } })!;
+  const message = buildBuiltMessage(request, "da", now);
+  const proposal = JSON.parse(/The proposal so far: (.*)/.exec(message)![1]);
+  assertEquals(proposal.rules[0].except[0].all[0], { fact: "ask", who: ["Har du fået løn?"] });
+});
+
+Deno.test("the same question in other words is no doubt; the opposite of it is", () => {
+  const paid = (question: string, not = false) =>
+    read(never([[]], [[wire("ask", { who: [question], not })]]));
+  const [a, b] = [paid("Har du fået løn?"), paid("Er din løn kommet?")];
+  assertEquals(compare([a, b], world, now).readings.length, 1);
+  const { readings, doubt } = compare([a, paid("Har du fået løn?", true)], world, now);
+  assertEquals([readings.length, doubt !== null], [2, true]);
 });
 
 Deno.test("an activity is the group called that, and else what the plan is", () => {

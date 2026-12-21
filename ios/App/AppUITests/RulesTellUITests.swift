@@ -108,6 +108,35 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(kept.label.contains("middag") && kept.label.contains("frokost"), kept.label)
     }
 
+    /// A question only you can answer (#296): said, its words changed, and turned into being told.
+    func testARuleAsksWhatOnlyYouCanAnswer() {
+        let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        write(app, "kun hvis jeg har fået løn")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        shot("rules-answer")
+        text(app, "Har du fået løn?").tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        shot("rules-answer-effects")
+        app.swipeDown()
+        text(app, "Når du svarer ja til").tap()
+        let question = app.textFields["rules.test.question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        shot("rules-answer-editor")
+        question.tap()
+        question.typeText(XCUIKeyboardKey.delete.rawValue + " i dag?")
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "Har du fået løn i dag?").waitForExistence(timeout: 10))
+        app.swipeUp()
+        app.descendants(matching: .any)["rules.built.effect.tell"].firstMatch.tap()
+        XCTAssertTrue(text(app, "Du får besked om").waitForExistence(timeout: 10))
+        app.buttons["rules.save"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
+    }
+
     /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.
     func testRulesAreSaidCheckedAndKept() {
         let app = openTell()

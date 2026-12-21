@@ -222,19 +222,109 @@ struct DatedScreen: View {
     }
 }
 
-/// A date your own rule about who comes no longer fits (#293): said to you only, your answer left as it is.
+/// What your own rules say about a date, to you only, your answer left as it
+/// is: one that no longer fits (#293), a question only you can answer, and what
+/// you wanted to be asked about first or told (#296).
 struct RuleNoteLine: View {
     let event: SuggestedEvent
     let dateId: String
 
+    private var asks: [RuleHint] { (event.ruleAsks ?? []).filter { $0.dateId == dateId } }
+
     var body: some View {
-        if let note = event.ruleNotes?.first(where: { $0.dateId == dateId }) {
-            Text(CasyStrings.ruleNote(note.say, missing: note.missing))
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Theme.rose700.color)
-                .cssLineHeight(20, size: 14)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("event.ruleNote")
+        let note = event.ruleNotes?.first { $0.dateId == dateId }
+        if note != nil || !asks.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                if let note {
+                    line(CasyStrings.ruleNote(note.say, missing: note.missing), Theme.rose700.color)
+                        .accessibilityIdentifier("event.ruleNote")
+                }
+                ForEach(Array(asks.enumerated()), id: \.offset) { _, ask in
+                    if ask.kind == "question", let question = ask.question {
+                        RuleQuestion(dateId: dateId, question: question, answer: ask.answer)
+                    } else {
+                        line(CasyStrings.ruleNotePart(ask.kind == "ask" ? "ask" : "tell", ask.say), Theme.foreground.color)
+                            .accessibilityIdentifier("event.ruleAsk")
+                    }
+                }
+            }
+        }
+    }
+
+    private func line(_ words: String, _ color: Color) -> some View {
+        Text(words)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(color)
+            .cssLineHeight(20, size: 14)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A question of your own with Ja and Nej; the one you picked is orange, and a tap on it takes it back.
+private struct RuleQuestion: View {
+    let dateId: String
+    let question: String
+    let answer: Bool?
+    /// Shown at once, before the server has it.
+    @State private var picked: Bool?
+    @State private var saving = false
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(question)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.foreground.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                pick(true)
+                pick(false)
+            }
+            if failed {
+                Text(CasyStrings.ruleNotePart("failed"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.rose700.color)
+            }
+        }
+        .onAppear { picked = answer }
+        .onChange(of: answer) { picked = answer }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("event.ruleQuestion")
+    }
+
+    private func pick(_ yes: Bool) -> some View {
+        let on = picked == yes
+        return Button { set(on ? nil : yes) } label: {
+            Text(CasyStrings.ruleNotePart(yes ? "yes" : "no"))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(on ? Theme.primary.color : Theme.foreground.color)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 32)
+                .background(on ? Theme.primary.color.opacity(0.16) : Theme.secondary.color, in: Capsule())
+                .contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(.plain)
+        .disabled(saving)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(yes ? "event.ruleQuestion.yes" : "event.ruleQuestion.no")
+    }
+
+    private func set(_ yes: Bool?) {
+        let before = picked
+        picked = yes
+        saving = true
+        failed = false
+        Task {
+            defer { saving = false }
+            do {
+                try await EventsModel.shared.change(CasyStrings.ruleNotePart("failed")) {
+                    try await $0.answerRule(dateId: dateId, question: question, yes: yes)
+                }
+            } catch {
+                picked = before
+                failed = true
+            }
         }
     }
 }

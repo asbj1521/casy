@@ -24974,6 +24974,159 @@
         }
       }
     },
+    "rules.built.ask": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spørg mig først"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask me first"
+          }
+        }
+      }
+    },
+    "rules.built.ask.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datoen er mulig, og du får det at vide, når du svarer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The date stays possible, and you are reminded as you answer"
+          }
+        }
+      }
+    },
+    "rules.built.tell": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sig det til mig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell me"
+          }
+        }
+      }
+    },
+    "rules.built.tell.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datoen er mulig, og kun du får besked"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The date stays possible, and only you are told"
+          }
+        }
+      }
+    },
+    "rules.built.answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi spørger dig, når der er en dato"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We ask you when there is a date"
+          }
+        }
+      }
+    },
+    "rules.built.fact.answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noget, du svarer på"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something you answer"
+          }
+        }
+      }
+    },
+    "rules.built.answer.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit spørgsmål"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your question"
+          }
+        }
+      }
+    },
+    "rules.built.answer.example": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fx Har du fået løn?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E.g. Have you been paid?"
+          }
+        }
+      }
+    },
+    "rules.built.answer.footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Et ja betyder, at det passer. Du bliver spurgt, når der er en dato, og kun du ser det."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A yes means that it is so. You are asked when there is a date, and only you see it."
+          }
+        }
+      }
+    },
     "rules.built.notThatWay": {
       "extractionState": "manual",
       "localizations": {
@@ -26215,6 +26368,91 @@
         }
       }
     },
+    "rules.note.ask": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du ville spørges først: %@. Kun du kan se det her."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You wanted to be asked first: %@. Only you can see this."
+          }
+        }
+      }
+    },
+    "rules.note.tell": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du ville vide det: %@. Kun du kan se det her."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You wanted to know: %@. Only you can see this."
+          }
+        }
+      }
+    },
+    "rules.note.yes": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes"
+          }
+        }
+      }
+    },
+    "rules.note.no": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nej"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        }
+      }
+    },
+    "rules.note.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit svar blev ikke gemt. Prøv igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your answer wasn't saved. Try again."
+          }
+        }
+      }
+    },
     "rules.prose.notBefore": {
       "extractionState": "manual",
       "localizations": {
@@ -27231,6 +27469,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Times for your rules"
+          }
+        }
+      }
+    },
+    "myData.ruleAnswers": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svar til dine regler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answers to your rules"
           }
         }
       }

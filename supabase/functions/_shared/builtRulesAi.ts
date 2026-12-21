@@ -15,6 +15,7 @@
  * have told us (#293, ruleStates.ts), which may be about health: one is found
  * here by the name they say, and only those in the proposal on screen go along.
  */
+import { questionKey, questionsOf } from "./askMe.ts";
 import { type AvailableWindow, storedWindows } from "./availableWindows.ts";
 import {
   type All,
@@ -113,6 +114,7 @@ const FACTS = [
   "length",
   "repeats",
   "by",
+  "ask",
 ] as const;
 
 const TEST = closed({
@@ -175,9 +177,11 @@ Effects:
 - never: they can't be met then. Also for "only": "only at weekends" is never, with the times that are fine in except.
 - rather: they would rather not, but it may give way ("helst ikke", "preferably not", "try to avoid").
 - prefer: they like these dates better than others ("helst om fredagen", "gerne", "best if").
+- ask: the date is fine, but they want to be asked before they are down for it: "ask me first", "check with me before anything after nine", "spørg mig først".
+- tell: the date is fine, but they want to know: "let me know if it's the night before an exam", "sig til, hvis det er en søndag". Only for being told or asked in so many words; a plain wish not to is never or rather.
 - state: no rule at all, but a period of their life they tell about. See States. name is only for this one, "" for the others.
 
-The circumstances are "any": a list of alternatives, and the rule holds when one of them does. Each alternative is "all": tests that must all be true at the same time. Nearly always there is one alternative. Use two only for a real "or" between different kinds of test; a choice within one test (Monday or Tuesday) goes in that test's list. An empty "all" means always.
+The circumstances are "any": a list of alternatives, and the rule holds when one of them does. Each alternative is "all": tests that must all be true at the same time. Nearly always there is one alternative. Use two only for a real "or" between different kinds of test; a choice within one test (Monday or Tuesday) goes in that test's list. An empty "all" means always, and only ever stands in "any": for "only", it is any that is always, and what is fine goes in except, never the other way round.
 "except" has the same shape: when one of its alternatives holds, the rule doesn't. Every "unless", "except" and "but ... is fine" goes there, said as it is, without not. "Never in July, but weekday evenings are fine" is never, any: month 7, except: weekday 1 to 5 and clock 17:00 to 05:00. An "only" with two parts is one too: "only Saturdays before noon" is never, any: always, except: weekday 6 and clock 05:00 to 12:00. Empty when there is none. An exception is never a rule of its own.
 Every test can be turned round with not: true. Separate wishes are separate rules. A wish with both a limit and a liking ("only weekends, best on Sundays") is two rules.
 
@@ -223,6 +227,8 @@ What the plan is: known when somebody makes one, so use these whenever a wish ha
 
 - knownComing: someone they know is coming. Only ever in except: "only if I know someone there" is never with knownComing in except. "Not if there are people I don't know" is the same.
 
+- ask: what nobody but the person can know, and they can answer yes or no to when there is a date: whether they have the money or have been paid, how they feel or have slept, whether they have found a babysitter, a lift or a bed, somebody else's plans that no test tells of. who: one short question to them, in their own language, where yes means that what they said is so: "only if I've been paid" is never, any: always, except: ask "Have you been paid?"; "no dinners until I've been paid" is never, event dinner, except the same; "ikke hvis jeg er træt" is never, ask "Er du træt?"; "if Ben is driving" is ask "Is Ben driving?". Last of all: never when another test says it, never for the weather, how far away it is or school holidays, and never for what kind of plan it is or costs, which is event.
+
 Today's date is in the message. A day or month without a year is the next one that is not in the past. "Until" or "til" a date includes that day. "The next two weeks" starts today and is 14 days.
 
 habits: keep the ones the proposal so far has, unchanged, and make no new ones: their own time is said with the tests above.
@@ -234,7 +240,7 @@ States are periods of their life that no calendar holds and that they tell once:
 - any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. A state that comes once, like exams all of May, is dates and not month; a rule's own "in May" is still month. Never make days up, and never ask for them in question: we ask ourselves.
 Someone who only tells you such a period ("I have the children this week", "exams from 10 to 20 January") gets the state and no other rule. Monday to Sunday is a week. Days they give themselves in the rule are just tests: "not in January" needs no state, and neither does a birthday, or choir on Thursdays. Never guess at an illness or anything else they didn't say.
 
-What no test says goes in cannot, in their words, short: the weather, how far away it is, how they feel, money they have or don't, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a thing in it, on days they don't give, is named: "an exam", "a night shift", "a match", "before I fly". A stretch of their life with a beginning and an end ("while I have exams", "during my exams") is still a state.
+What no test says goes in cannot, in their words, short: the weather, how far away it is, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a thing in it, on days they don't give, is named: "an exam", "a night shift", "a match", "before I fly". A stretch of their life with a beginning and an end ("while I have exams", "during my exams") is still a state.
 
 Never make a rule they didn't ask for, and never make a circumstance up. "Only" turns round: read each never rule back once, it must name the times they can NOT. "A over B" is prefer A, and nothing about B.
 question: one short question in the language the message names, when a rule can't be made without the answer; otherwise "". Don't ask when there is a reasonable reading.
@@ -250,6 +256,9 @@ Examples:
 "Ikke fodbold uden Mikkel": never, all: group fodbold; except: coming Mikkel.
 "I have the kids in even weeks, so only weekends without them": state, name "The kids are here", all: weeks even; never, all: state "The kids are here"; never, any: always, except: weekday 6, 7.
 "Dinners only at weekends, and nothing over two hours on a weeknight": never, all: event dinner; except: weekday 6, 7. never, all: weekday 1 to 5; clock 17:00 to 05:00; length from 121.
+"Never just me and Jonas": never, all: coming Jonas; comingCount to 2.
+"Ask me before anything past nine in the evening": ask, all: clock 21:00 to 05:00.
+"Kun hvis min søster kan passe børnene": never, any: always, except: ask "Kan din søster passe børnene?".
 "Not with my colleagues if it rains": no rule, cannot: "if it rains".`;
 
 // ---------------------------------------------------------------------------
@@ -263,6 +272,8 @@ export interface BuiltRequest extends RulesRequest {
   knowsStates: boolean;
   /** Whether it finds named things in the phone's calendar for a rule; one from before #301 can't. */
   knowsNamed: boolean;
+  /** Whether it can show a question or a private note about a date; one from before #296 can't. */
+  knowsAsks: boolean;
 }
 
 /** A request from an app that knows built rules (`built` is there), or null when it isn't valid. */
@@ -276,6 +287,7 @@ export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | 
       states: storedStates(current?.states).slice(0, MAX_PER_ANSWER),
       knowsStates: body.states === true,
       knowsNamed: body.named === true,
+      knowsAsks: body.asks === true,
     }
   );
 }
@@ -436,6 +448,8 @@ function testToWire(
       return { fact: "repeats", ...not };
     case "by":
       return { fact: "by", ...not, who: who(test.people) };
+    case "answer":
+      return { fact: "ask", ...not, who: [test.question] };
   }
 }
 
@@ -518,8 +532,8 @@ export interface Reading {
   windows: AvailableWindow[];
   /** States told or asked about that aren't kept yet, or not with these days (#293). */
   states: RuleState[];
-  /** A rule against whoever is with a certain person was left out (shutsOut). */
-  against: boolean;
+  /** A rule against whoever is with a certain person was left out, or only tells of it (shutsOut). */
+  against: "left" | "told" | null;
   /** Names that are no group or person we know, or more than one. */
   unclear: { said: string; what: "group" | "person"; options: string[]; found: boolean }[];
   /** What no test says, in the person's words. */
@@ -767,6 +781,8 @@ function testFromWire(
       return { fact: "repeats", not };
     case "by":
       return { fact: "by", not, people: t.who.flatMap((w) => find(w, "person")) };
+    case "ask":
+      return { fact: "answer", not, question: t.who.join(" ") };
     default:
       return null;
   }
@@ -787,10 +803,12 @@ export function readReading(
     states: onScreen,
     knowsStates,
     knowsNamed,
-  }: Pick<BuiltRequest, "states" | "knowsStates" | "knowsNamed"> = {
+    knowsAsks,
+  }: Pick<BuiltRequest, "states" | "knowsStates" | "knowsNamed" | "knowsAsks"> = {
     states: [],
     knowsStates: true,
     knowsNamed: true,
+    knowsAsks: true,
   },
 ): Reading | null {
   if (stopReason !== "end_turn" || !answer) return null;
@@ -838,7 +856,7 @@ export function readReading(
     [said, IN_DANISH[plain(said)] ?? said].some((name) => called(name, world.groups).length > 0);
   const today = localAt(nowMs, DEFAULT_ZONE).day.iso;
   const built: BuiltRule[] = [];
-  let against = false;
+  let against: Reading["against"] = null;
 
   // States first, so a rule finds the one it is about: by its name, among
   // those just told, those on screen and those kept.
@@ -902,6 +920,14 @@ export function readReading(
       cannot.push(cleanText(things.flatMap((t) => t.who).join(", "), 80) ?? "");
       continue;
     }
+    const questions = [...(rule.any ?? []), ...(rule.except ?? [])]
+      .flatMap((a) => a.all ?? [])
+      .filter((t) => t.fact === "ask");
+    // Nor would one that can't show the question, or what is told.
+    if (!knowsAsks && (questions.length > 0 || rule.effect === "ask" || rule.effect === "tell")) {
+      cannot.push(cleanText(questions.flatMap((t) => t.who).join(", "), 80) ?? "");
+      continue;
+    }
     const lists = (all: { all: WireTest[] }[]) =>
       all.map((a) => a.all.map((t) => testFromWire(t, find, stateOf, isGroup)));
     let any: unknown[][];
@@ -916,8 +942,13 @@ export function readReading(
     const clean = cleanBuilt({ id: crypto.randomUUID(), effect: rule.effect, any, except });
     const [when, unless] = [cleanAny(any), cleanAny(except)];
     if (clean && !gone(clean, today)) built.push(clean);
-    else if (!clean && when && unless && shutsOut(when, unless)) against = true;
-    else if (!clean && cannot.length === 0) cannot.push("");
+    else if (!clean && when && unless && shutsOut(when, unless)) {
+      // Never said no to for them: they are told, and nobody else (#296).
+      const told =
+        knowsAsks && cleanBuilt({ id: crypto.randomUUID(), effect: "tell", any, except });
+      if (told) built.push(told);
+      against = told ? "told" : "left";
+    } else if (!clean && cannot.length === 0) cannot.push("");
   }
   // The habits and windows through the checks of the older skill.
   const habits = (Array.isArray(r.habits) ? r.habits : []).filter(
@@ -964,6 +995,7 @@ function trials(world: RuleWorld, readings: readonly Reading[], now: number): Co
   const rules = readings.flatMap((r) => r.built);
   const plans = whoTrials(world, rules, now);
   const events = madeUpEvents(rules);
+  const answers = madeUpAnswers(readings);
   // What is planned is tried with each group; a plan of nothing in particular with everyone.
   const groups = withOwn(contextsIn(world, now), world, now, rules);
   return [
@@ -972,7 +1004,7 @@ function trials(world: RuleWorld, readings: readonly Reading[], now: number): Co
     ...(events.length > 1 && rules.some(dependsOnPeople)
       ? plans.map((c) => ({ ...c, event: events[1] }))
       : []),
-  ];
+  ].flatMap((c) => (answers.length > 0 ? answers.map((a) => ({ ...c, answers: a })) : c));
 }
 
 /**
@@ -1141,11 +1173,17 @@ function inStates(contexts: readonly Context[], world: RuleWorld, reading: Readi
   });
 }
 
-const taken = (reading: Reading, days: Days, context: Context): Record<Effect, Moments> => ({
-  never: whenHeld(reading.built, "never", days, context),
-  rather: whenHeld(reading.built, "rather", days, context),
-  prefer: whenHeld(reading.built, "prefer", days, context),
-});
+function taken(reading: Reading, days: Days, context: Context): Record<Effect, Moments> {
+  const rules = numberedQuestions(reading.built);
+  const held = (effect: Effect) => whenHeld(rules, effect, days, context);
+  return {
+    never: held("never"),
+    rather: held("rather"),
+    prefer: held("prefer"),
+    ask: held("ask"),
+    tell: held("tell"),
+  };
+}
 
 /** A time two readings disagree about. */
 export interface Doubt {
@@ -1159,6 +1197,37 @@ export interface Compared {
   readings: Reading[];
   /** A time the two most common don't treat the same. */
   doubt: Doubt | null;
+}
+
+/**
+ * A reading's rules with its questions by number: "Have you been paid?" and "Is
+ * your salary in?" are one question put in two ways, and no doubt to ask about.
+ */
+function numberedQuestions(rules: readonly BuiltRule[]): BuiltRule[] {
+  const keys = questionsOf(rules).map(questionKey);
+  if (keys.length === 0) return [...rules];
+  const lists = (all: All[]) =>
+    all.map((tests) =>
+      tests.map((t) =>
+        t.fact === "answer"
+          ? { ...t, question: String(keys.indexOf(questionKey(t.question)) + 1) }
+          : t,
+      ),
+    );
+  return rules.map((r) => ({ ...r, any: lists(r.any), except: lists(r.except) }));
+}
+
+/** The answers to try them with: yes to all, no to all, and yes to one at a time. */
+function madeUpAnswers(readings: readonly Reading[]): ReadonlyMap<string, boolean>[] {
+  const most = Math.max(0, ...readings.map((r) => questionsOf(r.built).length));
+  if (most === 0) return [];
+  const which = Array.from({ length: most }, (_, i) => String(i + 1));
+  const answers = (is: (n: string) => boolean) => new Map(which.map((n) => [n, is(n)]));
+  return [
+    answers(() => true),
+    answers(() => false),
+    ...(most > 1 ? which.map((one) => answers((n) => n === one)) : []),
+  ];
 }
 
 /** The readings that differ in what they do, each once, the most common first. */
@@ -1220,14 +1289,17 @@ function firstDoubt(
 ): Doubt | null {
   const waking: Moments = days.all.map((d) => [d.start + 4 * 3_600_000, d.start + 17 * 3_600_000]);
   const rules = [...a.built, ...b.built];
-  const contexts = madeUpEvents(rules).flatMap((event) =>
-    withOwn(contextsIn(world, now), world, now, rules).map((c) => ({ ...c, event })),
-  );
+  const answers = madeUpAnswers([a, b]);
+  const contexts = madeUpEvents(rules)
+    .flatMap((event) =>
+      withOwn(contextsIn(world, now), world, now, rules).map((c) => ({ ...c, event })),
+    )
+    .flatMap((c) => (answers.length > 0 ? answers.map((said) => ({ ...c, answers: said })) : c));
   const [statesA, statesB] = [a, b].map((r) => statesById(statesWith(world, r)));
   const first = contexts.map((context) => {
     const x = taken(a, days, { ...context, states: statesA });
     const y = taken(b, days, { ...context, states: statesB });
-    const starts = (["never", "rather", "prefer"] as const).flatMap((effect) => {
+    const starts = EFFECTS.flatMap((effect) => {
       const only = (p: Moments, q: Moments) => overlap(p, outside(q, days.range));
       const differ = [...only(x[effect], y[effect]), ...only(y[effect], x[effect])];
       return overlap(waking, union(differ))
@@ -1299,6 +1371,11 @@ export function remark(reading: Reading, lang: Lang): string | null {
     return da
       ? `Hvilke dage gælder "${dayless.name}"?`
       : `Which days does "${dayless.name}" apply?`;
+  }
+  if (reading.against === "told") {
+    return da
+      ? "Vi siger ikke nej, fordi en bestemt person er med: det ville personen kunne regne ud. Du får besked i stedet, og kun du."
+      : "We don't say no because a certain person is there: they could work it out. You are told instead, and only you.";
   }
   if (reading.against) {
     return da

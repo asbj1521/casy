@@ -20,6 +20,7 @@ import {
   type Test,
   union,
 } from "./builtRules.ts";
+import { questionsOf } from "./askMe.ts";
 import { asksEvent, type EventIs, MAX_LENGTH } from "./eventAsks.ts";
 import type { HolidayName } from "./danishDays.ts";
 import type { Lang } from "./i18n.ts";
@@ -170,6 +171,8 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
       case "repeats":
       case "by":
         return eventWords(plain, true, names, lang);
+      case "answer":
+        return answerWords(test.question, false, lang);
       case "dark":
         return da ? "mens det er lyst" : "while it is light";
       case "notice":
@@ -274,9 +277,17 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
     case "repeats":
     case "by":
       return eventWords(test, false, names, lang);
+    case "answer":
+      return answerWords(test.question, true, lang);
     default:
       return ownWords(test, false, lang);
   }
+}
+
+/** What only the person can answer (#296): 'når du svarer ja til "Har du fået løn?"'. */
+function answerWords(question: string, yes: boolean, lang: Lang): string {
+  if (lang === "da") return `når du svarer ${yes ? "ja" : "nej"} til "${question}"`;
+  return `when you answer ${yes ? "yes" : "no"} to "${question}"`;
 }
 
 /** What a plan is or involves (#295), as it is said after "når det er" or "when it is"; the rest say it whole. */
@@ -717,6 +728,7 @@ const ORDER: Test["fact"][] = [
   "row",
   "keepFree",
   "named",
+  "answer",
 ];
 
 /**
@@ -740,6 +752,12 @@ function allWords(all: All, names: Names, lang: Lang, outer?: Test): string {
     .join(" ");
 }
 
+/** Asked, or told (#296): "Du får besked om datoer dagen før en eksamen". */
+const ABOUT = {
+  da: { ask: "Du bliver spurgt først om", tell: "Du får besked om" },
+  en: { ask: "You are asked first about", tell: "You are told about" },
+};
+
 /** "Only ...": it always holds, but for its exceptions. */
 const isAlways = (rule: BuiltRule) => rule.any.length === 1 && rule.any[0].length === 0;
 
@@ -750,6 +768,10 @@ export function sayRule(rule: BuiltRule, names: Names, lang: Lang): string {
   const either = (lists: All[], day?: Test) =>
     lists.map((all) => allWords(all, names, lang, day)).join(da ? ", eller " : ", or ");
   if (isAlways(rule)) {
+    if (rule.effect === "ask" || rule.effect === "tell") {
+      const all = da ? "alle datoer undtagen" : "every date except";
+      return `${ABOUT[lang][rule.effect]} ${all} ${either(rule.except)}`;
+    }
     const only = { never: da ? "Kun" : "Only", rather: da ? "Helst kun" : "Preferably only" };
     // "I like every day but Mondays" says no more than that.
     const start =
@@ -760,10 +782,22 @@ export function sayRule(rule: BuiltRule, names: Names, lang: Lang): string {
     never: da ? "Aldrig" : "Never",
     rather: da ? "Helst ikke" : "Rather not",
     prefer: da ? "Helst" : "Preferably",
+    ask: `${ABOUT[lang].ask} ${da ? "datoer" : "dates"}`,
+    tell: `${ABOUT[lang].tell} ${da ? "datoer" : "dates"}`,
   }[rule.effect];
   const except =
     rule.except.length > 0 ? `, ${da ? "undtagen" : "except"} ${either(rule.except, outer)}` : "";
   return `${start} ${either(rule.any)}${except}`;
+}
+
+/** When a rule holds, without what it does: "dagen før en eksamen", for a note on a date (#296). */
+export function sayWhen(rule: BuiltRule, names: Names, lang: Lang): string {
+  const da = lang === "da";
+  const either = (lists: All[]) =>
+    lists.map((all) => allWords(all, names, lang)).join(da ? ", eller " : ", or ");
+  const when = isAlways(rule) ? (da ? "alle datoer" : "every date") : either(rule.any);
+  if (rule.except.length === 0) return when;
+  return `${when}${isAlways(rule) ? "" : ","} ${da ? "undtagen" : "except"} ${either(rule.except)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -800,10 +834,10 @@ export interface SaidRule {
   leavesNothing: boolean;
   /**
    * What its days hang on that isn't known until a date is looked for (who is
-   * coming, #293, or what is planned, #295), or at all (a state without days). `next` is then the days
+   * coming, #293, what is planned, #295, or what they answer, #296), or at all (a state without days). `next` is then the days
    * it may hold on.
    */
-  depends: "people" | "days" | "calendar" | "event" | null;
+  depends: "people" | "days" | "calendar" | "event" | "answer" | null;
 }
 
 /** The calendar ahead, shared by every rule said at once. */
@@ -828,7 +862,9 @@ export function said(
         ? "days"
         : asksEvent(rule) && !contexts[0]?.event
           ? "event"
-          : null;
+          : questionsOf([rule]).length > 0
+            ? "answer"
+            : null;
   const only = isAlways(rule);
   const about = only
     ? contexts.map((c) => {

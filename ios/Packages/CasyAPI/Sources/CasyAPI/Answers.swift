@@ -555,6 +555,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var ruleStates: Count?
     /// Times this phone found in your calendar for your rules (#301).
     public var ruleTimes: Count?
+    /// Answers to your rules' own questions (#296); missing from an older function.
+    public var ruleAnswers: Count?
     /// Why you couldn't make a date (#66); missing from an older function.
     public var declineReasons: Count?
     public var safety: Safety

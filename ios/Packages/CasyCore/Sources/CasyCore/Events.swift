@@ -221,6 +221,18 @@ public struct RuleNote: Codable, Sendable, Equatable {
     public var missing: [String]
 }
 
+/// What a rule of your own asks or tells you of a date (#296). Only you ever get one.
+public struct RuleHint: Codable, Sendable, Equatable {
+    public var dateId: String
+    /// "question" (yes or no to `question`), "ask" (you wanted to be asked first) or "tell" (to know).
+    public var kind: String
+    /// When the rule holds, in words: "dagen før en eksamen".
+    public var say: String
+    public var question: String?
+    /// What you have answered; nil for nothing yet.
+    public var answer: Bool?
+}
+
 public struct EventGroupRef: Codable, Sendable, Equatable {
     public var id: String
     public var name: String
@@ -281,6 +293,8 @@ public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var reasons: [EventReason]?
     /// Your own rules that a date no longer fits (#293); missing from an older function.
     public var ruleNotes: [RuleNote]?
+    /// What your own rules ask or tell you of its dates (#296); missing from an older function.
+    public var ruleAsks: [RuleHint]?
 
     public init(
         id: String,

@@ -17,13 +17,9 @@ import {
   builtBlocks,
   type Context,
   type Days,
-  dependsOnPeople,
-  holds,
   MAX_GROUP,
   type Moments,
   outside,
-  overlap,
-  peopleAsked,
   type Test,
   type Truth,
   union,
@@ -159,41 +155,3 @@ export function answered(
     }),
   );
 }
-
-/** A "never" rule that the answers so far have made true for a date. */
-export interface Unmet {
-  rule: BuiltRule;
-  /** The people it asks about who aren't coming; none when it only counts. */
-  missing: string[];
-}
-
-/**
- * The rule of one person's that now says no to a date because of who is
- * coming, or null. Not one that says no whatever anyone answers: they knew
- * that when they answered.
- */
-export function unmetRule(
-  rules: readonly BuiltRule[],
-  context: Context & { coming: ReadonlyMap<string, Truth> },
-  date: { start: number; end: number },
-  days: Days,
-): Unmet | null {
-  const says = (rule: BuiltRule, c: Context) =>
-    overlap(holds(rule, days.range, (t) => days.truth(t, c)).yes, [[date.start, date.end]]).length >
-    0;
-  const open = new Map(
-    [...context.coming].map(([id, truth]) => [
-      id,
-      context.memberIds.includes(id) ? nobodyKnows(days) : truth,
-    ]),
-  );
-  for (const rule of rules) {
-    if (rule.effect !== "never" || !dependsOnPeople(rule) || !says(rule, context)) continue;
-    if (says(rule, { ...context, coming: open })) continue;
-    const gone = (id: string) => context.coming.get(id)?.may.length === 0;
-    return { rule, missing: peopleAsked(rule).filter(gone) };
-  }
-  return null;
-}
-
-const nobodyKnows = (days: Days): Truth => ({ yes: [], may: [days.range] });

@@ -101,6 +101,14 @@ export interface SuggestedEvent {
   reasons?: { profileId: string; kind: string; line: string | null }[];
   /** Your own rules a date no longer fits (#293); the app shows them. */
   ruleNotes?: { dateId: string; say: string; missing: string[] }[];
+  /** What your own rules ask or tell you of a date (#296); the app shows them. */
+  ruleAsks?: {
+    dateId: string;
+    kind: "question" | "ask" | "tell";
+    say: string;
+    question?: string;
+    answer?: boolean;
+  }[];
 }
 
 /**

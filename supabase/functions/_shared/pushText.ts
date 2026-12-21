@@ -24,7 +24,10 @@ export type PushTopic =
   | "reminder"
   | "week_clash"
   | "week_cancelled"
-  | "rule_check";
+  | "rule_check"
+  | "rule_ask"
+  | "rule_tell"
+  | "rule_turned";
 
 type Lang = "da" | "en";
 
@@ -183,6 +186,34 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
         thread,
       };
     }
+    // The rest of your own rules (#296), as quiet about what they say.
+    case "rule_ask":
+      return {
+        title: event,
+        body: da
+          ? "Der er noget, kun du kan svare på, før aftalen. Ja eller nej?"
+          : "There is something only you can answer before the event. Yes or no?",
+        url: facts.chosenAt === null ? dates : details,
+        thread,
+      };
+    case "rule_tell":
+      return {
+        title: event,
+        body: da
+          ? "Du ville have besked om en dato som den her."
+          : "You wanted to be told about a date like this one.",
+        url: facts.chosenAt === null ? dates : details,
+        thread,
+      };
+    case "rule_turned":
+      return {
+        title: event,
+        body: da
+          ? "En af dine regler passer ikke til datoen. Passer den dig stadig?"
+          : "One of your rules doesn't fit the date. Does it still suit you?",
+        url: facts.chosenAt === null ? dates : details,
+        thread,
+      };
     case "group_invitation":
       return {
         title: da ? "Ny invitation" : "New invitation",

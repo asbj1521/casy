@@ -66,6 +66,31 @@ final class HomeUITests: XCTestCase {
         shot("vote-rule-note")
     }
 
+    /// A question in a rule of your own on the vote card (#296): answered, and taken back.
+    @MainActor func testTheVoteCardAsksWhatOnlyYouCanAnswer() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"ruleAsks":true}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = launch()
+        let pill = app.buttons["home.pill"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        pill.tap()
+        XCTAssertTrue(text(app, containing: "Du ville vide det: dagen før en eksamen").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Har du fået løn?"].exists)
+        shot("vote-rule-ask")
+        let yes = app.buttons["event.ruleQuestion.yes"].firstMatch
+        yes.tap()
+        let picked = NSPredicate(format: "isSelected == true AND isEnabled == true")
+        expectation(for: picked, evaluatedWith: yes)
+        waitForExpectations(timeout: 10)
+        shot("vote-rule-ask-yes")
+        app.buttons["event.ruleQuestion.no"].firstMatch.tap()
+        expectation(for: picked, evaluatedWith: app.buttons["event.ruleQuestion.no"].firstMatch)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(yes.isSelected)
+    }
+
     /// In dark, as the page's own dark month.
     func testTheMonthInDark() {
         let app = launch(["-casyTheme", "dark", "-casy.appearance", "dark"])

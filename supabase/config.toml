@@ -548,6 +548,11 @@ verify_jwt = false
 # gateway could verify for the scheduler.
 verify_jwt = false
 
+[functions.rules-check]
+# Looks once a day at the dates coming closer against people's own rules (#296).
+# Only the database calls it, with the shared secret in x-sync-secret.
+verify_jwt = false
+
 [functions.push]
 # Sends the push notifications waiting in the queue (#139). Only the database
 # calls it, with the shared secret in x-sync-secret (checked in code), so the

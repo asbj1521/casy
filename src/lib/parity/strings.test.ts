@@ -1359,6 +1359,27 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Vi foreslår de dage først, når de andre også kan",
     en: "We suggest those days first when the others can too",
   },
+  "rules.built.ask": { da: "Spørg mig først", en: "Ask me first" },
+  "rules.built.ask.detail": {
+    da: "Datoen er mulig, og du får det at vide, når du svarer",
+    en: "The date stays possible, and you are reminded as you answer",
+  },
+  "rules.built.tell": { da: "Sig det til mig", en: "Tell me" },
+  "rules.built.tell.detail": {
+    da: "Datoen er mulig, og kun du får besked",
+    en: "The date stays possible, and only you are told",
+  },
+  "rules.built.answer": {
+    da: "Vi spørger dig, når der er en dato",
+    en: "We ask you when there is a date",
+  },
+  "rules.built.fact.answer": { da: "Noget, du svarer på", en: "Something you answer" },
+  "rules.built.answer.question": { da: "Dit spørgsmål", en: "Your question" },
+  "rules.built.answer.example": { da: "Fx Har du fået løn?", en: "E.g. Have you been paid?" },
+  "rules.built.answer.footnote": {
+    da: "Et ja betyder, at det passer. Du bliver spurgt, når der er en dato, og kun du ser det.",
+    en: "A yes means that it is so. You are asked when there is a date, and only you see it.",
+  },
   "rules.built.notThatWay": {
     da: "Sådan kan reglen ikke være, så den står, som den gjorde.",
     en: "The rule can't be like that, so it is as it was.",
@@ -1519,6 +1540,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.built.length.under": { da: "Under %@", en: "Under %@" },
   "myData.ruleTimes": { da: "Tider til dine regler", en: "Times for your rules" },
   // Who is coming, and periods told once (#293).
+  "myData.ruleAnswers": { da: "Svar til dine regler", en: "Answers to your rules" },
   "rules.built.may": { da: "Kan gælde", en: "May apply" },
   "rules.built.people": { da: "Afhænger af, hvem der kommer", en: "Depends on who's coming" },
   "rules.built.people.footnote": {
@@ -1559,6 +1581,20 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.note.count": {
     da: 'Det passer ikke med din regel: "%@". Kun du kan se det her.',
     en: 'This doesn\'t fit your rule: "%@". Only you can see this.',
+  },
+  "rules.note.ask": {
+    da: "Du ville spørges først: %@. Kun du kan se det her.",
+    en: "You wanted to be asked first: %@. Only you can see this.",
+  },
+  "rules.note.tell": {
+    da: "Du ville vide det: %@. Kun du kan se det her.",
+    en: "You wanted to know: %@. Only you can see this.",
+  },
+  "rules.note.yes": { da: "Ja", en: "Yes" },
+  "rules.note.no": { da: "Nej", en: "No" },
+  "rules.note.failed": {
+    da: "Dit svar blev ikke gemt. Prøv igen.",
+    en: "Your answer wasn't saved. Try again.",
   },
   "rules.preview.notAfter": {
     da: "Vi ser på, hvornår aftalen slutter, også hvis den starter tidligere.",

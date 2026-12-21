@@ -300,6 +300,7 @@ public enum CasyStrings {
     public static var myDataToldCasy: String { text("myData.toldCasy") }
     public static var myDataShortcuts: String { text("myData.shortcuts") }
     public static var myDataRuleTimes: String { text("myData.ruleTimes") }
+    public static var myDataRuleAnswers: String { text("myData.ruleAnswers") }
     public static var myDataShortcutPictures: String { text("myData.shortcutPictures") }
     public static var myDataGroupPictures: String { text("myData.groupPictures") }
     public static var myDataReportsSent: String { text("myData.reportsSent") }
@@ -1375,6 +1376,11 @@ public enum CasyStrings {
         guard let last = missing.last else { return String(format: text("rules.note.count"), say) }
         let names = missing.count == 1 ? last : missing.dropLast().joined(separator: ", ") + " \(rulesAnd) " + last
         return String(format: text("rules.note.missing"), names, say)
+    }
+    /// The parts of what a rule of your own asks or tells of a date (#296).
+    public static func ruleNotePart(_ key: String) -> String { text("rules.note.\(key)") }
+    public static func ruleNotePart(_ key: String, _ say: String) -> String {
+        String(format: text("rules.note.\(key)"), say)
     }
     /// What a rule does, for the box under what we made of your words.
     public static func rulesEffectTitle(_ count: Int) -> String { text(count == 1 ? "rules.effect.one" : "rules.effect.many") }

@@ -23,6 +23,7 @@ func builtDetail(_ said: SaidRule) -> String {
     if said.depends == "days" { return CasyStrings.rulesBuilt("days") }
     if said.depends == "calendar" { return CasyStrings.rulesBuilt("calendar") }
     if said.depends == "event" { return CasyStrings.rulesBuilt("event") }
+    if said.depends == "answer" { return CasyStrings.rulesBuilt("answer") }
     guard !said.next.isEmpty else { return CasyStrings.rulesBuilt("none") }
     return CasyStrings.rulesBuilt(said.only ? "left" : "next") + ": " + said.next.map(shortDate).joined(separator: ", ")
 }
@@ -49,6 +50,8 @@ func builtIcon(_ rule: BuiltRule) -> String {
     case "never": "ban"
     case "rather": "hand"
     case "prefer": "star"
+    case "ask": "circle-question-mark"
+    case "tell": "bell"
     default: "list-checks"
     }
 }
@@ -75,6 +78,7 @@ private func factIcon(_ fact: String) -> String {
     case "length": "hourglass"
     case "repeats": "refresh-cw"
     case "by": "user"
+    case "answer": "circle-question-mark"
     default: "list-checks"
     }
 }
@@ -151,6 +155,8 @@ struct BuiltRuleParts: View {
             effect("never", CasyStrings.rulesNever, CasyStrings.rulesNeverDetail)
             effect("rather", CasyStrings.rulesRather, CasyStrings.rulesRatherDetail)
             effect("prefer", CasyStrings.rulesBuilt("prefer"), CasyStrings.rulesBuilt("prefer.detail"))
+            effect("ask", CasyStrings.rulesBuilt("ask"), CasyStrings.rulesBuilt("ask.detail"))
+            effect("tell", CasyStrings.rulesBuilt("tell"), CasyStrings.rulesBuilt("tell.detail"))
         }
         .id(RulePart.strength)
         if said.depends == "people", shown == nil {
@@ -411,7 +417,7 @@ struct TestEditor: View {
         "weekday", "clock", "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "holiday",
         "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
         "workDay", "emptyDay", "near", "earlyNext", "lateBefore", "already", "row", "keepFree", "away", "knownComing",
-        "named", "event", "place", "length", "repeats", "by",
+        "named", "event", "place", "length", "repeats", "by", "answer",
     ]
 
     let start: RuleTest
@@ -452,6 +458,7 @@ struct TestEditor: View {
         case "event": !(test[strings: "is"] + test[strings: "words"]).isEmpty
         case "place": !test[strings: "places"].isEmpty
         case "by": !test[strings: "people"].isEmpty
+        case "answer": (test["question"] ?? "").contains { $0.isLetter || $0.isNumber }
         case "length": test[number: "min"] ?? 0 > 0 || test[number: "max"] ?? 0 < PlanLength.most
         case "near": (test[number: "before"] ?? 0) + (test[number: "after"] ?? 0) > 0
         // All of them is no test.
@@ -648,6 +655,18 @@ struct TestEditor: View {
                 words: $test[strings: "places"])
         case "length": PlanLength(test: $test)
         case "by": WhoRows(people: true, picked: $test[strings: "people"])
+        case "answer":
+            CasyField(
+                CasyStrings.rulesBuilt("answer.question"), text: text("question", ""),
+                placeholder: CasyStrings.rulesBuilt("answer.example")
+            )
+            .accessibilityIdentifier("rules.test.question")
+            Text(CasyStrings.rulesBuilt("answer.footnote"))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.mutedForeground.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
         default: EmptyView()
         }
     }

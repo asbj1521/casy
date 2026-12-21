@@ -112,6 +112,8 @@ export interface MyData {
   ruleStates: { count: number };
   /** Times your phone found in your calendar for your rules (#301): how many; they are in the download. */
   ruleTimes: { count: number };
+  /** What you answered to your rules' own questions (#296): how many answers. Missing from an older function. */
+  ruleAnswers: { count: number };
   /** Why you couldn't make a date (#66), told to whoever suggested it. Missing from an older function. */
   declineReasons: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
@@ -138,6 +140,13 @@ interface ReasonRow {
   event_invitees: { event_proposals: { title: string } | null } | null;
 }
 
+interface AnswerRow {
+  question: string;
+  yes: boolean;
+  answered_at: string;
+  event_proposal_dates: { starts_at: string } | null;
+}
+
 /** The full copy: everything above, and every stored busy time. */
 export interface MyDataExport extends MyData {
   exportedAt: string;
@@ -154,6 +163,8 @@ export interface MyDataExport extends MyData {
   statesSaved: RuleState[];
   /** When the named things your rules ask about are, as your phone last sent them (#301). */
   ruleTimesSaved: { asked: string; start: string; end: string }[];
+  /** What you answered to your rules' own questions (#296), and for which date. */
+  ruleAnswersSaved: { question: string; yes: boolean; date: string; answeredAt: string }[];
   /** Your available windows (#66), as the app keeps them. */
   availableWindowsSaved: AvailableWindow[];
   /** Why you couldn't make a date (#66): for which event, and what you said. */
@@ -348,6 +359,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     shortcutPictures,
     rulesRow,
     reasonsCount,
+    ruleAnswers,
     blockedCount,
     reportsCount,
     friendsCount,
@@ -431,6 +443,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       .eq("profile_id", me)
       .maybeSingle(),
     count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
+    count(db.from("event_rule_answers").select("question", head).eq("profile_id", me)),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
     count(db.from("friends").select("friend_id", head).eq("profile_id", me)),
@@ -506,6 +519,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ruleStates: { count: storedStates(rulesRow.data?.states).length },
     ruleTimes: { count: [...storedTimes(rulesRow.data?.named).values()].flat().length },
     declineReasons: { count: reasonsCount },
+    ruleAnswers: { count: ruleAnswers },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
     ai: {
@@ -646,6 +660,11 @@ export async function exportMyData(
     .select("kind, line, updated_at, event_invitees(event_proposals(title))")
     .eq("profile_id", caller.id);
   if (reasonsError) throw reasonsError;
+  const { data: ruleAnswers, error: answersError } = await db
+    .from("event_rule_answers")
+    .select("question, yes, answered_at, event_proposal_dates(starts_at)")
+    .eq("profile_id", caller.id);
+  if (answersError) throw answersError;
   return {
     ...data,
     exportedAt: now.toISOString(),
@@ -656,6 +675,12 @@ export async function exportMyData(
     builtRulesSaved: saved.built,
     statesSaved: saved.states,
     ruleTimesSaved: saved.times,
+    ruleAnswersSaved: (ruleAnswers as unknown as AnswerRow[]).map((a) => ({
+      question: a.question,
+      yes: a.yes,
+      date: a.event_proposal_dates?.starts_at ?? "",
+      answeredAt: a.answered_at,
+    })),
     availableWindowsSaved: saved.windows,
     declineReasonsSaved: (reasons as unknown as ReasonRow[]).map((r) => ({
       event: r.event_invitees?.event_proposals?.title ?? "",

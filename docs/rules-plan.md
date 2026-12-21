@@ -1,6 +1,6 @@
 # Rules that cover everything: the plan
 
-Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293), 3 (#294, #301) and 4 (#295) are now. It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
+Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293), 3 (#294, #301), 4 (#295) and 5 (#296) are now. It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
 
 ## The idea
 
@@ -261,7 +261,7 @@ Each can be released by itself. "Sayable" is how many of the 280 sentences could
 | 2 | **People and states.** P4 to P7, S1 to S7 (built, #293) | 39% | checking again when someone answers; a small screen for states |
 | 3 | **Your own calendar.** M1 to M20, P10. 3a (built, #294): what the server knows, M1 to M9, M15 to M20 and P10. 3b (built, #301): what only the phone knows, M10 to M14; "no drinking before a match" (M12) also needs V3, step 4 | 54% | the phone works out its tests and sends times |
 | 4 | **The event.** V1 to V8, P9, P11 (built, #295) | 72% | Planlæg sends what it knows with the search; the AI reads the event when a rule needs it |
-| 5 | **Ask me and tell me.** A1 to A5, E4, E5 | 75% | the check that runs as dates come closer; two new kinds of push |
+| 5 | **Ask me and tell me.** A1 to A5, E4, E5, P8 (built, #296; the pushes go under the switch for changed events) | 75% | the check that runs as dates come closer; two new kinds of push |
 | 6 | **Weather.** O1 to O4 | 82% | a forecast source, a store of forecasts, a home town |
 | 7 | **The rest of the world.** W15, V9, O5 to O9 | 93% | one small job per source, each by itself |
 | 8 | **Rules that act.** E6 to E9 | 100% | most care: something happens without you pressing |

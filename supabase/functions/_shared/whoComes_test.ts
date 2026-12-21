@@ -1,14 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { type BuiltRule, cleanBuilt, Days, type Test } from "./builtRules.ts";
-import {
-  type Answer,
-  answered,
-  type Asking,
-  type Block,
-  comingBlocks,
-  unmetRule,
-} from "./whoComes.ts";
+import { type BuiltRule, cleanBuilt, Days } from "./builtRules.ts";
+import { type Asking, type Block, comingBlocks } from "./whoComes.ts";
 
 const now = Date.parse("2027-03-28T10:00:00Z");
 const from = new Date("2027-04-07T10:00:00Z");
@@ -93,39 +86,6 @@ Deno.test("someone another rule has taken out is no crowd", () => {
   assertEquals(got.dan, ["12-14"]);
   assertEquals(got.me.includes("12-14"), false);
   assertEquals(got.me.length, 2);
-});
-
-const date = { start: Date.parse(hour(16)), end: Date.parse(hour(18)) };
-const unmet = (
-  rules: BuiltRule[],
-  answers: Record<string, Answer>,
-  invited = ["me", "anders", "ida"],
-) => {
-  const others = ["anders", "ida"];
-  const coming = answered(others, new Set(invited), (id) => answers[id], days.range);
-  const context = { groupId: "g", memberIds: ["me", ...others], now, coming };
-  return unmetRule(rules, context, date, days);
-};
-
-Deno.test("once people answer, a rule is told when it no longer fits", () => {
-  assertEquals(unmet([only("anders")], {}), null);
-  assertEquals(unmet([only("anders")], { anders: "maybe", ida: "declined" }), null);
-  assertEquals(unmet([only("anders")], { anders: "declined" })?.missing, ["anders"]);
-  assertEquals(unmet([only("anders")], {}, ["me", "ida"])?.missing, ["anders"], "never asked");
-  const few = rule([[{ fact: "comingCount", min: 1, max: 2 }]]);
-  assertEquals(unmet([few], { anders: "declined" })?.missing, []);
-  assertEquals(unmet([few], { anders: "accepted", ida: "accepted" }), null);
-});
-
-Deno.test("not told of what was so whatever anyone answers, or only rather not", () => {
-  const wednesday: Test = { fact: "weekday", days: [3] };
-  const always = rule([
-    [wednesday],
-    [{ fact: "coming", people: ["anders"], all: false, not: true }],
-  ]);
-  assertEquals(unmet([always], { anders: "declined" }), null);
-  const rather = { ...only("anders"), effect: "rather" as const };
-  assertEquals(unmet([rather], { anders: "declined" }), null);
 });
 
 Deno.test("a rule about a crowd is checked against who is left, until nothing changes", () => {
