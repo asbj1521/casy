@@ -19,6 +19,7 @@ import { runSkill } from "./ai.ts";
 import { eventInfo, ownersAsking, type Plan } from "./eventReads.ts";
 import { encryptionKeyFromEnv } from "./secretBox.ts";
 import { forecastsNear } from "./forecasts.ts";
+import { winterWeekOf } from "./schoolHolidays.ts";
 import { storedTimes } from "./namedTime.ts";
 import { statesById, storedStates } from "./ruleStates.ts";
 import type { Db } from "./supabaseAdmin.ts";
@@ -81,7 +82,7 @@ export async function preferenceCosts(
   if (memberIds.length === 0 || dates.length === 0) return { costs, counted };
   const { data, error } = await db
     .from("personal_rules")
-    .select("profile_id, built, states, named, town")
+    .select("profile_id, built, states, named, town, winter_week")
     .in("profile_id", memberIds);
   if (error) throw error;
   const wishes = (
@@ -91,6 +92,7 @@ export async function preferenceCosts(
       states: unknown;
       named: unknown;
       town: string | null;
+      winter_week: number | null;
     }[]
   )
     .map((row) => ({
@@ -99,6 +101,7 @@ export async function preferenceCosts(
       states: statesById(storedStates(row.states)),
       named: storedTimes(row.named),
       town: row.town,
+      winterWeek: winterWeekOf(row.winter_week),
     }))
     .filter(({ rules }) => rules.length > 0);
   if (wishes.length === 0) return { costs, counted };
@@ -117,7 +120,7 @@ export async function preferenceCosts(
       : undefined;
   // "Best when it's sunny" (#297).
   const forecasts = await forecastsNear(db, wishes, Math.min(...spans.map((s) => s.start)));
-  for (const { id, rules, states, named, town } of wishes) {
+  for (const { id, rules, states, named, town, winterWeek } of wishes) {
     const context: Context = {
       groupId,
       memberIds: everyone,
@@ -126,6 +129,7 @@ export async function preferenceCosts(
       named,
       event,
       weather: forecasts.get(town ?? ""),
+      winterWeek,
     };
     const liked = free
       ? spans.map((span, i) => {

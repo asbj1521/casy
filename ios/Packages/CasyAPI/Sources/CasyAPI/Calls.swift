@@ -45,6 +45,11 @@ private struct TownSet: Encodable, Sendable {
     }
 }
 
+private struct WinterWeekSet: Encodable, Sendable {
+    let action = "winter-week-set"
+    let week: Int
+}
+
 private struct RuleAsks: Decodable, Sendable {
     let asks: [RuleAsk]
 }
@@ -644,6 +649,8 @@ private struct ProposeRules: Encodable, Sendable {
     let asks = true
     /// And can ask which town you live in, for the weather (#297).
     let weather = true
+    /// And can ask which week your winter holiday is in (#298).
+    let school = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {
@@ -812,6 +819,15 @@ extension EdgeFunctions {
     /// The town you picked for the weather in your rules (#297), and the ones to pick from.
     public func weatherTown(errorMessage: String? = nil) async throws -> WeatherTown {
         try await call("account", body: Action(action: "town"), errorMessage: errorMessage)
+    }
+
+    /// The week the winter holiday is in where you live, for your rules (#298).
+    public func winterWeek(errorMessage: String? = nil) async throws -> WinterWeek {
+        try await call("account", body: Action(action: "winter-week"), errorMessage: errorMessage)
+    }
+
+    public func setWinterWeek(_ week: Int, errorMessage: String? = nil) async throws {
+        let _: Ignored = try await call("account", body: WinterWeekSet(week: week), errorMessage: errorMessage)
     }
 
     /// Another town, or none.

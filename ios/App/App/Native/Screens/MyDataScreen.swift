@@ -479,6 +479,7 @@ struct MyDataScreen: View {
                 fact(CasyStrings.myDataRuleAnswers, "\(answers.count)")
             }
             if let town = data.weatherTown { fact(CasyStrings.myDataWeatherTown, town) }
+            if let week = data.winterWeek { fact(CasyStrings.myDataWinterWeek, CasyStrings.rulesSchoolWeek(week)) }
             fact(CasyStrings.myDataGroupPictures, "\(data.groupPictures?.count ?? 0)")
         }
         CardList(CasyStrings.myDataEntries) {

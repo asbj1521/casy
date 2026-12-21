@@ -20,6 +20,7 @@ import { eventInfo, ownersAsking, type Plan } from "../_shared/eventReads.ts";
 import { runSkill } from "../_shared/ai.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { forecastsNear } from "../_shared/forecasts.ts";
+import { winterWeekOf } from "../_shared/schoolHolidays.ts";
 import { storedTimes } from "../_shared/namedTime.ts";
 import type { OwnTime } from "../_shared/ownTime.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
@@ -237,7 +238,7 @@ export async function groupBusy(
   // Each member's personal rules and available windows (#66), one row each.
   const { data: ruleRows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, rules, available, built, states, named, town")
+    .select("profile_id, rules, available, built, states, named, town, winter_week")
     .in("profile_id", memberIds);
   if (rulesErr) throw rulesErr;
 
@@ -375,12 +376,13 @@ export async function groupBusy(
       const states = statesById(storedStates(row.states));
       const named = storedTimes(row.named);
       const weather = forecasts.get(row.town);
+      const winterWeek = winterWeekOf(row.winter_week);
       const mine = built.some(dependsOnOwn) ? ownTime(row.profile_id) : undefined;
       const waiting = built.filter(dependsOnPeople);
       const now = built.filter((r) => !waiting.includes(r));
-      own.push(...builtBlocks(now, { ...plan, states, own: mine, named, weather }, from, to, days));
-      if (waiting.length > 0)
-        asking.push({ id: row.profile_id, rules: waiting, states, own: mine, named, weather });
+      const told = { states, own: mine, named, weather, winterWeek };
+      own.push(...builtBlocks(now, { ...plan, ...told }, from, to, days));
+      if (waiting.length > 0) asking.push({ id: row.profile_id, rules: waiting, ...told });
     }
     if (days && asking.length > 0) {
       const known = (id: string) => hasTimes.has(id);

@@ -92,7 +92,7 @@ serve("rules-ai", async (req, body) => {
         rules,
         windows,
         built: built.map((r) => said(r, namesIn(told), contextsIn(told, now), now, lang, days)),
-        states: states.map((s) => saidState(s, built, now, lang, days)),
+        states: states.map((s) => saidState(s, built, now, lang, days, world.winterWeek)),
         message: remark(reading, lang),
       };
     };

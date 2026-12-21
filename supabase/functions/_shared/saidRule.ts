@@ -11,6 +11,7 @@ import {
   type Context,
   Days,
   dependsOnOwn,
+  asksWinterWeek,
   dependsOnPeople,
   holds,
   MAX_GROUP,
@@ -28,6 +29,7 @@ import type { Kind } from "./labelAi.ts";
 import { type NamedTest, waitsForPhone } from "./namedTime.ts";
 import { type RuleState, statesById } from "./ruleStates.ts";
 import { DEFAULT_ZONE } from "./timezones.ts";
+import type { SchoolHoliday, SchoolTest, WinterWeek } from "./schoolHolidays.ts";
 import { asksWeather, COLDEST, HOTTEST, MAX_WIND, type Sky, type WeatherTest } from "./weather.ts";
 
 /** What the ids in a rule are called, and the groups it could meet. */
@@ -38,6 +40,8 @@ export interface Names {
   states: ReadonlyMap<string, string>;
   /** The person's own town (#297), for the weather; none picked yet. */
   town?: string;
+  /** The week the winter holiday is in where they live (#298); none picked yet. */
+  winterWeek?: WinterWeek | null;
 }
 
 const DAYS = {
@@ -62,6 +66,23 @@ const HOLIDAY_NAMES: Record<Lang, Record<HolidayName, string>> = {
     ascension: "Ascension Day",
     whitsun: "Whitsun",
     christmas: "Christmas Day and Boxing Day",
+  },
+};
+
+const SCHOOL_NAMES: Record<Lang, Record<SchoolHoliday, string>> = {
+  da: {
+    autumn: "efterårsferien",
+    christmas: "juleferien",
+    winter: "vinterferien",
+    easter: "påskeferien",
+    summer: "sommerferien",
+  },
+  en: {
+    autumn: "the autumn holiday",
+    christmas: "the Christmas holiday",
+    winter: "the winter holiday",
+    easter: "the Easter holiday",
+    summer: "the summer holiday",
   },
 };
 
@@ -241,6 +262,8 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
       if (da) return `dagen ${test.when === "before" ? "før" : "efter"} ${what}`;
       return `the day ${test.when} ${what}`;
     }
+    case "schoolHoliday":
+      return schoolWords(test, lang);
     case "squeezed":
       return da ? "på indeklemte dage" : "on days squeezed between holidays";
     case "dark":
@@ -292,6 +315,27 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
     default:
       return ownWords(test, false, lang);
   }
+}
+
+/** A school holiday (#298): "i efterårsferien", "i ugen før sommerferien". */
+function schoolWords({ when, days, names }: SchoolTest, lang: Lang): string {
+  const da = lang === "da";
+  const named = list(
+    names.map((n) => SCHOOL_NAMES[lang][n]),
+    lang,
+    true,
+  );
+  if (when === "on") {
+    if (da) return `i ${named || "skoleferierne"}`;
+    return `in ${named || "the school holidays"}`;
+  }
+  const what = named || (da ? "en skoleferie" : "a school holiday");
+  if (da) {
+    const span = days === 1 ? "dagen" : days === 7 ? "i ugen" : `i de ${days} dage`;
+    return `${span} ${when === "before" ? "før" : "efter"} ${what}`;
+  }
+  const span = days === 1 ? "the day" : days === 7 ? "in the week" : `in the ${days} days`;
+  return `${span} ${when} ${what}`;
 }
 
 /** What only the person can answer (#296): 'når du svarer ja til "Har du fået løn?"'. */
@@ -759,6 +803,7 @@ const ORDER: Test["fact"][] = [
   "nth",
   "weekday",
   "holiday",
+  "schoolHoliday",
   "squeezed",
   "parity",
   "everyWeeks",
@@ -893,9 +938,11 @@ export interface SaidRule {
   /**
    * What its days hang on that isn't known until a date is looked for (who is
    * coming, #293, what is planned, #295, or what they answer, #296), only days before (the weather, #297), or at all
-   * (a state without days, weather without a town). `next` is then the days it may hold on.
+   * (a state without days, weather without a town). `next` is then the days it may hold on, but for
+   * a winter holiday whose week isn't picked (#298): the days that are certain without it.
    */
-  depends: "people" | "days" | "calendar" | "event" | "answer" | "town" | "weather" | null;
+  depends:
+    "people" | "days" | "calendar" | "event" | "answer" | "town" | "winterWeek" | "weather" | null;
 }
 
 /** The calendar ahead, shared by every rule said at once. */
@@ -912,29 +959,33 @@ export function said(
   const truths = contexts.map((c) => holds(rule, days.range, (t) => days.truth(t, c)));
   const held = truths.map((t) => t.yes);
   const dayless = statesAsked(rule).some((id) => !contexts[0]?.states?.get(id)?.length);
+  const winterless = !names.winterWeek && asksWinterWeek(rule, contexts[0]?.states);
   const depends =
     asksWeather(rule) && !names.town
       ? "town"
-      : dependsOnPeople(rule)
-        ? "people"
-        : (dependsOnOwn(rule) && !contexts[0]?.own) || waitsForPhone(rule, contexts[0]?.named)
-          ? "calendar"
-          : dayless
-            ? "days"
-            : asksEvent(rule) && !contexts[0]?.event
-              ? "event"
-              : questionsOf([rule]).length > 0
-                ? "answer"
-                : asksWeather(rule)
-                  ? "weather"
-                  : null;
+      : winterless
+        ? "winterWeek"
+        : dependsOnPeople(rule)
+          ? "people"
+          : (dependsOnOwn(rule) && !contexts[0]?.own) || waitsForPhone(rule, contexts[0]?.named)
+            ? "calendar"
+            : dayless
+              ? "days"
+              : asksEvent(rule) && !contexts[0]?.event
+                ? "event"
+                : questionsOf([rule]).length > 0
+                  ? "answer"
+                  : asksWeather(rule)
+                    ? "weather"
+                    : null;
   const only = isAlways(rule);
+  const sure = depends === "winterWeek" ? "yes" : "may";
   const about = only
     ? contexts.map((c) => {
         const left = { any: rule.except, except: [] };
-        return holds(left, days.range, (t) => days.truth(t, c)).may;
+        return holds(left, days.range, (t) => days.truth(t, c))[sure];
       })
-    : truths.map((t) => t.may);
+    : truths.map((t) => t[sure]);
   const next = nextDays(union(...about), now, days);
   const waking = days.all
     .slice(1, 91)
@@ -983,9 +1034,16 @@ export function saidState(
   now: number,
   lang: Lang,
   days = daysAhead(now),
+  winterWeek?: WinterWeek | null,
 ): SaidState {
   const none: Names = { groups: new Map(), people: new Map(), states: new Map() };
-  const nobody: Context = { groupId: null, memberIds: [], now, states: statesById([state]) };
+  const nobody: Context = {
+    groupId: null,
+    memberIds: [],
+    now,
+    states: statesById([state]),
+    winterWeek,
+  };
   const held = days.truth({ fact: "state", state: state.id }, nobody).yes;
   return {
     state,

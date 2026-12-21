@@ -24,6 +24,7 @@ import {
   statesById,
 } from "../supabase/functions/_shared/ruleStates.ts";
 import { said, saidState } from "../supabase/functions/_shared/saidRule.ts";
+import { winterWeekOf } from "../supabase/functions/_shared/schoolHolidays.ts";
 import { TOWNS, townOf } from "../supabase/functions/_shared/towns.ts";
 import { adminOverview, groupBusy, ME, myData, myOverview, NOW, type World } from "./world";
 
@@ -367,6 +368,15 @@ export class FakeBackend {
           w.town = townOf(body.town)?.id ?? null;
           return ok({ town: w.town });
         }
+        // The week of the winter holiday (#298).
+        if (action === "winter-week") return ok({ week: w.winterWeek });
+        if (action === "winter-week-set") {
+          const week = winterWeekOf(body.week);
+          if (body.week !== null && week === null)
+            return fail(400, "Vinterferien ligger i uge 7 eller 8.");
+          w.winterWeek = week;
+          return ok({ week });
+        }
         // Available windows (#66): kept as sent, like the rules.
         if (action === "available") return ok({ available: w.available });
         if (action === "available-set") {
@@ -524,6 +534,7 @@ export class FakeBackend {
       now: Date.parse(NOW),
       states: statesById(w.states),
       named: storedTimes(w.ruleTimes),
+      winterWeek: w.winterWeek,
       event: {
         by: ME.id,
         minutes: null,
@@ -542,7 +553,9 @@ export class FakeBackend {
     rules: BuiltRule[] = this.world.built,
   ) {
     const lang = params.get("lang") === "da" ? "da" : "en";
-    return states.map((s) => saidState(s, rules, Date.parse(NOW), lang));
+    return states.map((s) =>
+      saidState(s, rules, Date.parse(NOW), lang, undefined, this.world.winterWeek),
+    );
   }
 
   private inWords(built: BuiltRule[], params: URLSearchParams, unsaved: RuleState[] = []) {
@@ -551,12 +564,14 @@ export class FakeBackend {
     const states = statesById(all);
     const groups = this.world.groups;
     const named = storedTimes(this.world.ruleTimes);
+    const { winterWeek } = this.world;
     const now = Date.parse(NOW);
     const names = {
       groups: new Map(groups.map((g) => [g.id, g.name])),
       people: new Map(groups.flatMap((g) => g.members.map((m) => [m.profileId, m.name] as const))),
       states: new Map(all.map((s) => [s.id, s.name])),
       town: this.world.town ?? undefined,
+      winterWeek,
     };
     const contexts = [
       ...groups.map((g) => ({
@@ -565,8 +580,9 @@ export class FakeBackend {
         now,
         states,
         named,
+        winterWeek,
       })),
-      { groupId: null, memberIds: [ME.id], now, states, named },
+      { groupId: null, memberIds: [ME.id], now, states, named, winterWeek },
     ];
     const lang = params.get("lang") === "da" ? "da" : "en";
     return built.map((rule) => said(rule, names, contexts, now, lang));
@@ -645,6 +661,15 @@ export class FakeBackend {
         id: "ai-rain",
         effect: "never",
         any: [[{ fact: "sky", is: ["rain"] }]],
+        except: [],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
+    if (body.text === "ikke i vinterferien") {
+      const rule: BuiltRule = {
+        id: "ai-winter",
+        effect: "never",
+        any: [[{ fact: "schoolHoliday", when: "on", days: 0, names: ["winter"] }]],
         except: [],
       };
       return ok({ ...said(null, rule), ...one });

@@ -301,6 +301,7 @@ public enum CasyStrings {
     public static var myDataShortcuts: String { text("myData.shortcuts") }
     public static var myDataRuleTimes: String { text("myData.ruleTimes") }
     public static var myDataWeatherTown: String { text("myData.weatherTown") }
+    public static var myDataWinterWeek: String { text("myData.winterWeek") }
     public static var myDataRuleAnswers: String { text("myData.ruleAnswers") }
     public static var myDataShortcutPictures: String { text("myData.shortcutPictures") }
     public static var myDataGroupPictures: String { text("myData.groupPictures") }
@@ -1372,6 +1373,9 @@ public enum CasyStrings {
     }
     /// The weather in your rules (#297), and the town it is for.
     public static func rulesWeather(_ key: String) -> String { text("rules.weather.\(key)") }
+    /// The school holidays in your rules (#298), and the week of the winter one.
+    public static func rulesSchool(_ key: String) -> String { text("rules.school.\(key)") }
+    public static func rulesSchoolWeek(_ week: Int) -> String { String(format: text("rules.school.week"), week) }
     /// The periods rules can ask about (#293).
     public static func rulesStates(_ key: String) -> String { text("rules.states.\(key)") }
     /// A date your own rule no longer fits, now that people have answered; `missing` is who it asks for.

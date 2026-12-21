@@ -578,6 +578,8 @@ export interface World {
   ruleTimes: StoredNamed;
   /** The town picked for the weather in their rules (#297). */
   town: string | null;
+  /** The week picked for the winter holiday in their rules (#298). */
+  winterWeek: 7 | 8 | null;
   /** Available windows (#66, times free despite the calendar), as kept; none by default. */
   available: unknown[];
   /** The corrections sent to Casy, as admin mode lists them (#122). */
@@ -643,6 +645,7 @@ export function makeWorld(options: WorldOptions): World {
     built: [],
     states: [],
     town: null,
+    winterWeek: null,
     ruleTimes: {},
     available: [],
     corrections: [],
@@ -760,6 +763,7 @@ export function myData(world: World): MyData {
     ruleStates: { count: world.states.length },
     ruleTimes: { count: Object.values(world.ruleTimes).flat().length },
     weatherTown: townOf(world.town)?.name ?? null,
+    winterWeek: world.winterWeek,
     declineReasons: {
       count: world.events.filter((e) => e.reasons?.some((r) => r.profileId === ME.id)).length,
     },

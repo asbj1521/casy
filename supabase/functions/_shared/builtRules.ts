@@ -34,6 +34,14 @@ import {
 } from "./eventAsks.ts";
 import { type AnswerTest, cleanAnswerTest, questionKey } from "./askMe.ts";
 import { cleanWeatherTest, fits, type Part, turnedWeather, type WeatherTest } from "./weather.ts";
+import {
+  asksWinter,
+  cleanSchoolTest,
+  schoolSpans,
+  type SchoolTest,
+  WINTER_WEEKS,
+  type WinterWeek,
+} from "./schoolHolidays.ts";
 import { daylight, HOLIDAYS, type HolidayName, holidayOn } from "./danishDays.ts";
 import {
   addDays,
@@ -83,6 +91,8 @@ export type Test = { not?: true } & (
   | { fact: "everyWeeks"; every: number; from: string }
   /** A public holiday, or the day before or after one; no names is any of them. */
   | { fact: "holiday"; when: "on" | "before" | "after"; names: HolidayName[] }
+  /** A school holiday, or the days before or after one (#298, schoolHolidays.ts). */
+  | SchoolTest
   /** A working day squeezed between a holiday and a weekend (or another holiday). */
   | { fact: "squeezed" }
   | { fact: "dark" }
@@ -142,6 +152,8 @@ export interface Context {
   answers?: ReadonlyMap<string, boolean>;
   /** The forecast for the person's town (#297), as far as it goes; past it, we don't know. */
   weather?: readonly Part[];
+  /** The week the winter holiday is in where they live (#298); until picked, it may be either. */
+  winterWeek?: WinterWeek | null;
 }
 
 export const MAX_BUILT = 30;
@@ -235,6 +247,8 @@ function bare(t: Record<string, unknown>): Test | null {
       const from = validDate(t.from);
       return whole(t.every, 2, 12) && from ? { fact: "everyWeeks", every: t.every, from } : null;
     }
+    case "schoolHoliday":
+      return cleanSchoolTest(t);
     case "holiday": {
       const { when, names } = t;
       if (when !== "on" && when !== "before" && when !== "after") return null;
@@ -471,6 +485,21 @@ const ownFact = (t: Test) =>
 /** Whether a rule asks about the person's own time (#294), so it needs it to say anything. */
 export const dependsOnOwn = (rule: Pick<BuiltRule, "any" | "except">): boolean =>
   [...rule.any, ...rule.except].some((all) => all.some(ownFact));
+
+/**
+ * Whether anything a rule asks about, its states with it, hangs on which week
+ * the winter holiday is in (#298).
+ */
+export const asksWinterWeek = (
+  rule: Pick<BuiltRule, "any" | "except">,
+  states?: ReadonlyMap<string, All[]>,
+): boolean =>
+  [...rule.any, ...rule.except]
+    .flat()
+    .some(
+      (t) =>
+        asksWinter(t) || (t.fact === "state" && !!states?.get(t.state)?.flat().some(asksWinter)),
+    );
 
 /** Whether a rule asks who is coming, so it changes with the others' time and answers. */
 export const dependsOnPeople = (rule: Pick<BuiltRule, "any" | "except">): boolean =>
@@ -733,6 +762,15 @@ export class Days {
           may: outside(where(false), this.range),
         };
       }
+      case "schoolHoliday": {
+        const week = context.winterWeek;
+        if (week || !asksWinter(test)) {
+          const moments = this.schoolDays(test, [week ?? 7]);
+          return { yes: moments, may: moments };
+        }
+        // Until the week is picked no day in either is taken; the other holidays are known.
+        return { yes: this.schoolDays(test, []), may: this.schoolDays(test, WINTER_WEEKS) };
+      }
       case "state": {
         const when = context.states?.get(test.state) ?? [];
         if (when.length === 0) return { yes: [], may: [this.range] };
@@ -745,6 +783,18 @@ export class Days {
     const moments = (asked ? null : this.known.get(key)) ?? this.moments(test, context);
     if (!asked) this.known.set(key, moments);
     return { yes: moments, may: moments };
+  }
+
+  /** The days of a school holiday test (#298), with the winter one in these weeks. */
+  private schoolDays(test: SchoolTest, weeks: readonly WinterWeek[]): Moments {
+    const key = JSON.stringify([test.when, test.days, test.names, weeks]);
+    const known = this.known.get(key);
+    if (known || this.days.length === 0) return known ?? [];
+    const years = { from: this.days[0].y, to: this.days[this.days.length - 1].y };
+    const spans = schoolSpans(test, years, weeks);
+    const moments = this.where((d) => spans.some((s) => d.iso >= s.from && d.iso <= s.to));
+    this.known.set(key, moments);
+    return moments;
   }
 
   /** Where between `min` and `max` of these people are coming. */
@@ -861,6 +911,7 @@ export class Days {
         return whole(size >= test.min && size <= test.max);
       }
       // Answered in `truth`, where what nobody knows yet can be said.
+      case "schoolHoliday":
       case "coming":
       case "comingCount":
       case "state":

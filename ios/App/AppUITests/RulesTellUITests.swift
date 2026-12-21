@@ -225,6 +225,36 @@ final class RulesTellUITests: XCTestCase {
         shot("rules-town-kept")
     }
 
+    /// School holidays (#298): only a rule about the winter one asks for its week, and shows its days once it is picked.
+    func testARuleAboutTheWinterHolidayAsksForItsWeek() {
+        let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        let week = app.descendants(matching: .any)["rules.winter.8"].firstMatch
+        XCTAssertFalse(week.exists, "nobody needs it yet")
+        write(app, "ikke i vinterferien")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        text(app, "Aldrig i vinterferien").tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Vælg, om din vinterferie").exists)
+        shot("rules-school")
+        app.staticTexts["I vinterferien"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Skoleferier"].waitForExistence(timeout: 10))
+        text(app, "Før ferien").tap()
+        shot("rules-school-editor")
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "Aldrig i ugen før vinterferien").waitForExistence(timeout: 10))
+        app.buttons["rules.save"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(week.waitForExistence(timeout: 10))
+        if !week.isHittable { app.swipeUp() }
+        shot("rules-winter-week")
+        week.tap()
+        // Week 8 of 2027 begins with Saturday the 20th, so the week before it with the 13th.
+        XCTAssertTrue(text(app, "13.\u{a0}feb").waitForExistence(timeout: 10), "the rule shows its days")
+        shot("rules-winter-week-kept")
+    }
+
     /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.
     func testRulesAreSaidCheckedAndKept() {
         let app = openTell()

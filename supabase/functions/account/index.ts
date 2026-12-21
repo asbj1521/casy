@@ -32,6 +32,8 @@
  *   built-say takes `states` too, for a rule about one not kept yet.
  * - town: the town they picked for the weather in their rules (#297), and the
  *   ones to pick from; town-set: another `town` by id, or null for none.
+ * - winter-week: the week the winter holiday is in where they live (#298, 7 or
+ *   8), or null until picked; winter-week-set: another `week`, or null for none.
  * - available: their available windows (#66, times free despite their
  *   calendar); available-set: the whole list replaced by `available`, checked
  *   whole (_shared/availableWindows.ts), answered as saved.
@@ -56,6 +58,7 @@ import { exportMyData, readMyData } from "../_shared/myData.ts";
 import { cleanRules, storedRules } from "../_shared/personalRules.ts";
 import { cleanWindows, storedWindows } from "../_shared/availableWindows.ts";
 import { TOWNS, townOf } from "../_shared/towns.ts";
+import { winterWeekOf } from "../_shared/schoolHolidays.ts";
 import { asksOf, cleanTimes, stillAsked } from "../_shared/namedTime.ts";
 import { type BuiltRule, cleanBuiltRules, storedBuilt } from "../_shared/builtRules.ts";
 import { contextsIn, namesIn, ruleWorld } from "../_shared/ruleWorld.ts";
@@ -269,6 +272,29 @@ serve("account", async (req, body) => {
       if (error) throw error;
       return { town };
     }
+    case "winter-week": {
+      const { data, error } = await db
+        .from("personal_rules")
+        .select("winter_week")
+        .eq("profile_id", profileId)
+        .maybeSingle();
+      if (error) throw error;
+      return { week: winterWeekOf(data?.winter_week) };
+    }
+    case "winter-week-set": {
+      const week = winterWeekOf(body.week);
+      if (body.week !== null && week === null)
+        throw new HttpError(400, "The winter holiday is in week 7 or 8.");
+      // Only this column, as for the available windows below.
+      const { error } = await db
+        .from("personal_rules")
+        .upsert(
+          { profile_id: profileId, winter_week: week, updated_at: new Date().toISOString() },
+          { onConflict: "profile_id" },
+        );
+      if (error) throw error;
+      return { week };
+    }
     case "available": {
       const { data, error } = await db
         .from("personal_rules")
@@ -332,12 +358,13 @@ async function statesInWords(
   if (states.length === 0) return [];
   const { data, error } = await db
     .from("personal_rules")
-    .select("built")
+    .select("built, winter_week")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
   const now = Date.now();
   const days = daysAhead(now);
   const rules = storedBuilt(data?.built);
-  return states.map((s) => saidState(s, rules, now, lang, days));
+  const week = winterWeekOf(data?.winter_week);
+  return states.map((s) => saidState(s, rules, now, lang, days, week));
 }

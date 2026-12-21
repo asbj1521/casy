@@ -40,6 +40,7 @@ const DAYS: Test["fact"][] = [
   "parity",
   "everyWeeks",
   "holiday",
+  "schoolHoliday",
 ];
 
 /** One state as stored, or null when anything about it is wrong. */

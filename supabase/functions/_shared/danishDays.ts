@@ -17,7 +17,7 @@ export type HolidayName = (typeof HOLIDAYS)[number];
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** Easter Sunday (Gregorian, Meeus/Jones/Butcher), as UTC midnight. */
-function easterSunday(year: number): number {
+export function easterSunday(year: number): number {
   const a = year % 19;
   const b = Math.floor(year / 100);
   const c = year % 100;

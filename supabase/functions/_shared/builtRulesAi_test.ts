@@ -362,7 +362,14 @@ Deno.test("who is coming is found here, and a rule against someone is said so", 
     world,
     [],
     now,
-    { states: [], knowsStates: true, knowsNamed: true, knowsAsks: false, knowsWeather: false },
+    {
+      states: [],
+      knowsStates: true,
+      knowsNamed: true,
+      knowsAsks: false,
+      knowsWeather: false,
+      knowsSchool: false,
+    },
   )!;
   assertEquals([old.built, old.against], [[], "left"]);
   assertStringIncludes(remark(against, "da")!, "bestemt person");
@@ -402,7 +409,14 @@ Deno.test("an app from before states gets none of them", () => {
     world,
     [],
     now,
-    { states: [], knowsStates: false, knowsNamed: false, knowsAsks: false, knowsWeather: false },
+    {
+      states: [],
+      knowsStates: false,
+      knowsNamed: false,
+      knowsAsks: false,
+      knowsWeather: false,
+      knowsSchool: false,
+    },
   )!;
   assertEquals([old.states, old.built, old.cannot], [[], [], ["Børnene er her"]]);
 });
@@ -501,6 +515,7 @@ Deno.test("more dates for a kept state are added, and others take their place", 
         knowsNamed: true,
         knowsAsks: true,
         knowsWeather: true,
+        knowsSchool: true,
       },
     )!.states.map((s) => s.when);
   assertEquals(told(june.from, june.to), [[[april], [june]]]);
@@ -529,6 +544,7 @@ Deno.test(
       knowsNamed: false,
       knowsAsks: false,
       knowsWeather: false,
+      knowsSchool: false,
     })!;
     assertEquals([old.built.length, old.cannot.length], [0, 1]);
   },
@@ -622,6 +638,34 @@ Deno.test("the weather is read, told apart, and left out for an app without a to
     knowsNamed: true,
     knowsAsks: true,
     knowsWeather: false,
+    knowsSchool: false,
+  })!;
+  assertEquals([old.built, old.cannot], [[], [""]]);
+});
+
+Deno.test("school holidays are read, told apart, and left out for an app without the week", () => {
+  const said = (fields: Partial<Parameters<typeof wire>[1]>) =>
+    never([[wire("schoolHoliday", fields)]]);
+  const winter = said({ list: ["winter"] });
+  assertEquals(read(winter).built[0].any, [
+    [{ fact: "schoolHoliday", when: "on", days: 0, names: ["winter"] }],
+  ]);
+  const before = read(said({ list: ["summer"], from: "before", number: 7 }));
+  assertEquals(before.built[0].any, [
+    [{ fact: "schoolHoliday", when: "before", days: 7, names: ["summer"] }],
+  ]);
+  // Told apart before any week is picked too.
+  assertEquals(
+    compare([read(winter), read(said({ list: ["autumn"] }))], world, now).readings.length,
+    2,
+  );
+  const old = readReading("end_turn", answer(winter), world, [], now, {
+    states: [],
+    knowsStates: true,
+    knowsNamed: true,
+    knowsAsks: true,
+    knowsWeather: true,
+    knowsSchool: false,
   })!;
   assertEquals([old.built, old.cannot], [[], [""]]);
 });
@@ -640,7 +684,13 @@ Deno.test("the AI's small slips are read for what they say, and never guessed at
   assertEquals([ask.built.length, ask.built[0].except], [1, []]);
   assertEquals(read(never([[nine]], [[]])).built.length, 1);
   // Of an "only" it may be the rule turned round.
-  const flags = { knowsStates: true, knowsNamed: true, knowsAsks: true, knowsWeather: true };
+  const flags = {
+    knowsStates: true,
+    knowsNamed: true,
+    knowsAsks: true,
+    knowsWeather: true,
+    knowsSchool: true,
+  };
   const only = { states: [], ...flags, text: "Kun efter ni" };
   const turned = readReading("end_turn", answer(never([[nine]], [[]])), world, [], now, only)!;
   assertEquals(turned.built, []);

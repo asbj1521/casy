@@ -25467,6 +25467,261 @@
         }
       }
     },
+    "rules.built.fact.schoolHoliday": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skoleferier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School holidays"
+          }
+        }
+      }
+    },
+    "rules.school.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vinterferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The winter holiday"
+          }
+        }
+      }
+    },
+    "rules.school.week": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uge %d"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week %d"
+          }
+        }
+      }
+    },
+    "rules.school.footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ugen afhænger af din kommune. De andre skoleferier ligger næsten ens overalt, men juleferien og sommerferien kan afvige et par dage."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The week depends on your municipality. The other school holidays are nearly the same everywhere, but Christmas and summer can be a couple of days off."
+          }
+        }
+      }
+    },
+    "rules.school.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg, om din vinterferie er i uge 7 eller 8"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick whether your winter holiday is in week 7 or 8"
+          }
+        }
+      }
+    },
+    "rules.school.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ugen kunne ikke gemmes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save the week"
+          }
+        }
+      }
+    },
+    "rules.school.on": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I ferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "During it"
+          }
+        }
+      }
+    },
+    "rules.school.before": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Før ferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before it"
+          }
+        }
+      }
+    },
+    "rules.school.after": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efter ferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After it"
+          }
+        }
+      }
+    },
+    "rules.school.all": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle skoleferier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All school holidays"
+          }
+        }
+      }
+    },
+    "rules.school.autumn": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efterårsferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The autumn holiday"
+          }
+        }
+      }
+    },
+    "rules.school.christmas": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Juleferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Christmas holiday"
+          }
+        }
+      }
+    },
+    "rules.school.winter": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vinterferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The winter holiday"
+          }
+        }
+      }
+    },
+    "rules.school.easter": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Påskeferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Easter holiday"
+          }
+        }
+      }
+    },
+    "rules.school.summer": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sommerferien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The summer holiday"
+          }
+        }
+      }
+    },
     "rules.built.notThatWay": {
       "extractionState": "manual",
       "localizations": {
@@ -27843,6 +28098,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your town for the weather"
+          }
+        }
+      }
+    },
+    "myData.winterWeek": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din vinterferie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your winter holiday"
           }
         }
       }

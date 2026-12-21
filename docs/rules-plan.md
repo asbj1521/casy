@@ -1,6 +1,6 @@
 # Rules that cover everything: the plan
 
-Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293), 3 (#294, #301), 4 (#295), 5 (#296) and 6 (#297) are now. It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
+Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293), 3 (#294, #301), 4 (#295), 5 (#296), 6 (#297) and the school holidays of 7 (#298) are now. It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
 
 ## The idea
 
@@ -91,7 +91,7 @@ All of it is arithmetic on a date, so every one is certain, private and free. Th
 | W12 | Short notice | "not with less than two days' warning" | from today | easy | 1 |
 | W13 | Far ahead * | "I can't promise anything two months out" | from today | easy | 1 |
 | W14 | Dark or light | "home before dark", "only while it's light" | sunset is already computed for Copenhagen | easy | 1 |
-| W15 | School holidays | "not in the autumn break" | a table of our own, since they differ between municipalities | medium | 7 |
+| W15 | School holidays (built, #298) | "not in the autumn break" | worked out from the pattern nearly all municipalities follow; you pick week 7 or 8 for the winter one | medium | 7 |
 
 ### Who is there
 
@@ -263,7 +263,7 @@ Each can be released by itself. "Sayable" is how many of the 280 sentences could
 | 4 | **The event.** V1 to V8, P9, P11 (built, #295) | 72% | Planlæg sends what it knows with the search; the AI reads the event when a rule needs it |
 | 5 | **Ask me and tell me.** A1 to A5, E4, E5, P8 (built, #296; the pushes go under the switch for changed events) | 75% | the check that runs as dates come closer; two new kinds of push |
 | 6 | **Weather.** O1 to O4 (built, #297; asks nobody until `WEATHER_CONTACT` is set, which is when MET's terms are accepted) | 82% | a forecast source, a store of forecasts, a home town |
-| 7 | **The rest of the world.** W15, V9, O5 to O9 | 93% | one small job per source, each by itself |
+| 7 | **The rest of the world.** W15 (built, #298). V9, O5 to O9 (#302) | 93% | one small job per source, each by itself |
 | 8 | **Rules that act.** E6 to E9 | 100% | most care: something happens without you pressing |
 | Own jobs | Rain dates; changing a rule by talking; E10 and E11 | | |
 
@@ -281,7 +281,7 @@ What each step needs from you: the deploy commands (a migration and functions), 
 | Apple WeatherKit | not checked | 500,000 calls a month with the developer membership | show Apple's mark and link |
 | Open-Meteo | not checked | free only when not for business | would need a paid plan |
 
-For school holidays, OpenHolidays was checked and does not cover Denmark.
+For school holidays, OpenHolidays was checked and does not cover Denmark. A table for each of the 98 municipalities was dropped too: they follow one pattern but for the winter holiday, which is in week 7 or 8, so `_shared/schoolHolidays.ts` works them out (checked against Copenhagen's plans for 2026/27 and 2027/28).
 
 Read from: [MET's terms](https://docs.api.met.no/doc/TermsOfService), [MET's forecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation), [WeatherKit](https://developer.apple.com/weatherkit/get-started/), [Open-Meteo's prices](https://open-meteo.com/en/pricing), [OpenHolidays' countries](https://openholidaysapi.org/Countries?languageIsoCode=EN).
 

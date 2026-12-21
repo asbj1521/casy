@@ -1418,6 +1418,27 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Vælg din by, så vi kan se på vejret",
     en: "Pick your town so we can look at the weather",
   },
+  "rules.built.fact.schoolHoliday": { da: "Skoleferier", en: "School holidays" },
+  "rules.school.title": { da: "Vinterferien", en: "The winter holiday" },
+  "rules.school.week": { da: "Uge %d", en: "Week %d" },
+  "rules.school.footnote": {
+    da: "Ugen afhænger af din kommune. De andre skoleferier ligger næsten ens overalt, men juleferien og sommerferien kan afvige et par dage.",
+    en: "The week depends on your municipality. The other school holidays are nearly the same everywhere, but Christmas and summer can be a couple of days off.",
+  },
+  "rules.school.missing": {
+    da: "Vælg, om din vinterferie er i uge 7 eller 8",
+    en: "Pick whether your winter holiday is in week 7 or 8",
+  },
+  "rules.school.failed": { da: "Ugen kunne ikke gemmes", en: "Couldn't save the week" },
+  "rules.school.on": { da: "I ferien", en: "During it" },
+  "rules.school.before": { da: "Før ferien", en: "Before it" },
+  "rules.school.after": { da: "Efter ferien", en: "After it" },
+  "rules.school.all": { da: "Alle skoleferier", en: "All school holidays" },
+  "rules.school.autumn": { da: "Efterårsferien", en: "The autumn holiday" },
+  "rules.school.christmas": { da: "Juleferien", en: "The Christmas holiday" },
+  "rules.school.winter": { da: "Vinterferien", en: "The winter holiday" },
+  "rules.school.easter": { da: "Påskeferien", en: "The Easter holiday" },
+  "rules.school.summer": { da: "Sommerferien", en: "The summer holiday" },
   "rules.built.notThatWay": {
     da: "Sådan kan reglen ikke være, så den står, som den gjorde.",
     en: "The rule can't be like that, so it is as it was.",
@@ -1580,6 +1601,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   // Who is coming, and periods told once (#293).
   "myData.ruleAnswers": { da: "Svar til dine regler", en: "Answers to your rules" },
   "myData.weatherTown": { da: "Din by til vejret", en: "Your town for the weather" },
+  "myData.winterWeek": { da: "Din vinterferie", en: "Your winter holiday" },
   "rules.built.may": { da: "Kan gælde", en: "May apply" },
   "rules.built.people": { da: "Afhænger af, hvem der kommer", en: "Depends on who's coming" },
   "rules.built.people.footnote": {

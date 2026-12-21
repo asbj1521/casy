@@ -26,6 +26,7 @@ func builtDetail(_ said: SaidRule) -> String {
     if said.depends == "answer" { return CasyStrings.rulesBuilt("answer") }
     if said.depends == "weather" { return CasyStrings.rulesWeather("weather") }
     if said.depends == "town" { return CasyStrings.rulesWeather("missing") }
+    if said.depends == "winterWeek" { return CasyStrings.rulesSchool("missing") }
     guard !said.next.isEmpty else { return CasyStrings.rulesBuilt("none") }
     return CasyStrings.rulesBuilt(said.only ? "left" : "next") + ": " + said.next.map(shortDate).joined(separator: ", ")
 }
@@ -37,7 +38,20 @@ func stateDetail(_ said: SaidState) -> String {
     return capitalize(said.say)
 }
 
+extension RuleTest {
+    /// Whether it is about the winter holiday (#298), alone or among the others.
+    var asksWinter: Bool {
+        fact == "schoolHoliday" && (self[strings: "names"].isEmpty || self[strings: "names"].contains("winter"))
+    }
+}
+
+extension RuleState {
+    var asksWinter: Bool { when.joined().contains(where: \.asksWinter) }
+}
+
 extension BuiltRule {
+    var asksWinter: Bool { (any + except).joined().contains(where: \.asksWinter) }
+
     /// Whether it asks about a named thing, which only this phone can find (#301).
     var asksPhone: Bool { (any + except).joined().contains { $0.fact == "named" } }
 
@@ -69,6 +83,7 @@ private func factIcon(_ fact: String) -> String {
     case "clock": "clock"
     case "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "state": "calendar-range"
     case "holiday": "flag"
+    case "schoolHoliday": "backpack"
     case "squeezed": "layers"
     case "dark": "moon"
     case "notice": "hourglass"
@@ -183,6 +198,8 @@ struct BuiltRuleParts: View {
     private var waits: String? {
         switch said.depends {
         case "days", "calendar", "answer", "weather", "town": builtDetail(said)
+        // The other holidays in it are known.
+        case "winterWeek" where said.next.isEmpty: builtDetail(said)
         default: nil
         }
     }
@@ -433,7 +450,7 @@ struct TestEditor: View {
     /// The kinds this app has settings for.
     static let facts: Set<String> = [
         "weekday", "clock", "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "holiday",
-        "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
+        "schoolHoliday", "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
         "workDay", "emptyDay", "near", "earlyNext", "lateBefore", "already", "row", "keepFree", "away", "knownComing",
         "named", "event", "place", "length", "repeats", "by", "answer",
         "sky", "temperature", "wind",
@@ -576,6 +593,26 @@ struct TestEditor: View {
                 }
                 ForEach(["newYear", "easter", "ascension", "whitsun", "christmas"], id: \.self) { name in
                     many(CasyStrings.rulesBuilt("holiday.\(name)"), name, $test[strings: "names"])
+                }
+            }
+        case "schoolHoliday":
+            CardList(spaced: false) {
+                ForEach(["on", "before", "after"], id: \.self) { when in
+                    PickRow(CasyStrings.rulesSchool(when), picked: test["when"] == when) {
+                        // A week is what people mean by just before or after one.
+                        let days = test[number: "days"] ?? 0
+                        test["when"] = when
+                        test[number: "days"] = when == "on" ? 0 : days > 0 ? days : 7
+                    }
+                }
+                if test["when"] != "on" { stepper("days", CasyStrings.rulesBuilt("named.days"), 1...31) }
+            }
+            CardList(CasyStrings.rulesBuilt("holiday.which")) {
+                PickRow(CasyStrings.rulesSchool("all"), picked: test[strings: "names"].isEmpty) {
+                    test[strings: "names"] = []
+                }
+                ForEach(["autumn", "christmas", "winter", "easter", "summer"], id: \.self) { name in
+                    many(CasyStrings.rulesSchool(name), name, $test[strings: "names"])
                 }
             }
         case "notice":
@@ -1126,7 +1163,10 @@ struct StateEditor: View {
                     .onChange(of: name) { name = String(name.prefix(Self.longestName)) }
                 NextDays(
                     title: CasyStrings.rulesBuilt("next"), days: said.next,
-                    none: CasyStrings.rulesBuilt(said.state.when.isEmpty ? "days" : "none"), busy: saying != nil
+                    none: said.state.asksWinter && model.winterWeek?.week == nil
+                        ? CasyStrings.rulesSchool("missing")
+                        : CasyStrings.rulesBuilt(said.state.when.isEmpty ? "days" : "none"),
+                    busy: saying != nil
                 )
                 .padding(.top, 16)
                 .padding(.horizontal, 4)

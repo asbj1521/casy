@@ -25,6 +25,7 @@ import type { EventInfo } from "../_shared/eventAsks.ts";
 import { forecastsNear } from "../_shared/forecasts.ts";
 import { storedTimes } from "../_shared/namedTime.ts";
 import type { OwnTime } from "../_shared/ownTime.ts";
+import { winterWeekOf } from "../_shared/schoolHolidays.ts";
 import { asksWeather, type Part } from "../_shared/weather.ts";
 import { checkDate, type Found, isChecked } from "../_shared/ruleChecks.ts";
 import { statesById, storedStates } from "../_shared/ruleStates.ts";
@@ -83,6 +84,7 @@ interface RulesRow {
   states: unknown;
   named: unknown;
   town: string | null;
+  winter_week: number | null;
 }
 
 const EVENT =
@@ -200,6 +202,7 @@ function checkDates(
       event: info,
       answers: answers.get(date.id),
       weather,
+      winterWeek: winterWeekOf(owner.winter_week),
     };
     return checkDate(rules, context, span, days).map((found) => ({ ...found, date, mine }));
   });
@@ -234,7 +237,7 @@ export async function ruleNotes(
   if (open.length === 0) return out;
   const { data, error } = await db
     .from("personal_rules")
-    .select("profile_id, built, states, named, town")
+    .select("profile_id, built, states, named, town, winter_week")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
@@ -401,7 +404,7 @@ export async function tellRuleOwners(
   if (!event || openDates(event, now).length === 0) return;
   const { data: rows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, built, states, named, town")
+    .select("profile_id, built, states, named, town, winter_week")
     .in(
       "profile_id",
       event.event_invitees.map((i) => i.profile_id).filter((id) => id !== by),
@@ -456,7 +459,7 @@ export async function checkNearDates(db: Db, now = Date.now()): Promise<number> 
   for (let i = 0; i < everyone.length; i += 200) {
     const { data: some, error: rulesErr } = await db
       .from("personal_rules")
-      .select("profile_id, built, states, named, town")
+      .select("profile_id, built, states, named, town, winter_week")
       .in("profile_id", everyone.slice(i, i + 200));
     if (rulesErr) throw rulesErr;
     rows.push(...(some as RulesRow[]).filter((r) => checkedRules(r).length > 0));

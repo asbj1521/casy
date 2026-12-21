@@ -22,6 +22,8 @@ final class RulesModel {
     private(set) var states: [SaidState]?
     /// The town the weather in the rules is for (#297); nil until read.
     private(set) var town: WeatherTown?
+    /// The week of the winter holiday (#298); nil until read.
+    private(set) var winterWeek: WinterWeek?
     private(set) var failure: String?
 
     func load() async {
@@ -31,11 +33,13 @@ final class RulesModel {
         async let built = api.builtRules(errorMessage: CasyStrings.rulesLoadFailed)
         async let states = api.ruleStates(errorMessage: CasyStrings.rulesLoadFailed)
         async let place = api.weatherTown()
+        async let week = api.winterWeek()
         // Without the windows or the built ones the rules still work. All are shown at once, so the count is right.
         let times = try? await windows
         let said = try? await built
         let periods = try? await states
         let town = try? await place
+        let winterWeek = try? await week
         do {
             kept = try await rules
             failure = nil
@@ -46,6 +50,7 @@ final class RulesModel {
         self.built = said
         self.states = periods
         self.town = town
+        self.winterWeek = winterWeek
         // A rule about a named thing (#301) is shown with its days once the phone has looked.
         if said?.contains(where: { $0.depends == "calendar" && $0.rule.asksPhone }) == true { await look() }
     }
@@ -147,6 +152,25 @@ final class RulesModel {
         town?.town = id
         PlanModel.shared.rulesChanged()
         if let said = try? await api.builtRules() { built = said }
+    }
+
+    /// The week the winter holiday is in (#298); the rules are said again, with its days.
+    func setWinterWeek(_ week: Int) async throws {
+        guard let api = await Native.api() else {
+            throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
+        }
+        try await api.setWinterWeek(week, errorMessage: CasyStrings.rulesSchool("failed"))
+        winterWeek?.week = week
+        PlanModel.shared.rulesChanged()
+        async let rules = api.builtRules()
+        async let periods = api.ruleStates()
+        if let said = try? await rules { built = said }
+        if let said = try? await periods { states = said }
+    }
+
+    /// Whether anything of yours is about the winter holiday, so we must know its week.
+    var asksWinter: Bool {
+        (built ?? []).contains { $0.rule.asksWinter } || (states ?? []).contains { $0.state.asksWinter }
     }
 
     /// `state` saved in its place (or added); throws what went wrong, the list as it was.
@@ -412,6 +436,8 @@ struct KeptRules: View {
                     .accessibilityIdentifier("rules.town")
                 }
             }
+            // The same for the winter holiday.
+            if model.winterWeek != nil, model.asksWinter { WinterWeekRows() }
             if let states = model.states, !states.isEmpty {
                 CardList(CasyStrings.rulesStates("title"), footnote: CasyStrings.rulesStates("footnote")) {
                     ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
@@ -442,6 +468,34 @@ struct KeptRules: View {
             .environment(\.cardRowWrapsLabel, true)
             .litRow(fresh.contains(id))
             .accessibilityIdentifier(name)
+    }
+}
+
+/// The week the winter holiday is in where you live (#298): a tap picks it.
+private struct WinterWeekRows: View {
+    private let model = RulesModel.shared
+    @State private var picking: Int?
+    @State private var failure: String?
+
+    var body: some View {
+        CardList(CasyStrings.rulesSchool("title"), footnote: CasyStrings.rulesSchool("footnote")) {
+            ForEach([7, 8], id: \.self) { week in
+                PickRow(CasyStrings.rulesSchoolWeek(week), picked: (picking ?? model.winterWeek?.week) == week) { pick(week) }
+                    .accessibilityIdentifier("rules.winter.\(week)")
+            }
+        }
+        .disabled(picking != nil)
+        if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 8) }
+    }
+
+    private func pick(_ week: Int) {
+        guard week != model.winterWeek?.week else { return }
+        picking = week
+        failure = nil
+        Task {
+            defer { picking = nil }
+            do { try await model.setWinterWeek(week) } catch { failure = error.localizedDescription }
+        }
     }
 }
 

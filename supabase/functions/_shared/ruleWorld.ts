@@ -9,6 +9,7 @@ import { type RuleState, statesById, storedStates } from "./ruleStates.ts";
 import type { Names } from "./saidRule.ts";
 import { forecastsFor } from "./forecasts.ts";
 import { townOf } from "./towns.ts";
+import { type WinterWeek, winterWeekOf } from "./schoolHolidays.ts";
 import type { Part } from "./weather.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
@@ -24,6 +25,8 @@ export interface RuleWorld {
   /** The town they picked for the weather (#297), by id, and its forecast. */
   town?: string;
   weather?: readonly Part[];
+  /** The week they picked for the winter holiday (#298). */
+  winterWeek?: WinterWeek | null;
 }
 
 export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
@@ -32,7 +35,11 @@ export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
       .from("group_members")
       .select("friend_groups(id, name, hidden, created_at, group_members(profile_id))")
       .eq("profile_id", me),
-    db.from("personal_rules").select("states, named, town").eq("profile_id", me).maybeSingle(),
+    db
+      .from("personal_rules")
+      .select("states, named, town, winter_week")
+      .eq("profile_id", me)
+      .maybeSingle(),
   ]);
   if (error) throw error;
   if (kept.error) throw kept.error;
@@ -40,6 +47,8 @@ export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
   const named = storedTimes(kept.data?.named);
   const town = townOf(kept.data?.town)?.id;
   const weather = town ? (await forecastsFor(db, [town])).get(town) : undefined;
+  const winterWeek = winterWeekOf(kept.data?.winter_week);
+  const own = { states, named, town, weather, winterWeek };
   type Row = {
     friend_groups: {
       id: string;
@@ -60,7 +69,7 @@ export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
       memberIds: g.group_members.map((m) => m.profile_id),
     }));
   const others = [...new Set(groups.flatMap((g) => g.memberIds))].filter((id) => id !== me);
-  if (others.length === 0) return { me, groups, people: [], states, named, town, weather };
+  if (others.length === 0) return { me, groups, people: [], ...own };
   const { data: profiles, error: namesErr } = await db
     .from("profiles")
     .select("id, display_name")
@@ -72,10 +81,7 @@ export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
     people: (profiles as { id: string; display_name: string | null }[]).flatMap((p) =>
       p.display_name ? [{ id: p.id, name: p.display_name }] : [],
     ),
-    states,
-    named,
-    town,
-    weather,
+    ...own,
   };
 }
 
@@ -84,12 +90,13 @@ export const namesIn = (world: RuleWorld): Names => ({
   people: new Map(world.people.map((p) => [p.id, p.name])),
   states: new Map(world.states.map((s) => [s.id, s.name])),
   town: world.town,
+  winterWeek: world.winterWeek,
 });
 
 /** Every plan a rule could meet: with each group, and with friends outside one. */
 export function contextsIn(world: RuleWorld, now: number): Context[] {
   const states = statesById(world.states);
-  const { named, weather } = world;
+  const { named, weather, winterWeek } = world;
   return [
     ...world.groups.map((g) => ({
       groupId: g.id,
@@ -98,7 +105,8 @@ export function contextsIn(world: RuleWorld, now: number): Context[] {
       states,
       named,
       weather,
+      winterWeek,
     })),
-    { groupId: null, memberIds: [world.me], now, states, named, weather },
+    { groupId: null, memberIds: [world.me], now, states, named, weather, winterWeek },
   ];
 }

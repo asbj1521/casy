@@ -23,6 +23,7 @@ export const CATALOG = join(ROOT, "ios/Packages/CasyUI/Sources/CasyUI/Resources/
 /** The icons the native screens use: the lucide name, and the stroke widths drawn (2 by default). */
 export const ICONS = {
   "arrow-right": [2],
+  backpack: [2],
   ban: [2],
   bell: [2],
   "book-user": [2],

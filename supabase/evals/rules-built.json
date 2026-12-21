@@ -2010,6 +2010,140 @@
           }
         ]
       ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke i efterårsferien",
+      "when": [
+        ["2027-10-20 18:00-20:00", "block"],
+        ["2027-10-16 18:00-20:00", "block"],
+        ["2027-10-13 18:00-20:00", "ok"],
+        ["2027-10-27 18:00-20:00", "ok"],
+        ["2027-07-14 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun i skoleferierne",
+      "when": [
+        ["2027-07-14 18:00-20:00", "ok"],
+        ["2027-10-20 18:00-20:00", "ok"],
+        ["2027-12-28 18:00-20:00", "ok"],
+        ["2028-02-16 18:00-20:00", "ok"],
+        ["2027-05-12 18:00-20:00", "block"],
+        ["2028-02-23 18:00-20:00", "block"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Helst ikke i ugen før sommerferien",
+      "when": [
+        ["2027-06-22 18:00-20:00", "block"],
+        ["2027-06-25 18:00-20:00", "block"],
+        ["2027-06-16 18:00-20:00", "ok"],
+        ["2027-06-29 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Not during the winter break or the autumn break",
+      "when": [
+        ["2028-02-16 18:00-20:00", "block"],
+        ["2027-10-20 18:00-20:00", "block"],
+        ["2028-02-23 18:00-20:00", "ok"],
+        ["2027-12-28 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "No weeknights except in the school holidays",
+      "when": [
+        ["2027-05-12 18:00-20:00", "block"],
+        ["2027-07-14 18:00-20:00", "ok"],
+        ["2027-05-15 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke med kollegerne i sommerferien",
+      "when": [
+        ["2027-07-14 18:00-20:00", "block", "Kollegerne"],
+        ["2027-07-14 18:00-20:00", "ok", "Fodbold"],
+        ["2027-06-16 18:00-20:00", "ok", "Kollegerne"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Børnene er hos mig i vinterferien, og så kan jeg ikke om aftenen",
+      "when": [
+        ["2028-02-16 18:00-20:00", "block"],
+        ["2028-02-16 10:00-12:00", "ok"],
+        ["2028-02-23 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Helst i weekenderne, når ungerne har ferie fra skole",
+      "when": [
+        ["2027-07-17 12:00-14:00", "like"],
+        ["2027-07-14 12:00-14:00", "ok"],
+        ["2027-05-15 12:00-14:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Sig til, hvis det er dagen efter juleferien",
+      "when": [
+        ["2028-01-03 18:00-20:00", "tell"],
+        ["2028-01-05 18:00-20:00", "ok"],
+        ["2027-12-28 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke i påskeferien, men anden påskedag er fin",
+      "when": [
+        ["2028-04-12 18:00-20:00", "block"],
+        ["2028-04-08 18:00-20:00", "block"],
+        ["2028-04-17 18:00-20:00", "ok"],
+        ["2028-04-19 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Keep the two weeks after the summer holiday free",
+      "when": [
+        ["2027-08-11 18:00-20:00", "block"],
+        ["2027-08-20 18:00-20:00", "block"],
+        ["2027-07-28 18:00-20:00", "ok"],
+        ["2027-08-25 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke om sommeren",
+      "when": [
+        ["2027-06-09 18:00-20:00", "block"],
+        ["2027-08-25 18:00-20:00", "block"],
+        ["2027-05-12 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke mens jeg er på ferie",
+      "when": [
+        ["2027-07-14 18:00-20:00", "ok"],
+        ["2027-10-20 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke de første tre dage efter en skoleferie, for der skal vi i gang igen",
+      "when": [
+        ["2027-10-26 18:00-20:00", "block"],
+        ["2027-10-28 18:00-20:00", "ok"],
+        ["2027-10-20 18:00-20:00", "ok"]
+      ]
     }
   ]
 }

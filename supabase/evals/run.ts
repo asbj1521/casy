@@ -939,7 +939,13 @@ interface BuiltCase {
 }
 
 /** The app as it is now. */
-const KNOWS = { knowsStates: true, knowsNamed: true, knowsAsks: true, knowsWeather: true };
+const KNOWS = {
+  knowsStates: true,
+  knowsNamed: true,
+  knowsAsks: true,
+  knowsWeather: true,
+  knowsSchool: true,
+};
 
 async function rulesBuilt(): Promise<Result[]> {
   const file = (await load("rules-built.json")) as {
@@ -1066,6 +1072,8 @@ async function rulesBuilt(): Promise<Result[]> {
       event,
       answers,
       weather,
+      // Week 7, as in Copenhagen (#298).
+      winterWeek: 7 as const,
     };
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
