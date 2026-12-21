@@ -647,6 +647,9 @@ Deno.test("the AI's small slips are read for what they say, and never guessed at
   const sail = read(never([[wire("event", { list: ["sailing", "sport"] })]]));
   assertEquals(sail.built[0].any, [[{ fact: "event", is: ["sport"], words: ["sailing"] }]]);
   assertEquals(read(never([[wire("already", { list: ["plans"], number: 1 })]])).built, []);
+  const days = read(never([[wire("weekday", { from: "1", to: "5" }), nine]]));
+  assertEquals(days.built[0].any[0][0], { fact: "weekday", days: [1, 2, 3, 4, 5] });
+  assertEquals(read(never([[wire("weekday")]])).built, []);
 });
 
 Deno.test("the same thing in other words is no doubt, two things are", () => {

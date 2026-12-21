@@ -195,7 +195,7 @@ Effects:
 
 The circumstances are "any": a list of alternatives, and the rule holds when one of them does. Each alternative is "all": tests that must all be true at the same time. Nearly always there is one alternative. Use two only for a real "or" between different kinds of test; a choice within one test (Monday or Tuesday) goes in that test's list. An empty "all" means always, and only ever stands in "any": for "only", it is any that is always, and what is fine goes in except, never the other way round.
 "except" has the same shape: when one of its alternatives holds, the rule doesn't. Every "unless", "except" and "but ... is fine" goes there, said as it is, without not. "Never in July, but weekday evenings are fine" is never, any: month 7, except: one alternative with both weekday 1 to 5 and clock 17:00 to 05:00, as it takes both to be a weekday evening. An "only" with two parts is one too: "only Saturdays before noon" is never, any: always, except: weekday 6 and clock 05:00 to 12:00. No alternatives at all, [], when there is none. An exception is never a rule of its own.
-Every test can be turned round with not: true. Separate wishes are separate rules. A wish with both a limit and a liking ("only weekends, best on Sundays") is two rules.
+Every test can be turned round with not: true. Several ifs about one thing are one rule with all of them: "not X without Per, if it is a Sunday in May" is never, group X, weekday 7, month 5, except: coming Per, and says nothing about X without Per on other days. Separate wishes are separate rules. A wish with both a limit and a liking ("only weekends, best on Sundays") is two rules.
 
 Each test has a fact, and only the fields named for it; leave the others "", 0, false or [].
 - weekday: list of "1" (Monday) to "7" (Sunday). Weekdays ("hverdage") are 1 to 5, the weekend is 6 and 7.
@@ -689,7 +689,13 @@ function testFromWire(
   stateOf: (said: string) => string | null,
   isGroup: (said: string) => boolean = () => true,
 ): unknown {
-  const numbers = (Array.isArray(t.list) ? t.list : []).map(Number);
+  const listed = (Array.isArray(t.list) ? t.list : []).map(Number);
+  // "1 to 5" of days or months, written as a stretch and not a list, is no other than that.
+  const [first, last] = [Number(t.from), Number(t.to)];
+  const stretch = listed.length === 0 && t.from !== "" && t.to !== "" && first >= 1 && last <= 12;
+  const numbers = stretch
+    ? Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i)
+    : listed;
   const upTo = (raw: string, otherwise: number) => (raw === "" ? otherwise : Number(raw));
   const not = t.not === true;
   switch (t.fact) {
