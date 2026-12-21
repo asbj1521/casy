@@ -108,6 +108,58 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(kept.label.contains("middag") && kept.label.contains("frokost"), kept.label)
     }
 
+    /// A rule holds the next time you plan, without the app starting anew: Planlæg kept
+    /// the calendars it had read before the rule, and offered weekday dinners.
+    func testANewRuleHoldsTheNextTimeYouPlan() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend,
+            "-casyNativeHome", "YES",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+            "-casyLang", "da",
+        ]
+        app.launch()
+        let weekend = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Lørdag", "Søndag")
+        func dates() -> (all: Int, weekend: Int) {
+            let plan = app.buttons["home.plan"]
+            XCTAssertTrue(plan.waitForExistence(timeout: 10))
+            plan.tap()
+            let name = app.textFields["plan.name"]
+            XCTAssertTrue(name.waitForExistence(timeout: 10))
+            if name.value as? String != "Middag" {
+                name.tap()
+                // Written in the bar on the keyboard; a tap beside puts it away.
+                let bar = app.textFields["plan.compose"]
+                XCTAssertTrue(bar.waitForExistence(timeout: 5))
+                bar.typeText("Middag")
+                app.navigationBars["Planlæg"].staticTexts.firstMatch.tap()
+                XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+            }
+            app.buttons["plan.find"].swipeAcross()
+            XCTAssertTrue(app.buttons["pile.priority"].waitForExistence(timeout: 40), "the dates never came")
+            let found = app.buttons.matching(identifier: "pile.date")
+            let count = (found.count, found.matching(weekend).count)
+            shot("rules-plan-\(count.0)-\(count.1)")
+            app.buttons["pile.close"].tap()
+            return count
+        }
+        let before = dates()
+        XCTAssertGreaterThan(before.all, before.weekend, "weekdays too, before the rule")
+        app.buttons["home.profile"].tap()
+        let rules = app.buttons["profile.rules"]
+        XCTAssertTrue(rules.waitForExistence(timeout: 10))
+        rules.tap()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        write(app, "kun middag i weekenden")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
+        app.buttons["Færdig"].tap()
+        let after = dates()
+        XCTAssertGreaterThan(after.all, 0)
+        XCTAssertEqual(after.all, after.weekend, "dinners only at weekends now")
+    }
+
     /// A question only you can answer (#296): said, its words changed, and turned into being told.
     func testARuleAsksWhatOnlyYouCanAnswer() {
         let app = openTell()

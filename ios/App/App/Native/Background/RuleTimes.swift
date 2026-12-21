@@ -67,6 +67,7 @@ final class RuleTimesWork {
             try await api.sendRuleTimes(times)
             sent = times
             sentFor = userId
+            PlanModel.shared.rulesChanged()
             return true
         } catch {
             NSLog("casy rules: sending the times failed: %@", error.localizedDescription)

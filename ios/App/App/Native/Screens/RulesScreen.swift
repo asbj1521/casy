@@ -75,6 +75,7 @@ final class RulesModel {
         }
         kept = try await api.savePersonalRules(
             PersonalRules(rules: rules, unknown: kept?.unknown ?? []), errorMessage: CasyStrings.rulesSaveFailed)
+        PlanModel.shared.rulesChanged()
     }
 
     /// The kept rule a new one takes the place of: of the kinds there is only
@@ -133,6 +134,7 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
         built = try await api.saveBuiltRules(all, errorMessage: CasyStrings.rulesSaveFailed)
+        PlanModel.shared.rulesChanged()
         if all.contains(where: \.asksPhone) { Task { await look(again: true) } }
     }
 
@@ -143,6 +145,7 @@ final class RulesModel {
         }
         try await api.setWeatherTown(id, errorMessage: CasyStrings.rulesWeather("failed"))
         town?.town = id
+        PlanModel.shared.rulesChanged()
         if let said = try? await api.builtRules() { built = said }
     }
 
@@ -167,6 +170,7 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
         states = try await api.saveRuleStates(all, errorMessage: CasyStrings.rulesSaveFailed)
+        PlanModel.shared.rulesChanged()
         // The rules that ask about them are said with their names and days.
         if built?.isEmpty == false, let said = try? await api.builtRules() { built = said }
     }
@@ -187,6 +191,7 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesWindowsSaveFailed)
         }
         windows = try await api.saveAvailableWindows(all, errorMessage: CasyStrings.rulesWindowsSaveFailed)
+        PlanModel.shared.rulesChanged()
     }
 }
 

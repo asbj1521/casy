@@ -182,8 +182,7 @@ struct BuiltRuleParts: View {
     /// What its days wait for, when showing any would say nothing.
     private var waits: String? {
         switch said.depends {
-        case "days": CasyStrings.rulesBuilt("days")
-        case "weather", "town": builtDetail(said)
+        case "days", "calendar", "answer", "weather", "town": builtDetail(said)
         default: nil
         }
     }
@@ -202,7 +201,8 @@ struct BuiltRuleParts: View {
                 .accessibilityIdentifier("rules.built.say")
             if shown == nil || part == words.count {
                 NextDays(
-                    title: CasyStrings.rulesBuilt(said.depends == "people" ? "may" : said.only ? "left" : "next"),
+                    title: CasyStrings.rulesBuilt(
+                        said.depends == "people" || said.depends == "event" ? "may" : said.only ? "left" : "next"),
                     days: waits == nil ? said.next : [], none: waits ?? CasyStrings.rulesBuilt("none"), busy: busy)
             }
             if said.leavesNothing {

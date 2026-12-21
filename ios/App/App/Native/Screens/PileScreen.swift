@@ -251,7 +251,12 @@ final class PileModel {
         withAnimation(.easeOut(duration: 0.25)) { reset() }
         let still = UIAccessibility.isReduceMotionEnabled
         run = Task {
-            guard let found = await plan.waitForSearch(), let people = plan.people, !people.participants.isEmpty
+            // Swiped before the calendars were read: said meanwhile, and on by itself.
+            if plan.busy == nil { waiting = CasyStrings.pileBusyLoading }
+            let answer = await plan.waitForSearch()
+            guard !Task.isCancelled else { return }
+            waiting = nil
+            guard let found = answer, let people = plan.people, !people.participants.isEmpty
             else {
                 waiting =
                     plan.busyFailed

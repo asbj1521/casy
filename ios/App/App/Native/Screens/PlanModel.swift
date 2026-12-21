@@ -59,6 +59,8 @@ final class PlanModel {
     private var busyFor: String?
     /// The plan the busy times were read for, when someone's rule asks what is planned (#295).
     private var busyPlan: SentPlan?
+    /// A rule was saved since they were read.
+    private var busyStale = false
     private var rereadTask: Task<Void, Never>?
     private var busyTask: Task<Void, Never>?
     private var closedAt: Date?
@@ -96,6 +98,11 @@ final class PlanModel {
         rereadTask?.cancel()
         found = nil
     }
+
+    /// Your rules changed, so the calendars as read before no longer hold: they are read
+    /// again when Planlæg opens or its dates are found. Without it a new rule did
+    /// nothing until the app started anew.
+    func rulesChanged() { busyStale = true }
 
     /// Begun from a starred day (the web's PlanStart with `prime`): its group,
     /// a fresh plan with the day's settings over it.
@@ -432,6 +439,9 @@ final class PlanModel {
     func waitForSearch() async -> MultiDayResult? {
         // The dates sent are found for the plan as it is now, not as it was a moment ago.
         rereadTask?.cancel()
+        if busyStale { await loadBusy() }
+        // Still being read: the dates wait for them, rather than for ever.
+        await busyTask?.value
         await rereadBusy()
         await searchTask?.value
         return found
@@ -477,12 +487,13 @@ final class PlanModel {
 
     func loadBusy() async {
         guard let group = activeGroup, let api = await Native.api() else { return }
-        if busyFor == group.id, busy != nil {
+        if busyFor == group.id, busy != nil, !busyStale {
             research()
             return
         }
         busyTask?.cancel()
         busyFor = group.id
+        busyStale = false
         busyLoading = true
         busyFailed = false
         let window = CasyCore.searchWindow(now: Native.now, zone)

@@ -13,7 +13,11 @@ import type { AiPlan } from "@/lib/aiPlan";
 import type { CasyEntry } from "@/lib/casyEntries";
 // A rule's words and days are the real server's: the app shows them as they come.
 import { asksOf, cleanTimes, storedTimes } from "../supabase/functions/_shared/namedTime.ts";
-import { type BuiltRule, cleanBuiltRules } from "../supabase/functions/_shared/builtRules.ts";
+import {
+  type BuiltRule,
+  builtBlocks,
+  cleanBuiltRules,
+} from "../supabase/functions/_shared/builtRules.ts";
 import {
   cleanStates,
   type RuleState,
@@ -504,6 +508,32 @@ export class FakeBackend {
       message: null,
       left: 29,
     });
+  }
+
+  /** Everyone's time in a group, with Mia's never rules taken out of hers; a plan named "Middag" is a dinner. */
+  private busyWithRules(body: Record<string, unknown>) {
+    const w = this.world;
+    const [groupId, from, to] = [body.groupId, body.from, body.to] as string[];
+    const answer = groupBusy(w, groupId, from, to);
+    const rules = w.built.filter((r) => r.effect === "never");
+    if (rules.length === 0 || !answer.busy[ME.id]) return answer;
+    const title = (body.plan as { title?: string } | undefined)?.title;
+    const context = {
+      groupId,
+      memberIds: Object.keys(answer.busy),
+      now: Date.parse(NOW),
+      states: statesById(w.states),
+      named: storedTimes(w.ruleTimes),
+      event: {
+        by: ME.id,
+        minutes: null,
+        repeats: null,
+        reads: new Map([["is:dinner", title === undefined ? null : title === "Middag"]]),
+      },
+    };
+    const blocks = builtBlocks(rules, context, new Date(from), new Date(to));
+    answer.busy[ME.id].push(...blocks.map(({ start, end }) => ({ start, end })));
+    return { ...answer, aboutPlan: true };
   }
 
   private statesInWords(
@@ -1088,7 +1118,7 @@ export class FakeBackend {
       case "join":
         return ok({ groups: w.groups, joinedId: "g-invited" });
       case "busy":
-        return ok(groupBusy(w, body.groupId as string, body.from as string, body.to as string));
+        return ok(this.busyWithRules(body));
       case "refresh":
         return ok({ complete: true, synced: false });
       case "invitations":
