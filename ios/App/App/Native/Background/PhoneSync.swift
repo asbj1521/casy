@@ -187,6 +187,7 @@ final class PhoneSyncWork {
         }
         CategorizeWork.shared.kick()
         LabelsWork.shared.kick()
+        RuleTimesWork.shared.kick()
         // Agreed events for a primary calendar on this phone (#105): never at the cost of the send.
         await writeCalendar(api, store: store)
         return PhoneSyncOutcome(

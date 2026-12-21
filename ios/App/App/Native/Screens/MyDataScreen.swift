@@ -472,6 +472,9 @@ struct MyDataScreen: View {
             if let states = data.ruleStates, states.count > 0 {
                 fact(CasyStrings.rulesStates("title"), "\(states.count)")
             }
+            if let times = data.ruleTimes, times.count > 0 {
+                fact(CasyStrings.myDataRuleTimes, "\(times.count)")
+            }
             fact(CasyStrings.myDataGroupPictures, "\(data.groupPictures?.count ?? 0)")
         }
         CardList(CasyStrings.myDataEntries) {

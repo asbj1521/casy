@@ -18,6 +18,7 @@ import type { OverviewBlock, OverviewCalendar } from "@/lib/calendarOverview";
 import type { StoredEntry } from "@/lib/casyEntries";
 import type { EventCategory } from "@/types";
 import type { BuiltRule } from "../supabase/functions/_shared/builtRules.ts";
+import type { StoredNamed } from "../supabase/functions/_shared/namedTime.ts";
 import type { RuleState } from "../supabase/functions/_shared/ruleStates.ts";
 
 /** The frozen "now": Wednesday 7 October 2026, 10:00 Danish time. */
@@ -572,6 +573,8 @@ export interface World {
   built: BuiltRule[];
   /** States told once (#293); none by default. */
   states: RuleState[];
+  /** When the named things their rules ask about are, as the phone sent them (#301). */
+  ruleTimes: StoredNamed;
   /** Available windows (#66, times free despite the calendar), as kept; none by default. */
   available: unknown[];
   /** The corrections sent to Casy, as admin mode lists them (#122). */
@@ -636,6 +639,7 @@ export function makeWorld(options: WorldOptions): World {
     rules: [],
     built: [],
     states: [],
+    ruleTimes: {},
     available: [],
     corrections: [],
     admin: false,
@@ -750,6 +754,7 @@ export function myData(world: World): MyData {
     personalRules: { count: world.rules.length + world.built.length },
     availableWindows: { count: world.available.length },
     ruleStates: { count: world.states.length },
+    ruleTimes: { count: Object.values(world.ruleTimes).flat().length },
     declineReasons: {
       count: world.events.filter((e) => e.reasons?.some((r) => r.profileId === ME.id)).length,
     },

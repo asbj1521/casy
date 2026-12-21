@@ -551,6 +551,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var availableWindows: Count?
     /// Periods rules ask about (#293); missing from an older function.
     public var ruleStates: Count?
+    /// Times this phone found in your calendar for your rules (#301).
+    public var ruleTimes: Count?
     /// Why you couldn't make a date (#66); missing from an older function.
     public var declineReasons: Count?
     public var safety: Safety

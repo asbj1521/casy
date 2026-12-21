@@ -41,6 +41,16 @@ final class RulesModel {
         self.windows = times
         self.built = said
         self.states = periods
+        // A rule about a named thing (#301) is shown with its days once the phone has looked.
+        if said?.contains(where: { $0.depends == "calendar" && $0.rule.asksPhone }) == true { await look() }
+    }
+
+    /// The phone looks for what the rules ask about, and they are said again with the days found.
+    private func look(again: Bool = false) async {
+        guard await RuleTimesWork.shared.run(again: again), let api = await Native.api(),
+            let said = try? await api.builtRules(), said.map(\.id) == built?.map(\.id)
+        else { return }
+        built = said
     }
 
     /// `rule` saved in its place (or added); throws what went wrong, the list as it was.
@@ -118,6 +128,7 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
         built = try await api.saveBuiltRules(all, errorMessage: CasyStrings.rulesSaveFailed)
+        if all.contains(where: \.asksPhone) { Task { await look(again: true) } }
     }
 
     /// `state` saved in its place (or added); throws what went wrong, the list as it was.

@@ -22,6 +22,8 @@ import {
 } from "./builtRules.ts";
 import type { HolidayName } from "./danishDays.ts";
 import type { Lang } from "./i18n.ts";
+import type { Kind } from "./labelAi.ts";
+import { type NamedTest, waitsForPhone } from "./namedTime.ts";
 import { type RuleState, statesById } from "./ruleStates.ts";
 import { DEFAULT_ZONE } from "./timezones.ts";
 
@@ -258,8 +260,101 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
     }
     case "state":
       return stateWords(test.state, false, names, lang);
+    case "named":
+      return namedWords(test, lang);
     default:
       return ownWords(test, false, lang);
+  }
+}
+
+/** Each kind of thing in a calendar, as it is said after "dagen efter". */
+const THING_WORDS: Record<Lang, Partial<Record<Kind, string>>> = {
+  da: {
+    exam: "en eksamen",
+    deadline: "en aflevering",
+    presentation: "en fremlæggelse",
+    interview: "en jobsamtale",
+    lecture: "undervisning",
+    study: "læsning",
+    work: "arbejde",
+    shift: "en vagt",
+    meeting: "et møde",
+    appointment: "en aftale som læge eller frisør",
+    flight: "en flyrejse",
+    travel: "en rejse",
+    stay: "en overnatning",
+    wedding: "et bryllup",
+    funeral: "en begravelse",
+    birthday: "en fødselsdag",
+    party: "en fest",
+    dinner: "en middag",
+    social: "noget socialt",
+    sport: "træning",
+    competition: "en kamp eller konkurrence",
+    show: "en koncert eller forestilling",
+    vacation: "en ferie",
+    family: "noget med familien",
+    chores: "gøremål",
+  },
+  en: {
+    exam: "an exam",
+    deadline: "a deadline",
+    presentation: "a presentation",
+    interview: "a job interview",
+    lecture: "a class",
+    study: "studying",
+    work: "work",
+    shift: "a shift",
+    meeting: "a meeting",
+    appointment: "an appointment",
+    flight: "a flight",
+    travel: "a journey",
+    stay: "a night away",
+    wedding: "a wedding",
+    funeral: "a funeral",
+    birthday: "a birthday",
+    party: "a party",
+    dinner: "a dinner",
+    social: "something social",
+    sport: "training",
+    competition: "a match or competition",
+    show: "a concert or show",
+    vacation: "a holiday",
+    family: "something with the family",
+    chores: "chores",
+  },
+};
+
+/** A named thing in your calendar (#301): "dagen efter en nattevagt", "på dage med "Kor" i din kalender". */
+function namedWords(test: NamedTest, lang: Lang): string {
+  const da = lang === "da";
+  const nightShift = test.night && test.kinds.length === 1 && test.kinds[0] === "shift";
+  const what = list(
+    [
+      ...(nightShift
+        ? [da ? "en nattevagt" : "a night shift"]
+        : test.kinds.map((k) => THING_WORDS[lang][k] ?? k)),
+      ...test.words.map((w) => `"${w[0].toUpperCase()}${w.slice(1)}"`),
+    ],
+    lang,
+    true,
+  );
+  const through = test.night && !nightShift ? (da ? " om natten" : " at night") : "";
+  // A word from a title says where it stands; a kind says itself what it is.
+  const where = test.words.length > 0 ? (da ? " i din kalender" : " in your calendar") : "";
+  const thing = `${what}${through}${where}`;
+  const n = test.days;
+  switch (test.when) {
+    case "during":
+      return da ? `mens du har ${thing}` : `while you have ${thing}`;
+    case "sameDay":
+      return da ? `på dage med ${thing}` : `on days with ${thing}`;
+    case "before":
+      if (n === 1) return da ? `dagen før ${thing}` : `the day before ${thing}`;
+      return da ? `i de ${n} dage før ${thing}` : `in the ${n} days before ${thing}`;
+    case "after":
+      if (n === 1) return da ? `dagen efter ${thing}` : `the day after ${thing}`;
+      return da ? `i de ${n} dage efter ${thing}` : `in the ${n} days after ${thing}`;
   }
 }
 
@@ -475,6 +570,7 @@ const ORDER: Test["fact"][] = [
   "already",
   "row",
   "keepFree",
+  "named",
 ];
 
 /**
@@ -580,7 +676,7 @@ export function said(
   const dayless = statesAsked(rule).some((id) => !contexts[0]?.states?.get(id)?.length);
   const depends = dependsOnPeople(rule)
     ? "people"
-    : dependsOnOwn(rule) && !contexts[0]?.own
+    : (dependsOnOwn(rule) && !contexts[0]?.own) || waitsForPhone(rule, contexts[0]?.named)
       ? "calendar"
       : dayless
         ? "days"

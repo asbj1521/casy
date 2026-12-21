@@ -7,6 +7,7 @@
  */
 import { Days, dependsOnPeople, peopleAsked, storedBuilt } from "../_shared/builtRules.ts";
 import { NO_NAME, type Lang } from "../_shared/i18n.ts";
+import { storedTimes } from "../_shared/namedTime.ts";
 import { statesById, storedStates } from "../_shared/ruleStates.ts";
 import { namesIn, ruleWorld } from "../_shared/ruleWorld.ts";
 import { sayRule } from "../_shared/saidRule.ts";
@@ -40,6 +41,7 @@ interface RulesRow {
   profile_id: string;
   built: unknown;
   states: unknown;
+  named: unknown;
 }
 
 /** The dates still to come that answers count for: a vote's, or the one it found. */
@@ -61,6 +63,7 @@ function checkDates(
 ) {
   const rules = storedBuilt(owner.built).filter(dependsOnPeople);
   const states = statesById(storedStates(owner.states));
+  const named = storedTimes(owner.named);
   const asked = rules.flatMap(peopleAsked);
   const others = [...new Set([...invited, ...asked])].filter((id) => id !== owner.profile_id);
   return openDates(event, now).flatMap((date) => {
@@ -74,7 +77,14 @@ function checkDates(
       (id) => answerOf.get(`${date.id}:${id}`) as Answer | undefined,
       days.range,
     );
-    const context = { groupId: event.group_id, memberIds: groupMembers, now, states, coming };
+    const context = {
+      groupId: event.group_id,
+      memberIds: groupMembers,
+      now,
+      states,
+      coming,
+      named,
+    };
     const unmet = unmetRule(rules, context, span, days);
     return unmet ? [{ date, mine, ...unmet }] : [];
   });
@@ -109,7 +119,7 @@ export async function ruleNotes(
   if (open.length === 0) return out;
   const { data, error } = await db
     .from("personal_rules")
-    .select("profile_id, built, states")
+    .select("profile_id, built, states, named")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
@@ -165,7 +175,7 @@ export async function tellRuleOwners(
   const invited = (event.event_invitees as { profile_id: string }[]).map((i) => i.profile_id);
   const { data: rows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, built, states")
+    .select("profile_id, built, states, named")
     .in(
       "profile_id",
       invited.filter((id) => id !== by),

@@ -1,6 +1,6 @@
 # Rules that cover everything: the plan
 
-Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293) and the server half of 3 (#294) are now. It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
+Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293) and 3 (#294, #301) are now. It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
 
 ## The idea
 
@@ -259,7 +259,7 @@ Each can be released by itself. "Sayable" is how many of the 280 sentences could
 | --- | --- | --- | --- |
 | 1 | **The foundation.** Tests, "or", "except", the plain sentence and the dates it takes. W1 to W14, P1 to P3, E1 to E3 | 24% | new column, new engine on the server, new AI instructions with eval cases, a new result screen in Dine regler |
 | 2 | **People and states.** P4 to P7, S1 to S7 (built, #293) | 39% | checking again when someone answers; a small screen for states |
-| 3 | **Your own calendar.** M1 to M20, P10. 3a (built, #294): what the server knows, M1 to M9, M15 to M20 and P10. 3b: what only the phone knows, M10 to M14 | 54% | the phone works out its tests and sends times |
+| 3 | **Your own calendar.** M1 to M20, P10. 3a (built, #294): what the server knows, M1 to M9, M15 to M20 and P10. 3b (built, #301): what only the phone knows, M10 to M14; "no drinking before a match" (M12) also needs V3, step 4 | 54% | the phone works out its tests and sends times |
 | 4 | **The event.** V1 to V8, P9, P11 | 72% | Planlæg sends what it knows with the search; the AI reads the event when a rule needs it |
 | 5 | **Ask me and tell me.** A1 to A5, E4, E5 | 75% | the check that runs as dates come closer; two new kinds of push |
 | 6 | **Weather.** O1 to O4 | 82% | a forecast source, a store of forecasts, a home town |

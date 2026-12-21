@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 20. december 2026",
+  updated: "Senest opdateret 21. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -158,6 +158,15 @@ const da: LegalCopy = {
               ser højst, at du ikke kan. Vi sletter dage, der er gået, og hele perioden, når dens
               dage er gået, og ingen af dine regler bruger den. Du kan slette den når som helst i
               Dine regler.
+            </li>
+            <li>
+              <Term>Tider til dine regler:</Term> spørger en regel til noget bestemt i din kalender,
+              som &quot;dagen efter en nattevagt&quot;, finder din telefon det blandt dine egne
+              aftaler og sender os kun, hvornår det er, aldrig titlen. Reglen selv siger, hvad der
+              søges efter, så sammen kan de vise, hvornår du for eksempel har nattevagt eller er til
+              læge. Kun du kan se dem; andre ser højst, at du ikke kan. De erstattes, hver gang
+              telefonen sender dem, og slettes, når du sletter reglen, når du trækker dit ja til AI
+              tilbage, når du sletter din konto, og 30 dage efter, at de sidst blev sendt.
             </li>
             <li>
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
@@ -346,13 +355,14 @@ const da: LegalCopy = {
           </p>
           <p>
             Vurderingerne (mærkaterne) gemmes kun på din telefon, aldrig hos os. Vi bruger dem til
-            at advare dig, når en dato ligger lige før noget vigtigt, for eksempel en eksamen. Det
-            samme gælder rejserne og det, du har svaret om dem. Trækker du dit ja tilbage, slettes
-            mærkaterne, rejserne og dine rettelser på telefonen med det samme. De slettes også, når
-            du logger ud eller sletter appen, og de kommer ikke med i den kopi, du kan hente. Under
-            Dine data kan du se, hvor mange mærkater telefonen har. Vi gemmer, at du har sagt ja,
-            hvornår, og hvilken version af denne tekst du sagde ja til. Får AI'en lov til mere med
-            din kalender, spørger vi dig igen.
+            at advare dig, når en dato ligger lige før noget vigtigt, for eksempel en eksamen, og
+            til at finde det, dine egne regler spørger til (se Det gemmer vi). Det samme gælder
+            rejserne og det, du har svaret om dem. Trækker du dit ja tilbage, slettes mærkaterne,
+            rejserne og dine rettelser på telefonen med det samme. De slettes også, når du logger ud
+            eller sletter appen, og de kommer ikke med i den kopi, du kan hente. Under Dine data kan
+            du se, hvor mange mærkater telefonen har. Vi gemmer, at du har sagt ja, hvornår, og
+            hvilken version af denne tekst du sagde ja til. Får AI'en lov til mere med din kalender,
+            spørger vi dig igen.
           </p>
           <p>
             Det, der deles om dine vigtige aftaler, erstattes, hver gang appen sender det, så det,
@@ -594,7 +604,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 20 December 2026",
+  updated: "Last updated 21 December 2026",
   sections: [
     {
       title: "In short",
@@ -726,6 +736,16 @@ const en: LegalCopy = {
               it. Only you can see it; your groups see at most that you can&apos;t make it. We
               delete days that have passed, and the whole period once its days have passed and none
               of your rules use it. You can delete it at any time in Your rules.
+            </li>
+            <li>
+              <Term>Times for your rules:</Term> if a rule asks about something particular in your
+              calendar, like &quot;the day after a night shift&quot;, your phone finds it among your
+              own events and only sends us when it is, never the title. The rule itself says what to
+              look for, so together they can show when you have a night shift, for example, or see a
+              doctor. Only you can see them; others see at most that you can&apos;t make it. They
+              are replaced each time your phone sends them, and deleted when you delete the rule,
+              when you withdraw your yes to AI, when you delete your account, and 30 days after they
+              were last sent.
             </li>
             <li>
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version

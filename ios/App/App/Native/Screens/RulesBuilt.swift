@@ -34,6 +34,9 @@ func stateDetail(_ said: SaidState) -> String {
 }
 
 extension BuiltRule {
+    /// Whether it asks about a named thing, which only this phone can find (#301).
+    var asksPhone: Bool { (any + except).joined().contains { $0.fact == "named" } }
+
     /// Whether it asks about this period.
     func asks(about state: String) -> Bool {
         (any + except).joined().contains { $0.fact == "state" && $0["state"] == state }
@@ -65,6 +68,7 @@ private func factIcon(_ fact: String) -> String {
     case "near", "earlyNext", "lateBefore": "clock"
     case "already", "row": "list-checks"
     case "away": "plane"
+    case "named": "calendar-days"
     default: "list-checks"
     }
 }
@@ -401,6 +405,7 @@ struct TestEditor: View {
         "weekday", "clock", "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "holiday",
         "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
         "workDay", "emptyDay", "near", "earlyNext", "lateBefore", "already", "row", "keepFree", "away", "knownComing",
+        "named",
     ]
 
     let start: RuleTest
@@ -437,6 +442,7 @@ struct TestEditor: View {
         case "group": !test[strings: "groups"].isEmpty
         case "member", "coming": !test[strings: "people"].isEmpty
         case "workDay": !test[strings: "kinds"].isEmpty
+        case "named": !(test[strings: "kinds"] + test[strings: "words"]).isEmpty
         case "near": (test[number: "before"] ?? 0) + (test[number: "after"] ?? 0) > 0
         // All of them is no test.
         case "comingCount": test[number: "min"] ?? 0 > least || test[number: "max"] ?? 0 < most
@@ -624,6 +630,7 @@ struct TestEditor: View {
                     PickRow(CasyStrings.rulesBuilt("own.away.\(when)"), picked: test["when"] == when) { test["when"] = when }
                 }
             }
+        case "named": NamedThing(test: $test)
         default: EmptyView()
         }
     }
@@ -680,6 +687,64 @@ struct TestEditor: View {
     let picked = list.wrappedValue.contains(value)
     return PickRow(label, picked: picked) {
         if picked { list.wrappedValue.removeAll { $0 == value } } else { list.wrappedValue.append(value) }
+    }
+}
+
+/// A named thing in your calendar (#301): what it is, or a word in its title,
+/// and which days around it.
+private struct NamedThing: View {
+    @Binding var test: RuleTest
+    @State private var words: String
+    /// The kinds rules are mostly about, and any this one has beside them.
+    private let kinds: [String]
+
+    init(test: Binding<RuleTest>) {
+        _test = test
+        _words = State(
+            initialValue: test.wrappedValue[strings: "words"].map { $0.prefix(1).uppercased() + $0.dropFirst() }
+                .joined(separator: ", "))
+        let common = [
+            "shift", "exam", "deadline", "presentation", "meeting", "appointment", "flight", "travel", "sport",
+            "competition", "party", "vacation",
+        ]
+        kinds = common + test.wrappedValue[strings: "kinds"].filter { !common.contains($0) }
+    }
+
+    var body: some View {
+        CardList(footnote: CasyStrings.rulesBuilt("named.footnote"), spaced: false) {
+            ForEach(kinds, id: \.self) { many(CasyStrings.eventLabelKind($0), $0, $test[strings: "kinds"]) }
+        }
+        CasyField(CasyStrings.rulesBuilt("named.words"), text: $words, placeholder: CasyStrings.rulesBuilt("named.example"))
+            .accessibilityIdentifier("rules.test.words")
+            .padding(.top, 20)
+            .onChange(of: words) {
+                var seen: Set<String> = []
+                test[strings: "words"] = Array(
+                    words.split(separator: ",").map { String($0.trimmingCharacters(in: .whitespaces).lowercased().prefix(40)) }
+                        .filter { $0.contains { $0.isLetter || $0.isNumber } && seen.insert($0).inserted }
+                        .sorted().prefix(5))
+            }
+        CardList {
+            ForEach(["during", "sameDay", "before", "after"], id: \.self) { when in
+                PickRow(CasyStrings.rulesBuilt("named.\(when)"), picked: test["when"] == when) {
+                    test["when"] = when
+                    test[number: "days"] = when == "before" || when == "after" ? max(1, test[number: "days"] ?? 0) : 0
+                }
+            }
+        }
+        CardList {
+            if test["when"] == "before" || test["when"] == "after" {
+                let days = Binding(get: { test[number: "days"] ?? 1 }, set: { test[number: "days"] = $0 })
+                CardRow(CasyStrings.rulesBuilt("named.days"), value: "\(days.wrappedValue)", leading: { EmptyView() }) {
+                    Stepper(CasyStrings.rulesBuilt("named.days"), value: days, in: 1...14).labelsHidden()
+                        .accessibilityIdentifier("rules.test.days")
+                }
+                .accessibilityElement(children: .contain)
+            }
+            CardRow(CasyStrings.rulesBuilt("named.night"), leading: { EmptyView() }) {
+                Toggle(CasyStrings.rulesBuilt("named.night"), isOn: $test[flag: "night"]).labelsHidden().tint(Theme.primary.color)
+            }
+        }
     }
 }
 

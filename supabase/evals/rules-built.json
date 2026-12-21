@@ -31,6 +31,49 @@
     "away": [["2027-04-19 08:00", "2027-04-21 20:00"]],
     "known": ["Mikkel"]
   },
+  "things": [
+    {
+      "at": "2027-04-14 23:00-07:00",
+      "kind": "shift",
+      "title": "Nattevagt",
+      "night": true
+    },
+    {
+      "at": "2027-05-04 08:00-16:00",
+      "kind": "shift",
+      "title": "Dagvagt"
+    },
+    {
+      "at": "2027-05-12 09:00-13:00",
+      "kind": "exam",
+      "title": "Eksamen i statistik"
+    },
+    {
+      "at": "2027-05-20 07:00-09:00",
+      "kind": "flight",
+      "title": "SK1234 til Oslo"
+    },
+    {
+      "at": "2027-05-25 14:00-16:00",
+      "kind": "competition",
+      "title": "Kamp mod Lyngby"
+    },
+    {
+      "at": "2027-06-02 19:00-21:00",
+      "kind": "social",
+      "title": "Kor øver"
+    },
+    {
+      "at": "2027-06-08 17:00-18:30",
+      "kind": "sport",
+      "title": "Svømning"
+    },
+    {
+      "at": "2027-06-15 23:00-23:59",
+      "kind": "deadline",
+      "title": "Aflevering af projekt"
+    }
+  ],
   "cases": [
     {
       "lang": "da",
@@ -678,9 +721,85 @@
     {
       "lang": "da",
       "say": "Ingen fodbold dagen efter en nattevagt",
-      "when": [["2027-04-14 18:00-20:00", "ok", "Fodbold"]],
+      "when": [
+        ["2027-04-15 18:00-20:00", "block", "Fodbold"],
+        ["2027-04-15 18:00-20:00", "ok", "Brætspil"],
+        ["2027-05-05 18:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke tre dage op til en eksamen",
+      "when": [
+        ["2027-05-09 18:00-20:00", "block"],
+        ["2027-05-11 18:00-20:00", "block"],
+        ["2027-05-07 18:00-20:00", "ok"],
+        ["2027-05-13 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke aftenen før jeg skal ud og flyve",
+      "when": [
+        ["2027-05-19 19:00-21:00", "block"],
+        ["2027-05-19 12:00-14:00", "ok"],
+        ["2027-05-18 19:00-21:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Når der står Kor i min kalender kan jeg ikke den dag",
+      "when": [
+        ["2027-06-02 12:00-14:00", "block"],
+        ["2027-06-03 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ingen planer dagen før en kamp",
+      "when": [
+        ["2027-05-24 18:00-20:00", "block"],
+        ["2027-05-26 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Nothing the day after a night shift, unless it's with Familien",
+      "when": [
+        ["2027-04-15 18:00-20:00", "block"],
+        ["2027-04-15 18:00-20:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Rather not in the week before a deadline",
+      "when": [
+        ["2027-06-10 18:00-20:00", "block"],
+        ["2027-06-17 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "No dinners on days when my calendar says swimming",
+      "when": [["2027-06-09 18:00-20:00", "ok"]],
       "none": true,
       "message": true
+    },
+    {
+      "lang": "da",
+      "say": "Ikke på dage hvor jeg har vagt",
+      "when": [
+        ["2027-05-04 18:00-20:00", "block"],
+        ["2027-05-05 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke aftenen før en kamp, og helst om fredagen",
+      "when": [
+        ["2027-05-24 19:00-21:00", "block"],
+        ["2027-05-28 18:00-20:00", "like"]
+      ]
     }
   ]
 }

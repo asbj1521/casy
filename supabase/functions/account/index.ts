@@ -23,6 +23,9 @@
  * - built: their rules built from tests (#292), each in words with the days it
  *   is about (_shared/saidRule.ts); built-set: the whole list replaced by
  *   `built`, checked whole; built-say: `built` said the same way, nothing kept.
+ * - rule-asks: the named things their rules are about ("a night shift", #301),
+ *   for their phone to find; rule-times: `times`, when those are, by key.
+ *   Times only, never a title (_shared/namedTime.ts).
  * - states: what their rules can ask about that no calendar holds (#293,
  *   "exams"), with its days; states-set: the whole list replaced by `states`,
  *   checked whole; states-say: `states` said the same way, nothing kept.
@@ -50,6 +53,7 @@ import {
 import { exportMyData, readMyData } from "../_shared/myData.ts";
 import { cleanRules, storedRules } from "../_shared/personalRules.ts";
 import { cleanWindows, storedWindows } from "../_shared/availableWindows.ts";
+import { asksOf, cleanTimes, stillAsked } from "../_shared/namedTime.ts";
 import { type BuiltRule, cleanBuiltRules, storedBuilt } from "../_shared/builtRules.ts";
 import { contextsIn, namesIn, ruleWorld } from "../_shared/ruleWorld.ts";
 import { daysAhead, said, type SaidRule, saidState, type SaidState } from "../_shared/saidRule.ts";
@@ -164,16 +168,47 @@ serve("account", async (req, body) => {
       const unsaved = body.states === undefined ? undefined : cleanStates(body.states);
       if (!built || unsaved === null) throw new HttpError(400, "Those rules can't be saved.");
       if (body.action === "built-set") {
-        // Only this column, as for the available windows below.
+        // The times of what no rule asks about any more go with the rule (#301).
+        const { data: kept, error: keptErr } = await db
+          .from("personal_rules")
+          .select("named")
+          .eq("profile_id", profileId)
+          .maybeSingle();
+        if (keptErr) throw keptErr;
+        const named = stillAsked(kept?.named, built);
+        // Only these columns, as for the available windows below.
         const { error } = await db
           .from("personal_rules")
           .upsert(
-            { profile_id: profileId, built, updated_at: new Date().toISOString() },
+            { profile_id: profileId, built, named, updated_at: new Date().toISOString() },
             { onConflict: "profile_id" },
           );
         if (error) throw error;
       }
       return { built: await inWords(db, profileId, built, langOf(req), unsaved) };
+    }
+    // What this person's phone is to find in their calendar, and what it found (#301).
+    case "rule-asks":
+    case "rule-times": {
+      const { data, error } = await db
+        .from("personal_rules")
+        .select("built")
+        .eq("profile_id", profileId)
+        .maybeSingle();
+      if (error) throw error;
+      const asks = asksOf(storedBuilt(data?.built));
+      if (body.action === "rule-asks") return { asks };
+      const named = cleanTimes(body.times, new Set(asks.map((a) => a.key)));
+      if (!named)
+        throw new HttpError(400, "times must be a list of what was asked, each with its spans");
+      if (asks.length > 0) {
+        const { error: failed } = await db
+          .from("personal_rules")
+          .update({ named, named_at: new Date().toISOString() })
+          .eq("profile_id", profileId);
+        if (failed) throw failed;
+      }
+      return { stored: Object.keys(named).length };
     }
     case "states": {
       const { data, error } = await db

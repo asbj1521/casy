@@ -125,6 +125,7 @@ final class LabelsWork {
         Self.remove(userId)
         // The trips' legs go with the labels they were read from.
         TripsWork.shared.clear(userId)
+        RuleTimesWork.shared.clear()
         if userId == nil || userId == self.userId {
             book = [:]
             corrections = []
@@ -191,6 +192,8 @@ final class LabelsWork {
         defer {
             Task {
                 await shareFacts(api, events: events)
+                // A rule about a kind of thing is found by these labels (#301).
+                RuleTimesWork.shared.kick()
                 // The labels as they are now: new ones may call more events journeys.
                 await TripsWork.shared.run(api: api, events: events, names: names, labels: book)
             }

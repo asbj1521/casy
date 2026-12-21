@@ -53,6 +53,7 @@ export interface Asking {
   rules: BuiltRule[];
   states: Context["states"];
   own?: Context["own"];
+  named?: Context["named"];
 }
 
 type RuleBlock = ReturnType<typeof builtBlocks>[number];
@@ -94,9 +95,9 @@ export function comingBlocks(
 
   /** Everyone's rules once over; whether that took any more time away. */
   const round = (which: (rule: BuiltRule) => boolean): boolean => {
-    const found = asking.map(({ id, rules, states, own }) => {
+    const found = asking.map(({ id, rules, states, own, named }) => {
       const others = new Map([...coming].filter(([other]) => other !== id));
-      const context: Context = { ...plan, coming: others, states, own };
+      const context: Context = { ...plan, coming: others, states, own, named };
       return { id, blocks: builtBlocks(rules.filter(which), context, from, to, days) };
     });
     let more = false;

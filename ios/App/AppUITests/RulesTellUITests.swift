@@ -53,6 +53,28 @@ final class RulesTellUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label))
     }
 
+    /// A named thing in the calendar (#301): said, shown, changed to a word in the title, and kept.
+    func testARuleAboutANamedThingInTheCalendar() {
+        let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        write(app, "ikke dagen efter en nattevagt")
+        XCTAssertTrue(text(app, "Aldrig dagen efter en nattevagt").waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "Afhænger af din kalender").exists, "the phone hasn't looked yet")
+        shot("rules-named")
+        text(app, "Aldrig dagen efter en nattevagt").tap()
+        let part = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "dagen efter en nattevagt")).firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 10))
+        part.tap()
+        XCTAssertTrue(app.navigationBars["Noget i din kalender"].waitForExistence(timeout: 10))
+        shot("rules-named-editor")
+        app.buttons["Vagt"].tap()
+        XCTAssertFalse(app.buttons["rules.test.save"].isEnabled, "it must be about something")
+        app.buttons["Eksamen"].tap()
+        XCTAssertTrue(app.buttons["rules.test.save"].isEnabled)
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "en eksamen").waitForExistence(timeout: 10))
+    }
+
     /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.
     func testRulesAreSaidCheckedAndKept() {
         let app = openTell()

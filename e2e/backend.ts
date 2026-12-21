@@ -12,6 +12,7 @@ import type { EntriesProposal } from "@/api/entries";
 import type { AiPlan } from "@/lib/aiPlan";
 import type { CasyEntry } from "@/lib/casyEntries";
 // A rule's words and days are the real server's: the app shows them as they come.
+import { asksOf, cleanTimes, storedTimes } from "../supabase/functions/_shared/namedTime.ts";
 import { type BuiltRule, cleanBuiltRules } from "../supabase/functions/_shared/builtRules.ts";
 import {
   cleanStates,
@@ -329,6 +330,13 @@ export class FakeBackend {
           return ok({ rules: w.rules });
         }
         // Rules built from tests (#292): checked and said as the real function does.
+        if (action === "rule-asks") return ok({ asks: asksOf(w.built) });
+        if (action === "rule-times") {
+          const named = cleanTimes(body.times, new Set(asksOf(w.built).map((a) => a.key)));
+          if (!named) return fail(400, "Tiderne kunne ikke gemmes.");
+          w.ruleTimes = named;
+          return ok({ stored: Object.keys(named).length });
+        }
         if (action === "built") return ok({ built: this.inWords(w.built, params) });
         if (action === "built-say" || action === "built-set") {
           const built = cleanBuiltRules(body.built);
@@ -502,6 +510,7 @@ export class FakeBackend {
     const all = [...unsaved, ...kept];
     const states = statesById(all);
     const groups = this.world.groups;
+    const named = storedTimes(this.world.ruleTimes);
     const now = Date.parse(NOW);
     const names = {
       groups: new Map(groups.map((g) => [g.id, g.name])),
@@ -514,8 +523,9 @@ export class FakeBackend {
         memberIds: g.members.map((m) => m.profileId),
         now,
         states,
+        named,
       })),
-      { groupId: null, memberIds: [ME.id], now, states },
+      { groupId: null, memberIds: [ME.id], now, states, named },
     ];
     const lang = params.get("lang") === "da" ? "da" : "en";
     return built.map((rule) => said(rule, names, contexts, now, lang));
@@ -568,6 +578,17 @@ export class FakeBackend {
       );
       const doubt = { at: "2026-10-08T07:00:00.000Z", group: "Løbeklubben" };
       return ok({ ...readings[0], alternatives: readings, doubt, left: 28 });
+    }
+    if (body.text === "ikke dagen efter en nattevagt") {
+      const rule: BuiltRule = {
+        id: "ai-night",
+        effect: "never",
+        any: [
+          [{ fact: "named", kinds: ["shift"], words: [], night: true, when: "after", days: 1 }],
+        ],
+        except: [],
+      };
+      return ok({ ...said(null, rule), ...one });
     }
     if (body.text === "kun fredage med Freja") {
       const rule: BuiltRule = {

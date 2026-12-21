@@ -18,6 +18,13 @@
  * A day runs from 05:00 to 05:00: a Friday's night out that ends on Saturday
  * is Friday's. All local times are in `zone` (Danish time).
  */
+import {
+  cleanNamed,
+  namedKey,
+  namedMoments,
+  type NamedTest,
+  type NamedTimes,
+} from "./namedTime.ts";
 import { daylight, HOLIDAYS, type HolidayName, holidayOn } from "./danishDays.ts";
 import {
   addDays,
@@ -80,6 +87,8 @@ export type Test = { not?: true } & (
   | { fact: "state"; state: string }
   /** What is already in your own calendar (#294, ownTime.ts). */
   | OwnTest
+  /** A named thing in it, which only the phone can find (#301, namedTime.ts). */
+  | NamedTest
 );
 
 /** Tests that must all be true at once. */
@@ -106,6 +115,8 @@ export interface Context {
   states?: ReadonlyMap<string, All[]>;
   /** The person's own time (#294); without it, tests about it are "don't know yet". */
   own?: OwnTime;
+  /** When the named things their rules ask about are (#301); one not in it, we don't know. */
+  named?: NamedTimes;
 }
 
 export const MAX_BUILT = 30;
@@ -287,6 +298,8 @@ function bare(t: Record<string, unknown>): Test | null {
       return AWAY_WHEN.includes(t.when as never) ? { fact: "away", when: t.when as never } : null;
     case "knownComing":
       return { fact: "knownComing" };
+    case "named":
+      return cleanNamed(t);
     default:
       return null;
   }
@@ -643,6 +656,14 @@ export class Days {
         );
         return { yes: moments, may: moments };
       }
+      case "named": {
+        const spans = context.named?.get(namedKey(test));
+        if (!spans) return { yes: [], may: [this.range] };
+        const moments = overlap(union(namedMoments(test, spans, this.days, this.zone)), [
+          this.range,
+        ]);
+        return { yes: moments, may: moments };
+      }
       case "state": {
         const when = context.states?.get(test.state) ?? [];
         if (when.length === 0) return { yes: [], may: [this.range] };
@@ -784,6 +805,7 @@ export class Days {
       case "row":
       case "keepFree":
       case "away":
+      case "named":
         return [];
     }
   }

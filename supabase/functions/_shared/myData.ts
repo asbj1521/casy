@@ -14,6 +14,7 @@ import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
 import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./entries.ts";
 import { type BuiltRule, storedBuilt } from "./builtRules.ts";
+import { storedTimes } from "./namedTime.ts";
 import { type RuleState, storedStates } from "./ruleStates.ts";
 import { type PersonalRule, storedRules } from "./personalRules.ts";
 import { type AvailableWindow, storedWindows } from "./availableWindows.ts";
@@ -109,6 +110,8 @@ export interface MyData {
   availableWindows: { count: number };
   /** Periods of your life your rules can ask about (#293): how many; they are in the download. */
   ruleStates: { count: number };
+  /** Times your phone found in your calendar for your rules (#301): how many; they are in the download. */
+  ruleTimes: { count: number };
   /** Why you couldn't make a date (#66), told to whoever suggested it. Missing from an older function. */
   declineReasons: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
@@ -149,6 +152,8 @@ export interface MyDataExport extends MyData {
   builtRulesSaved: BuiltRule[];
   /** The periods of your life your rules can ask about (#293), with their days. */
   statesSaved: RuleState[];
+  /** When the named things your rules ask about are, as your phone last sent them (#301). */
+  ruleTimesSaved: { asked: string; start: string; end: string }[];
   /** Your available windows (#66), as the app keeps them. */
   availableWindowsSaved: AvailableWindow[];
   /** Why you couldn't make a date (#66): for which event, and what you said. */
@@ -422,7 +427,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ),
     db
       .from("personal_rules")
-      .select("rules, available, built, states")
+      .select("rules, available, built, states, named")
       .eq("profile_id", me)
       .maybeSingle(),
     count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
@@ -499,6 +504,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     },
     availableWindows: { count: storedWindows(rulesRow.data?.available).length },
     ruleStates: { count: storedStates(rulesRow.data?.states).length },
+    ruleTimes: { count: [...storedTimes(rulesRow.data?.named).values()].flat().length },
     declineReasons: { count: reasonsCount },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
@@ -525,10 +531,11 @@ async function savedRules(
   windows: AvailableWindow[];
   built: BuiltRule[];
   states: RuleState[];
+  times: MyDataExport["ruleTimesSaved"];
 }> {
   const { data, error } = await db
     .from("personal_rules")
-    .select("rules, available, built, states")
+    .select("rules, available, built, states, named")
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
@@ -537,6 +544,13 @@ async function savedRules(
     windows: storedWindows(data?.available),
     built: storedBuilt(data?.built),
     states: storedStates(data?.states),
+    times: [...storedTimes(data?.named)].flatMap(([asked, spans]) =>
+      spans.map((s) => ({
+        asked,
+        start: new Date(s.start).toISOString(),
+        end: new Date(s.end).toISOString(),
+      })),
+    ),
   };
 }
 
@@ -553,7 +567,7 @@ export async function exportMyData(
   const saved =
     data.personalRules.count + data.availableWindows.count + data.ruleStates.count > 0
       ? await savedRules(db, caller.id)
-      : { rules: [], windows: [], built: [], states: [] };
+      : { rules: [], windows: [], built: [], states: [], times: [] };
   const { data: sources, error } = await db
     .from("calendar_sources")
     .select("id, display_name, custom_name, calendar_connections!inner(profile_id)")
@@ -641,6 +655,7 @@ export async function exportMyData(
     personalRulesSaved: saved.rules,
     builtRulesSaved: saved.built,
     statesSaved: saved.states,
+    ruleTimesSaved: saved.times,
     availableWindowsSaved: saved.windows,
     declineReasonsSaved: (reasons as unknown as ReasonRow[]).map((r) => ({
       event: r.event_invitees?.event_proposals?.title ?? "",

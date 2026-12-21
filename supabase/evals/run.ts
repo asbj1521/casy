@@ -90,6 +90,7 @@ import {
   readReading,
   remark,
 } from "../functions/_shared/builtRulesAi.ts";
+import { asksOf } from "../functions/_shared/namedTime.ts";
 import type { OwnTime } from "../functions/_shared/ownTime.ts";
 import { clock } from "../functions/_shared/personalRules.ts";
 import { namesIn, type RuleWorld } from "../functions/_shared/ruleWorld.ts";
@@ -872,6 +873,8 @@ async function rulesBuilt(): Promise<Result[]> {
       away: [string, string][];
       known: string[];
     };
+    /** Named things in it (#301): when, what the labels call it, and its title. */
+    things: { at: string; kind: string; title: string; night?: boolean }[];
     cases: BuiltCase[];
   };
   const now = Date.parse(file.now);
@@ -924,7 +927,21 @@ async function rulesBuilt(): Promise<Result[]> {
         }),
     );
     const states = statesById(reading.states);
-    const context = { groupId: id, memberIds, now, coming, states, own };
+    // As the phone finds them: by label, or by a word in the title.
+    const named = new Map(
+      asksOf(reading.built).map(({ key, kinds, words, night }) => [
+        key,
+        file.things
+          .filter(
+            (t) =>
+              (kinds.includes(t.kind as (typeof kinds)[number]) ||
+                words.some((w) => t.title.toLowerCase().split(" ").includes(w))) &&
+              (!night || t.night),
+          )
+          .map((t) => spanOf(t.at)),
+      ]),
+    );
+    const context = { groupId: id, memberIds, now, coming, states, own, named };
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
     return preferred(reading.built, context, [span])[0] ? "like" : "ok";
@@ -965,7 +982,10 @@ async function rulesBuilt(): Promise<Result[]> {
     return failures;
   };
   const tally = { right: 0, asked: 0, wrong: 0, readings: 0, misread: 0 };
-  const results = await pool(file.cases, 4, async (c) => {
+  // "run.ts rules-built nattevagt|exam": only the sentences that match.
+  const only = Deno.args[1] ? new RegExp(Deno.args[1], "i") : null;
+  const cases = file.cases.filter((c) => !only || only.test(c.say));
+  const results = await pool(cases, 10, async (c) => {
     const request = readBuiltRequest({ text: c.say })!;
     const answers = await Promise.all(
       Array.from({ length: READINGS }, () =>

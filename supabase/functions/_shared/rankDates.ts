@@ -15,6 +15,7 @@ import {
 } from "./builtRules.ts";
 import { type DayFact, impactOn, matchScore, type PlannedProfile } from "./dayScores.ts";
 import { EFFECTS, type Effect } from "./eventVocabulary.ts";
+import { storedTimes } from "./namedTime.ts";
 import { statesById, storedStates } from "./ruleStates.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
@@ -75,14 +76,17 @@ export async function preferenceCosts(
   if (memberIds.length === 0 || dates.length === 0) return { costs, counted };
   const { data, error } = await db
     .from("personal_rules")
-    .select("profile_id, built, states")
+    .select("profile_id, built, states, named")
     .in("profile_id", memberIds);
   if (error) throw error;
-  const wishes = ((data ?? []) as { profile_id: string; built: unknown; states: unknown }[])
+  const wishes = (
+    (data ?? []) as { profile_id: string; built: unknown; states: unknown; named: unknown }[]
+  )
     .map((row) => ({
       id: row.profile_id,
       rules: storedBuilt(row.built).filter((r: BuiltRule) => r.effect === "prefer"),
       states: statesById(storedStates(row.states)),
+      named: storedTimes(row.named),
     }))
     .filter(({ rules }) => rules.length > 0);
   if (wishes.length === 0) return { costs, counted };
@@ -93,8 +97,8 @@ export async function preferenceCosts(
   const free = wishes.some(({ rules }) => rules.some(dependsOnPeople))
     ? await freeOn(db, groupId, everyone, spans)
     : null;
-  for (const { id, rules, states } of wishes) {
-    const context: Context = { groupId, memberIds: everyone, now: Date.now(), states };
+  for (const { id, rules, states, named } of wishes) {
+    const context: Context = { groupId, memberIds: everyone, now: Date.now(), states, named };
     const liked = free
       ? spans.map((span, i) => {
           const coming = new Map([...free[i]].filter(([other]) => other !== id));

@@ -15,6 +15,7 @@ import {
   dependsOnPeople,
   storedBuilt,
 } from "../_shared/builtRules.ts";
+import { storedTimes } from "../_shared/namedTime.ts";
 import type { OwnTime } from "../_shared/ownTime.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
 import { statesById, storedStates } from "../_shared/ruleStates.ts";
@@ -221,7 +222,7 @@ export async function groupBusy(
   // Each member's personal rules and available windows (#66), one row each.
   const { data: ruleRows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, rules, available, built, states")
+    .select("profile_id, rules, available, built, states, named")
     .in("profile_id", memberIds);
   if (rulesErr) throw rulesErr;
 
@@ -339,12 +340,13 @@ export async function groupBusy(
       // One calendar for everyone's rules: they ask the same few things of the same days.
       days ??= new Days(from.getTime(), to.getTime());
       const states = statesById(storedStates(row.states));
+      const named = storedTimes(row.named);
       const mine = built.some(dependsOnOwn) ? ownTime(row.profile_id) : undefined;
       const waiting = built.filter(dependsOnPeople);
       const now = built.filter((r) => !waiting.includes(r));
-      own.push(...builtBlocks(now, { ...plan, states, own: mine }, from, to, days));
+      own.push(...builtBlocks(now, { ...plan, states, own: mine, named }, from, to, days));
       if (waiting.length > 0)
-        asking.push({ id: row.profile_id, rules: waiting, states, own: mine });
+        asking.push({ id: row.profile_id, rules: waiting, states, own: mine, named });
     }
     if (days && asking.length > 0) {
       const known = (id: string) => hasTimes.has(id);

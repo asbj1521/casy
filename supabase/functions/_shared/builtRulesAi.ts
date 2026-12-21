@@ -42,7 +42,8 @@ import {
 import { withoutDashes } from "./entries.ts";
 import type { Lang } from "./i18n.ts";
 import { addDays, localAt, type PersonalRule, storedRules } from "./personalRules.ts";
-import type { OwnTime } from "./ownTime.ts";
+import { asksOf, NAMED_KINDS, type NamedTimes } from "./namedTime.ts";
+import type { OwnTime, Span } from "./ownTime.ts";
 import { cleanState, type RuleState, statesById, storedStates } from "./ruleStates.ts";
 import { contextsIn, type RuleWorld } from "./ruleWorld.ts";
 import { cleanProposal, MAX_PER_ANSWER, readRulesRequest, type RulesRequest } from "./rulesAi.ts";
@@ -98,6 +99,7 @@ const FACTS = [
   "keepFree",
   "away",
   "knownComing",
+  "named",
 ] as const;
 
 const TEST = closed({
@@ -197,6 +199,7 @@ Their own time: what is already in their calendar and their plans in the app. Th
 - row: it would make number days in a row with plans: "not three nights running" is never, row number 3.
 - keepFree: it would leave fewer than number free weekends that month (list ["weekend"]) or free evenings that week (list ["evening"]): "keep one weekend a month free" is never, keepFree weekend number 1.
 - away: list ["during"], ["leave"] (the day they leave), ["home"] (the day they come home), ["before"] (the day before they leave) or ["after"] (the day after they come home), from their trips and holidays.
+- named: a certain thing in their calendar, by what it is or is called. What it is goes in list, the kinds that fit: ${NAMED_KINDS.join(", ")}. "shift" is a work shift, "competition" a match or a race, "sport" training, "deadline" something to hand in, "flight" and "travel" for flying and other journeys. Only when no kind fits, or they say what stands in the calendar ("when it says Choir"), the words of its title go in who, as short as they stand there: "Kor". from is when: "during" (while it is on), "sameDay", "before" or "after", with number the days before or after it. to is "night" for one that lasts through the night, otherwise "". "Not the day after a night shift" is never, named shift, "after" number 1, "night". "Nothing three days before an exam" is never, named exam, "before" number 3. "Not the evening before I fly" is never, named flight, "before" number 1, with clock 17:00 to 05:00. "Not on days it says Choir in my calendar" is never, named who "Choir", "sameDay".
 - knownComing: someone they know is coming. Only ever in except: "only if I know someone there" is never with knownComing in except. "Not if there are people I don't know" is the same.
 
 Today's date is in the message. A day or month without a year is the next one that is not in the past. "Until" or "til" a date includes that day. "The next two weeks" starts today and is 14 days.
@@ -210,7 +213,7 @@ States are periods of their life that no calendar holds and that they tell once:
 - any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. A state that comes once, like exams all of May, is dates and not month; a rule's own "in May" is still month. Never make days up, and never ask for them in question: we ask ourselves.
 Someone who only tells you such a period ("I have the children this week", "exams from 10 to 20 January") gets the state and no other rule. Monday to Sunday is a week. Days they give themselves in the rule are just tests: "not in January" needs no state, and neither does a birthday, or choir on Thursdays. Never guess at an illness or anything else they didn't say.
 
-What no test says goes in cannot, in their words, short: the weather, what the plan is, where it is, what it costs, what a thing in their calendar is called or is (a night shift, an exam, a match), how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a named thing in it (a night shift, an exam) goes in cannot for now.
+What no test says goes in cannot, in their words, short: the weather, what the plan is, where it is, what it costs, how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a thing in it, on days they don't give, is named: "an exam", "a night shift", "a match", "before I fly". A stretch of their life with a beginning and an end ("while I have exams", "during my exams") is still a state.
 
 Never make a rule they didn't ask for, and never make a circumstance up. "Only" turns round: read each never rule back once, it must name the times they can NOT. "A over B" is prefer A, and nothing about B.
 question: one short question in the language the message names, when a rule can't be made without the answer; otherwise "". Don't ask when there is a reasonable reading.
@@ -236,6 +239,8 @@ export interface BuiltRequest extends RulesRequest {
   states: RuleState[];
   /** Whether the app can show and keep states; one from before #293 can't. */
   knowsStates: boolean;
+  /** Whether it finds named things in the phone's calendar for a rule; one from before #301 can't. */
+  knowsNamed: boolean;
 }
 
 /** A request from an app that knows built rules (`built` is there), or null when it isn't valid. */
@@ -248,6 +253,7 @@ export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | 
       built: storedBuilt(current?.built).slice(0, MAX_PER_ANSWER),
       states: storedStates(current?.states).slice(0, MAX_PER_ANSWER),
       knowsStates: body.states === true,
+      knowsNamed: body.named === true,
     }
   );
 }
@@ -383,6 +389,16 @@ function testToWire(
       return { fact: "keepFree", ...not, list: [test.per], number: test.keep };
     case "away":
       return { fact: "away", ...not, list: [test.when] };
+    case "named":
+      return {
+        fact: "named",
+        ...not,
+        list: test.kinds,
+        who: test.words,
+        from: test.when,
+        to: test.night ? "night" : "",
+        number: test.days,
+      };
   }
 }
 
@@ -628,7 +644,8 @@ function testFromWire(
     case "state":
       return { fact: "state", not, state: stateOf(t.who[0] ?? "") };
     case "workDay":
-      return { fact: "workDay", not, kinds: t.list };
+      // Not said which: a day with either.
+      return { fact: "workDay", not, kinds: t.list.length > 0 ? t.list : ["work", "school"] };
     case "dayOff":
       return { fact: "workDay", not: !not, kinds: ["work", "school"] };
     case "emptyDay":
@@ -665,6 +682,18 @@ function testFromWire(
       return { fact: "keepFree", not, per: t.list[0], keep: t.number };
     case "away":
       return { fact: "away", not, when: t.list[0] };
+    case "named": {
+      const near = t.from === "before" || t.from === "after";
+      return {
+        fact: "named",
+        not,
+        kinds: t.list,
+        words: t.who,
+        night: t.to === "night",
+        when: t.from || "sameDay",
+        days: near ? Math.max(1, t.number) : 0,
+      };
+    }
     default:
       return null;
   }
@@ -681,9 +710,14 @@ export function readReading(
   world: RuleWorld,
   ids: string[],
   nowMs: number,
-  { states: onScreen, knowsStates }: Pick<BuiltRequest, "states" | "knowsStates"> = {
+  {
+    states: onScreen,
+    knowsStates,
+    knowsNamed,
+  }: Pick<BuiltRequest, "states" | "knowsStates" | "knowsNamed"> = {
     states: [],
     knowsStates: true,
+    knowsNamed: true,
   },
 ): Reading | null {
   if (stopReason !== "end_turn" || !answer) return null;
@@ -784,6 +818,14 @@ export function readReading(
   };
   for (const rule of r.rules.filter((x) => x?.effect !== "state").slice(0, MAX_PER_ANSWER)) {
     const asked = unclear.length;
+    const things = [...(rule.any ?? []), ...(rule.except ?? [])]
+      .flatMap((a) => a.all ?? [])
+      .filter((t) => t.fact === "named");
+    // An app that can't look for it would keep a rule that never does anything.
+    if (!knowsNamed && things.length > 0) {
+      cannot.push(cleanText(things.flatMap((t) => t.who).join(", "), 80) ?? "");
+      continue;
+    }
     const lists = (all: { all: WireTest[] }[]) =>
       all.map((a) => a.all.map((t) => testFromWire(t, find, stateOf)));
     let any: unknown[][];
@@ -846,7 +888,7 @@ function trials(world: RuleWorld, readings: readonly Reading[], now: number): Co
   const rules = readings.flatMap((r) => r.built);
   const named = numbered(rules);
   const plans: Context[] = [
-    ...withOwn(contextsIn(world, now), world, now),
+    ...withOwn(contextsIn(world, now), world, now, rules),
     ...Array.from({ length: 12 }, (_, i) => ({
       groupId: null,
       memberIds: Array.from({ length: i + 1 }, (_, n) => `nobody-${n}`),
@@ -936,9 +978,37 @@ function madeUpTime(world: RuleWorld, now: number): OwnTime {
   return own;
 }
 
-function withOwn(contexts: Context[], world: RuleWorld, now: number): Context[] {
-  const own = madeUpTime(world, now);
-  return contexts.map((c) => ({ ...c, own }));
+/**
+ * Made-up times for the named things these rules ask about (#301): each its
+ * own, so "exam" and "Choir" are never taken for the same, and the same for
+ * two readings that ask for the same.
+ */
+function madeUpNamed(rules: readonly BuiltRule[], now: number): NamedTimes {
+  const day = localAt(now, DEFAULT_ZONE).day;
+  return new Map(
+    asksOf(rules).map(({ key, night }) => {
+      let seed = [...key].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 2147483647, 7) || 7;
+      const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const spans: Span[] = [];
+      for (let n = -10 + Math.floor(next() * 9); n < 430; n += 6 + Math.floor(next() * 20)) {
+        const d = addDays(day, n);
+        const hour = night ? 22 : 9 + Math.floor(next() * 11);
+        const start = wallClockToUtc(DEFAULT_ZONE, d.y, d.m, d.d, hour, 0).getTime();
+        spans.push({ start, end: start + (night ? 8 : 2) * 3_600_000 });
+      }
+      return [key, spans];
+    }),
+  );
+}
+
+function withOwn(
+  contexts: Context[],
+  world: RuleWorld,
+  now: number,
+  rules: readonly BuiltRule[],
+): Context[] {
+  const [own, named] = [madeUpTime(world, now), madeUpNamed(rules, now)];
+  return contexts.map((c) => ({ ...c, own, named }));
 }
 
 /** Each plan as a reading sees it: with its states, and one without days tried as always and never. */
@@ -1033,7 +1103,7 @@ function firstDoubt(
   now: number,
 ): Doubt | null {
   const waking: Moments = days.all.map((d) => [d.start + 4 * 3_600_000, d.start + 17 * 3_600_000]);
-  const contexts = withOwn(contextsIn(world, now), world, now);
+  const contexts = withOwn(contextsIn(world, now), world, now, [...a.built, ...b.built]);
   const [statesA, statesB] = [a, b].map((r) => statesById(statesWith(world, r)));
   const first = contexts.map((context) => {
     const x = taken(a, days, { ...context, states: statesA });

@@ -66,6 +66,13 @@ export async function setAiConsent(
       const { error: sharedError } = await db.from(table).delete().eq("profile_id", profileId);
       if (sharedError) throw sharedError;
     }
+    // When the things their rules ask about are (#301): found by the AI's labels.
+    // Those found by a word alone, the phone sends again.
+    const { error: timesError } = await db
+      .from("personal_rules")
+      .update({ named: {}, named_at: null })
+      .eq("profile_id", profileId);
+    if (timesError) throw timesError;
   }
 }
 

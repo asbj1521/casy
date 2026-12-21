@@ -299,6 +299,7 @@ public enum CasyStrings {
     public static var myDataBusy: String { text("myData.busy") }
     public static var myDataToldCasy: String { text("myData.toldCasy") }
     public static var myDataShortcuts: String { text("myData.shortcuts") }
+    public static var myDataRuleTimes: String { text("myData.ruleTimes") }
     public static var myDataShortcutPictures: String { text("myData.shortcutPictures") }
     public static var myDataGroupPictures: String { text("myData.groupPictures") }
     public static var myDataReportsSent: String { text("myData.reportsSent") }

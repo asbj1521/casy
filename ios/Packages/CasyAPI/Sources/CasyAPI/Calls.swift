@@ -31,6 +31,15 @@ private struct BuiltSet: Encodable, Sendable {
     var states: [RuleState]?
 }
 
+private struct RuleAsks: Decodable, Sendable {
+    let asks: [RuleAsk]
+}
+
+private struct RuleTimesSet: Encodable, Sendable {
+    let action = "rule-times"
+    let times: [RuleTimes]
+}
+
 private struct StatesSet: Encodable, Sendable {
     /// "states-set" keeps them, "states-say" only says them.
     let action: String
@@ -579,6 +588,8 @@ private struct ProposeRules: Encodable, Sendable {
     let built = true
     /// And periods told once (#293).
     let states = true
+    /// And finds named things in the phone's calendar for them (#301).
+    let named = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {
@@ -731,6 +742,17 @@ extension EdgeFunctions {
             "account", body: BuiltSet(action: "built-say", built: [rule], states: states.isEmpty ? nil : states),
             errorMessage: errorMessage)
         return answer.built.first
+    }
+
+    /// What your rules want this phone to find in its calendar (#301).
+    public func ruleAsks(errorMessage: String? = nil) async throws -> [RuleAsk] {
+        let answer: RuleAsks = try await call("account", body: Action(action: "rule-asks"), errorMessage: errorMessage)
+        return answer.asks
+    }
+
+    /// When those things are, replacing what was sent before: times only, never a title.
+    public func sendRuleTimes(_ times: [RuleTimes], errorMessage: String? = nil) async throws {
+        let _: Ignored = try await call("account", body: RuleTimesSet(times: times), errorMessage: errorMessage)
     }
 
     /// Your periods (#293), in words.

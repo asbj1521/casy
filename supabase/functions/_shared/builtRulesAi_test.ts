@@ -394,7 +394,7 @@ Deno.test("an app from before states gets none of them", () => {
     world,
     [],
     now,
-    { states: [], knowsStates: false },
+    { states: [], knowsStates: false, knowsNamed: false },
   )!;
   assertEquals([old.states, old.built, old.cannot], [[], [], ["Børnene er her"]]);
 });
@@ -487,10 +487,39 @@ Deno.test("more dates for a kept state are added, and others take their place", 
       { ...world, states: [exam] },
       [],
       now,
-      { states: onScreen, knowsStates: true },
+      { states: onScreen, knowsStates: true, knowsNamed: true },
     )!.states.map((s) => s.when);
   assertEquals(told(june.from, june.to), [[[april], [june]]]);
   const moved = dates("2027-04-12", "2027-04-22");
   assertEquals(told(moved.from, moved.to), [[[moved]]], "moved");
   assertEquals(told(june.from, june.to, [exam]), [[[june]]], "on screen the answer is all of it");
+});
+
+Deno.test(
+  "a named thing in the calendar is read, and refused for an app that can't look for it",
+  () => {
+    const night = wire("named", {
+      list: ["shift"],
+      from: "after",
+      to: "night",
+      number: 1,
+    });
+    const said = answer(never([[night]]));
+    const reading = readReading("end_turn", said, world, [], now)!;
+    assertEquals(reading.built[0].any, [
+      [{ fact: "named", kinds: ["shift"], words: [], night: true, when: "after", days: 1 }],
+    ]);
+    const old = readReading("end_turn", said, world, [], now, {
+      states: [],
+      knowsStates: true,
+      knowsNamed: false,
+    })!;
+    assertEquals([old.built.length, old.cannot.length], [0, 1]);
+  },
+);
+
+Deno.test("a work day that doesn't say which is work or school", () => {
+  assertEquals(read(never([[wire("workDay")]])).built[0].any, [
+    [{ fact: "workDay", kinds: ["work", "school"] }],
+  ]);
 });

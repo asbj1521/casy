@@ -1461,6 +1461,21 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Dagen efter, du er kommet hjem",
     en: "The day after you come home",
   },
+  // A named thing in your calendar, found by the phone (#301).
+  "rules.built.fact.named": { da: "Noget i din kalender", en: "Something in your calendar" },
+  "rules.built.named.footnote": {
+    da: "Telefonen finder det. Vi får kun tiderne, aldrig titlerne.",
+    en: "Your phone finds it. We only get the times, never the titles.",
+  },
+  "rules.built.named.words": { da: "Ord i titlen", en: "Words in the title" },
+  "rules.built.named.example": { da: "Fx Kor", en: "E.g. Choir" },
+  "rules.built.named.during": { da: "Mens det er i gang", en: "While it is on" },
+  "rules.built.named.sameDay": { da: "Samme dag", en: "The same day" },
+  "rules.built.named.before": { da: "Dagene før", en: "The days before" },
+  "rules.built.named.after": { da: "Dagene efter", en: "The days after" },
+  "rules.built.named.days": { da: "Antal dage", en: "Number of days" },
+  "rules.built.named.night": { da: "Kun om natten", en: "Only overnight" },
+  "myData.ruleTimes": { da: "Tider til dine regler", en: "Times for your rules" },
   // Who is coming, and periods told once (#293).
   "rules.built.may": { da: "Kan gælde", en: "May apply" },
   "rules.built.people": { da: "Afhænger af, hvem der kommer", en: "Depends on who's coming" },
