@@ -590,6 +590,20 @@ export class FakeBackend {
       };
       return ok({ ...said(null, rule), ...one });
     }
+    if (body.text === "kun middag i weekenden") {
+      const rule: BuiltRule = {
+        id: "ai-dinner",
+        effect: "never",
+        any: [
+          [
+            { fact: "event", is: ["dinner"], words: [] },
+            { fact: "weekday", days: [1, 2, 3, 4, 5] },
+          ],
+        ],
+        except: [],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
     if (body.text === "kun fredage med Freja") {
       const rule: BuiltRule = {
         id: "ai-freja",

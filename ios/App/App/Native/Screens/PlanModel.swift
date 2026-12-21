@@ -25,8 +25,8 @@ final class PlanModel {
 
     // MARK: What is planned
 
-    var name = ""
-    var extras = EventExtras.defaults
+    var name = "" { didSet { if name != oldValue { planChanged() } } }
+    var extras = EventExtras.defaults { didSet { if extras != oldValue { planChanged() } } }
     var settings: SchedulerSettings = PlanModel.randomSettings()
     /// Who each group's event is for, per group: members differ (#89).
     private(set) var peopleChoices: [String: PeopleChoice] = [:]
@@ -57,6 +57,9 @@ final class PlanModel {
     private(set) var busyFailed = false
     private(set) var busyLoading = false
     private var busyFor: String?
+    /// The plan the busy times were read for, when someone's rule asks what is planned (#295).
+    private var busyPlan: SentPlan?
+    private var rereadTask: Task<Void, Never>?
     private var busyTask: Task<Void, Never>?
     private var closedAt: Date?
 
@@ -89,6 +92,8 @@ final class PlanModel {
         groupsFailed = false
         busy = nil
         busyFor = nil
+        busyPlan = nil
+        rereadTask?.cancel()
         found = nil
     }
 
@@ -311,7 +316,7 @@ final class PlanModel {
     var repeatAtLeast: Int?
 
     /// "Hvad skal I" is being written in the bar on the keyboard (PlanComposer).
-    var composing = false
+    var composing = false { didSet { if !composing, oldValue { planChanged() } } }
 
     /// The week's "too few" line as it stands: what was picked, else the
     /// vote's own count, never more than those coming.
@@ -425,6 +430,9 @@ final class PlanModel {
 
     /// The answer once the search under way has finished.
     func waitForSearch() async -> MultiDayResult? {
+        // The dates sent are found for the plan as it is now, not as it was a moment ago.
+        rereadTask?.cancel()
+        await rereadBusy()
         await searchTask?.value
         return found
     }
@@ -478,13 +486,16 @@ final class PlanModel {
         busyLoading = true
         busyFailed = false
         let window = CasyCore.searchWindow(now: Native.now, zone)
+        let plan = sentPlan
+        rereadTask?.cancel()
         busyTask = Task {
             defer { busyLoading = false }
             do {
                 let data = try await api.groupBusy(
-                    group.id, from: window.start, to: window.end, errorMessage: CasyStrings.loadGroupCalendarsFailed)
+                    group.id, from: window.start, to: window.end, plan: plan, errorMessage: CasyStrings.loadGroupCalendarsFailed)
                 guard !Task.isCancelled, busyFor == group.id else { return }
                 busy = data
+                busyPlan = plan
                 research()
             } catch {
                 guard !Task.isCancelled else { return }
@@ -496,8 +507,51 @@ final class PlanModel {
         await busyTask?.value
     }
 
+    /// What is planned, as the event would be sent, for the members' rules that ask (#295).
+    var sentPlan: SentPlan {
+        SentPlan(title: sentTitle, place: extras.place, note: extras.note, settings: search)
+    }
+
+    /// Someone's rule asks what is planned, and it isn't what the busy times were read for.
+    private var planMoved: Bool {
+        guard busy?.aboutPlan == true, let busyPlan else { return false }
+        let plan = sentPlan
+        // Where in the day and who it is for change no answer.
+        return (plan.title, plan.place, plan.note) != (busyPlan.title, busyPlan.place, busyPlan.note)
+            || plan.settings.kind != busyPlan.settings.kind || plan.settings.days != busyPlan.settings.days
+            || plan.settings.durationMinutes != busyPlan.settings.durationMinutes
+            || plan.settings.shape != busyPlan.settings.shape
+            || (plan.settings.repeat == nil) != (busyPlan.settings.repeat == nil)
+    }
+
+    /// The plan changed: its busy times read again once it has stood still a moment.
+    private func planChanged() {
+        guard planMoved, !composing else { return }
+        rereadTask?.cancel()
+        rereadTask = Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            await rereadBusy()
+        }
+    }
+
+    /// The busy times for the plan as it stands; as they were when they can't be read.
+    private func rereadBusy() async {
+        guard planMoved, let group = activeGroup, let api = await Native.api() else { return }
+        let plan = sentPlan
+        let window = CasyCore.searchWindow(now: Native.now, zone)
+        guard
+            let data = try? await api.groupBusy(group.id, from: window.start, to: window.end, plan: plan),
+            !Task.isCancelled, busyFor == group.id
+        else { return }
+        busy = data
+        busyPlan = plan
+        research()
+    }
+
     /// The first date for the step on screen, searched off the main thread.
     func research() {
+        planChanged()
         searchTask?.cancel()
         countsTask?.cancel()
         guard let people = people, !people.participants.isEmpty else {

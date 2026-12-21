@@ -749,7 +749,7 @@ export const da = {
     title: "Slå AI til?",
     intro:
       "Så kan du planlægge ved at skrive eller sige, hvad I vil, og vi kan sortere dine kalendere, finde dine rejser og forstå, hvad dine aftaler betyder, for eksempel at en eksamen er vigtig.",
-    sent: "Det, du skriver eller siger til AI'en, og navn, sted og note på det, du planlægger, sendes til Anthropic i USA, som laver AI'en. Det samme gør navnene på dine kalendere og titlerne på dine aftaler (i iPhone-appen), og for fly, tog og busser stedet. Fra din kalender aldrig noter, gæster eller datoer.",
+    sent: "Det, du skriver eller siger til AI'en, og navn, sted og note på det, du planlægger, sendes til Anthropic i USA, som laver AI'en. Det samme gør navnene på dine kalendere og titlerne på dine aftaler (i iPhone-appen), og for fly, tog og busser stedet. Spørger en af dine regler til, hvad I skal, sendes dens ord med, når nogen planlægger, aldrig at de er dine. Fra din kalender aldrig noter, gæster eller datoer.",
     corrections:
       "Vi modtager også de rettelser, du skriver til AI'ens vurderinger, med aftalens titel, og de planer, du laver med AI, med det du skrev og det du ændrede, så AI'en kan lære af dem. Du kan slå det fra under Dine data.",
     shared:
@@ -1975,6 +1975,7 @@ export const da = {
       "event-label": "Vurdering af aftaler",
       "event-relabel": "Rettede vurderinger",
       "event-profile": "Profil af planlagte aftaler",
+      "event-asks": "Planer læst til regler",
       "entries-ai": "Tilføj til kalender",
       "rules-ai": "Regler med egne ord",
       "reason-ai": "Hvorfor man ikke kan",

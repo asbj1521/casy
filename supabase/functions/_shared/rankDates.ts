@@ -15,6 +15,9 @@ import {
 } from "./builtRules.ts";
 import { type DayFact, impactOn, matchScore, type PlannedProfile } from "./dayScores.ts";
 import { EFFECTS, type Effect } from "./eventVocabulary.ts";
+import { runSkill } from "./ai.ts";
+import { eventInfo, ownersAsking, type Plan } from "./eventReads.ts";
+import { encryptionKeyFromEnv } from "./secretBox.ts";
 import { storedTimes } from "./namedTime.ts";
 import { statesById, storedStates } from "./ruleStates.ts";
 import type { Db } from "./supabaseAdmin.ts";
@@ -70,6 +73,7 @@ export async function preferenceCosts(
   groupId: string,
   memberIds: string[],
   dates: { start: string; end: string }[],
+  made?: { by: string; plan: Plan | null },
 ): Promise<{ costs: number[]; counted: string[] }> {
   const costs = dates.map(() => 0);
   const counted: string[] = [];
@@ -95,10 +99,23 @@ export async function preferenceCosts(
   const spans = dates.map((d) => ({ start: Date.parse(d.start), end: Date.parse(d.end) }));
   // "Best when Anders is there" (#293): who is free on each date, asked only then.
   const free = wishes.some(({ rules }) => rules.some(dependsOnPeople))
-    ? await freeOn(db, groupId, everyone, spans)
+    ? await freeOn(db, groupId, everyone, spans, made)
     : null;
+  // "Best at weekends when it's a dinner" (#295).
+  const asking = ownersAsking(wishes);
+  const event =
+    made && asking.length > 0
+      ? await eventInfo(db, made.by, made.plan, asking, encryptionKeyFromEnv, runSkill)
+      : undefined;
   for (const { id, rules, states, named } of wishes) {
-    const context: Context = { groupId, memberIds: everyone, now: Date.now(), states, named };
+    const context: Context = {
+      groupId,
+      memberIds: everyone,
+      now: Date.now(),
+      states,
+      named,
+      event,
+    };
     const liked = free
       ? spans.map((span, i) => {
           const coming = new Map([...free[i]].filter(([other]) => other !== id));
@@ -118,10 +135,11 @@ async function freeOn(
   groupId: string,
   memberIds: string[],
   dates: { start: number; end: number }[],
+  made?: { by: string; plan: Plan | null },
 ): Promise<Map<string, Truth>[]> {
   const from = new Date(Math.min(...dates.map((d) => d.start)));
   const to = new Date(Math.max(...dates.map((d) => d.end)));
-  const { busy, connected } = await groupBusy(db, groupId, memberIds, from, to);
+  const { busy, connected } = await groupBusy(db, groupId, memberIds, from, to, made);
   return dates.map(({ start, end }) => {
     const all: [number, number][] = [[start - 86_400_000, end + 86_400_000]];
     return new Map(
@@ -154,11 +172,13 @@ export async function scoreDates(
     profile: PlannedProfile | null;
     single: boolean;
     dates: { start: string; end: string }[];
+    /** Who plans and what (#295), for wishes that ask. */
+    made?: { by: string; plan: Plan | null };
   },
 ): Promise<{ scores: number[]; counted: number }> {
   const [facts, wishes] = await Promise.all([
     factsOfMembers(db, args.members),
-    preferenceCosts(db, args.groupId, args.members, args.dates),
+    preferenceCosts(db, args.groupId, args.members, args.dates, args.made),
   ]);
   return {
     scores: args.dates.map((d, i) => {

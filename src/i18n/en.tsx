@@ -703,7 +703,7 @@ export const en: Messages = {
     title: "Turn on AI?",
     intro:
       "Then you can plan by writing or saying what you want, and we can sort your calendars, find your trips and understand what your events mean, for example that an exam is important.",
-    sent: "What you write or say to the AI, and the name, place and note of what you plan, are sent to Anthropic in the United States, which makes the AI. So are the names of your calendars and the titles of your events (in the iPhone app), and for flights, trains and buses the place. From your calendar never notes, guests or dates.",
+    sent: "What you write or say to the AI, and the name, place and note of what you plan, are sent to Anthropic in the United States, which makes the AI. So are the names of your calendars and the titles of your events (in the iPhone app), and for flights, trains and buses the place. If one of your rules asks what the plan is, its words go along when someone is planning, never that they are yours. From your calendar never notes, guests or dates.",
     corrections:
       "We also receive the corrections you write to the AI's judgements, with the event's title, and the plans you make with AI, with what you wrote and what you changed, so the AI can learn from them. You can turn that off under Your data.",
     shared:
@@ -1897,6 +1897,7 @@ export const en: Messages = {
       "event-label": "Labelling events",
       "event-relabel": "Corrected labels",
       "event-profile": "Profiling planned events",
+      "event-asks": "Plans read for rules",
       "entries-ai": "Add to calendar",
       "rules-ai": "Rules in own words",
       "reason-ai": "Why someone can't",

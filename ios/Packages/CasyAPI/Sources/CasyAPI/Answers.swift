@@ -70,6 +70,8 @@ public struct GroupBusy: Codable, Sendable, Equatable {
     public var outdated: [String: String]?
     /// The backend stopped early because there were too many blocks.
     public var truncated: Bool
+    /// Someone's rule asks what is planned (#295), so the times change with the plan. Never whose.
+    public var aboutPlan: Bool?
 }
 
 public struct GroupRefresh: Codable, Sendable, Equatable {

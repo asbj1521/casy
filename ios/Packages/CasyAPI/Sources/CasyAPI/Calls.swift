@@ -66,6 +66,23 @@ private struct GroupBusyAsk: Encodable, Sendable {
     let groupId: String
     let from: String
     let to: String
+    let plan: SentPlan?
+}
+
+/// What is being planned (#295), for the members' rules that ask: "dinner only
+/// at weekends". Sent as the event would be.
+public struct SentPlan: Encodable, Sendable, Equatable {
+    public var title: String
+    public var place: String
+    public var note: String
+    public var settings: EventSettings
+
+    public init(title: String, place: String, note: String, settings: EventSettings) {
+        self.title = title
+        self.place = place
+        self.note = note
+        self.settings = settings
+    }
 }
 
 private struct GroupRefreshAsk: Encodable, Sendable {
@@ -549,6 +566,7 @@ private struct RankDates: Encodable, Sendable {
     let settings: EventSettings
     let profile: EventImpact?
     let dates: [SentDate]
+    let plan: SentPlan?
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -557,9 +575,10 @@ private struct RankDates: Encodable, Sendable {
         try c.encode(settings, forKey: .settings)
         try c.encode(profile, forKey: .profile)
         try c.encode(dates, forKey: .dates)
+        try c.encodeIfPresent(plan, forKey: .plan)
     }
 
-    enum CodingKeys: String, CodingKey { case action, groupId, settings, profile, dates }
+    enum CodingKeys: String, CodingKey { case action, groupId, settings, profile, dates, plan }
 }
 
 /// How well each date suits the group (#119), in the order asked, and how many members shared anything.
@@ -837,9 +856,10 @@ extension EdgeFunctions {
 
     /// Everyone's busy time in one group across [from, to).
     public func groupBusy(
-        _ groupId: String, from: String, to: String, errorMessage: String? = nil
+        _ groupId: String, from: String, to: String, plan: SentPlan? = nil, errorMessage: String? = nil
     ) async throws -> GroupBusy {
-        try await call("groups", body: GroupBusyAsk(groupId: groupId, from: from, to: to), errorMessage: errorMessage)
+        try await call(
+            "groups", body: GroupBusyAsk(groupId: groupId, from: from, to: to, plan: plan), errorMessage: errorMessage)
     }
 
     /// Syncs the members' calendars not synced for a while, so the next search is fresh;
@@ -1181,11 +1201,12 @@ extension EdgeFunctions {
 
     /// How well each date suits the group by everyone's important events (#119).
     public func rankDates(
-        groupId: String, settings: EventSettings, profile: EventImpact?, dates: [SentDate],
+        groupId: String, settings: EventSettings, profile: EventImpact?, dates: [SentDate], plan: SentPlan? = nil,
         errorMessage: String? = nil
     ) async throws -> DateScores {
         try await call(
-            "events", body: RankDates(groupId: groupId, settings: settings, profile: profile, dates: dates),
+            "events",
+            body: RankDates(groupId: groupId, settings: settings, profile: profile, dates: dates, plan: plan),
             errorMessage: errorMessage)
     }
 

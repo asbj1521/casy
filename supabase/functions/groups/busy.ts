@@ -15,6 +15,10 @@ import {
   dependsOnPeople,
   storedBuilt,
 } from "../_shared/builtRules.ts";
+import { needsPlan } from "../_shared/eventAsks.ts";
+import { eventInfo, ownersAsking, type Plan } from "../_shared/eventReads.ts";
+import { runSkill } from "../_shared/ai.ts";
+import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { storedTimes } from "../_shared/namedTime.ts";
 import type { OwnTime } from "../_shared/ownTime.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
@@ -76,7 +80,10 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  * Each member's busy time in [from, to). `rules: false` leaves out their
  * personal rules (#66): the repeat watcher (calendar-sync/series.ts) asks who
  * can't make an agreed time, and a rule built from agreed plans ("at most two
- * a week") would count the plan against itself.
+ * a week") would count the plan against itself. `by` is who is planning and
+ * `plan` what, for the rules that ask (#295); `aboutPlan` in the answer says
+ * that some rule does, so the app asks again as the plan changes. It never
+ * says whose or what.
  */
 export async function groupBusy(
   db: Db,
@@ -84,7 +91,7 @@ export async function groupBusy(
   memberIds: string[],
   from: Date,
   to: Date,
-  { rules = true }: { rules?: boolean } = {},
+  { rules = true, by, plan: made }: { rules?: boolean; by?: string; plan?: Plan | null } = {},
 ) {
   const { data: sources, error: sourcesErr } = await db
     .from("calendar_sources")
@@ -287,6 +294,7 @@ export async function groupBusy(
   // the rest of their time (a buffer goes around it, an early start comes from
   // it, plans agreed are counted). Last, so it sees everything above.
   const ruleOwners = new Set<string>();
+  let aboutPlan = false;
   const hasTimes = new Set([...[...sourceById.values()].map((s) => s.owner), ...entryOwners]);
   if (rules) {
     // Include the complete weeks (and months) at both boundaries and the previous night.
@@ -324,7 +332,19 @@ export async function groupBusy(
       };
     };
     // Rules built from tests (#292) ask about the plan itself: which group, how many.
-    const plan = { groupId, memberIds, now: Date.now() };
+    const about = ownersAsking(
+      (ruleRows ?? []).map((row) => ({
+        id: row.profile_id as string,
+        // What someone likes is asked when the dates are ranked (rankDates.ts).
+        rules: storedBuilt(row.built).filter((r) => r.effect !== "prefer"),
+      })),
+    );
+    aboutPlan = about.some((o) => o.rules.some(needsPlan));
+    const event =
+      by && about.length > 0
+        ? await eventInfo(db, by, made ?? null, about, encryptionKeyFromEnv, runSkill)
+        : undefined;
+    const plan = { groupId, memberIds, now: Date.now(), event };
     let days: Days | undefined;
     // Those that ask who is coming (#293) wait until everyone's time is known.
     const asking: Asking[] = [];
@@ -383,5 +403,6 @@ export async function groupBusy(
     connected: Object.fromEntries(memberIds.map((id) => [id, hasCalendar.has(id)])),
     outdated,
     truncated,
+    ...(aboutPlan ? { aboutPlan } : {}),
   };
 }

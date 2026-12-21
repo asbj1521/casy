@@ -1,6 +1,7 @@
 /** What a suggestion needs besides its dates: who is invited, its place and note, and each date's score (#160, split out of index.ts). */
 import { cleanEventDetail, MAX_NOTE_LENGTH, MAX_PLACE_LENGTH } from "../_shared/events.ts";
 import { HttpError } from "../_shared/http.ts";
+import type { Plan } from "../_shared/eventReads.ts";
 import { scoreDates } from "../_shared/rankDates.ts";
 import { cleanProfile } from "../_shared/profileAi.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
@@ -62,6 +63,7 @@ export async function storeMatchScores(
   members: string[],
   impact: ReturnType<typeof cleanProfile>,
   settings: unknown,
+  made?: { by: string; plan: Plan | null },
 ) {
   const { data, error } = await db
     .from("event_proposal_dates")
@@ -75,6 +77,7 @@ export async function storeMatchScores(
     profile: impact,
     single: (settings as { kind?: string }).kind === "single",
     dates: dates.map((d) => ({ start: d.starts_at, end: d.ends_at })),
+    made,
   });
   // Nobody sharing anything means no score to show, not a perfect one.
   if (counted === 0) return;

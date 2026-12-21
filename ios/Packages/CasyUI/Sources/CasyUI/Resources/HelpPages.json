@@ -673,6 +673,9 @@
               "text": "Foreslår du en aftale, beder vi også Anthropic om at vurdere, hvad den typisk indebærer for dem, der kommer: en sen aften, alkohol, en lang rejse eller hård træning, hvor krævende den er, og om den er udendørs. Med det sendes aftalens navn, sted og note, som du skrev dem, og hvornår på dagen den er, og hvor længe den varer: ikke datoerne, ikke dine kalendere og ikke gruppen. Vurderingen gemmes med aftalen, så vi kan advare de inviterede, hvis en dato ville gå ud over noget vigtigt for dem, og den slettes sammen med aftalen."
             },
             {
+              "text": "**Regler om, hvad I skal.** Spørger en regel til selve planen, som \"middag kun i weekenden\" eller \"kun hvis det er gratis\", beder vi Anthropic om at læse planen, når nogen i en af reglens grupper planlægger. Det gælder også, mens planen bliver lavet. Vi sender planens navn, sted og note, om det er et møde eller en rejse, og det, reglen spørger om: en slags fra en fast liste eller de ord, der står i reglen. Aldrig hvis regel det er, hvad den gør, datoerne eller nogens kalender. Anthropic svarer ja, nej eller ved ikke. Det kræver ja til AI fra den, der planlægger, og ord fra en regel sendes kun med ja fra den, der har skrevet den. Vi gemmer svaret i 30 dage under en kode, som hverken planen eller reglen kan læses ud af."
+            },
+            {
               "text": "**AI'en læser i din kalender.** Med dit ja sendes også:"
             },
             {
@@ -759,6 +762,7 @@
                 "notatet om, at du har slået en e-mailadresse op, efter et døgn;",
                 "koden for en adresse, vi har sendt en login-e-mail til, efter et døgn;",
                 "notatet om dine AI-svar efter 30 dage;",
+                "AI'ens svar om planer, som regler spurgte til, efter 30 dage;",
                 "tider, du selv har tilføjet, 30 dage efter, at de er slut;",
                 "rettelser af AI'en, du har sendt til gennemsyn, efter 90 dage;",
                 "rapporter 180 dage efter, de blev sendt, eller før, når den, der driver tjenesten, har behandlet dem;",
@@ -887,6 +891,9 @@
               "text": "When you suggest an event, we also ask Anthropic what it usually involves for the people going: a late night, alcohol, a long journey or hard exercise, how tiring it is, and whether it is outdoors. Only the event's name, place and note as you wrote them go with it, and the time of day and how long it lasts: not the dates, not your calendars and not the group. The answer is kept with the event, so we can warn the people invited when a date would get in the way of something important to them, and it is deleted with the event."
             },
             {
+              "text": "**Rules about what the plan is.** If a rule asks about the plan itself, like \"dinner only at weekends\" or \"only if it's free\", we ask Anthropic to read the plan when someone in one of the rule's groups is planning, also while the plan is being made. We send the plan's name, place and note, whether it is a meeting or a trip, and what the rule asks: a kind from a fixed list, or the words in the rule. Never whose rule it is, what it does, the dates or anyone's calendar. Anthropic answers yes, no or can't tell. It takes a yes to AI from whoever is planning, and words from a rule are sent only with a yes from the person who wrote it. We keep the answer for 30 days under a code that neither the plan nor the rule can be read from."
+            },
+            {
               "text": "**The AI reads your calendar.** With your yes, this is sent too:"
             },
             {
@@ -973,6 +980,7 @@
                 "the note that you looked up an email address, after a day;",
                 "the code for an address we sent a sign-in email to, after a day;",
                 "the note about your AI answers after 30 days;",
+                "the AI's answers about plans that rules asked about, after 30 days;",
                 "times you added yourself, 30 days after they end;",
                 "corrections of the AI you sent for review after 90 days;",
                 "reports 180 days after they were sent, or sooner once the operator has dealt with them;",

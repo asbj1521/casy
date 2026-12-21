@@ -72,6 +72,11 @@
       "at": "2027-06-15 23:00-23:59",
       "kind": "deadline",
       "title": "Aflevering af projekt"
+    },
+    {
+      "at": "2027-06-09 07:00-08:00",
+      "kind": "sport",
+      "title": "Swimming with Bo"
     }
   ],
   "cases": [
@@ -779,13 +784,6 @@
       ]
     },
     {
-      "lang": "en",
-      "say": "No dinners on days when my calendar says swimming",
-      "when": [["2027-06-09 18:00-20:00", "ok"]],
-      "none": true,
-      "message": true
-    },
-    {
       "lang": "da",
       "say": "Ikke på dage hvor jeg har vagt",
       "when": [
@@ -799,6 +797,785 @@
       "when": [
         ["2027-05-24 19:00-21:00", "block"],
         ["2027-05-28 18:00-20:00", "like"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Middage kun i weekenden",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["coffee"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Coffee any time, dinner only at weekends",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["coffee"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "På hverdage kun hvis det er en kaffe",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["coffee"]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Weeknights only if it's coffee and under two hours",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"],
+            "minutes": 60
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["coffee"],
+            "minutes": 180
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["coffee"],
+            "minutes": 60
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"],
+            "minutes": 180
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Intet med alkohol på hverdage",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["alcohol", "drinks"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["alcohol"]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["alcohol"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "No drinking the night before a match",
+      "when": [
+        [
+          "2027-05-24 19:00-21:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["alcohol", "drinks", "party"]
+          }
+        ],
+        [
+          "2027-05-24 19:00-21:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-05-26 19:00-21:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["alcohol", "drinks"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke noget over tre timer på en hverdag",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "minutes": 240
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "minutes": 180
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "minutes": 240
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Long things only on Saturdays",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "minutes": 360
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "minutes": 360
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "minutes": 90
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun hvis det er gratis",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "fits": "nothing"
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "fits": "gratis|koster ikke"
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun steder hvor børn er velkomne",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "fits": "nothing"
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "fits": "børn"
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Only if we meet in Copenhagen",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "places": "nowhere"
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "places": "copenhagen|københavn"
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke hjemme hos Mikkel",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "places": "mikkel",
+            "fits": "mikkel"
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "places": "nowhere"
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Nothing regular on Tuesdays",
+      "when": [
+        [
+          "2027-04-06 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "repeats": true
+          }
+        ],
+        [
+          "2027-04-06 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "repeats": false
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "repeats": true
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke noget fast om onsdagen, men en enkelt gang er fint",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "repeats": true
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "repeats": false
+          }
+        ],
+        [
+          "2027-04-06 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "repeats": true
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Weeknights only if it's online",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["game"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["game", "online"]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["game"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ingen overnatning på en søndag",
+      "when": [
+        [
+          "2027-04-11 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["trip", "overnight"]
+          }
+        ],
+        [
+          "2027-04-11 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["trip", "overnight"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke på onsdage, medmindre Mikkel foreslår det",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "by": "me"
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "by": "Mikkel"
+          }
+        ],
+        [
+          "2027-04-06 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "by": "me"
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Outdoor things only from May to September",
+      "when": [
+        [
+          "2027-04-10 12:00-14:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["outdoors", "walk"]
+          }
+        ],
+        [
+          "2027-06-12 12:00-14:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["outdoors", "walk"]
+          }
+        ],
+        [
+          "2027-04-10 12:00-14:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Helst frokost i weekenden",
+      "when": [
+        [
+          "2027-04-10 12:00-13:00",
+          "like",
+          "Fodbold",
+          [],
+          {
+            "is": ["lunch"]
+          }
+        ],
+        [
+          "2027-04-10 12:00-13:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-07 12:00-13:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["lunch"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "No sports the day after a night shift",
+      "when": [
+        [
+          "2027-04-15 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["sport", "exercise"]
+          }
+        ],
+        [
+          "2027-04-15 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Fester kun fredag og lørdag, undtagen hvis det er en fødselsdag",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["party"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["party", "birthday"]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["party"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "No dinners with Familien on weekdays",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Familien",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Familien",
+          [],
+          {
+            "is": ["coffee"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke brætspil efter klokken 22",
+      "when": [
+        ["2027-04-07 22:00-23:30", "block", "Brætspil"],
+        ["2027-04-07 22:00-23:30", "ok", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "ok", "Brætspil"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke hvis der er mere end 40 minutter derhen",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "none": true,
+      "message": true
+    },
+    {
+      "lang": "en",
+      "say": "No dinners on days when my calendar says swimming",
+      "when": [
+        [
+          "2027-06-09 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-06-09 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["coffee"]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "No padel on Wednesdays",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "is": ["sport", "exercise"],
+            "fits": "padel"
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["dinner"]
+          }
+        ],
+        [
+          "2027-04-06 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "is": ["sport"],
+            "fits": "padel"
+          }
+        ]
       ]
     }
   ]

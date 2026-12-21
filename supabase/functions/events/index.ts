@@ -55,6 +55,7 @@ import {
 import { cleanReason, removeReason, saveReason } from "../_shared/declineReasons.ts";
 import { displayNameFor, requireMember } from "../_shared/groups.ts";
 import { afterResponse, HttpError, requireString, serve } from "../_shared/http.ts";
+import { readPlan } from "../_shared/eventReads.ts";
 import { groupMemberIds, MAX_RANKED_DATES, scoreDates } from "../_shared/rankDates.ts";
 import { cleanProfile } from "../_shared/profileAi.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
@@ -157,6 +158,7 @@ serve("events", async (req, body) => {
           members ?? (await groupMemberIds(db, groupId)),
           impact,
           body.settings,
+          { by: profileId, plan: readPlan({ title, ...details, settings: body.settings }) },
         );
       } catch (scoreError) {
         console.error("events: couldn't score the vote's dates", scoreError);
@@ -193,6 +195,7 @@ serve("events", async (req, body) => {
         profile,
         single: (body.settings as { kind?: string }).kind === "single",
         dates: dates as { start: string; end: string }[],
+        made: { by: profileId, plan: readPlan(body.plan) },
       });
     }
 
@@ -408,7 +411,7 @@ serve("events", async (req, body) => {
 
       const { data: proposal, error: readErr } = await db
         .from("event_proposals")
-        .select("group_id, impact")
+        .select("group_id, impact, created_by, title, place, note")
         .eq("id", proposalId)
         .maybeSingle();
       if (readErr) throw readErr;
@@ -448,6 +451,10 @@ serve("events", async (req, body) => {
           everyone,
           proposal.impact ? cleanProfile(proposal.impact) : null,
           settings,
+          {
+            by: (proposal.created_by as string | null) ?? profileId,
+            plan: readPlan({ ...proposal, settings }),
+          },
         );
       } catch (scoreError) {
         console.error("events: couldn't score the vote's new dates", scoreError);

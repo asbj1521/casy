@@ -6,7 +6,7 @@
  * every run costs a little (cents) and needs the API key.
  *
  *   ANTHROPIC_API_KEY=... deno run --node-modules-dir=none --allow-net --allow-env --allow-read \
- *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | rules-built | reason-ai | trip-legs | occasions]
+ *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | rules-built | event-asks | reason-ai | trip-legs | occasions]
  *
  * The cases are invented: the repo is public, so no real calendar names,
  * titles or descriptions belong in them. An expected value may be
@@ -14,6 +14,19 @@
  */
 import Anthropic from "npm:@anthropic-ai/sdk@0.132.1";
 
+import {
+  askKey,
+  EVENT_IS,
+  type EventAsk,
+  eventAsksOf,
+  type EventInfo,
+} from "../functions/_shared/eventAsks.ts";
+import {
+  ASKS_SCHEMA,
+  ASKS_SYSTEM_PROMPT,
+  buildAsksMessage,
+  readAsks,
+} from "../functions/_shared/eventReads.ts";
 import { estimateCost, skillRequest, type Usage } from "../functions/_shared/ai.ts";
 import {
   buildCategorizeMessage,
@@ -370,6 +383,44 @@ interface ReasonCase {
     /** True: no line at all. An expected value, so either may be allowed. */
     none?: Expected;
   };
+}
+
+/** What a plan is, for the rules that ask (#295): each question's answer, or one of several. */
+async function eventAsks(): Promise<Result[]> {
+  const { cases } = (await load("event-asks.json")) as {
+    cases: {
+      title: string;
+      place: string;
+      note: string;
+      expect: Record<string, string | string[]>;
+    }[];
+  };
+  return await pool(cases, 6, async (c) => {
+    const asks = Object.keys(c.expect).map((key): EventAsk => {
+      const [kind, what] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+      return kind === "is"
+        ? { is: what as (typeof EVENT_IS)[number] }
+        : kind === "words"
+          ? { words: what }
+          : { place: what };
+    });
+    const plan = { ...c, kind: "meeting" as const, minutes: 120, repeats: false };
+    const { stop, text } = await ask(
+      skillRequest({
+        system: ASKS_SYSTEM_PROMPT,
+        message: buildAsksMessage(plan, asks),
+        schema: ASKS_SCHEMA,
+        maxTokens: 2000,
+      }),
+    );
+    const answers = readAsks(asks)(stop, text);
+    if (!answers) return { name: c.title, failures: [`no answer (stop_reason ${stop})`] };
+    const failures = Object.entries(c.expect).flatMap(([key, want]) => {
+      const got = { true: "yes", false: "no", null: "unknown" }[String(answers.get(key))]!;
+      return [want].flat().includes(got) ? [] : [`${key}: wanted ${want}, got ${got}`];
+    });
+    return { name: c.title, failures };
+  });
 }
 
 async function reasonAi(): Promise<Result[]> {
@@ -845,6 +896,19 @@ async function tripLegs(): Promise<Result[]> {
 // every time comes out as wanted, or when the person is asked to pick and one
 // of the choices does (said as "asked"); what is wrong unasked fails.
 
+/**
+ * What is planned, for rules that ask (#295): the kinds it is, and what of
+ * someone's own words and places it fits, as a pattern. Not said: nobody knows.
+ */
+interface CaseEvent {
+  is?: string[];
+  fits?: string;
+  places?: string;
+  minutes?: number;
+  repeats?: boolean;
+  by?: string;
+}
+
 interface BuiltCase {
   lang: "da" | "en";
   say: string;
@@ -852,7 +916,7 @@ interface BuiltCase {
    * "2027-04-07 18:00-20:00", block, ok or like, the group (the first when not
    * said), and who of it can't come (everyone can when not said, #293).
    */
-  when: [string, "block" | "ok" | "like", string?, string[]?][];
+  when: [string, "block" | "ok" | "like", string?, string[]?, CaseEvent?][];
   /** How many states it tells of; not looked at when not said. */
   states?: number;
   /** No rule at all, or a remark. */
@@ -909,7 +973,28 @@ async function rulesBuilt(): Promise<Result[]> {
     away: file.own.away.map(([a, b]) => ({ start: local(a), end: local(b) })),
     known: new Set(file.own.known),
   };
-  const verdict = (reading: Reading, when: string, group: string, away: string[]) => {
+  const planned = (reading: Reading, e: CaseEvent): EventInfo => ({
+    by: e.by ?? "me",
+    minutes: e.minutes ?? 120,
+    repeats: e.repeats ?? false,
+    reads: new Map(
+      eventAsksOf(reading.built).map((ask) => [
+        askKey(ask),
+        "is" in ask
+          ? (e.is ?? []).includes(ask.is)
+          : "words" in ask
+            ? !!e.fits && new RegExp(e.fits, "i").test(ask.words)
+            : !!e.places && new RegExp(e.places, "i").test(ask.place),
+      ]),
+    ),
+  });
+  const verdict = (
+    reading: Reading,
+    when: string,
+    group: string,
+    away: string[],
+    e?: CaseEvent,
+  ) => {
     const [date, hours] = when.split(" ");
     const [y, m, d] = date.split("-").map(Number);
     const [start, end] = hours
@@ -941,18 +1026,19 @@ async function rulesBuilt(): Promise<Result[]> {
           .map((t) => spanOf(t.at)),
       ]),
     );
-    const context = { groupId: id, memberIds, now, coming, states, own, named };
+    const event = e && planned(reading, e);
+    const context = { groupId: id, memberIds, now, coming, states, own, named, event };
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
     return preferred(reading.built, context, [span])[0] ? "like" : "ok";
   };
   const wrong = (reading: Reading, c: BuiltCase) => {
-    const failures = c.when.flatMap(([when, want, group, away]) => {
-      const got = verdict(reading, when, group ?? world.groups[0].name, away ?? []);
+    const failures = c.when.flatMap(([when, want, group, away, e]) => {
+      const got = verdict(reading, when, group ?? world.groups[0].name, away ?? [], e);
       return got === want
         ? []
         : [
-            `${when}${group ? ` (${group})` : ""}${away ? ` without ${away}` : ""}: wanted ${want}, got ${got}`,
+            `${when}${group ? ` (${group})` : ""}${away?.length ? ` without ${away}` : ""}${e ? ` ${JSON.stringify(e)}` : ""}: wanted ${want}, got ${got}`,
           ];
     });
     // Your own time's simple forms come as built rules and are saved as the fixed kinds (#294).
@@ -1040,6 +1126,7 @@ const SETS: Record<string, () => Promise<Result[]>> = {
   "entries-ai": entriesAi,
   "rules-ai": rulesAi,
   "rules-built": rulesBuilt,
+  "event-asks": eventAsks,
   "reason-ai": reasonAi,
   "trip-legs": tripLegs,
   occasions,

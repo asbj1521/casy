@@ -78,7 +78,7 @@ export function comingBlocks(
   asking: readonly Asking[],
   busy: ReadonlyMap<string, readonly Block[]>,
   known: (id: string) => boolean,
-  plan: Pick<Context, "groupId" | "memberIds" | "now">,
+  plan: Pick<Context, "groupId" | "memberIds" | "now" | "event">,
   from: Date,
   to: Date,
   days: Days,

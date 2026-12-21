@@ -47,6 +47,7 @@ export type Skill =
   | "event-label"
   | "event-relabel"
   | "event-profile"
+  | "event-asks"
   | "entries-ai"
   | "rules-ai"
   | "reason-ai"
@@ -69,6 +70,8 @@ export const SKILLS: Record<
   "event-relabel": { perPersonPerDay: 20, waiting: true },
   // Once per event set up (cached per name, place, note and timing).
   "event-profile": { perPersonPerDay: 40, waiting: true },
+  // What a plan is, for the rules that ask (#295): once per name, place and note, then kept.
+  "event-asks": { perPersonPerDay: 40, waiting: true },
   // Tell Casy (#116): a go at saying when you're away or busy, and each correction of it.
   "entries-ai": { perPersonPerDay: 10, waiting: true, spareOnly: true },
   // Say your rules (#66): a go at saying them, and each correction of it.

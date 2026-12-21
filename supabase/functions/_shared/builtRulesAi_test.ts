@@ -518,6 +518,51 @@ Deno.test(
   },
 );
 
+Deno.test("what the plan is comes out as it is stored, and goes back the same way", () => {
+  const cases: [ReturnType<typeof wire>, Test][] = [
+    [
+      wire("event", { list: ["dinner"], who: ["Gratis"] }),
+      { fact: "event", is: ["dinner"], words: ["gratis"] },
+    ],
+    [wire("place", { who: ["København"] }), { fact: "place", places: ["københavn"] }],
+    [wire("length", { from: "181" }), { fact: "length", min: 181, max: 43200 }],
+    [wire("repeats"), { fact: "repeats" }],
+  ];
+  for (const [sent, stored] of cases) {
+    const { built } = read(never([[friday, sent]]));
+    assertEquals(built[0].any, [[FRIDAY, stored]]);
+    const request = readBuiltRequest({ text: "x", current: { rules: [], built } })!;
+    const message = buildBuiltMessage(request, "da", now);
+    const proposal = JSON.parse(/The proposal so far: (.*)/.exec(message)![1]);
+    const back = { ...wire(sent.fact as string), ...proposal.rules[0].any[0].all[1] };
+    assertEquals(read({ rules: [{ ...never([[friday, back]]).rules[0] }] }).built[0].any, [
+      [FRIDAY, stored],
+    ]);
+  }
+  const by = read(never([[friday]], [[wire("by", { who: ["Mikkel"] })]]));
+  assertEquals(by.built[0].except, [[{ fact: "by", people: ["p-mikkel"] }]]);
+  assertEquals(read(never([[wire("by", { who: ["Mikkel"] })]])).against, true);
+});
+
+Deno.test("an activity is the group called that, and else what the plan is", () => {
+  const padel = read(never([[friday, wire("group", { who: ["padel"] })]]));
+  assertEquals(padel.built[0].any, [[FRIDAY, { fact: "event", is: [], words: ["padel"] }]]);
+  const football = read(never([[friday, wire("group", { who: ["fodbold"] })]]));
+  assertEquals(football.built[0].any[0][1], { fact: "group", groups: ["g-football"] });
+  // Said in English of a Danish name, we ask.
+  assertEquals(read(never([[friday, wire("group", { who: ["football"] })]])).unclear.length, 1);
+});
+
+Deno.test("readings that take different plans are told apart", () => {
+  const dinner = read(never([[wire("event", { list: ["dinner"] })]]));
+  const lunch = read(never([[wire("event", { list: ["lunch"] })]]));
+  const long = read(never([[wire("length", { from: "181" })]]));
+  const longer = read(never([[wire("length", { from: "241" })]]));
+  assertEquals(compare([dinner, dinner, lunch], world, now).readings.length, 2);
+  assertEquals(compare([long, longer], world, now).readings.length, 2);
+  assertEquals(compare([dinner, structuredClone(dinner)], world, now).readings.length, 1);
+});
+
 Deno.test("a work day that doesn't say which is work or school", () => {
   assertEquals(read(never([[wire("workDay")]])).built[0].any, [
     [{ fact: "workDay", kinds: ["work", "school"] }],

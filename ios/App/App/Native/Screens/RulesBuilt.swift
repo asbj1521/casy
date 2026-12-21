@@ -22,6 +22,7 @@ func builtDetail(_ said: SaidRule) -> String {
     if said.depends == "people" { return CasyStrings.rulesBuilt("people") }
     if said.depends == "days" { return CasyStrings.rulesBuilt("days") }
     if said.depends == "calendar" { return CasyStrings.rulesBuilt("calendar") }
+    if said.depends == "event" { return CasyStrings.rulesBuilt("event") }
     guard !said.next.isEmpty else { return CasyStrings.rulesBuilt("none") }
     return CasyStrings.rulesBuilt(said.only ? "left" : "next") + ": " + said.next.map(shortDate).joined(separator: ", ")
 }
@@ -69,6 +70,11 @@ private func factIcon(_ fact: String) -> String {
     case "already", "row": "list-checks"
     case "away": "plane"
     case "named": "calendar-days"
+    case "event": "sparkles"
+    case "place": "map-pin"
+    case "length": "hourglass"
+    case "repeats": "refresh-cw"
+    case "by": "user"
     default: "list-checks"
     }
 }
@@ -405,7 +411,7 @@ struct TestEditor: View {
         "weekday", "clock", "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "holiday",
         "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
         "workDay", "emptyDay", "near", "earlyNext", "lateBefore", "already", "row", "keepFree", "away", "knownComing",
-        "named",
+        "named", "event", "place", "length", "repeats", "by",
     ]
 
     let start: RuleTest
@@ -430,7 +436,7 @@ struct TestEditor: View {
     /// The kinds whose opposite is another pick ("not on Mondays" is the other days).
     private var turnsByPicking: Bool {
         // Someone you know is only ever "only if": its opposite would be against people.
-        ["weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing"].contains(test.fact)
+        ["weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing", "length"].contains(test.fact)
     }
 
     private var valid: Bool {
@@ -443,6 +449,10 @@ struct TestEditor: View {
         case "member", "coming": !test[strings: "people"].isEmpty
         case "workDay": !test[strings: "kinds"].isEmpty
         case "named": !(test[strings: "kinds"] + test[strings: "words"]).isEmpty
+        case "event": !(test[strings: "is"] + test[strings: "words"]).isEmpty
+        case "place": !test[strings: "places"].isEmpty
+        case "by": !test[strings: "people"].isEmpty
+        case "length": test[number: "min"] ?? 0 > 0 || test[number: "max"] ?? 0 < PlanLength.most
         case "near": (test[number: "before"] ?? 0) + (test[number: "after"] ?? 0) > 0
         // All of them is no test.
         case "comingCount": test[number: "min"] ?? 0 > least || test[number: "max"] ?? 0 < most
@@ -465,7 +475,7 @@ struct TestEditor: View {
             VStack(alignment: .leading, spacing: 0) {
                 settings
                 if !turnsByPicking {
-                    CardList(spaced: !["squeezed", "dark"].contains(test.fact)) {
+                    CardList(spaced: !["squeezed", "dark", "repeats"].contains(test.fact)) {
                         CardRow(
                             CasyStrings.rulesBuilt("opposite"), icon: "diff",
                             detail: CasyStrings.rulesBuilt("opposite.detail")
@@ -631,6 +641,13 @@ struct TestEditor: View {
                 }
             }
         case "named": NamedThing(test: $test)
+        case "event": PlanIs(test: $test)
+        case "place":
+            WordsField(
+                label: CasyStrings.rulesBuilt("place.where"), example: CasyStrings.rulesBuilt("place.example"), most: 3,
+                words: $test[strings: "places"])
+        case "length": PlanLength(test: $test)
+        case "by": WhoRows(people: true, picked: $test[strings: "people"])
         default: EmptyView()
         }
     }
@@ -745,6 +762,94 @@ private struct NamedThing: View {
                 Toggle(CasyStrings.rulesBuilt("named.night"), isOn: $test[flag: "night"]).labelsHidden().tint(Theme.primary.color)
             }
         }
+    }
+}
+
+/// What the plan is or involves (#295), or anything in the person's own words:
+/// read from the plan's name, place and note when somebody makes one.
+private struct PlanIs: View {
+    @Binding var test: RuleTest
+    private static let all = [
+        "dinner", "lunch", "coffee", "drinks", "party", "birthday", "sport", "game", "culture", "walk", "study", "trip",
+    ]
+    private static let involves = ["alcohol", "lateNight", "exercise", "travel", "outdoors", "online", "overnight"]
+
+    var body: some View {
+        CardList(spaced: false) {
+            ForEach(Self.all, id: \.self) { many(CasyStrings.rulesBuilt("event.\($0)"), $0, $test[strings: "is"]) }
+        }
+        CardList(CasyStrings.rulesBuilt("event.involves")) {
+            ForEach(Self.involves, id: \.self) { many(CasyStrings.rulesBuilt("event.\($0)"), $0, $test[strings: "is"]) }
+        }
+        WordsField(
+            label: CasyStrings.rulesBuilt("event.words"), example: CasyStrings.rulesBuilt("event.example"), most: 3,
+            words: $test[strings: "words"]
+        )
+        .padding(.top, 20)
+        Text(CasyStrings.rulesBuilt("event.footnote"))
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.mutedForeground.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+    }
+}
+
+/// A few words or phrases, separated by commas, as the server keeps them.
+private struct WordsField: View {
+    let label: String
+    let example: String
+    let most: Int
+    @Binding var words: [String]
+    @State private var text = ""
+
+    var body: some View {
+        CasyField(label, text: $text, placeholder: example)
+            .accessibilityIdentifier("rules.test.words")
+            .onAppear { text = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: ", ") }
+            .onChange(of: text) {
+                var seen: Set<String> = []
+                words = Array(
+                    text.split(separator: ",")
+                        .map { String($0.trimmingCharacters(in: .whitespaces).lowercased().prefix(60)) }
+                        .filter { $0.contains { $0.isLetter || $0.isNumber } && seen.insert($0).inserted }
+                        .sorted().prefix(most))
+            }
+    }
+}
+
+/// How long the plan is (#295): at least, at most, or between two, in half hours up to a day.
+private struct PlanLength: View {
+    /// As in `_shared/eventAsks.ts`: thirty days, which is no limit.
+    static let most = 43_200
+    @Binding var test: RuleTest
+
+    private static let steps = Array(stride(from: 30, through: 1440, by: 30))
+
+    private func words(_ minutes: Int) -> String {
+        if minutes % 60 == 1 { return CasyStrings.rulesBuilt("length.over", CasyStrings.planLength(minutes - 1)) }
+        if minutes % 60 == 59 { return CasyStrings.rulesBuilt("length.under", CasyStrings.planLength(minutes + 1)) }
+        return CasyStrings.planLength(minutes)
+    }
+
+    var body: some View {
+        CardList(CasyStrings.rulesBuilt("min"), spaced: false) { wheel("min", none: 0) }
+        CardList(CasyStrings.rulesBuilt("max")) { wheel("max", none: Self.most) }
+    }
+
+    private func wheel(_ key: String, none: Int) -> some View {
+        let value = test[number: key] ?? none
+        let other = test[number: key == "min" ? "max" : "min"] ?? (key == "min" ? Self.most : 0)
+        // The rule's own, when it isn't a whole half hour ("over 3 timer").
+        let steps = (Self.steps + (value == none || Self.steps.contains(value) ? [] : [value])).sorted()
+            .filter { key == "min" ? $0 <= other : $0 >= other }
+        return Picker("", selection: Binding(get: { value }, set: { test[number: key] = $0 })) {
+            Text(CasyStrings.rulesBuilt("length.any")).tag(none)
+            ForEach(steps, id: \.self) { Text(words($0)).tag($0) }
+        }
+        .pickerStyle(.wheel)
+        .frame(height: 120)
+        .accessibilityIdentifier("rules.test.\(key)")
     }
 }
 

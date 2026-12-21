@@ -7,6 +7,9 @@
  */
 import { Days, dependsOnPeople, peopleAsked, storedBuilt } from "../_shared/builtRules.ts";
 import { NO_NAME, type Lang } from "../_shared/i18n.ts";
+import { eventInfo, ownersAsking, readPlan } from "../_shared/eventReads.ts";
+import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
+import type { EventInfo } from "../_shared/eventAsks.ts";
 import { storedTimes } from "../_shared/namedTime.ts";
 import { statesById, storedStates } from "../_shared/ruleStates.ts";
 import { namesIn, ruleWorld } from "../_shared/ruleWorld.ts";
@@ -34,7 +37,29 @@ interface Event {
   group_id: string;
   status: string;
   mode: string;
+  created_by: string | null;
+  title: string;
+  place: string | null;
+  note: string | null;
+  settings: unknown;
   event_proposal_dates: EventDate[];
+}
+
+/** What these people's rules may ask about an event itself (#295): only what was read when it was planned. */
+async function about(
+  db: Db,
+  event: Event,
+  owners: readonly RulesRow[],
+): Promise<EventInfo | undefined> {
+  const asking = ownersAsking(
+    owners.map((o) => ({
+      id: o.profile_id,
+      rules: storedBuilt(o.built).filter(dependsOnPeople),
+    })),
+  );
+  if (asking.length === 0 || !event.created_by) return undefined;
+  const plan = readPlan(event);
+  return await eventInfo(db, event.created_by, plan, asking, encryptionKeyFromEnv, null);
 }
 
 interface RulesRow {
@@ -60,6 +85,7 @@ function checkDates(
   invited: readonly string[],
   answerOf: ReadonlyMap<string, string>,
   now: number,
+  info?: EventInfo,
 ) {
   const rules = storedBuilt(owner.built).filter(dependsOnPeople);
   const states = statesById(storedStates(owner.states));
@@ -84,6 +110,7 @@ function checkDates(
       states,
       coming,
       named,
+      event: info,
     };
     const unmet = unmetRule(rules, context, span, days);
     return unmet ? [{ date, mine, ...unmet }] : [];
@@ -138,6 +165,7 @@ export async function ruleNotes(
       invited,
       answerOf,
       now,
+      await about(db, event, [data as RulesRow]),
     );
     if (found.length === 0) continue;
     out.set(
@@ -166,7 +194,7 @@ export async function tellRuleOwners(
   const { data: event, error } = await db
     .from("event_proposals")
     .select(
-      "id, group_id, status, mode, event_proposal_dates(id, starts_at, ends_at, chosen_at), event_invitees(profile_id)",
+      "id, group_id, status, mode, created_by, title, place, note, settings, event_proposal_dates(id, starts_at, ends_at, chosen_at), event_invitees(profile_id)",
     )
     .eq("id", proposalId)
     .maybeSingle();
@@ -202,6 +230,7 @@ export async function tellRuleOwners(
     answers.data.map((a) => [`${a.date_id}:${a.profile_id}`, a.response]),
   );
   const nameOf = new Map(people.data.map((p) => [p.id as string, p.display_name as string | null]));
+  const info = await about(db, event as unknown as Event, owners);
   for (const owner of owners) {
     // Only where they have said yes: until then they see the note as they vote.
     const found = checkDates(
@@ -211,6 +240,7 @@ export async function tellRuleOwners(
       invited,
       answerOf,
       now,
+      info,
     ).find((f) => f.mine === "accepted" || f.mine === "maybe");
     if (!found) continue;
     const missing = found.missing.map((id) => nameOf.get(id)?.trim() || NO_NAME);

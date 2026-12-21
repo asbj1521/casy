@@ -39,6 +39,14 @@ import {
   union,
   whenHeld,
 } from "./builtRules.ts";
+import {
+  askKey,
+  EVENT_IS,
+  eventAsksOf,
+  type EventInfo,
+  isEventTest,
+  MAX_LENGTH,
+} from "./eventAsks.ts";
 import { withoutDashes } from "./entries.ts";
 import type { Lang } from "./i18n.ts";
 import { addDays, localAt, type PersonalRule, storedRules } from "./personalRules.ts";
@@ -100,6 +108,11 @@ const FACTS = [
   "away",
   "knownComing",
   "named",
+  "event",
+  "place",
+  "length",
+  "repeats",
+  "by",
 ] as const;
 
 const TEST = closed({
@@ -200,6 +213,14 @@ Their own time: what is already in their calendar and their plans in the app. Th
 - keepFree: it would leave fewer than number free weekends that month (list ["weekend"]) or free evenings that week (list ["evening"]): "keep one weekend a month free" is never, keepFree weekend number 1.
 - away: list ["during"], ["leave"] (the day they leave), ["home"] (the day they come home), ["before"] (the day before they leave) or ["after"] (the day after they come home), from their trips and holidays.
 - named: a certain thing in their calendar, by what it is or is called. What it is goes in list, the kinds that fit: ${NAMED_KINDS.join(", ")}. "shift" is a work shift, "competition" a match or a race, "sport" training, "deadline" something to hand in, "flight" and "travel" for flying and other journeys. Only when no kind fits, or they say what stands in the calendar ("when it says Choir"), the words of its title go in who, as short as they stand there: "Kor". from is when: "during" (while it is on), "sameDay", "before" or "after", with number the days before or after it. to is "night" for one that lasts through the night, otherwise "". "Not the day after a night shift" is never, named shift, "after" number 1, "night". "Nothing three days before an exam" is never, named exam, "before" number 3. "Not the evening before I fly" is never, named flight, "before" number 1, with clock 17:00 to 05:00. "Not on days it says Choir in my calendar" is never, named who "Choir", "sameDay".
+
+What the plan is: known when somebody makes one, so use these whenever a wish hangs on what they are going to do.
+- event: what kind of plan it is, or what it involves: list, the ones meant, one is enough: ${EVENT_IS.join(", ")}. "drinks" is going out for drinks, "alcohol" anything with drinking in it, "sport" taking part in sport, "exercise" anything hard on the body, "game" board games and gaming, "culture" a concert, film, theatre or museum, "online" not in person. "Dinner only at weekends" is never, event dinner, except weekday 6, 7. "Weeknights only for coffee" is never, weekday 1 to 5, except event coffee. "Ikke noget med druk før arbejde" is event alcohol. "Middag" is dinner, and never lunch. An activity named as something they go to ("brætspil", "fodbold", "padel", "the book club") is a group, never event: "no board games with brætspil after 22" and "ikke brætspil efter 22" are group brætspil. event is for the kinds of plan anybody can make: a dinner, drinks, sport in general. What none of the kinds says goes in who instead, one short phrase for each, as something that is so of the plan, in their own words and never translated ("gratis" stays "gratis"): "free" ("only if it's free", "not if it costs money" is the same with it in except), "children are welcome", "I have to cook". Never a kind and the same thing in words.
+- place: where it is: who, the places as they say them: "København", "Jonas". "Not at Jonas's" is never, place "Jonas": it is about his home, not him. "Only in Copenhagen" is never, place "Copenhagen" in except. How far away or how long the trip there is, is no place: that goes in cannot.
+- length: how long it lasts: from and to in minutes, both included, "" for no limit. "Nothing over three hours" is never, length from "181". "Under two hours is fine" is length to "119" in except. "Long things" without a number is from "240", "a quick one" is to "90". Whole days are 1440 each.
+- repeats: it is planned again and again, not once: "nothing regular on Tuesdays".
+- by: who suggests it: who. "If Mette asks, I'm in" is about by Mette. Only for the one suggesting: coming is for who is there.
+
 - knownComing: someone they know is coming. Only ever in except: "only if I know someone there" is never with knownComing in except. "Not if there are people I don't know" is the same.
 
 Today's date is in the message. A day or month without a year is the next one that is not in the past. "Until" or "til" a date includes that day. "The next two weeks" starts today and is 14 days.
@@ -213,7 +234,7 @@ States are periods of their life that no calendar holds and that they tell once:
 - any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. A state that comes once, like exams all of May, is dates and not month; a rule's own "in May" is still month. Never make days up, and never ask for them in question: we ask ourselves.
 Someone who only tells you such a period ("I have the children this week", "exams from 10 to 20 January") gets the state and no other rule. Monday to Sunday is a week. Days they give themselves in the rule are just tests: "not in January" needs no state, and neither does a birthday, or choir on Thursdays. Never guess at an illness or anything else they didn't say.
 
-What no test says goes in cannot, in their words, short: the weather, what the plan is, where it is, what it costs, how they feel, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a thing in it, on days they don't give, is named: "an exam", "a night shift", "a match", "before I fly". A stretch of their life with a beginning and an end ("while I have exams", "during my exams") is still a state.
+What no test says goes in cannot, in their words, short: the weather, how far away it is, how they feel, money they have or don't, school holidays. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a thing in it, on days they don't give, is named: "an exam", "a night shift", "a match", "before I fly". A stretch of their life with a beginning and an end ("while I have exams", "during my exams") is still a state.
 
 Never make a rule they didn't ask for, and never make a circumstance up. "Only" turns round: read each never rule back once, it must name the times they can NOT. "A over B" is prefer A, and nothing about B.
 question: one short question in the language the message names, when a rule can't be made without the answer; otherwise "". Don't ask when there is a reasonable reading.
@@ -228,6 +249,7 @@ Examples:
 "Every other Thursday from 8 April I have choir, so not those evenings": never, all: weekday 4; weeks number 2 from the 8th of April; clock 17:00 to 05:00.
 "Ikke fodbold uden Mikkel": never, all: group fodbold; except: coming Mikkel.
 "I have the kids in even weeks, so only weekends without them": state, name "The kids are here", all: weeks even; never, all: state "The kids are here"; never, any: always, except: weekday 6, 7.
+"Dinners only at weekends, and nothing over two hours on a weeknight": never, all: event dinner; except: weekday 6, 7. never, all: weekday 1 to 5; clock 17:00 to 05:00; length from 121.
 "Not with my colleagues if it rains": no rule, cannot: "if it rains".`;
 
 // ---------------------------------------------------------------------------
@@ -266,7 +288,7 @@ export function numbered(rules: readonly BuiltRule[]): string[] {
       .flatMap((t) =>
         t.fact === "group"
           ? t.groups
-          : t.fact === "member" || t.fact === "coming"
+          : t.fact === "member" || t.fact === "coming" || t.fact === "by"
             ? t.people
             : t.fact === "comingCount"
               ? (t.of ?? [])
@@ -399,6 +421,21 @@ function testToWire(
         to: test.night ? "night" : "",
         number: test.days,
       };
+    case "event":
+      return { fact: "event", ...not, list: test.is, who: test.words };
+    case "place":
+      return { fact: "place", ...not, who: test.places };
+    case "length":
+      return {
+        fact: "length",
+        ...not,
+        from: test.min === 0 ? "" : String(test.min),
+        to: test.max === MAX_LENGTH ? "" : String(test.max),
+      };
+    case "repeats":
+      return { fact: "repeats", ...not };
+    case "by":
+      return { fact: "by", ...not, who: who(test.people) };
   }
 }
 
@@ -525,6 +562,22 @@ export function called<T extends { name: string }>(said: string, list: readonly 
   });
 }
 
+/** Things people do together that a group may be named after, and may not. */
+const ACTIVITIES =
+  /^(brætspil|spil|gaming|fodbold|padel|tennis|badminton|bowling|løb|løbetur|svømning|klatring|yoga|golf|ski|board ?games?|games?|football|soccer|running|swimming|climbing|poker|quiz|karaoke)$/;
+/** What a group of theirs may be called when they say it in English: then we ask which they mean. */
+const IN_DANISH: Record<string, string> = {
+  football: "fodbold",
+  soccer: "fodbold",
+  "board games": "brætspil",
+  "board game": "brætspil",
+  running: "løb",
+  swimming: "svømning",
+  climbing: "klatring",
+};
+const activity = (said: string): string | null =>
+  ACTIVITIES.test(plain(said)) ? plain(said) : null;
+
 /** Words that say that a period is, not what it is. "Not", "away" and "with their mother" are no such words. */
 const SAYS_NOTHING = new Set(
   (
@@ -587,6 +640,7 @@ function testFromWire(
   t: WireTest,
   find: (said: string, what: "group" | "person") => string[],
   stateOf: (said: string) => string | null,
+  isGroup: (said: string) => boolean = () => true,
 ): unknown {
   const numbers = (Array.isArray(t.list) ? t.list : []).map(Number);
   const upTo = (raw: string, otherwise: number) => (raw === "" ? otherwise : Number(raw));
@@ -621,15 +675,24 @@ function testFromWire(
       return { fact: "dark", not };
     case "notice":
       return { fact: "notice", not, days: t.number };
-    case "group":
+    case "group": {
+      // "No padel on Mondays" from someone with no group for it is about the plan (#295).
+      const doing = t.who.map(activity);
+      if (t.who.length > 0 && doing.every((name) => name !== null) && !t.who.some(isGroup)) {
+        return { fact: "event", not, is: [], words: t.who.map((w) => plain(w)) };
+      }
       return { fact: "group", not, groups: t.who.flatMap((w) => find(w, "group")) };
+    }
     case "member":
       return { fact: "member", not, people: t.who.flatMap((w) => find(w, "person")) };
     case "groupSize":
       return { fact: "groupSize", not, min: upTo(t.from, 1), max: upTo(t.to, MAX_GROUP) };
     case "coming": {
-      const people = t.who.flatMap((w) => find(w, "person"));
-      return { fact: "coming", not, people, all: t.list.includes("all") };
+      // "All" now and then lands among the names.
+      const names = t.who.filter((w) => w !== "all");
+      const people = names.flatMap((w) => find(w, "person"));
+      const all = t.list.includes("all") || names.length < t.who.length;
+      return { fact: "coming", not, people, all };
     }
     case "comingCount": {
       const of = t.who.flatMap((w) => find(w, "person"));
@@ -694,6 +757,16 @@ function testFromWire(
         days: near ? Math.max(1, t.number) : 0,
       };
     }
+    case "event":
+      return { fact: "event", not, is: t.list, words: t.who };
+    case "place":
+      return { fact: "place", not, places: t.who };
+    case "length":
+      return { fact: "length", not, min: upTo(t.from, 0), max: upTo(t.to, MAX_LENGTH) };
+    case "repeats":
+      return { fact: "repeats", not };
+    case "by":
+      return { fact: "by", not, people: t.who.flatMap((w) => find(w, "person")) };
     default:
       return null;
   }
@@ -760,6 +833,9 @@ export function readReading(
     }
     return [];
   };
+  const isGroup = (said: string) =>
+    /^#\d+$/.test(said.trim()) ||
+    [said, IN_DANISH[plain(said)] ?? said].some((name) => called(name, world.groups).length > 0);
   const today = localAt(nowMs, DEFAULT_ZONE).day.iso;
   const built: BuiltRule[] = [];
   let against = false;
@@ -827,7 +903,7 @@ export function readReading(
       continue;
     }
     const lists = (all: { all: WireTest[] }[]) =>
-      all.map((a) => a.all.map((t) => testFromWire(t, find, stateOf)));
+      all.map((a) => a.all.map((t) => testFromWire(t, find, stateOf, isGroup)));
     let any: unknown[][];
     let except: unknown[][];
     try {
@@ -879,13 +955,53 @@ export function statesWith(world: RuleWorld, reading: Reading): RuleState[] {
 }
 
 /**
- * Plans the readings are tried on: the person's own groups, a group of every
+ * What the readings are tried on: the person's own groups, a group of every
  * size, and one with each person a rule names, so every test in a rule is
  * tried both true and false. When a rule asks who is coming, each of them with
  * everybody there, with one of the named ones missing, and with only so many.
  */
 function trials(world: RuleWorld, readings: readonly Reading[], now: number): Context[] {
   const rules = readings.flatMap((r) => r.built);
+  const plans = whoTrials(world, rules, now);
+  const events = madeUpEvents(rules);
+  // What is planned is tried with each group; a plan of nothing in particular with everyone.
+  const groups = withOwn(contextsIn(world, now), world, now, rules);
+  return [
+    ...plans.map((c) => ({ ...c, event: events[0] })),
+    ...events.slice(1).flatMap((event) => groups.map((c) => ({ ...c, event }))),
+    ...(events.length > 1 && rules.some(dependsOnPeople)
+      ? plans.map((c) => ({ ...c, event: events[1] }))
+      : []),
+  ];
+}
+
+/**
+ * Made-up plans for rules that ask what is planned (#295): one that is none of
+ * what they ask, one that is all of it, one for each single thing, and one of
+ * every length they tell apart. A rule that asks nothing meets only the first.
+ */
+function madeUpEvents(rules: readonly BuiltRule[]): EventInfo[] {
+  const tests = rules.flatMap((r) => [...r.any, ...r.except].flat()).filter(isEventTest);
+  const asks = eventAsksOf(rules).map(askKey);
+  const reads = (is: (key: string) => boolean) => new Map(asks.map((k) => [k, is(k)]));
+  const none: EventInfo = { by: "nobody", minutes: 120, repeats: false, reads: reads(() => false) };
+  if (tests.length === 0) return [none];
+  const lengths = tests.flatMap((t) => (t.fact === "length" ? [t.min, t.max, t.max + 1] : []));
+  const by = tests.flatMap((t) => (t.fact === "by" ? t.people : []));
+  return [
+    none,
+    { by: by[0] ?? "nobody", minutes: 600, repeats: true, reads: reads(() => true) },
+    ...asks.map((one) => ({ ...none, reads: reads((k) => k === one) })),
+    ...[...new Set([30, 60, 90, 180, 240, 480, 4320, ...lengths])]
+      .filter(() => lengths.length > 0)
+      .map((minutes) => ({ ...none, minutes })),
+    ...[...new Set(by)].map((id) => ({ ...none, by: id })),
+    { ...none, repeats: true },
+  ];
+}
+
+/** The plans readings are tried on, by who they are with and who comes. */
+function whoTrials(world: RuleWorld, rules: readonly BuiltRule[], now: number): Context[] {
   const named = numbered(rules);
   const plans: Context[] = [
     ...withOwn(contextsIn(world, now), world, now, rules),
@@ -1103,7 +1219,10 @@ function firstDoubt(
   now: number,
 ): Doubt | null {
   const waking: Moments = days.all.map((d) => [d.start + 4 * 3_600_000, d.start + 17 * 3_600_000]);
-  const contexts = withOwn(contextsIn(world, now), world, now, [...a.built, ...b.built]);
+  const rules = [...a.built, ...b.built];
+  const contexts = madeUpEvents(rules).flatMap((event) =>
+    withOwn(contextsIn(world, now), world, now, rules).map((c) => ({ ...c, event })),
+  );
   const [statesA, statesB] = [a, b].map((r) => statesById(statesWith(world, r)));
   const first = contexts.map((context) => {
     const x = taken(a, days, { ...context, states: statesA });

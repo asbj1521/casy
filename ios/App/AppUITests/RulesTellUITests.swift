@@ -83,6 +83,31 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(kept.label.contains("eksamen"), kept.label)
     }
 
+    /// What the plan is (#295): said, shown, and its test opened.
+    func testARuleAboutWhatThePlanIs() {
+        let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        write(app, "kun middag i weekenden")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        shot("rules-event")
+        text(app, "middag").tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        shot("rules-event-rule")
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "middag")).element(boundBy: 1).tap()
+        XCTAssertTrue(app.buttons["rules.test.save"].waitForExistence(timeout: 10))
+        shot("rules-event-editor")
+        app.buttons["Frokost"].tap()
+        app.swipeUp()
+        shot("rules-event-editor-end")
+        app.buttons["rules.test.save"].tap()
+        app.buttons["rules.save"].tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        let kept = app.buttons["rules.built.0"]
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
+        XCTAssertTrue(kept.label.contains("middag") && kept.label.contains("frokost"), kept.label)
+    }
+
     /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.
     func testRulesAreSaidCheckedAndKept() {
         let app = openTell()

@@ -20,6 +20,7 @@ import {
   type Test,
   union,
 } from "./builtRules.ts";
+import { asksEvent, type EventIs, MAX_LENGTH } from "./eventAsks.ts";
 import type { HolidayName } from "./danishDays.ts";
 import type { Lang } from "./i18n.ts";
 import type { Kind } from "./labelAi.ts";
@@ -164,6 +165,11 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
       case "emptyDay":
       case "knownComing":
         return ownWords(plain, true, lang);
+      case "event":
+      case "place":
+      case "repeats":
+      case "by":
+        return eventWords(plain, true, names, lang);
       case "dark":
         return da ? "mens det er lyst" : "while it is light";
       case "notice":
@@ -262,8 +268,143 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
       return stateWords(test.state, false, names, lang);
     case "named":
       return namedWords(test, lang);
+    case "event":
+    case "place":
+    case "length":
+    case "repeats":
+    case "by":
+      return eventWords(test, false, names, lang);
     default:
       return ownWords(test, false, lang);
+  }
+}
+
+/** What a plan is or involves (#295), as it is said after "når det er" or "when it is"; the rest say it whole. */
+const EVENT_WORDS: Record<Lang, Record<EventIs, string>> = {
+  da: {
+    dinner: "en middag",
+    lunch: "en frokost",
+    coffee: "en kaffe",
+    drinks: "drinks",
+    party: "en fest",
+    birthday: "en fødselsdag",
+    sport: "sport",
+    game: "spil",
+    culture: "en koncert, film eller lignende",
+    walk: "en gåtur",
+    study: "læsning",
+    trip: "en tur",
+    alcohol: "noget med alkohol",
+    lateNight: "en sen aften",
+    exercise: "noget hårdt for kroppen",
+    travel: "noget med en lang rejse",
+    outdoors: "udendørs",
+    online: "online",
+    overnight: "med overnatning",
+  },
+  en: {
+    dinner: "a dinner",
+    lunch: "a lunch",
+    coffee: "a coffee",
+    drinks: "drinks",
+    party: "a party",
+    birthday: "a birthday",
+    sport: "sport",
+    game: "a game",
+    culture: "a concert, film or the like",
+    walk: "a walk",
+    study: "studying",
+    trip: "a trip",
+    alcohol: "something with alcohol",
+    lateNight: "a late night",
+    exercise: "hard on the body",
+    travel: "a long journey away",
+    outdoors: "outdoors",
+    online: "online",
+    overnight: "overnight",
+  },
+};
+
+/** "3 timer", "2 dage", "1 time og 30 minutter". */
+function lengthWords(minutes: number, lang: Lang): string {
+  const da = lang === "da";
+  const some = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+  if (minutes >= 1440 && minutes % 1440 === 0) {
+    return some(minutes / 1440, da ? "dag" : "day", da ? "dage" : "days");
+  }
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60];
+  const parts = [
+    ...(h > 0 ? [some(h, da ? "time" : "hour", da ? "timer" : "hours")] : []),
+    ...(m > 0 || h === 0 ? [some(m, da ? "minut" : "minute", da ? "minutter" : "minutes")] : []),
+  ];
+  return list(parts, lang);
+}
+
+/** What the plan itself is (#295): "når det er en middag", "når det varer over 3 timer". */
+function eventWords(test: Test, not: boolean, names: Names, lang: Lang): string {
+  const da = lang === "da";
+  switch (test.fact) {
+    case "event": {
+      // "ikke er en middag eller en frokost": or, whichever way round.
+      const kinds = list(
+        test.is.map((k) => EVENT_WORDS[lang][k]),
+        lang,
+        true,
+      );
+      const words = list(
+        test.words.map((w) => `"${w}"`),
+        lang,
+        true,
+      );
+      const parts = da
+        ? [
+            ...(kinds ? [`det ${not ? "ikke er" : "er"} ${kinds}`] : []),
+            ...(words ? [`${words} ${not ? "ikke passer" : "passer"}`] : []),
+          ]
+        : [
+            ...(kinds ? [`it ${not ? "isn't" : "is"} ${kinds}`] : []),
+            ...(words ? [`${words} ${not ? "doesn't fit" : "fits"}`] : []),
+          ];
+      const link = not ? (da ? " og " : " and ") : da ? " eller " : " or ";
+      return `${da ? "når" : "when"} ${parts.join(link)}`;
+    }
+    case "place": {
+      const where = list(
+        test.places.map((p) => p.replace(/(^|[ -])\p{L}/gu, (c) => c.toUpperCase())),
+        lang,
+        true,
+      );
+      if (da) return not ? `når stedet ikke er ${where}` : `når stedet er ${where}`;
+      return not ? `when the place isn't ${where}` : `when the place is ${where}`;
+    }
+    case "length": {
+      const { min, max } = test;
+      // Kept to the minute: "over 3 timer" is from 181, "under 3 timer" to 179.
+      const over = min % 60 === 1 || min % 1440 === 1;
+      const under = max % 60 === 59;
+      if (max === MAX_LENGTH) {
+        const n = lengthWords(over ? min - 1 : min, lang);
+        if (da) return `når det varer ${over ? "over" : "mindst"} ${n}`;
+        return `when it lasts ${over ? "over" : "at least"} ${n}`;
+      }
+      if (min === 0) {
+        const n = lengthWords(under ? max + 1 : max, lang);
+        if (da) return `når det varer ${under ? "under" : "højst"} ${n}`;
+        return `when it lasts ${under ? "under" : "at most"} ${n}`;
+      }
+      const [a, b] = [lengthWords(min, lang), lengthWords(max, lang)];
+      return da ? `når det varer ${a} til ${b}` : `when it lasts ${a} to ${b}`;
+    }
+    case "repeats":
+      if (da) return not ? "når det kun er en enkelt gang" : "når det er noget fast";
+      return not ? "when it is a one-off" : "when it is a regular thing";
+    case "by": {
+      const who = personNames(test.people, names, lang);
+      if (da) return `når ${who} ${not ? "ikke foreslår" : "foreslår"} det`;
+      return `when ${who} ${not ? "doesn't suggest" : "suggests"} it`;
+    }
+    default:
+      return "";
   }
 }
 
@@ -544,6 +685,11 @@ const ORDER: Test["fact"][] = [
   "group",
   "member",
   "groupSize",
+  "by",
+  "event",
+  "place",
+  "length",
+  "repeats",
   "nth",
   "weekday",
   "holiday",
@@ -654,10 +800,10 @@ export interface SaidRule {
   leavesNothing: boolean;
   /**
    * What its days hang on that isn't known until a date is looked for (who is
-   * coming, #293), or at all (a state without days). `next` is then the days
+   * coming, #293, or what is planned, #295), or at all (a state without days). `next` is then the days
    * it may hold on.
    */
-  depends: "people" | "days" | "calendar" | null;
+  depends: "people" | "days" | "calendar" | "event" | null;
 }
 
 /** The calendar ahead, shared by every rule said at once. */
@@ -680,7 +826,9 @@ export function said(
       ? "calendar"
       : dayless
         ? "days"
-        : null;
+        : asksEvent(rule) && !contexts[0]?.event
+          ? "event"
+          : null;
   const only = isAlways(rule);
   const about = only
     ? contexts.map((c) => {

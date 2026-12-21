@@ -82,6 +82,7 @@ import {
   findInvite,
   namedInviter,
 } from "./invitations.ts";
+import { readPlan } from "../_shared/eventReads.ts";
 import { groupBusy } from "./busy.ts";
 
 /**
@@ -482,7 +483,12 @@ serve("groups", async (req, body) => {
       const groupId = requireString(body, "groupId");
       const { from, to } = readRange(body.from, body.to);
       const memberIds = await membersAsMember(db, groupId, profileId);
-      return await groupBusy(db, groupId, memberIds, from, to);
+      // What is being planned (#295), for the rules that ask; an older app and the
+      // website don't say, and then such a rule takes nothing away.
+      return await groupBusy(db, groupId, memberIds, from, to, {
+        by: profileId,
+        plan: readPlan(body.plan),
+      });
     }
 
     // Someone is planning for this group: sync the members' calendars that

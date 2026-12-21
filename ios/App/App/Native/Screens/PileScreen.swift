@@ -421,7 +421,8 @@ final class PileModel {
         let asked = Task {
             try await api.rankDates(
                 groupId: group.id, settings: search, profile: profile,
-                dates: all.map { SentDate(start: $0.slot.start, end: $0.slot.end, answer: nil) })
+                dates: all.map { SentDate(start: $0.slot.start, end: $0.slot.end, answer: nil) },
+                plan: plan.sentPlan)
         }
         // Never waited for long: the dates go without the scores rather than late.
         let timeout = Task {

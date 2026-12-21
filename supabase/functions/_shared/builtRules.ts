@@ -25,6 +25,13 @@ import {
   type NamedTest,
   type NamedTimes,
 } from "./namedTime.ts";
+import {
+  cleanEventTest,
+  eventSays,
+  type EventInfo,
+  type EventTest,
+  MAX_LENGTH,
+} from "./eventAsks.ts";
 import { daylight, HOLIDAYS, type HolidayName, holidayOn } from "./danishDays.ts";
 import {
   addDays,
@@ -89,6 +96,8 @@ export type Test = { not?: true } & (
   | OwnTest
   /** A named thing in it, which only the phone can find (#301, namedTime.ts). */
   | NamedTest
+  /** What the plan itself is (#295, eventAsks.ts). */
+  | EventTest
 );
 
 /** Tests that must all be true at once. */
@@ -117,6 +126,8 @@ export interface Context {
   own?: OwnTime;
   /** When the named things their rules ask about are (#301); one not in it, we don't know. */
   named?: NamedTimes;
+  /** The plan itself (#295); without it, tests about it are "don't know yet". */
+  event?: EventInfo;
 }
 
 export const MAX_BUILT = 30;
@@ -300,6 +311,12 @@ function bare(t: Record<string, unknown>): Test | null {
       return { fact: "knownComing" };
     case "named":
       return cleanNamed(t);
+    case "event":
+    case "place":
+    case "length":
+    case "repeats":
+    case "by":
+      return cleanEventTest(t, ids);
     default:
       return null;
   }
@@ -337,6 +354,10 @@ function turned(test: Test): Test {
       if (test.max === most) return { ...test, min: least, max: test.min - 1 };
       return { ...test, not: true };
     }
+    case "length":
+      if (test.min === 0) return { fact: "length", min: test.max + 1, max: MAX_LENGTH };
+      if (test.max === MAX_LENGTH) return { fact: "length", min: 0, max: test.min - 1 };
+      return { ...test, not: true };
     default:
       return { ...test, not: true };
   }
@@ -408,7 +429,8 @@ export function shutsOut(any: All[], except: All[]): boolean {
 function leansOn(t: Test): { there: boolean; away: boolean } {
   let there = false;
   let away = false;
-  if (t.fact === "member" || t.fact === "coming" || t.fact === "knownComing") there = true;
+  // Always no to what a certain person suggests, they could work out too.
+  if (["member", "coming", "knownComing", "by"].includes(t.fact)) there = true;
   if (t.fact === "comingCount" && t.of) {
     there = t.min > 0;
     away = t.max < t.of.length;
@@ -664,6 +686,14 @@ export class Days {
         ]);
         return { yes: moments, may: moments };
       }
+      case "event":
+      case "place":
+      case "length":
+      case "repeats":
+      case "by": {
+        const says = eventSays(test, context.event);
+        return { yes: says ? [this.range] : [], may: says === false ? [] : [this.range] };
+      }
       case "state": {
         const when = context.states?.get(test.state) ?? [];
         if (when.length === 0) return { yes: [], may: [this.range] };
@@ -806,6 +836,11 @@ export class Days {
       case "keepFree":
       case "away":
       case "named":
+      case "event":
+      case "place":
+      case "length":
+      case "repeats":
+      case "by":
         return [];
     }
   }
