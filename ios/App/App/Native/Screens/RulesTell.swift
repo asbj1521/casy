@@ -128,6 +128,13 @@ struct RulesScreen: View {
                     if rules.count + windows.count > 0 {
                         RuleEffects(lines: rules.map(ruleEffect) + windows.map(windowEffect))
                     }
+                    // Asked here, as the rule needs it, and kept for every rule after.
+                    if model.winterWeek != nil,
+                        built.contains(where: \.rule.asksWinter) || states.contains(where: \.state.asksWinter)
+                    {
+                        WinterWeekRows(title: CasyStrings.rulesSchool("ask"), picked: sayWinterAgain)
+                            .allowsHitTesting(!pending && !saving)
+                    }
                     if built.contains(where: \.leavesNothing) {
                         Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true)
                     }
@@ -196,6 +203,18 @@ struct RulesScreen: View {
         states = now
     }
 
+    /// The week of the winter holiday picked: the rules about it are said again, with their days.
+    private func sayWinterAgain() {
+        let all = states.map(\.state)
+        Task {
+            guard let api = await Native.api() else { return }
+            for said in built where said.rule.asksWinter || said.depends == "winterWeek" {
+                guard let new = try? await api.sayBuiltRule(said.rule, states: all) else { continue }
+                built = built.map { $0.id == said.id ? new : $0 }
+            }
+        }
+    }
+
     /// A proposed period changed: the rules that ask about it are said again, and
     /// what we asked about its days is answered.
     private func changeState(_ changed: SaidState) {
@@ -253,7 +272,7 @@ struct RulesScreen: View {
         drop: (() -> Void)?
     ) -> some View {
         let still = pending || saving
-        return CardRow(title, icon: icon, detail: detail, wrap: true) {
+        return CardRow(title, icon: icon, detail: detail, chevron: true, wrap: true) {
             if let drop {
                 RowIconButton(icon: "x", label: CasyStrings.rulesTellDrop(title), action: drop)
                     .disabled(still)
@@ -307,7 +326,7 @@ struct RulesScreen: View {
                     throw APIError.failed(status: 401, message: CasyStrings.rulesTellFailed)
                 }
                 let answer = try await api.proposeRules(
-                    text: text, earlier: Array(texts.suffix(Self.maxEarlier)), rules: rules, windows: windows,
+                    text: text, earlier: Array(texts.suffix(Self.maxEarlier)), asked: asked ? message : nil, rules: rules, windows: windows,
                     built: built.map(\.rule), states: states.map(\.state), errorMessage: CasyStrings.rulesTellFailed)
                 await opening?.value
                 texts.append(text)

@@ -5,6 +5,7 @@ import {
   BUILT_SCHEMA,
   BUILT_SYSTEM_PROMPT,
   buildBuiltMessage,
+  marked,
   called,
   compare,
   numbered,
@@ -708,4 +709,66 @@ Deno.test("the same thing in other words is no doubt, two things are", () => {
   assertEquals(compare([plan("gratis"), plan("gratis", "udenfor")], world, now).readings.length, 2);
   const only = read(never([[]], [[wire("event", { who: ["gratis"] })]]));
   assertEquals(compare([only, plan("koster penge")], world, now).readings.length, 2);
+});
+
+Deno.test("their groups go to the AI as numbers, where the words name one for certain", () => {
+  const theirs = {
+    groups: [
+      ...world.groups,
+      { id: "g-odd", name: "Ikke Almene Ha'ere", memberIds: ["me"] },
+      { id: "g-sail", name: "Sejl Holdet", memberIds: ["me"] },
+      { id: "g-sail2", name: "Sejl Klubben", memberIds: ["me"] },
+    ],
+  };
+  const mark = (text: string, extra: Record<string, unknown> = {}) =>
+    marked(readBuiltRequest({ text, built: true, ...extra })!, theirs);
+  const odd = mark("jeg vil ikke mødes med ikke almene i vinterferien");
+  assertEquals(odd.request.text, "jeg vil ikke mødes med #1 i vinterferien");
+  assertEquals(odd.ids, ["g-odd"]);
+  // The whole name, a word with the ending it is spoken with, and both at once.
+  const both = mark("Ikke Almene Ha'ere og fodbolden, ikke familien om mandagen");
+  assertEquals(both.request.text, "#1 og #2, ikke #3 om mandagen");
+  assertEquals(both.ids, ["g-odd", "g-football", "g-family"]);
+  // One word of a longer name is no name, and words that fit two groups are asked about.
+  assertEquals(mark("ikke om mandagen").request.text, "ikke om mandagen");
+  assertEquals(mark("ikke sejl om mandagen").request.text, "ikke sejl om mandagen");
+  assertEquals(mark("ikke sejl klubben om mandagen").request.text, "ikke #1 om mandagen");
+  // What they wrote before, and our question, the same way, with the numbers of the proposal first.
+  const answered = mark("min gruppe", {
+    earlier: ["ikke med ikke almene"],
+    asked: 'Hvem er "ikke almene": en gruppe eller en person?',
+    current: {
+      rules: [],
+      built: [
+        {
+          id: "r",
+          effect: "never",
+          any: [[{ fact: "group", groups: ["g-football"] }]],
+          except: [],
+        },
+      ],
+    },
+  });
+  assertEquals(answered.request.earlier, ["ikke med #2"]);
+  assertEquals(answered.request.asked, 'Hvem er "#2": en gruppe eller en person?');
+  assertEquals(answered.ids, ["g-football", "g-odd"]);
+  const message = buildBuiltMessage(
+    answered.request,
+    "da",
+    now,
+    answered.ids,
+    new Set(["g-football", "g-odd"]),
+  );
+  assertEquals(message.includes("#1 is one of their groups, #2 is one of their groups"), true);
+  assertEquals(message.includes("What we asked them, which they answer now"), true);
+  assertEquals(message.includes("Almene"), false);
+});
+
+Deno.test("a group's number is never a person, nor a person's a group", () => {
+  const ids = ["g-football", "p-anna"];
+  const reading = (fact: string, who: string) =>
+    readReading("end_turn", answer(never([[wire(fact, { who: [who] })]])), world, ids, now);
+  assertEquals(reading("group", "#1")!.built[0].any, [[{ fact: "group", groups: ["g-football"] }]]);
+  assertEquals(reading("coming", "#1")!.built, []);
+  assertEquals(reading("group", "#2")!.built, []);
 });

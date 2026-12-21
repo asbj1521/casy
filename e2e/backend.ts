@@ -372,8 +372,7 @@ export class FakeBackend {
         if (action === "winter-week") return ok({ week: w.winterWeek });
         if (action === "winter-week-set") {
           const week = winterWeekOf(body.week);
-          if (body.week !== null && week === null)
-            return fail(400, "Vinterferien ligger i uge 7 eller 8.");
+          if (body.week !== null && week === null) return fail(400, "Vælg en uge fra 5 til 12.");
           w.winterWeek = week;
           return ok({ week });
         }

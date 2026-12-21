@@ -33,7 +33,7 @@
  * - town: the town they picked for the weather in their rules (#297), and the
  *   ones to pick from; town-set: another `town` by id, or null for none.
  * - winter-week: the week the winter holiday is in where they live (#298, 7 or
- *   8), or null until picked; winter-week-set: another `week`, or null for none.
+ *   8 nearly everywhere, any from 5 to 12), or null until picked; winter-week-set: another `week`, or null for none.
  * - available: their available windows (#66, times free despite their
  *   calendar); available-set: the whole list replaced by `available`, checked
  *   whole (_shared/availableWindows.ts), answered as saved.
@@ -284,7 +284,7 @@ serve("account", async (req, body) => {
     case "winter-week-set": {
       const week = winterWeekOf(body.week);
       if (body.week !== null && week === null)
-        throw new HttpError(400, "The winter holiday is in week 7 or 8.");
+        throw new HttpError(400, "Pick a week from 5 to 12.");
       // Only this column, as for the available windows below.
       const { error } = await db
         .from("personal_rules")

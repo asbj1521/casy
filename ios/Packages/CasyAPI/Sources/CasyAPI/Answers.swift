@@ -568,9 +568,11 @@ public struct MyData: Codable, Sendable, Equatable {
     public var ai: AI
 }
 
-/// The week the winter holiday is in where you live (#298), 7 or 8; nil until picked.
+/// The week the winter holiday is in where you live (#298), 7 or 8 nearly everywhere; nil until picked.
 public struct WinterWeek: Decodable, Sendable, Equatable {
     public var week: Int?
+
+    public init(week: Int?) { self.week = week }
 }
 
 /// The town the weather in your rules is for (#297), of the ones that can be picked.

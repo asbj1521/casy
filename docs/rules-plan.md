@@ -91,7 +91,7 @@ All of it is arithmetic on a date, so every one is certain, private and free. Th
 | W12 | Short notice | "not with less than two days' warning" | from today | easy | 1 |
 | W13 | Far ahead * | "I can't promise anything two months out" | from today | easy | 1 |
 | W14 | Dark or light | "home before dark", "only while it's light" | sunset is already computed for Copenhagen | easy | 1 |
-| W15 | School holidays (built, #298) | "not in the autumn break" | worked out from the pattern nearly all municipalities follow; you pick week 7 or 8 for the winter one | medium | 7 |
+| W15 | School holidays (built, #298) | "not in the autumn break" | worked out from the pattern nearly all municipalities follow; you pick the week of the winter one (7 or 8 nearly everywhere) | medium | 7 |
 
 ### Who is there
 

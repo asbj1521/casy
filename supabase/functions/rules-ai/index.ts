@@ -26,7 +26,7 @@ import {
   BUILT_SYSTEM_PROMPT,
   buildBuiltMessage,
   compare,
-  numbered,
+  marked,
   readBuiltRequest,
   type Reading,
   READINGS,
@@ -64,17 +64,19 @@ serve("rules-ai", async (req, body) => {
   const now = Date.now();
 
   if (body.built === true) {
-    const request = readBuiltRequest(body);
-    if (!request) throw new HttpError(400, EMPTY);
+    const read = readBuiltRequest(body);
+    if (!read) throw new HttpError(400, EMPTY);
     const world = await ruleWorld(db, caller.id);
-    const ids = numbered(request.built);
+    // Their groups by number, never by name.
+    const { request, ids } = marked(read, world);
+    const groupIds = new Set(world.groups.map((g) => g.id));
     const { results, userLeft } = await runSkillTimes(
       db,
       caller.id,
       {
         skill: "rules-ai",
         system: BUILT_SYSTEM_PROMPT,
-        message: buildBuiltMessage(request, lang, now),
+        message: buildBuiltMessage(request, lang, now, ids, groupIds),
         schema: BUILT_SCHEMA,
         read: (stopReason, text) => readReading(stopReason, text, world, ids, now, request),
         maxTokens: BUILT_MAX_TOKENS,

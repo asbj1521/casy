@@ -637,6 +637,8 @@ private struct ProposeRules: Encodable, Sendable {
 
     let text: String
     let earlier: [String]
+    /// What we asked last, which `text` answers.
+    var asked: String?
     /// Left out for a first description: there is no proposal yet.
     let current: Current?
     /// This app knows rules built from tests (#292).
@@ -858,14 +860,14 @@ extension EdgeFunctions {
     /// What was said or written about your time, as rules and windows to check
     /// (`rules-ai`): a first description, or more on the proposal so far. Nothing is kept.
     public func proposeRules(
-        text: String, earlier: [String], rules: [PersonalRule], windows: [AvailableWindow], built: [BuiltRule],
+        text: String, earlier: [String], asked: String? = nil, rules: [PersonalRule], windows: [AvailableWindow], built: [BuiltRule],
         states: [RuleState], errorMessage: String? = nil
     ) async throws -> RulesProposal {
         let current =
             rules.isEmpty && windows.isEmpty && built.isEmpty && states.isEmpty
             ? nil : ProposeRules.Current(rules: rules, windows: windows, built: built, states: states)
         return try await call(
-            "rules-ai", body: ProposeRules(text: text, earlier: earlier, current: current), errorMessage: errorMessage)
+            "rules-ai", body: ProposeRules(text: text, earlier: earlier, asked: asked, current: current), errorMessage: errorMessage)
     }
 
     /// What was said or written about why you can't, as one line to read before

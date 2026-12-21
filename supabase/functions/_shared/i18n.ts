@@ -38,7 +38,7 @@ export const DANISH: Record<string, string> = {
   "Those periods can't be saved.": "Perioderne kunne ikke gemmes.",
   "Those times can't be saved.": "Tiderne kunne ikke gemmes.",
   "Pick a town from the list.": "Vælg en by fra listen.",
-  "The winter holiday is in week 7 or 8.": "Vinterferien ligger i uge 7 eller 8.",
+  "Pick a week from 5 to 12.": "Vælg en uge fra 5 til 12.",
   // Friend links (#226)
   "That friend link is not valid.": "Linket virker ikke.",
   "That friend link has expired. Ask for a new one.": "Linket er udløbet. Bed om et nyt.",

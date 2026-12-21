@@ -17,9 +17,12 @@ const DAY_MS = 86_400_000;
 export const SCHOOL_HOLIDAYS = ["autumn", "christmas", "winter", "easter", "summer"] as const;
 export type SchoolHoliday = (typeof SCHOOL_HOLIDAYS)[number];
 
-/** The weeks a winter holiday is in, by municipality. */
+/** The weeks a winter holiday is in nearly everywhere, by municipality; a school may have another. */
 export const WINTER_WEEKS = [7, 8] as const;
-export type WinterWeek = (typeof WINTER_WEEKS)[number];
+export type WinterWeek = number;
+/** The weeks that can be picked. */
+export const FIRST_WINTER_WEEK = 5;
+export const LAST_WINTER_WEEK = 12;
 
 /** In a school holiday, or so many days before or after one; no names is any of them. */
 export interface SchoolTest {
@@ -34,7 +37,11 @@ export const MAX_SCHOOL_DAYS = 31;
 
 /** The week as stored, or null when it isn't one of the two. */
 export const winterWeekOf = (value: unknown): WinterWeek | null =>
-  WINTER_WEEKS.find((week) => week === value) ?? null;
+  Number.isInteger(value) &&
+  (value as number) >= FIRST_WINTER_WEEK &&
+  (value as number) <= LAST_WINTER_WEEK
+    ? (value as number)
+    : null;
 
 /** The test as stored, or null when it is no test. */
 export function cleanSchoolTest(t: Record<string, unknown>): SchoolTest | null {
@@ -113,7 +120,7 @@ export function schoolSpans(
   // Christmas runs into the next year, and the days before one may be in the year before.
   for (let year = years.from - 1; year <= years.to + 1; year++) {
     for (const name of names) {
-      for (const winter of name === "winter" ? winterWeeks : [7 as const]) {
+      for (const winter of name === "winter" ? winterWeeks : [7]) {
         const [start, end] = schoolHoliday(name, year, winter);
         const [from, to] = {
           on: [start, end],

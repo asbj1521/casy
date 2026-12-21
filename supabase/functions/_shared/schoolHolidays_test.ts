@@ -109,8 +109,19 @@ Deno.test(
   },
 );
 
-Deno.test("only week 7 and 8 are winter weeks", () => {
-  assertEquals([7, 8, 6, "7", null].map(winterWeekOf), [7, 8, null, null, null]);
+Deno.test("a winter week is one from 5 to 12", () => {
+  assertEquals([7, 8, 9, 5, 12, 4, 13, 7.5, "7", null].map(winterWeekOf), [
+    7,
+    8,
+    9,
+    5,
+    12,
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
 });
 
 // ---------------------------------------------------------------------------

@@ -160,7 +160,7 @@ final class RulesModel {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
         try await api.setWinterWeek(week, errorMessage: CasyStrings.rulesSchool("failed"))
-        winterWeek?.week = week
+        winterWeek = WinterWeek(week: week)
         PlanModel.shared.rulesChanged()
         async let rules = api.builtRules()
         async let periods = api.ruleStates()
@@ -437,7 +437,7 @@ struct KeptRules: View {
                 }
             }
             // The same for the winter holiday.
-            if model.winterWeek != nil, model.asksWinter { WinterWeekRows() }
+            if model.winterWeek != nil, model.asksWinter { WinterWeekRows(title: CasyStrings.rulesSchool("title")) }
             if let states = model.states, !states.isEmpty {
                 CardList(CasyStrings.rulesStates("title"), footnote: CasyStrings.rulesStates("footnote")) {
                     ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
@@ -471,30 +471,65 @@ struct KeptRules: View {
     }
 }
 
-/// The week the winter holiday is in where you live (#298): a tap picks it.
-private struct WinterWeekRows: View {
+/// The week the winter holiday is in where you live (#298): week 7 or 8 a tap,
+/// another on a wheel. Kept at once; `picked` after each.
+struct WinterWeekRows: View {
+    let title: String
+    var picked: () -> Void = {}
     private let model = RulesModel.shared
-    @State private var picking: Int?
+    /// The weeks a school can have it in, as the server takes them.
+    private static let weeks = Array(5...12)
+    @State private var other = false
+    @State private var saving: Task<Void, Never>?
     @State private var failure: String?
 
+    private var week: Int? { model.winterWeek?.week }
+    private var otherPicked: Bool { other || week.map { ![7, 8].contains($0) } == true }
+
     var body: some View {
-        CardList(CasyStrings.rulesSchool("title"), footnote: CasyStrings.rulesSchool("footnote")) {
-            ForEach([7, 8], id: \.self) { week in
-                PickRow(CasyStrings.rulesSchoolWeek(week), picked: (picking ?? model.winterWeek?.week) == week) { pick(week) }
-                    .accessibilityIdentifier("rules.winter.\(week)")
+        CardList(title, footnote: CasyStrings.rulesSchool("footnote")) {
+            ForEach([7, 8], id: \.self) { n in
+                PickRow(CasyStrings.rulesSchoolWeek(n), picked: !otherPicked && week == n) {
+                    other = false
+                    save(n)
+                }
+                .accessibilityIdentifier("rules.winter.\(n)")
+            }
+            PickRow(CasyStrings.rulesSchool("other"), picked: otherPicked) {
+                other = true
+                if let week, ![7, 8].contains(week) { return }
+                save(9)
+            }
+            .accessibilityIdentifier("rules.winter.other")
+            if otherPicked {
+                Picker("", selection: Binding(get: { week ?? 9 }, set: { save($0) })) {
+                    ForEach(Self.weeks.filter { ![7, 8].contains($0) }, id: \.self) {
+                        Text(CasyStrings.rulesSchoolWeek($0)).tag($0)
+                    }
+                }
+                .pickerStyle(.wheel)
+                .frame(height: 120)
+                .accessibilityIdentifier("rules.winter.wheel")
             }
         }
-        .disabled(picking != nil)
         if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 8) }
     }
 
-    private func pick(_ week: Int) {
-        guard week != model.winterWeek?.week else { return }
-        picking = week
+    /// Kept as soon as it stands still: a wheel turned past several weeks saves the last.
+    private func save(_ n: Int) {
+        guard n != week || saving != nil else { return }
+        saving?.cancel()
         failure = nil
-        Task {
-            defer { picking = nil }
-            do { try await model.setWinterWeek(week) } catch { failure = error.localizedDescription }
+        saving = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            do {
+                try await model.setWinterWeek(n)
+                picked()
+            } catch {
+                failure = error.localizedDescription
+            }
+            saving = nil
         }
     }
 }

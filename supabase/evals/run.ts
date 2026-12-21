@@ -107,6 +107,7 @@ import {
   readBuiltRequest,
   type Reading,
   READINGS,
+  marked,
   readReading,
   remark,
 } from "../functions/_shared/builtRulesAi.ts";
@@ -924,6 +925,9 @@ interface CaseEvent {
 interface BuiltCase {
   lang: "da" | "en";
   say: string;
+  /** Said before in the same go, and what we asked them then, which `say` answers. */
+  earlier?: string[];
+  asked?: string;
   /**
    * "2027-04-07 18:00-20:00", block, ok, like, ask or tell (#296), the group (the first when not
    * said), and who of it can't come (everyone can when not said, #293).
@@ -1124,13 +1128,15 @@ async function rulesBuilt(): Promise<Result[]> {
   const only = Deno.args[1] ? new RegExp(Deno.args[1], "i") : null;
   const cases = file.cases.filter((c) => !only || only.test(c.say));
   const results = await pool(cases, 10, async (c) => {
-    const request = readBuiltRequest({ text: c.say })!;
+    const said = readBuiltRequest({ text: c.say, earlier: c.earlier, asked: c.asked })!;
+    const { request, ids } = marked(said, world);
+    const groupIds = new Set(world.groups.map((g) => g.id));
     const answers = await Promise.all(
       Array.from({ length: READINGS }, () =>
         ask(
           skillRequest({
             system: BUILT_SYSTEM_PROMPT,
-            message: buildBuiltMessage(request, c.lang, now),
+            message: buildBuiltMessage(request, c.lang, now, ids, groupIds),
             schema: BUILT_SCHEMA,
             maxTokens: BUILT_MAX_TOKENS,
             effort: "medium",
@@ -1139,7 +1145,7 @@ async function rulesBuilt(): Promise<Result[]> {
       ),
     );
     const all = answers.flatMap(
-      (a) => readReading(a.stop, a.text, world, [], now, { ...request, ...KNOWS }) ?? [],
+      (a) => readReading(a.stop, a.text, world, ids, now, { ...request, ...KNOWS }) ?? [],
     );
     if (all.length === 0) return { name: c.say, failures: ["no answer could be read"] };
     tally.readings += all.length;

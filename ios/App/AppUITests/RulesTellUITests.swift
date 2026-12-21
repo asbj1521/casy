@@ -233,6 +233,8 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertFalse(week.exists, "nobody needs it yet")
         write(app, "ikke i vinterferien")
         XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "Hvornår har du vinterferie?").exists, "asked where the rule is made")
+        shot("rules-school-asked")
         text(app, "Aldrig i vinterferien").tap()
         XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
         XCTAssertTrue(text(app, "Vælg, om din vinterferie").exists)
@@ -253,6 +255,24 @@ final class RulesTellUITests: XCTestCase {
         // Week 8 of 2027 begins with Saturday the 20th, so the week before it with the 13th.
         XCTAssertTrue(text(app, "13.\u{a0}feb").waitForExistence(timeout: 10), "the rule shows its days")
         shot("rules-winter-week-kept")
+    }
+
+    /// Another week than 7 or 8 (#298), picked on the wheel where the rule is made, and the rule says its days at once.
+    func testAnotherWinterWeekIsPickedWhereTheRuleIsMade() {
+        let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        write(app, "ikke i vinterferien")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        let other = app.descendants(matching: .any)["rules.winter.other"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 10))
+        if !other.isHittable { app.swipeUp() }
+        other.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["rules.winter.wheel"].firstMatch.waitForExistence(timeout: 10))
+        // Week 9 of 2027 begins with Saturday 27 February.
+        XCTAssertTrue(text(app, "27.\u{a0}feb").waitForExistence(timeout: 10), "the rule shows its days")
+        shot("rules-school-other")
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
     }
 
     /// Said, changed, added to, one left out, kept; said again it replaces, never doubles.

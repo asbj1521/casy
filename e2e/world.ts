@@ -579,7 +579,7 @@ export interface World {
   /** The town picked for the weather in their rules (#297). */
   town: string | null;
   /** The week picked for the winter holiday in their rules (#298). */
-  winterWeek: 7 | 8 | null;
+  winterWeek: number | null;
   /** Available windows (#66, times free despite the calendar), as kept; none by default. */
   available: unknown[];
   /** The corrections sent to Casy, as admin mode lists them (#122). */

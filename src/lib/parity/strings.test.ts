@@ -1420,6 +1420,8 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   },
   "rules.built.fact.schoolHoliday": { da: "Skoleferier", en: "School holidays" },
   "rules.school.title": { da: "Vinterferien", en: "The winter holiday" },
+  "rules.school.ask": { da: "Hvornår har du vinterferie?", en: "When is your winter holiday?" },
+  "rules.school.other": { da: "Anden uge", en: "Another week" },
   "rules.school.week": { da: "Uge %d", en: "Week %d" },
   "rules.school.footnote": {
     da: "Ugen afhænger af din kommune. De andre skoleferier ligger næsten ens overalt, men juleferien og sommerferien kan afvige et par dage.",

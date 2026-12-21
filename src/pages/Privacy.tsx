@@ -187,9 +187,9 @@ const da: LegalCopy = {
             </li>
             <li>
               <Term>Ugen for din vinterferie:</Term> spørger en af dine regler til vinterferien
-              eller alle skoleferier, vælger du uge 7 eller 8. Vi gemmer kun ugen, og kun du kan se
-              den. Skoleferierne regner vi selv ud og spørger ingen om. Du kan altid vælge den anden
-              uge, og den slettes med din konto.
+              eller alle skoleferier, vælger du ugen, oftest uge 7 eller 8. Vi gemmer kun ugen, og
+              kun du kan se den. Skoleferierne regner vi selv ud og spørger ingen om. Du kan altid
+              vælge den anden uge, og den slettes med din konto.
             </li>
             <li>
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
@@ -802,9 +802,9 @@ const en: LegalCopy = {
             </li>
             <li>
               <Term>The week of your winter holiday:</Term> if one of your rules asks about the
-              winter holiday or all school holidays, you pick week 7 or 8. We keep only the week,
-              and only you can see it. We work the school holidays out ourselves and ask nobody. You
-              can always pick the other week, and it is deleted with your account.
+              winter holiday or all school holidays, you pick the week, usually week 7 or 8. We keep
+              only the week, and only you can see it. We work the school holidays out ourselves and
+              ask nobody. You can always pick the other week, and it is deleted with your account.
             </li>
             <li>
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version

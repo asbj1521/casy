@@ -5,7 +5,8 @@
     "Brætspil": ["Ida", "Emil"],
     "Familien": ["Karen", "Ole", "Sofie"],
     "Sejlgruppen": ["Per", "Bo", "Lis", "Kim", "Eva", "Tom", "Mia"],
-    "Kollegerne": ["Lars", "Nina", "Omar"]
+    "Kollegerne": ["Lars", "Nina", "Omar"],
+    "Ikke Almene Ha'ere": ["Sara", "Malte", "Liv"]
   },
   "own": {
     "busy": [
@@ -377,11 +378,37 @@
           "block",
           "Fodbold",
           ["Mikkel"],
-          { "weather": [["sunny"], 14, 3] }
+          {
+            "weather": [["sunny"], 14, 3]
+          }
         ],
-        ["2027-04-02 14:00-16:00", "ok", "Fodbold", ["Mikkel"], { "weather": [["cloudy"], 14, 3] }],
-        ["2027-04-02 14:00-16:00", "ok", "Fodbold", [], { "weather": [["sunny"], 14, 3] }],
-        ["2027-04-02 18:00-20:00", "ok", "Fodbold", ["Mikkel"], { "weather": [["sunny"], 14, 3] }],
+        [
+          "2027-04-02 14:00-16:00",
+          "ok",
+          "Fodbold",
+          ["Mikkel"],
+          {
+            "weather": [["cloudy"], 14, 3]
+          }
+        ],
+        [
+          "2027-04-02 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "weather": [["sunny"], 14, 3]
+          }
+        ],
+        [
+          "2027-04-02 18:00-20:00",
+          "ok",
+          "Fodbold",
+          ["Mikkel"],
+          {
+            "weather": [["sunny"], 14, 3]
+          }
+        ],
         ["2027-04-02 14:00-16:00", "ok", "Fodbold", ["Mikkel"]]
       ]
     },
@@ -389,9 +416,33 @@
       "lang": "en",
       "say": "Not with Kollegerne if it rains",
       "when": [
-        ["2027-04-07 18:00-20:00", "block", "Kollegerne", [], { "weather": [["rain"], 9, 4] }],
-        ["2027-04-07 18:00-20:00", "ok", "Kollegerne", [], { "weather": [["sunny"], 9, 4] }],
-        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "weather": [["rain"], 9, 4] }],
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Kollegerne",
+          [],
+          {
+            "weather": [["rain"], 9, 4]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Kollegerne",
+          [],
+          {
+            "weather": [["sunny"], 9, 4]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "weather": [["rain"], 9, 4]
+          }
+        ],
         ["2027-04-07 18:00-20:00", "ok", "Kollegerne"]
       ]
     },
@@ -411,26 +462,72 @@
           "block",
           "Fodbold",
           [],
-          { "fits": "grill", "weather": [["cloudy"], 15, 3] }
+          {
+            "fits": "grill",
+            "weather": [["cloudy"], 15, 3]
+          }
         ],
         [
           "2027-04-07 18:00-20:00",
           "ok",
           "Fodbold",
           [],
-          { "fits": "grill", "weather": [["sunny"], 15, 3] }
+          {
+            "fits": "grill",
+            "weather": [["sunny"], 15, 3]
+          }
         ],
-        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "weather": [["cloudy"], 15, 3] }],
-        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "fits": "grill" }]
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "weather": [["cloudy"], 15, 3]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "fits": "grill"
+          }
+        ]
       ]
     },
     {
       "lang": "da",
       "say": "Jeg cykler, så ikke hvis det regner eller stormer",
       "when": [
-        ["2027-04-07 18:00-20:00", "block", "Fodbold", [], { "weather": [["rain"], 9, 4] }],
-        ["2027-04-07 18:00-20:00", "block", "Fodbold", [], { "weather": [["cloudy"], 9, 20] }],
-        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "weather": [["cloudy"], 9, 4] }]
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "weather": [["rain"], 9, 4]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "weather": [["cloudy"], 9, 20]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "weather": [["cloudy"], 9, 4]
+          }
+        ]
       ]
     },
     {
@@ -442,16 +539,30 @@
           "block",
           "Fodbold",
           [],
-          { "fits": "swim", "weather": [["sunny"], 17, 3] }
+          {
+            "fits": "swim",
+            "weather": [["sunny"], 17, 3]
+          }
         ],
         [
           "2027-04-07 14:00-16:00",
           "ok",
           "Fodbold",
           [],
-          { "fits": "swim", "weather": [["sunny"], 23, 3] }
+          {
+            "fits": "swim",
+            "weather": [["sunny"], 23, 3]
+          }
         ],
-        ["2027-04-07 14:00-16:00", "ok", "Fodbold", [], { "weather": [["sunny"], 17, 3] }]
+        [
+          "2027-04-07 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "weather": [["sunny"], 17, 3]
+          }
+        ]
       ]
     },
     {
@@ -463,14 +574,20 @@
           "block",
           "Fodbold",
           [],
-          { "fits": "sejl", "weather": [["sunny"], 14, 13] }
+          {
+            "fits": "sejl",
+            "weather": [["sunny"], 14, 13]
+          }
         ],
         [
           "2027-04-07 14:00-16:00",
           "ok",
           "Fodbold",
           [],
-          { "fits": "sejl", "weather": [["sunny"], 14, 7] }
+          {
+            "fits": "sejl",
+            "weather": [["sunny"], 14, 7]
+          }
         ]
       ]
     },
@@ -483,21 +600,30 @@
           "block",
           "Fodbold",
           [],
-          { "is": ["outdoors"], "weather": [["cloudy"], 6, 5] }
+          {
+            "is": ["outdoors"],
+            "weather": [["cloudy"], 6, 5]
+          }
         ],
         [
           "2027-04-07 14:00-16:00",
           "ok",
           "Fodbold",
           [],
-          { "is": ["outdoors"], "weather": [["cloudy"], 12, 5] }
+          {
+            "is": ["outdoors"],
+            "weather": [["cloudy"], 12, 5]
+          }
         ],
         [
           "2027-04-07 14:00-16:00",
           "ok",
           "Fodbold",
           [],
-          { "is": ["dinner"], "weather": [["cloudy"], 6, 5] }
+          {
+            "is": ["dinner"],
+            "weather": [["cloudy"], 6, 5]
+          }
         ]
       ]
     },
@@ -510,24 +636,52 @@
           "tell",
           "Fodbold",
           [],
-          { "weather": [["cloudy", "snow"], -1, 5] }
+          {
+            "weather": [["cloudy", "snow"], -1, 5]
+          }
         ],
         [
           "2027-04-07 14:00-16:00",
           "tell",
           "Fodbold",
           [],
-          { "weather": [["rain", "thunder"], 12, 5] }
+          {
+            "weather": [["rain", "thunder"], 12, 5]
+          }
         ],
-        ["2027-04-07 14:00-16:00", "ok", "Fodbold", [], { "weather": [["rain"], 12, 5] }]
+        [
+          "2027-04-07 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "weather": [["rain"], 12, 5]
+          }
+        ]
       ]
     },
     {
       "lang": "da",
       "say": "Weekender er bedst, hvis det er godt vejr",
       "when": [
-        ["2027-04-10 14:00-16:00", "like", "Fodbold", [], { "weather": [["sunny"], 16, 3] }],
-        ["2027-04-10 14:00-16:00", "ok", "Fodbold", [], { "weather": [["rain"], 16, 3] }]
+        [
+          "2027-04-10 14:00-16:00",
+          "like",
+          "Fodbold",
+          [],
+          {
+            "weather": [["sunny"], 16, 3]
+          }
+        ],
+        [
+          "2027-04-10 14:00-16:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "weather": [["rain"], 16, 3]
+          }
+        ]
       ]
     },
     {
@@ -539,21 +693,30 @@
           "block",
           "Fodbold",
           [],
-          { "is": ["outdoors"], "weather": [["sunny"], 18, 3] }
+          {
+            "is": ["outdoors"],
+            "weather": [["sunny"], 18, 3]
+          }
         ],
         [
           "2027-06-09 14:00-16:00",
           "ok",
           "Fodbold",
           [],
-          { "is": ["outdoors"], "weather": [["sunny"], 18, 3] }
+          {
+            "is": ["outdoors"],
+            "weather": [["sunny"], 18, 3]
+          }
         ],
         [
           "2027-06-09 14:00-16:00",
           "block",
           "Fodbold",
           [],
-          { "is": ["outdoors"], "weather": [["sunny"], 11, 3] }
+          {
+            "is": ["outdoors"],
+            "weather": [["sunny"], 11, 3]
+          }
         ]
       ]
     },
@@ -2143,6 +2306,46 @@
         ["2027-10-26 18:00-20:00", "block"],
         ["2027-10-28 18:00-20:00", "ok"],
         ["2027-10-20 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg vil ikke mødes med ikke almene i vinterferien",
+      "when": [
+        ["2028-02-16 18:00-20:00", "block", "Ikke Almene Ha'ere"],
+        ["2028-02-16 18:00-20:00", "ok", "Fodbold"],
+        ["2027-05-12 18:00-20:00", "ok", "Ikke Almene Ha'ere"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "min gruppe",
+      "earlier": ["Jeg vil ikke mødes med ikke almene i vinterferien"],
+      "asked": "Hvem er \"ikke almene\": en gruppe, en person eller noget andet?",
+      "when": [
+        ["2028-02-16 18:00-20:00", "block", "Ikke Almene Ha'ere"],
+        ["2028-02-16 18:00-20:00", "ok", "Fodbold"],
+        ["2027-05-12 18:00-20:00", "ok", "Ikke Almene Ha'ere"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "ikke almene",
+      "earlier": ["Jeg vil ikke mødes med ikke almene i vinterferien", "min gruppe"],
+      "asked": "Hvilken gruppe mener du med \"min gruppe\": Fodbold, Brætspil, Familien, Sejlgruppen, Kollegerne eller Ikke Almene Ha'ere?",
+      "when": [
+        ["2028-02-16 18:00-20:00", "block", "Ikke Almene Ha'ere"],
+        ["2028-02-16 18:00-20:00", "ok", "Fodbold"],
+        ["2027-05-12 18:00-20:00", "ok", "Ikke Almene Ha'ere"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Kun weekender med Ikke Almene Ha'ere",
+      "when": [
+        ["2027-05-12 18:00-20:00", "block", "Ikke Almene Ha'ere"],
+        ["2027-05-15 12:00-14:00", "ok", "Ikke Almene Ha'ere"],
+        ["2027-05-12 18:00-20:00", "ok", "Fodbold"]
       ]
     }
   ]

@@ -299,6 +299,8 @@ export interface BuiltRequest extends RulesRequest {
   knowsWeather: boolean;
   /** Whether it can ask which week the winter holiday is in; one from before #298 can't. */
   knowsSchool: boolean;
+  /** What we asked them last, which `text` answers; none from an older app. */
+  asked: string | null;
 }
 
 /** A request from an app that knows built rules (`built` is there), or null when it isn't valid. */
@@ -315,6 +317,7 @@ export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | 
       knowsAsks: body.asks === true,
       knowsWeather: body.weather === true,
       knowsSchool: body.school === true,
+      asked: cleanText(body.asked, 400),
     }
   );
 }
@@ -496,7 +499,65 @@ function testToWire(
   }
 }
 
-export function buildBuiltMessage(request: BuiltRequest, lang: Lang, nowMs: number): string {
+/**
+ * Their groups, where the words name one, as the number they go to the AI as
+ * ("#2"): the AI never sees a name, and one like "Ikke almene" would be read as
+ * words ("not common") and asked about. Only a group named for certain: its
+ * whole name, or its first two words or more; words that could be two groups
+ * are left as they are, for the AI to ask about. `ids` begins with the proposal's.
+ */
+export function marked(
+  request: BuiltRequest,
+  world: Pick<RuleWorld, "groups">,
+): { request: BuiltRequest; ids: string[] } {
+  const ids = numbered(request.built);
+  const groups = world.groups.map((g) => ({ id: g.id, words: plain(g.name).split(" ") }));
+  const same = (said: string, name: string, last: boolean) =>
+    said === name || (last && stem(said).length >= 3 && stem(said) === stem(name));
+  const mark = (text: string): string => {
+    const words = [...text.matchAll(/[\p{L}\p{N}'’]+/gu)];
+    let out = "";
+    let at = 0;
+    for (let i = 0; i < words.length;) {
+      const found = groups.flatMap(({ id, words: name }) => {
+        for (let n = Math.min(name.length, words.length - i); n >= Math.min(2, name.length); n--) {
+          const said = words.slice(i, i + n).map((w) => plain(w[0]));
+          if (said.every((w, k) => same(w, name[k], k === n - 1))) return [{ id, n }];
+        }
+        return [];
+      });
+      const most = Math.max(0, ...found.map((f) => f.n));
+      const longest = [...new Set(found.filter((f) => f.n === most).map((f) => f.id))];
+      if (longest.length !== 1) {
+        i++;
+        continue;
+      }
+      const [first, last] = [words[i], words[i + most - 1]];
+      if (!ids.includes(longest[0])) ids.push(longest[0]);
+      out += `${text.slice(at, first.index)}#${ids.indexOf(longest[0]) + 1}`;
+      at = last.index! + last[0].length;
+      i += most;
+    }
+    return out + text.slice(at);
+  };
+  return {
+    request: {
+      ...request,
+      text: mark(request.text),
+      earlier: request.earlier.map(mark),
+      asked: request.asked && mark(request.asked),
+    },
+    ids,
+  };
+}
+
+export function buildBuiltMessage(
+  request: BuiltRequest,
+  lang: Lang,
+  nowMs: number,
+  ids = numbered(request.built),
+  groupIds: ReadonlySet<string> = new Set(),
+): string {
   const today = new Intl.DateTimeFormat("en-GB", {
     timeZone: DEFAULT_ZONE,
     dateStyle: "full",
@@ -507,8 +568,13 @@ export function buildBuiltMessage(request: BuiltRequest, lang: Lang, nowMs: numb
   ];
   const { current, built, states } = request;
   const refining = !!current || built.length + states.length > 0;
+  if (ids.length > 0) {
+    const what = (id: string) => (groupIds.has(id) ? "one of their groups" : "a person");
+    lines.push(
+      `Who the numbers are: ${ids.map((id, i) => `#${i + 1} is ${what(id)}`).join(", ")}.`,
+    );
+  }
   if (refining) {
-    const ids = numbered(built);
     const lists = (all: All[]) =>
       all.map((a) => ({ all: a.map((t) => testToWire(t, ids, states)) }));
     // The fixed kinds the tests say go as tests too, so there is one way to say each thing.
@@ -537,8 +603,13 @@ export function buildBuiltMessage(request: BuiltRequest, lang: Lang, nowMs: numb
   for (const earlier of request.earlier) {
     lines.push(`Written earlier: <description>${earlier}</description>`);
   }
+  if (request.asked) {
+    lines.push(
+      `What we asked them, which they answer now: <description>${request.asked}</description>`,
+    );
+  }
   lines.push(
-    refining ? "What the person adds now:" : "The description:",
+    refining || request.asked ? "What the person adds now:" : "The description:",
     `<description>${request.text}</description>`,
   );
   return lines.join("\n");
@@ -909,7 +980,12 @@ export function readReading(
   const cannot = (Array.isArray(r.cannot) ? r.cannot : []).flatMap((c) => cleanText(c, 80) ?? []);
   const find = (said: string, what: "group" | "person"): string[] => {
     const number = /^#(\d+)$/.exec(said.trim());
-    if (number) return ids[Number(number[1]) - 1] ? [ids[Number(number[1]) - 1]] : [];
+    if (number) {
+      // A group's number where a person is meant, or the other way round, is no one.
+      const id = ids[Number(number[1]) - 1];
+      const group = world.groups.some((g) => g.id === id);
+      return id && group === (what === "group") ? [id] : [];
+    }
     const list = what === "group" ? world.groups : world.people;
     const found = called(said, list);
     if (found.length === 1) return [found[0].id];
