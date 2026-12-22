@@ -339,11 +339,13 @@ struct RulesScreen: View {
                 if choices.isEmpty {
                     take(answer.rules, answer.windows, answer.built ?? [], answer.states ?? [], answer.message)
                 } else {
-                    // The parts of every way to read it are found; which one was meant is asked before it is made.
+                    // Every way to read it is made while you watch, then which one was meant is asked.
                     message = nil
-                    play(ruleSearchScript(choices.flatMap {
-                        made($0.rules, $0.windows, $0.built, $0.states ?? [])
-                    }))
+                    var seen: Set<[String?]> = []
+                    let ways = choices.flatMap { made($0.rules, $0.windows, $0.built, $0.states ?? []) }
+                        .filter { seen.insert([$0.effect, $0.text, $0.detail]).inserted }
+                        .enumerated().map { $1.numbered($0) }
+                    play(ruleSearchScript(ways) + ruleMakeScript(ways))
                 }
             } catch {
                 await opening?.value
@@ -357,23 +359,29 @@ struct RulesScreen: View {
     private func choose(_ reading: RulesProposal.Reading) {
         choices = []
         doubt = nil
-        filling = texts.last ?? ""
-        take(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message, searched: true)
+        // It was made before we asked, so it is simply there.
+        put(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message)
     }
 
-    /// The proposal as it stands now, played in from what it was; its parts are found already when it was
-    /// one of several ways to read what was said.
+    /// The proposal as it stands now, played in from what it was.
     private func take(
         _ newRules: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [SaidRule],
-        _ newStates: [SaidState], _ newMessage: String?, searched: Bool = false
+        _ newStates: [SaidState], _ newMessage: String?
     ) {
         let made = made(newRules, newWindows, newBuilt, newStates)
+        put(newRules, newWindows, newBuilt, newStates, newMessage)
+        play(ruleSearchScript(made) + ruleMakeScript(made))
+    }
+
+    private func put(
+        _ newRules: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [SaidRule],
+        _ newStates: [SaidState], _ newMessage: String?
+    ) {
         rules = newRules
         windows = newWindows
         built = newBuilt
         states = newStates
         message = newMessage
-        play((searched ? [] : ruleSearchScript(made)) + ruleMakeScript(made))
     }
 
     /// What is new or changed against the proposal as it stands; a period that comes with a rule
@@ -422,6 +430,8 @@ struct RulesScreen: View {
             // By the clock, so the many short moments don't add up to a long wait.
             var next = ContinuousClock.now
             for frame in frames {
+                // Time lost to a slow moment is made up among the parts only: the making is always seen.
+                if frame.lined { next = max(next, .now) }
                 // The parts have their own pace while they are looked through.
                 withAnimation(frame.lined ? .smooth(duration: 0.4) : nil) { fill = frame }
                 if frame.tap { UIImpactFeedbackGenerator(style: .light).impactOccurred() }

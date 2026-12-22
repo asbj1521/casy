@@ -69,7 +69,7 @@ enum RuleFacts {
 /// One part of a rule being made.
 struct RulePiece: Equatable, Identifiable {
     enum Value: Equatable { case days([Int]), text(String) }
-    let id: String
+    var id: String
     let fact: String
     let value: Value
     var except = false
@@ -108,7 +108,7 @@ struct RulePiece: Equatable, Identifiable {
 
 /// A rule, a time you can or a period being made: its parts, and what it is when they have joined.
 struct RuleBuild: Equatable, Identifiable {
-    let id: String
+    private(set) var id: String
     /// Its type; nil for a period, which has none.
     let effect: String?
     let text: String
@@ -183,6 +183,14 @@ struct RuleBuild: Equatable, Identifiable {
 
     private static func days(_ days: [Int], _ id: String) -> RulePiece {
         RulePiece(id: "\(id).weekday", fact: "weekday", value: .days(days.sorted()))
+    }
+
+    /// Told apart from another way to read the same words, which may carry the same ids.
+    func numbered(_ n: Int) -> RuleBuild {
+        var new = self
+        new.id = "\(n).\(id)"
+        for i in pieces.indices { new.pieces[i].id = "\(n).\(pieces[i].id)" }
+        return new
     }
 
     /// With what it already had in place, so only what changed is set.
@@ -410,8 +418,8 @@ struct RuleFillStage: View {
                 .onTapGesture(perform: skip)
                 .accessibilityElement()
                 .accessibilityLabel(CasyStrings.tellThinking)
-                // Never read aloud (it isn't played for VoiceOver); the tests see how many are found.
-                .accessibilityValue(frame.waiting ? "" : String(frame.picked.count))
+                // Never read aloud (it isn't played for VoiceOver); the tests see how many are found, and when one is made.
+                .accessibilityValue(frame.waiting ? "" : frame.joined > 0 ? "made" : String(frame.picked.count))
                 .accessibilityIdentifier("rules.fill")
         }
         .task { if GroupsModel.shared.groups == nil { await GroupsModel.shared.load() } }

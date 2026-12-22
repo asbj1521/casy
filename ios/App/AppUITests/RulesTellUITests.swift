@@ -591,8 +591,12 @@ final class RulesTellUITests: XCTestCase {
     func testTwoWaysToReadItAreAskedAbout() {
         let app = openTell()
         write(app, "ikke løb tidligt")
-        // The parts of both ways are found before it is asked (#300).
+        // Both ways are made before it is asked (#300): their parts found, then joined.
         finds(3, app, "with two ways to read it")
+        let made = expectation(
+            for: NSPredicate(format: "value == 'made'"),
+            evaluatedWith: app.descendants(matching: .any)["rules.fill"])
+        XCTAssertEqual(XCTWaiter.wait(for: [made], timeout: 15), .completed, "both ways are made")
         let second = app.buttons["rules.choice.1"]
         XCTAssertTrue(second.waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["rules.choice.0"].label.contains("Aldrig med Løbeklubben før kl. 10:00"))
