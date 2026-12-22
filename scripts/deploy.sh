@@ -44,11 +44,12 @@ fi
 
 say "the database's changes:"
 plan=$(supabase db push --dry-run 2>&1) || die "couldn't read the database's state: $plan"
-printf '%s\n' "$plan" | sed 's/^/  /'
+# Without the tool's own talk: connecting, and that a newer version of it exists.
+grep -vE "^(Initialising|Connecting)|new version of Supabase CLI|We recommend updating" <<<"$plan" | sed 's/^/  /' || true
 
 yes_to "Deploy this to the live site?" "nothing was changed"
 
-if grep -q "up to date" <<<"$plan"; then
+if grep -q "database is up to date" <<<"$plan"; then
   say "no database changes"
 else
   supabase db push --yes || die "the database's changes failed; no function was deployed"
