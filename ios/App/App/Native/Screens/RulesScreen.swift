@@ -310,7 +310,7 @@ func ruleSummary(_ rule: PersonalRule) -> String {
     case .dayFree: days
     case .quiet:
         if rule.from == rule.to, rule.evenings != true {
-            dates(rule.from ?? "", rule.to ?? "")
+            ruleDates(rule.from ?? "", rule.to ?? "")
         } else {
             CasyStrings.rulesProse(
                 rule.evenings == true ? "quietEvenings" : "quiet", formatDayMonth(noon(rule.from ?? ""), lang),
@@ -340,7 +340,7 @@ private func onDays(_ days: [Int]) -> String {
     }
 }
 
-private func dates(_ from: String, _ to: String) -> String {
+func ruleDates(_ from: String, _ to: String) -> String {
     let first = formatDayMonth(noon(from), lang)
     return from == to ? first : CasyStrings.rulesWindowsRange(first, formatDayMonth(noon(to), lang))
 }
@@ -355,7 +355,7 @@ func ruleEffect(_ rule: PersonalRule) -> String {
     case .notAfter: CasyStrings.rulesEffect((rule.time ?? "") < "05:00" ? "notAfterNight" : "notAfter", rule.time ?? "", days)
     case .dayFree: CasyStrings.rulesEffect("dayFree", days)
     case .quiet:
-        CasyStrings.rulesEffect(rule.evenings == true ? "quietEvenings" : "quiet", dates(rule.from ?? "", rule.to ?? ""))
+        CasyStrings.rulesEffect(rule.evenings == true ? "quietEvenings" : "quiet", ruleDates(rule.from ?? "", rule.to ?? ""))
     case .buffer: CasyStrings.rulesEffect("buffer", rule.minutes ?? 30)
     case .perWeek: rule.max == 1 ? CasyStrings.rulesEffect("perWeekOne") : CasyStrings.rulesEffect("perWeek", rule.max ?? 2)
     case .earlyStart: CasyStrings.rulesEffect("earlyStart", rule.evening ?? "22:00", rule.morning ?? "09:00")
@@ -373,7 +373,7 @@ func ruleEffect(_ rule: PersonalRule) -> String {
 func windowEffect(_ window: AvailableWindow) -> String {
     var when = onDays(window.days)
     if let start = window.start, let end = window.end { when = CasyStrings.rulesEffect("hours", when, start, end) }
-    return CasyStrings.rulesEffect(window.includeNever ? "windowAll" : "window", when, dates(window.from, window.to))
+    return CasyStrings.rulesEffect(window.includeNever ? "windowAll" : "window", when, ruleDates(window.from, window.to))
 }
 
 func ruleIcon(_ kind: PersonalRule.Kind) -> String {
@@ -413,7 +413,6 @@ func freshRule(_ kind: PersonalRule.Kind) -> PersonalRule {
 /// one row. `lit` is the light on Tilføj regel as the AI's filling in begins.
 struct KeptRules: View {
     let add: () -> Void
-    var lit = false
     /// Just saved, lit for a moment.
     var fresh: Set<String> = []
     @Binding var unfolded: Bool
@@ -440,7 +439,6 @@ struct KeptRules: View {
                     .buttonStyle(.cardRow)
                     // Never saved over a list that hasn't been read.
                     .disabled(model.list == nil)
-                    .litRow(lit)
                     .accessibilityIdentifier("rules.add")
                 if folds {
                     Button { withAnimation(.smooth(duration: 0.25)) { unfolded.toggle() } } label: {
@@ -677,11 +675,10 @@ struct RuleKindsScreen: View {
     }
 }
 
-/// The kinds as rows, shown by Ny regel and by the AI's filling in (which lights the one it takes).
+/// The kinds as rows, shown by Ny regel.
 struct RuleKindsList: View {
     var pick: (PersonalRule.Kind) -> Void = { _ in }
     var pickWindow: () -> Void = {}
-    @Environment(\.ruleFill) private var fill
 
     var body: some View {
         CardList(spaced: false) {
@@ -707,8 +704,6 @@ struct RuleKindsList: View {
             CardRow(title, detail: detail, chevron: true, wrap: true, leading: { RuleBadge(icon: icon) })
         }
             .buttonStyle(.cardRow)
-            .litRow(fill?.part == .kind(kind))
-            .id(RulePart.kind(kind))
             .accessibilityIdentifier("rules.kind.\(kind)")
     }
 }
@@ -834,12 +829,10 @@ private struct RuleChange: View {
     }
 }
 
-/// A rule's words, its type and its settings: what Ret regel holds, and what the
-/// AI's filling in plays (`ruleFill`). Laid out as a built rule's (`RuleParts`).
+/// A rule's words, its type and its settings: what Ret regel holds. Laid out as a
+/// built rule's (`RuleParts`).
 struct RuleSettings: View {
     @Binding var rule: PersonalRule
-    @Environment(\.ruleFill) private var fill
-    private var part: RulePart? { fill?.part }
 
     var body: some View {
         RuleCard(effect: rule.effect, text: ruleSummary(rule))
@@ -853,12 +846,12 @@ struct RuleSettings: View {
     @ViewBuilder private var settings: some View {
         switch rule.kind {
         case .notBefore, .notAfter:
-            CardList(CasyStrings.rulesTime) { TimeWheels(time: binding(\.time, "10:00")).litRow(part == .time).id(RulePart.time) }
+            CardList(CasyStrings.rulesTime) { TimeWheels(time: binding(\.time, "10:00")) }
             CardList(CasyStrings.rulesDays) { dayChips([6, 7]) }
         case .dayFree:
             CardList(CasyStrings.rulesDays) { dayChips([7]) }
         case .quiet:
-            QuietCalendar(rule: $rule).litRing(part == .dates, radius: 16).padding(.top, 24).id(RulePart.dates)
+            QuietCalendar(rule: $rule).padding(.top, 24)
         case .buffer:
             CardList(CasyStrings.rulesRoom) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 88))], spacing: 8) {
@@ -877,17 +870,16 @@ struct RuleSettings: View {
                     }
                 }
                 .padding(10)
-                .litRow(part == .amount)
             }
         case .perWeek:
-            VStack(spacing: 0) { WeeklyLimit(count: binding(\.max, 2), lit: part == .amount) }.padding(.top, 24)
+            VStack(spacing: 0) { WeeklyLimit(count: binding(\.max, 2)) }.padding(.top, 24)
         case .earlyStart, .restAfterLate:
             NightRule(rule: $rule).padding(.top, 24)
         }
     }
 
     private func dayChips(_ fallback: [Int]) -> some View {
-        DayChips(days: binding(\.days, fallback)).padding(12).litRow(part == .days).id(RulePart.days)
+        DayChips(days: binding(\.days, fallback)).padding(12)
     }
 
     /// One of the rule's optional fields as a plain binding, with its value when unset.
@@ -1026,14 +1018,9 @@ private func words(_ key: String) -> String { CasyStrings.rulesPreview(key) }
 
 private struct NightRule: View {
     @Binding var rule: PersonalRule
-    @State private var opened: Bool?
-    @Environment(\.ruleFill) private var fill
+    /// The tile whose wheels are out, the morning's or the evening's.
+    @State private var active: Bool?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The tile whose wheels are out: the one tapped, or the one the AI is setting.
-    private var active: Bool? {
-        guard let fill else { return opened }
-        return fill.part == .morning ? true : fill.part == .evening ? false : nil
-    }
     private var early: Bool { rule.kind == .earlyStart }
     private var evening: String { rule.evening ?? (early ? "22:00" : "23:00") }
     private var morning: String { rule.morning ?? (early ? "09:00" : "11:00") }
@@ -1070,7 +1057,7 @@ private struct NightRule: View {
         let open = active == am
         let label = early ? (am ? "before" : "from") : (am ? "until" : "late")
         return Button {
-            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { opened = open ? nil : am }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { active = open ? nil : am }
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: am ? (early ? "sunrise.fill" : "bed.double.fill") : (early ? "moon.stars.fill" : "calendar"))
@@ -1094,7 +1081,6 @@ private struct NightRule: View {
 
 private struct WeeklyLimit: View {
     @Binding var count: Int
-    var lit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -1128,7 +1114,6 @@ private struct WeeklyLimit: View {
         }
         .padding(16)
         .ruleSurface()
-        .litRing(lit, radius: 16)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: count)
         .sensoryFeedback(.selection, trigger: count)
         Text(words("perWeek")).font(.subheadline).foregroundStyle(Theme.mutedForeground.color)
@@ -1192,7 +1177,6 @@ struct RangeCalendar: View {
     var marked = false
     @State private var month: Int64
     @State private var anchor: Int64?
-    @Environment(\.ruleFill) private var fill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(from: Binding<String>, to: Binding<String>, marked: Bool = false) {
@@ -1228,14 +1212,6 @@ struct RangeCalendar: View {
                 }
             }
         }
-        // The AI's taps page to the month they are in; a person is there already.
-        .onChange(of: from) { page(to: from) }
-        .onChange(of: to) { page(to: to) }
-    }
-
-    private func page(to day: String) {
-        guard fill != nil, let date = parseInstant(noon(day)) else { return }
-        month = startOfMonth(date, appTimeZone)
     }
 
     private func arrow(_ delta: Int) -> some View {
@@ -1484,20 +1460,17 @@ extension AvailableWindow {
 /// A window's dates, days and hours: what its editor holds, and what the AI's filling in plays.
 struct WindowSettings: View {
     @Binding var window: AvailableWindow
-    @Environment(\.ruleFill) private var fill
     @State private var endPicked = false
     /// The hours to come back to when Hele dagen goes off again.
     @State private var hoursBefore: (String, String)?
-    private var part: RulePart? { fill?.part }
-    private var endActive: Bool { fill == nil ? endPicked : part == .endTime }
 
     var body: some View {
         RuleCard(effect: "can", text: windowSentence(window), detail: windowDetail(window))
         CardList(CasyStrings.rulesWindowsDates, footnote: CasyStrings.rulesWindowsFootnote) {
-            RangeCalendar(from: $window.from, to: $window.to).padding(8).litRow(part == .dates).id(RulePart.dates)
+            RangeCalendar(from: $window.from, to: $window.to).padding(8)
         }
         CardList(CasyStrings.rulesDays) {
-            DayChips(days: $window.days).padding(12).litRow(part == .days).id(RulePart.days)
+            DayChips(days: $window.days).padding(12)
         }
         CardList(CasyStrings.rulesWindowsHours) {
             CardRow(CasyStrings.rulesWindowsWholeDay, icon: "sun") {
@@ -1506,11 +1479,9 @@ struct WindowSettings: View {
                     .tint(Theme.primary.color)
                     .accessibilityIdentifier("rules.windows.wholeDay")
             }
-            .litRow(part == .wholeDay)
-            .id(RulePart.wholeDay)
             .accessibilityElement(children: .contain)
             if !window.wholeDay {
-                hours.litRow(part == .time || part == .endTime).id(endActive ? RulePart.endTime : RulePart.time)
+                hours
             }
         }
         if !window.hoursValid {
@@ -1526,8 +1497,6 @@ struct WindowSettings: View {
                     .tint(Theme.primary.color)
                     .accessibilityIdentifier("rules.windows.includeNever")
             }
-            .litRow(part == .includeNever)
-            .id(RulePart.includeNever)
             .accessibilityElement(children: .contain)
         }
     }
@@ -1552,14 +1521,14 @@ struct WindowSettings: View {
             }
             .padding(12)
             TimeWheels(time: Binding(
-                get: { (endActive ? window.end : window.start) ?? "17:00" },
-                set: { if endActive { window.end = $0 } else { window.start = $0 } }))
-            .id(endActive)
+                get: { (endPicked ? window.end : window.start) ?? "17:00" },
+                set: { if endPicked { window.end = $0 } else { window.start = $0 } }))
+            .id(endPicked)
         }
     }
 
     private func hourTile(_ end: Bool) -> some View {
-        let picked = endActive == end
+        let picked = endPicked == end
         return Button { endPicked = end } label: {
             VStack(spacing: 2) {
                 Text(end ? CasyStrings.rulesTo : CasyStrings.rulesFrom).font(.subheadline)

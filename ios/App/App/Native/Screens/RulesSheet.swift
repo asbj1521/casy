@@ -63,21 +63,36 @@ enum RuleLook {
     }
 }
 
+extension EnvironmentValues {
+    /// A cross or a line is drawn as it appears, when a rule has just been made (#300).
+    @Entry var ruleMarkDraws = false
+}
+
 /// A cross, a line, a star, a question mark or a bell; a tick for a time you can.
 struct RuleMark: View {
     let effect: String
     let size: CGFloat
     var weight: CGFloat = 2.5
+    @Environment(\.ruleMarkDraws) private var draws
+    @State private var drawn = false
 
     var body: some View {
         switch effect {
-        case "never": Strokes(both: true).stroke(style: line).frame(width: size, height: size)
-        case "rather": Strokes(both: false).stroke(style: line).frame(width: size, height: size)
+        case "never": strokes(both: true)
+        case "rather": strokes(both: false)
         case "prefer": Image(systemName: "star.fill").font(.system(size: size))
         case "can": Image(systemName: "checkmark").font(.system(size: size, weight: .bold))
         case "tell": LucideIcon("bell", size: size * 1.2)
         default: Text(verbatim: "?").font(.system(size: size * 1.3, weight: .bold))
         }
+    }
+
+    private func strokes(both: Bool) -> some View {
+        Strokes(both: both)
+            .trim(from: 0, to: !draws || drawn ? 1 : 0)
+            .stroke(style: line)
+            .frame(width: size, height: size)
+            .onAppear { withAnimation(.easeOut(duration: 0.4).delay(0.25)) { drawn = true } }
     }
 
     private var line: StrokeStyle { StrokeStyle(lineWidth: weight, lineCap: .round) }
@@ -111,9 +126,9 @@ struct RuleBadge: View {
         self.size = size
     }
 
-    init(icon: String, color: Color = Theme.mutedForeground.color) {
+    init(icon: String, color: Color = Theme.mutedForeground.color, size: CGFloat = 30) {
         face = .icon(icon, color)
-        size = 30
+        self.size = size
     }
 
     var body: some View {
@@ -134,7 +149,7 @@ struct RuleBadge: View {
     @ViewBuilder private var mark: some View {
         switch face {
         case .type(let effect): RuleMark(effect: effect, size: size * 0.38).foregroundStyle(color)
-        case .icon(let name, _): LucideIcon(name, size: 16).foregroundStyle(color)
+        case .icon(let name, _): LucideIcon(name, size: size * 0.53).foregroundStyle(color)
         }
     }
 }
@@ -163,15 +178,15 @@ struct RuleCard: View {
     var days: RuleDays?
     /// Its words are on their way.
     var busy = false
-    /// While the AI fills it in, the share of its words said so far.
-    var part: Double = 1
+    /// In place of the type's mark, for what has none (a period).
+    var badge: RuleBadge?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                RuleBadge(effect, size: 34)
+                badge ?? RuleBadge(effect, size: 34)
                 VStack(alignment: .leading, spacing: 2) {
-                    sentence
+                    RuleLook.sentence(text, effect)
                         .font(.system(size: 17))
                         .foregroundStyle(Theme.foreground.color)
                         .fixedSize(horizontal: false, vertical: true)
@@ -187,15 +202,6 @@ struct RuleCard: View {
             if let days { days }
         }
         .ruleSurface()
-    }
-
-    /// The room is there from the start, so nothing moves as the words come.
-    private var sentence: Text {
-        guard part < 1 else { return RuleLook.sentence(text, effect) }
-        let words = text.split(separator: " ")
-        let here = Int(Double(words.count) * part)
-        let coming = Text((here > 0 ? " " : "") + words.dropFirst(here).joined(separator: " ")).foregroundStyle(.clear)
-        return Text("\(Text(words.prefix(here).joined(separator: " ")))\(coming)")
     }
 }
 
@@ -696,10 +702,9 @@ struct RuleTypes: View {
     var effects = RuleLook.effects
     let picked: String
     let set: (String) -> Void
-    @Environment(\.ruleFill) private var fill
 
     var body: some View {
-        CardList(footnote: picked.isEmpty ? " " : RuleLook.detail(picked)) {
+        CardList(footnote: RuleLook.detail(picked)) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(effects, id: \.self) { effect in
                     let on = effect == picked
@@ -728,19 +733,15 @@ struct RuleTypes: View {
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 4)
-            .litRow(fill?.part == .strength)
         }
-        .id(RulePart.strength)
     }
 }
 
-/// A rule's parts, as Ret regel shows them and the AI's filling in plays them.
+/// A rule's parts, as Ret regel shows them.
 struct RuleParts<More: View>: View {
     let said: SaidRule
     /// With the changes the sentence hasn't caught up with.
     let rule: BuiltRule
-    /// How many of the tests have been put in so far; nil for all of them.
-    var shown: Int?
     var busy = false
     /// A part changed, or left out for nil.
     var set: (SaidRule.Test, RuleTest?) -> Void = { _, _ in }
@@ -748,7 +749,6 @@ struct RuleParts<More: View>: View {
     var edit: (SaidRule.Test) -> Void = { _ in }
     /// What comes after the rule's own.
     @ViewBuilder var more: More
-    @Environment(\.ruleFill) private var fill
 
     private struct Section: Identifiable {
         let id: String
@@ -759,7 +759,7 @@ struct RuleParts<More: View>: View {
     /// One section for each list of tests that must all fit at once.
     private var sections: [Section] {
         var out: [Section] = []
-        for (index, place) in said.tests.enumerated() where index < shown ?? .max {
+        for (index, place) in said.tests.enumerated() {
             let id = "\(place.in)-\(place.all)"
             if let i = out.firstIndex(where: { $0.id == id }) {
                 out[i].tests.append((index, place))
@@ -772,13 +772,10 @@ struct RuleParts<More: View>: View {
     }
 
     var body: some View {
-        RuleCard(
-            effect: said.rule.effect, text: said.say, busy: busy,
-            part: shown.map { said.tests.isEmpty ? 1 : Double($0) / Double(said.tests.count) } ?? 1)
-        // While it is filled in, the pick comes last.
-        RuleTypes(picked: shown == nil || fill?.part == .strength ? rule.effect : "", set: setEffect)
+        RuleCard(effect: said.rule.effect, text: said.say, busy: busy)
+        RuleTypes(picked: rule.effect, set: setEffect)
         ForEach(sections) { section in
-            parts(section).transition(.opacity)
+            parts(section)
         }
         more
     }
@@ -795,8 +792,6 @@ struct RuleParts<More: View>: View {
             CardList(i == 0 ? section.title : nil) {
                 DayChips(days: weekdays(part.place))
                     .padding(12)
-                    .litRow(fill?.part == .test(part.index))
-                    .id(RulePart.test(part.index))
             }
         }
         if !rows.isEmpty {
@@ -835,22 +830,11 @@ private struct RulePartRow: View {
     let who: [String]
     let edit: () -> Void
     let drop: (() -> Void)?
-    @Environment(\.ruleFill) private var fill
-
-    /// The small word the name of the row makes needless: "Grupper: Fredagsbar", not "med Fredagsbar".
-    private var value: String {
-        let named = ["group", "member", "weekday", "month", "holiday", "schoolHoliday"]
-        let small = ["med ", "på ", "i ", "with ", "on ", "in ", "at "]
-        guard named.contains(fact), let word = small.first(where: { text.hasPrefix($0) }) else { return capitalize(text) }
-        return capitalize(String(text.dropFirst(word.count)))
-    }
 
     var body: some View {
         if TestEditor.facts.contains(fact) {
-            Button(action: edit) { ValueRow(CasyStrings.rulesBuilt("fact.\(fact)"), value, who: who) }
+            Button(action: edit) { ValueRow(RuleFacts.name(fact), RuleFacts.value(text, fact), who: who) }
                 .buttonStyle(.cardRow)
-                .litRow(fill?.part == .test(index))
-                .id(RulePart.test(index))
                 .accessibilityIdentifier("rules.built.test.\(index)")
         } else {
             CardRow(capitalize(text), leading: { EmptyView() }) {
@@ -882,8 +866,7 @@ private struct ValueRow: View {
     }
 
     private var faces: [RuleFace] {
-        guard !who.isEmpty, !textSize.isAccessibilitySize else { return [] }
-        return Array((groups.ruleGroups + groups.rulePeople).filter { who.contains($0.id) }.prefix(3))
+        textSize.isAccessibilitySize ? [] : groups.ruleFaces(who)
     }
 
     var body: some View {
@@ -931,6 +914,11 @@ extension GroupsModel {
     /// Coloured by their place in Grupper, as everywhere else.
     var ruleGroups: [RuleFace] {
         (groups ?? []).enumerated().map { RuleFace(id: $1.id, name: $1.name, index: $0, url: $1.pictureUrl) }
+    }
+
+    /// The first of those a rule names.
+    func ruleFaces(_ who: [String]) -> [RuleFace] {
+        who.isEmpty ? [] : Array((ruleGroups + rulePeople).filter { who.contains($0.id) }.prefix(3))
     }
 
     /// The people in your groups, each once, by name.

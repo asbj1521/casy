@@ -6,7 +6,7 @@ import SwiftUI
 /// Dine regler (#66), pushed inside Profil: a box open at the top to write or say
 /// what you want for your time, and under it Tilføj regel and the rules you have
 /// (`KeptRules`). What we made of your words is checked
-/// first: it is filled into the rules' own screens while you watch (`RulesFill.swift`),
+/// first: it is put together from its parts while you watch (`RulesFill.swift`),
 /// then listed (a tap changes one, its cross leaves it out) over what the rules
 /// do, and Gem keeps it. Built as Tilføj til kalender, with its box and its way
 /// of asking back.
@@ -38,8 +38,8 @@ struct RulesScreen: View {
     /// The filling in, while it plays.
     @State private var fill: RuleFrame?
     @State private var fillTask: Task<Void, Never>?
-    /// The row under the box, pressed as the filling in begins.
-    @State private var pressing = false
+    /// The words it is made of, shown over it.
+    @State private var filling = ""
     /// Not left for Profil, so there is someone to play it for.
     @State private var onScreen = true
     /// The kept rules folded out, and the ones just saved.
@@ -68,13 +68,13 @@ struct RulesScreen: View {
     var body: some View {
         ZStack {
             if let fill {
-                RuleFillStage(frame: fill, skip: { if !pending { endFill() } })
+                RuleFillStage(words: filling, frame: fill, skip: { if !pending { endFill() } })
             } else {
                 content.transition(.opacity)
             }
         }
         .casyPushedBar(
-            fill?.title ?? CasyStrings.rulesTitle, close: empty && !pending ? CasyStrings.done : CasyStrings.cancel,
+            CasyStrings.rulesTitle, close: empty && !pending ? CasyStrings.done : CasyStrings.cancel,
             action: closeSheet)
         .safeAreaInset(edge: .bottom) {
             if !empty, choices.isEmpty, !pending, !adding, fill == nil {
@@ -146,7 +146,7 @@ struct RulesScreen: View {
                 if boxShown {
                     box.allowsHitTesting(!pending)
                 }
-                if pending, !pressing {
+                if pending {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(CasyStrings.tellThinking)
@@ -173,7 +173,7 @@ struct RulesScreen: View {
                         .padding(.horizontal, 4)
                 }
                 if empty {
-                    KeptRules(add: { addingByHand = true }, lit: pressing, fresh: fresh, unfolded: $unfolded)
+                    KeptRules(add: { addingByHand = true }, fresh: fresh, unfolded: $unfolded)
                         .allowsHitTesting(!pending)
                         .padding(.top, 12)
                 }
@@ -319,7 +319,7 @@ struct RulesScreen: View {
     private func ask(_ text: String) {
         pending = true
         failure = nil
-        let opening = empty ? open() : nil
+        let opening = open(text)
         Task {
             defer { pending = false }
             do {
@@ -355,6 +355,7 @@ struct RulesScreen: View {
     private func choose(_ reading: RulesProposal.Reading) {
         choices = []
         doubt = nil
+        filling = texts.last ?? ""
         take(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message)
     }
 
@@ -363,59 +364,65 @@ struct RulesScreen: View {
         _ newRules: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [SaidRule],
         _ newStates: [SaidState], _ newMessage: String?
     ) {
-        let before = (rules: rules, windows: windows, built: built)
+        let before = (rules: rules, windows: windows, built: built, states: states)
         rules = newRules
         windows = newWindows
         built = newBuilt
         states = newStates
         message = newMessage
-        play(ruleFillScript(from: before, rules: rules, windows: windows, built: built))
+        // Only what is new or changed; a period that comes with a rule asking about it is a part of that.
+        let newBuilt = built.filter { new in !before.built.contains { $0.rule.says(new.rule) } }
+        var made = newBuilt.map { new in
+            RuleBuild(new).over(before.built.first { $0.id == new.id }.map { RuleBuild($0) })
+        }
+        made += rules.filter { new in !before.rules.contains { $0.says(new) } }.map { new in
+            RuleBuild(new).over(before.rules.first { $0.id == new.id }.map { RuleBuild($0) })
+        }
+        made += windows.filter { new in !before.windows.contains { $0.says(new) } }.map { new in
+            RuleBuild(new).over(before.windows.first { $0.id == new.id }.map { RuleBuild($0) })
+        }
+        made += states.filter { new in
+            !before.states.contains { $0.state == new.state } && !newBuilt.contains { $0.rule.asks(about: new.id) }
+        }.map { RuleBuild($0) }
+        play(ruleFillScript(made))
     }
 
     /// No filling in under reduced motion, or read aloud by VoiceOver: the answer is simply there.
     private var still: Bool { UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning }
 
-    /// The filling in begins as the words are sent, before the answer is here: the
-    /// row under the box is pressed, Ny regel comes in, and a light goes down its
-    /// kinds until we know which. Done once Ny regel stands there.
-    private func open() -> Task<Void, Never>? {
+    /// It begins as the words are sent, before the answer is here: a light jumps
+    /// about among the parts a rule can be made of until we know which.
+    /// Done once it has looked long enough to be seen.
+    private func open(_ text: String) -> Task<Void, Never>? {
         guard !still else { return nil }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         fillTask?.cancel()
-        pressing = true
+        filling = text
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        return Task {
-            try? await Task.sleep(for: .milliseconds(RuleTiming.press))
-            guard onScreen else { return pressing = false }
-            withAnimation(.smooth(duration: 0.3)) { fill = RuleFrame(page: .kinds, ms: 0) }
-            pressing = false
-            try? await Task.sleep(for: .milliseconds(RuleTiming.screen))
-            guard onScreen else { return }
-            fillTask = Task {
-                let kinds = PersonalRule.Kind.allCases.map(\.rawValue)
-                var i = 0
-                while !Task.isCancelled {
-                    fill = RuleFrame(page: .kinds, lit: .kind(kinds[i % kinds.count]), ms: 0)
-                    i += 1
-                    try? await Task.sleep(for: .milliseconds(RuleTiming.look))
-                }
+        withAnimation(.smooth(duration: 0.3)) { fill = RuleFrame() }
+        fillTask = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            var recent: [String] = []
+            while !Task.isCancelled {
+                let next = RuleFacts.anywhere(but: recent)
+                recent = recent.suffix(9) + [next]
+                fill = RuleFrame(looking: next)
+                try? await Task.sleep(for: .milliseconds(RuleTiming.look))
             }
         }
+        return Task { try? await Task.sleep(for: .milliseconds(RuleTiming.looked)) }
     }
 
-    /// The answer played into the rules' own screens, as Planlæg's is.
-    private func play(_ script: [RuleFrame]) {
+    /// The answer played, from the parts to the rules.
+    private func play(_ frames: [RuleFrame]) {
         fillTask?.cancel()
-        var frames = script
-        // Ny regel is there already: straight on to the kind.
-        if fill != nil, case .kinds? = frames.first?.page { frames.removeFirst() }
         guard let first = frames.first, !still, onScreen else { return endFill() }
         // Shown at once, so the result isn't seen before it is made.
         fill = first
         fillTask = Task {
             for frame in frames {
-                withAnimation(.smooth(duration: 0.3)) { fill = frame }
-                if frame.lit != nil { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                withAnimation(.smooth(duration: frame.lined ? 0.4 : 0.2)) { fill = frame }
+                if frame.tap { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                 try? await Task.sleep(for: .milliseconds(frame.ms))
                 guard !Task.isCancelled else { return }
             }

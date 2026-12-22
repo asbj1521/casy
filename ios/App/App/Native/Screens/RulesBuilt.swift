@@ -65,37 +65,6 @@ extension BuiltRule {
     }
 }
 
-private func factIcon(_ fact: String) -> String {
-    switch fact {
-    case "weekday": "calendar-days"
-    case "clock": "clock"
-    case "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "state": "calendar-range"
-    case "holiday": "flag"
-    case "schoolHoliday": "backpack"
-    case "squeezed": "layers"
-    case "dark": "moon"
-    case "notice": "hourglass"
-    case "group", "groupSize", "comingCount": "users"
-    case "member", "coming", "knownComing": "user"
-    case "workDay": "calendar-days"
-    case "emptyDay", "keepFree": "calendar-x"
-    case "near", "earlyNext", "lateBefore": "clock"
-    case "already", "row": "list-checks"
-    case "away": "plane"
-    case "named": "calendar-days"
-    case "event": "sparkles"
-    case "place": "map-pin"
-    case "length": "hourglass"
-    case "repeats": "refresh-cw"
-    case "by": "user"
-    case "answer": "circle-question-mark"
-    case "sky": "cloud-sun"
-    case "temperature": "thermometer"
-    case "wind": "wind"
-    default: "list-checks"
-    }
-}
-
 /// What two readings of the same words don't agree on, as one example.
 func doubtLine(_ doubt: RulesProposal.Doubt) -> String {
     let at = formatDate(doubt.at, lang) + (lang == .da ? " kl. " : " at ") + formatTime(doubt.at)
@@ -147,12 +116,11 @@ private struct TestRow: View {
     var busy = false
     let edit: () -> Void
     let drop: (() -> Void)?
-    @Environment(\.ruleFill) private var fill
 
     var body: some View {
         let known = TestEditor.facts.contains(fact)
         let title = capitalize(text)
-        CardRow(title, icon: factIcon(fact)) {
+        CardRow(title, icon: RuleFacts.icon(fact)) {
             if known {
                 LucideIcon("pencil", size: 16)
                     .foregroundStyle(Theme.mutedForeground.color)
@@ -167,8 +135,6 @@ private struct TestRow: View {
         .contentShape(Rectangle())
         .onTapGesture { if known { edit() } }
         .accessibilityAction(named: CasyStrings.rulesTellEdit) { if known { edit() } }
-        .litRow(fill?.part == .test(index))
-        .id(RulePart.test(index))
         .disabled(busy)
     }
 }
@@ -179,13 +145,7 @@ private struct TestRow: View {
 /// with its limits); Opdater hands it back.
 struct TestEditor: View {
     /// The kinds this app has settings for.
-    static let facts: Set<String> = [
-        "weekday", "clock", "month", "dates", "yearly", "nth", "monthDay", "parity", "everyWeeks", "holiday",
-        "schoolHoliday", "squeezed", "dark", "notice", "group", "member", "groupSize", "coming", "comingCount", "state",
-        "workDay", "emptyDay", "near", "earlyNext", "lateBefore", "already", "row", "keepFree", "away", "knownComing",
-        "named", "event", "place", "length", "repeats", "by", "answer",
-        "sky", "temperature", "wind",
-    ]
+    static let facts = Set(RuleFacts.all.map(\.fact))
 
     let start: RuleTest
     /// Not there yet, so it can be taken as it stands.
@@ -939,7 +899,7 @@ struct StateEditor: View {
                             CardRow(
                                 test.fact == "weekday"
                                     ? CasyStrings.rulesStates("weekday") : CasyStrings.rulesBuilt("fact.\(test.fact)"),
-                                icon: factIcon(test.fact), chevron: true)
+                                icon: RuleFacts.icon(test.fact), chevron: true)
                         }
                         .buttonStyle(.cardRow)
                         .accessibilityIdentifier("rules.state.add.\(test.fact)")
