@@ -5,7 +5,8 @@ import SwiftUI
 
 // What plays while the AI makes a rule (#300), all on one screen: your words over
 // every part a rule can be made of. A light jumps about among the parts while we
-// wait; when the answer is here it closes in on those it uses as the rest go away.
+// wait; when the answer is here it closes in on those it uses:
+// what it looks at and doesn't use goes away.
 // They line up, are set one by one, and join into the rule, where your words stood. Only the
 // answer decides what is picked, so what you see made is what you get.
 
@@ -233,7 +234,7 @@ enum RuleTiming {
     static let look = 150
     static let looked = 1500
     /// Its last stops as it closes in, slower and slower, and at one that is picked.
-    static let closing = [130, 130, 140, 150, 170, 200, 240, 290]
+    static let closing = [140, 140, 140, 140, 150, 160, 170, 190, 210, 240, 280]
     static let pick = 400
     static let line = 650
     static let tap = 230
@@ -247,7 +248,8 @@ enum RuleTiming {
 
 /// The answer as frames: the light closing in on the parts it takes, those lined up, set and
 /// joined, a rule at a time. What was there before and stayed as it was isn't shown.
-func ruleFillScript(_ builds: [RuleBuild]) -> [RuleFrame] {
+/// `seen` is where the light has just been.
+func ruleFillScript(_ builds: [RuleBuild], seen: [String]) -> [RuleFrame] {
     guard !builds.isEmpty else { return [] }
     var now = RuleFrame(builds: builds)
     var frames: [RuleFrame] = []
@@ -258,19 +260,23 @@ func ruleFillScript(_ builds: [RuleBuild]) -> [RuleFrame] {
         frames.append(now)
     }
     let needed = now.needed
-    // The rest go away from the far ones in, a little unevenly, and the light is
-    // each time at one of the nearest still to go: closer and closer, at last beside them.
+    // What the light has just been at and isn't used goes away as it leaves, and
+    // takes the unused ones beside it along: many at first, far out, then fewer and
+    // nearer, at last one by one next to those that stay.
     let far = RuleFacts.distances(to: needed).mapValues { $0 + .random(in: 0..<1.2) }
     var left = RuleFacts.all.map(\.fact).filter { !needed.contains($0) }.sorted { far[$0]! > far[$1]! }
-    for (i, ms) in RuleTiming.closing.enumerated() where !left.isEmpty {
-        let after = RuleTiming.closing.count - 1 - i
-        let going = Set(left.prefix(left.count - left.count * after / (after + 1)))
+    var going = Set(seen).subtracting(needed)
+    for (i, ms) in RuleTiming.closing.enumerated() {
         left.removeAll(where: going.contains)
-        let light = after == 0 ? going.randomElement() : left.prefix(max(1, left.count / 2)).randomElement() ?? going.first
+        guard let light = left.prefix(max(1, left.count / 3)).randomElement() else { break }
         push(ms) {
             $0.looking = light
-            $0.gone.formUnion(going.subtracting([light ?? ""]))
+            $0.gone.formUnion(going)
         }
+        let stops = RuleTiming.closing.count - i
+        let near = RuleFacts.distances(to: [light])
+        going = Set(left.sorted { near[$0]! < near[$1]! }.prefix((left.count * 2 + stops) / (stops + 1)))
+        going.insert(light)
     }
     var taken: Set<String> = []
     // One this app doesn't know yet isn't up there to be picked.

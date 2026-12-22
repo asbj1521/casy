@@ -38,6 +38,8 @@ struct RulesScreen: View {
     /// The filling in, while it plays.
     @State private var fill: RuleFrame?
     @State private var fillTask: Task<Void, Never>?
+    /// Where the light has just been.
+    @State private var seen: [String] = []
     /// The words it is made of, shown over it.
     @State private var filling = ""
     /// Not left for Profil, so there is someone to play it for.
@@ -356,6 +358,7 @@ struct RulesScreen: View {
         choices = []
         doubt = nil
         filling = texts.last ?? ""
+        seen = []
         take(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message)
     }
 
@@ -384,7 +387,7 @@ struct RulesScreen: View {
         made += states.filter { new in
             !before.states.contains { $0.state == new.state } && !newBuilt.contains { $0.rule.asks(about: new.id) }
         }.map { RuleBuild($0) }
-        play(ruleFillScript(made))
+        play(ruleFillScript(made, seen: seen.suffix(4)))
     }
 
     /// No filling in under reduced motion, or read aloud by VoiceOver: the answer is simply there.
@@ -398,14 +401,14 @@ struct RulesScreen: View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         fillTask?.cancel()
         filling = text
+        seen = []
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.smooth(duration: 0.3)) { fill = RuleFrame() }
         fillTask = Task {
             try? await Task.sleep(for: .milliseconds(300))
-            var recent: [String] = []
             while !Task.isCancelled {
-                let next = RuleFacts.anywhere(but: recent)
-                recent = recent.suffix(9) + [next]
+                let next = RuleFacts.anywhere(but: seen)
+                seen = seen.suffix(9) + [next]
                 fill = RuleFrame(looking: next)
                 try? await Task.sleep(for: .milliseconds(RuleTiming.look))
             }
