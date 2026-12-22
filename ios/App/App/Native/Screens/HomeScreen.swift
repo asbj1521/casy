@@ -85,7 +85,7 @@ struct HomeScreen: View {
             let paper = box.frame(in: .global).minY + TogetherLook.paperTop
             ZStack(alignment: .top) {
                 // The month as paper on a table while calendars lie on it (#288).
-                TogetherTable(dark: scheme == .dark).opacity(together.isOpen ? 1 : 0)
+                TogetherTable(dark: scheme == .dark).opacity(together.isOpen ? 1 : 0).allowsHitTesting(false)
                 months(column, bottomSafe: box.safeAreaInsets.bottom)
                     .background((together.isOpen ? Theme.card.color : Theme.background.color).ignoresSafeArea())
                     .clipShape(TogetherPaper(open: together.isOpen ? 1 : 0))
@@ -522,17 +522,22 @@ struct HomeScreen: View {
             // narrows; nothing slides over anything.
             HStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    Button { span = span == 1 ? 2 : 1 } label: {
-                        // What a press shows, in words, as the web's.
-                        Text(span == 1 ? CasyStrings.dayTwo : CasyStrings.dayOne)
-                            .font(.system(size: 15, weight: .semibold))
-                            .padding(.leading, 16)
-                            .padding(.trailing, 12)
-                            .frame(height: 40)
-                            .contentShape(Rectangle())
+                    // Everyone's faces lie where it would be (#288): its room only, nothing to find.
+                    if pile {
+                        Color.clear.frame(width: max(0, spanWidth - 1), height: 40)
+                    } else {
+                        Button { span = span == 1 ? 2 : 1 } label: {
+                            // What a press shows, in words, as the web's.
+                            Text(span == 1 ? CasyStrings.dayTwo : CasyStrings.dayOne)
+                                .font(.system(size: 15, weight: .semibold))
+                                .padding(.leading, 16)
+                                .padding(.trailing, 12)
+                                .frame(height: 40)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(span == 1 ? CasyStrings.dayShowTwo : CasyStrings.dayShowOne)
+                        .accessibilityIdentifier("day.span")
                     }
-                    .accessibilityLabel(span == 1 ? CasyStrings.dayShowTwo : CasyStrings.dayShowOne)
-                    .accessibilityIdentifier("day.span")
                     divider
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { spanWidth = $0 }
@@ -541,16 +546,17 @@ struct HomeScreen: View {
                 .accessibilityHidden(!day)
                 HStack(spacing: 0) {
                     if model.tell {
-                        Button { model.press("tell", nil) } label: {
-                            LucideIcon("plus", size: 24, stroke: 2.25)
-                                .frame(width: 44, height: 40)
-                                .contentShape(Rectangle())
+                        if pile {
+                            Color.clear.frame(width: 44, height: 40)
+                        } else {
+                            Button { model.press("tell", nil) } label: {
+                                LucideIcon("plus", size: 24, stroke: 2.25)
+                                    .frame(width: 44, height: 40)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(CasyStrings.homeTell)
+                            .accessibilityIdentifier("home.tell")
                         }
-                        .accessibilityLabel(CasyStrings.homeTell)
-                        .accessibilityIdentifier("home.tell")
-                        .opacity(pile ? 0 : 1)
-                        .allowsHitTesting(!pile)
-                        .accessibilityHidden(pile)
                         divider.opacity(pile ? 0 : 1)
                     }
                     Button {
@@ -884,6 +890,8 @@ struct HomeScreen: View {
             .accessibilityHidden(true)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { headerBottom = $0 }
+        // Over an open day of everyone's (#288) it is paper: the month scrolled under it is put away.
+        .background { Theme.card.color.padding(.top, -200).opacity(together.isOpen && spread ? 1 : 0) }
     }
 
     /// The web's count, 4 points outside the button's top right corner; none for 0.

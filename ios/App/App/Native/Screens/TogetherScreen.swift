@@ -429,7 +429,7 @@ private struct TogetherPicker: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: label).font(.subheadline).foregroundStyle(Theme.foreground.color).lineLimit(large ? 2 : 1)
                     if let detail {
-                        Text(verbatim: detail).font(.footnote).foregroundStyle(Theme.mutedForeground.color).lineLimit(large ? 2 : 1)
+                        Text(verbatim: detail).font(.footnote).foregroundStyle(Theme.mutedForeground.color).lineLimit(large ? 3 : 1)
                     }
                 }
                 Spacer(minLength: 0)

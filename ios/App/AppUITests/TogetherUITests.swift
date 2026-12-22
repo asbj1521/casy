@@ -96,9 +96,19 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue(freja.isSelected)
         away(app)
         XCTAssertTrue(says(app, "2026-10-16", "alle undtagen Sara fra 16"))
-        XCTAssertTrue(app.staticTexts["Dig, Jonas, Sara og Freja"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.staticTexts["Dig, Jonas, Sara og Freja"].waitForExistence(timeout: 5), app.staticTexts["together.title"].label)
         Thread.sleep(forTimeInterval: 1.5)
         shot("together-four")
+        // And Oliver: five faces, and + still there to press.
+        app.buttons["together.add"].tap()
+        app.buttons["together.friend.Oliver"].tap()
+        away(app)
+        XCTAssertTrue(app.buttons["together.face.Oliver"].waitForExistence(timeout: 5))
+        shot("together-five")
+        for id in ["together.close", "together.face.Jonas", "together.add", "home.today", "together.plan", "day.2026-10-08"] {
+            XCTAssertTrue(app.buttons[id].isHittable, id)
+        }
         // Another group: theirs and nobody else's.
         app.buttons["together.add"].tap()
         app.buttons["together.group.Løbeklubben"].tap()
