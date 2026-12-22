@@ -91,7 +91,8 @@ export function readPlaces(stopReason: string | null, text: string | undefined):
 // Apple's map.
 
 const API = "https://maps-api.apple.com/v1";
-const TIMEOUT_MS = 4000;
+/** All of one lookup, as a search waits for it. */
+const TIMEOUT_MS = 6000;
 const TRANSPORT: Record<TravelBy, string> = {
   car: "Automobile",
   transit: "Transit",
@@ -105,18 +106,22 @@ export type AskMap = (path: string, query: Record<string, string>) => Promise<un
 
 let kept: { token: string; until: number } | null = null;
 
-/** Apple's map with the app's key, or null where it isn't set up: then nothing is looked up. */
+/** Apple's map for one lookup, with the app's key, or null where it isn't set up: then nothing is looked up. */
 export function appleMap(get: typeof fetch = fetch): AskMap | null {
   const [keyId, key, team] = ["APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY", "APPLE_TEAM_ID"].map((name) =>
     Deno.env.get(name),
   );
   if (!keyId || !key || !team) return null;
+  let signal: AbortSignal | undefined;
   const ask = async (path: string, query: Record<string, string>, auth: string) => {
+    signal ??= AbortSignal.timeout(TIMEOUT_MS);
     const answer = await get(`${API}/${path}?${new URLSearchParams(query)}`, {
       headers: { Authorization: `Bearer ${auth}` },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
+    }).catch((err) => {
+      // Never the error itself: the address, with the place in it, can be in its words.
+      throw new Error(`Apple's map didn't answer ${path} (${(err as Error).name})`);
     });
-    // Never what was asked: the place is in it.
     if (!answer.ok) throw new Error(`Apple's map answered ${answer.status} to ${path}`);
     return await answer.json();
   };

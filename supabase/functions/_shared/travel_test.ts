@@ -329,9 +329,30 @@ Deno.test("nothing is looked up for a plan with a name of our own and no place",
   assertEquals([info.travel?.size, seen.length], [0, 0]);
 });
 
-Deno.test("no map without its key", () => {
-  for (const name of ["APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY", "APPLE_TEAM_ID"]) {
-    Deno.env.delete(name);
-  }
+Deno.test("no map without its key, and no place in what is logged when it is down", async () => {
+  const names = ["APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY", "APPLE_TEAM_ID"];
+  for (const name of names) Deno.env.delete(name);
   assertEquals(appleMap(), null);
+  const { privateKey } = (await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  )) as CryptoKeyPair;
+  const bytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", privateKey));
+  names.forEach((n) => Deno.env.set(n, "x"));
+  Deno.env.set("APPLE_MAPS_KEY", btoa(String.fromCharCode(...bytes)));
+  const seen: string[] = [];
+  const map = appleMap((url) => {
+    seen.push(String(url));
+    return String(url).includes("/token")
+      ? Promise.resolve(Response.json({ accessToken: "t", expiresInSeconds: 1800 }))
+      : Promise.reject(new TypeError(`error sending request for url (${url})`));
+  })!;
+  const said = await map("search", { q: "Hemmeligt sted" }).then(
+    () => "",
+    (err) => String(err),
+  );
+  names.forEach((n) => Deno.env.delete(n));
+  assertEquals(seen.length, 2);
+  assertEquals(said, "Error: Apple's map didn't answer search (TypeError)");
 });
