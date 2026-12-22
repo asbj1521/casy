@@ -109,6 +109,8 @@ export interface SuggestedEvent {
     question?: string;
     answer?: boolean;
   }[];
+  /** The dates a rule of your own has a yes ready for (#299); the app sends it. */
+  ruleYes?: string[];
 }
 
 /**

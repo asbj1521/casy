@@ -69,6 +69,13 @@ final class VoteDeck {
     /// first date, to look again or change an answer, and no thanks after.
     let startedDone: Bool
     private var saving: Task<Void, Never>?
+    /// The dates whose ready yes (#299) went from here, stepped over when the rest are answered.
+    private var sentReady: Set<String> = []
+    /// They'd rather answer themselves, or it has been sent.
+    private(set) var readyDone = false
+    /// The dates being sent, held as they were: the list has fewer for each that is saved.
+    private var sending: [CandidateDate]?
+    var isSending: Bool { sending != nil }
 
     static let hintKey = "casy-swipe-hint-seen"
 
@@ -131,6 +138,44 @@ final class VoteDeck {
 
     var current: CandidateDate? { done ? nil : dates[index] }
 
+    /// The dates one of your rules has a yes ready for (#299), before anything is
+    /// answered here. Never one with something important of yours near it: that is
+    /// looked at first.
+    var ready: [CandidateDate] {
+        if let sending { return sending }
+        guard !readyDone, given.isEmpty, event.status == .pending else { return [] }
+        let ids = Set(event.ruleYes ?? [])
+        return dates.filter { ids.contains($0.id) && answerOf($0) == nil && clashes($0).isEmpty }
+    }
+
+    func answerMyself() { readyDone = true }
+
+    /// The yes sent to these, as if each was answered; what is left is answered as
+    /// always. One that fails leaves the rest ready, and says so.
+    func sendReady(_ chosen: [CandidateDate]) async {
+        guard sending == nil, !chosen.isEmpty else { return }
+        sending = ready
+        error = nil
+        for date in chosen {
+            do {
+                let outcome = try await EventsModel.shared.answer(eventId, dateId: date.id, .accepted)
+                sentReady.insert(date.id)
+                if outcome == "scheduled" { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            } catch {
+                self.error = error.localizedDescription
+                await EventsModel.shared.load()
+                sending = nil
+                return
+            }
+        }
+        for id in sentReady { given[id] = .accepted }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        exit = .answer(.accepted)
+        index = dates.firstIndex { answerOf($0) == nil } ?? dates.count
+        readyDone = true
+        sending = nil
+    }
+
     /// The date as the server has it now, for the faces' answers.
     func latest(_ date: CandidateDate) -> CandidateDate {
         event.candidates.first { $0.id == date.id } ?? date
@@ -166,6 +211,7 @@ final class VoteDeck {
         exit = .answer(response)
         given[current.id] = response
         index += 1
+        while index < dates.count, sentReady.contains(dates[index].id) { index += 1 }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         save(current.id, response)
     }
@@ -235,6 +281,8 @@ struct HomeVotePanel: View {
     /// "Vil du sige hvorfor?" (#66) has had its answer: said, or Nej tak.
     @State private var whyAnswered = false
     @State private var whySent = false
+    /// Dates taken out of the yes that is ready (#299).
+    @State private var leftOut: Set<String> = []
 
     /// How long "Tak" stays before the card goes.
     static let thanks: Duration = .milliseconds(1600)
@@ -292,7 +340,7 @@ struct HomeVotePanel: View {
     private var asksWhy: Bool { !whyAnswered && deck.asksWhy }
 
     /// Folded only while there is a card to swipe and nothing to ask.
-    private var isFolded: Bool { folded && !deck.done && !deck.confirmMove && deck.confirmClash == nil }
+    private var isFolded: Bool { folded && !deck.done && deck.ready.isEmpty && !deck.confirmMove && deck.confirmClash == nil }
 
     @ViewBuilder private func panel(cardHeight: CGFloat, short: Bool) -> some View {
         VStack(spacing: 0) {
@@ -308,6 +356,8 @@ struct HomeVotePanel: View {
                         whySent = true
                         whyAnswered = true
                     }, skip: { whyAnswered = true })
+            } else if !deck.ready.isEmpty {
+                readyYes
             } else if deck.done || deck.current == nil {
                 thanks.frame(height: cardHeight)
             } else if let current = deck.current {
@@ -426,6 +476,72 @@ struct HomeVotePanel: View {
         }
     }
 
+    /// A yes one of your rules has ready (#299): its dates, each a tap from being left
+    /// out, and one button that sends it. Nothing is answered before that.
+    private var readyYes: some View {
+        let dates = deck.ready
+        let chosen = dates.filter { !leftOut.contains($0.id) }
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                RuleBadge("yes")
+                Text(CasyStrings.voteReadyTitle)
+                    .font(.headline)
+                    .foregroundStyle(Theme.foreground.color)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+            ForEach(dates, id: \.id) { date in readyRow(date, on: !leftOut.contains(date.id)) }
+            VStack(spacing: 8) {
+                FlowButton(busy: deck.isSending) {
+                    Task { await deck.sendReady(chosen) }
+                } label: {
+                    Text(CasyStrings.voteReadySend(max(chosen.count, 1)))
+                }
+                .disabled(chosen.isEmpty)
+                .accessibilityIdentifier("vote.ready.send")
+                FlowButton(kind: .quiet) { withAnimation(.snappy) { deck.answerMyself() } } label: {
+                    Text(CasyStrings.voteReadySelf)
+                }
+                .accessibilityIdentifier("vote.ready.self")
+            }
+            .padding(.top, 12)
+        }
+        .disabled(deck.isSending)
+    }
+
+    private func readyRow(_ date: CandidateDate, on: Bool) -> some View {
+        let headline = formatHeadline(
+            deck.event.settings.kind, vacationDays: deck.event.settings.days ?? 0, start: date.start, end: date.end, lang,
+            CasyStrings.headlineWords)
+        return Button {
+            if on { leftOut.insert(date.id) } else { leftOut.remove(date.id) }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: headline.lines.joined(separator: " "))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(on ? Theme.foreground.color : Theme.mutedForeground.color)
+                    Text(verbatim: headline.time)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.mutedForeground.color)
+                }
+                Spacer(minLength: 0)
+                LucideIcon("check", size: 20, stroke: 2.5)
+                    .foregroundStyle(Theme.emerald600.color)
+                    .opacity(on ? 1 : 0)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("vote.ready.\(date.id)")
+    }
+
     /// "Tak, du har svaret" (20 bold) and who is still to answer (15 muted).
     private var thanks: some View {
         VStack(spacing: 4) {
@@ -474,7 +590,7 @@ struct HomeVotePanel: View {
         }
         .onChange(of: deck.index) { old, new in
             // Answered by a button: the card flies off the way it was answered.
-            if new == old + 1, case .answer(let response) = deck.exit,
+            if new > old, case .answer(let response) = deck.exit,
                 !leaving.contains(where: { $0.date.id == deck.dates[old].id })
             {
                 leaving.append(Leaving(date: deck.dates[old], position: old + 1, exit: .answer(response), from: .zero))

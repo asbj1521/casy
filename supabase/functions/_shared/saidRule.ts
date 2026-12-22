@@ -961,6 +961,7 @@ export function sayRule(rule: BuiltRule, names: Names, lang: Lang): string {
     ask: `${ABOUT[lang].ask} ${da ? "datoer" : "dates"}`,
     tell: `${ABOUT[lang].tell} ${da ? "datoer" : "dates"}`,
     can: da ? "Du kan godt mødes" : "You can meet",
+    yes: da ? "Dit ja er klar til datoer" : "Your yes is ready for dates",
   }[rule.effect];
   // A named thing says itself what gives way; without one it is the whole calendar.
   const whatever = (all: All) =>
@@ -972,7 +973,12 @@ export function sayRule(rule: BuiltRule, names: Names, lang: Lang): string {
     : "";
   const except =
     rule.except.length > 0 ? `, ${da ? "undtagen" : "except"} ${either(rule.except, outer)}` : "";
-  return `${start} ${either(rule.any)}${despite}${except}`;
+  const when = either(rule.any);
+  // Only who suggests it: "Dit ja er klar, når Ida foreslår det".
+  if (rule.effect === "yes" && /^(når|when) /.test(when)) {
+    return `${da ? "Dit ja er klar," : "Your yes is ready"} ${when}${except}`;
+  }
+  return `${start} ${when}${despite}${except}`;
 }
 
 /** When a rule holds, without what it does: "dagen før en eksamen", for a note on a date (#296). */

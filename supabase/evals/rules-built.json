@@ -2599,6 +2599,96 @@
       "say": "Når det er to måneder siden, vi spillede Brætspil, så find en fredag hjemme hos mig",
       "when": [["2027-04-07 18:00-20:00", "ok", "Brætspil"]],
       "setups": [{ "who": "Brætspil", "unmet": 60, "days": [5], "place": "mig|hjemme" }]
+    },
+    {
+      "lang": "da",
+      "say": "Sig altid ja til fodbold",
+      "when": [
+        ["2027-04-07 18:00-20:00", "yes", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Always say yes to Brætspil, just not on Sundays",
+      "when": [
+        ["2027-04-07 18:00-20:00", "yes", "Brætspil"],
+        ["2027-04-11 18:00-20:00", "ok", "Brætspil"],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Svar ja for mig, når Mikkel foreslår noget",
+      "when": [
+        ["2027-04-07 18:00-20:00", "yes", "Fodbold", [], { "by": "Mikkel" }],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "by": "Anna" }]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "If Karen asks, I'm in",
+      "when": [
+        ["2027-04-07 18:00-20:00", "yes", "Familien", [], { "by": "Karen" }],
+        ["2027-04-07 18:00-20:00", "ok", "Familien", [], { "by": "Ole" }]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg er altid med til fodbold på hverdagsaftener",
+      "when": [
+        ["2027-04-07 18:00-20:00", "yes", "Fodbold"],
+        ["2027-04-10 18:00-20:00", "ok", "Fodbold"],
+        ["2027-04-07 10:00-12:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Bare sig ja til kollegerne, hvis der er mindst en uges varsel",
+      "when": [
+        ["2027-04-14 18:00-20:00", "yes", "Kollegerne"],
+        ["2027-03-30 18:00-20:00", "ok", "Kollegerne"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Accept anything Familien suggests, but ask me first if it's after nine in the evening",
+      "when": [
+        ["2027-04-07 17:00-19:00", "yes", "Familien"],
+        ["2027-04-07 21:30-23:00", "ask", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Sig ja til alt",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "none": true,
+      "message": true
+    },
+    {
+      "lang": "en",
+      "say": "Just say yes to everything on Fridays",
+      "when": [["2027-04-09 18:00-20:00", "ok"]],
+      "none": true,
+      "message": true
+    },
+    {
+      "lang": "da",
+      "say": "Sig altid nej til mandage",
+      "when": [
+        ["2027-04-05 18:00-20:00", "block"],
+        ["2027-04-06 18:00-20:00", "ok"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "What about Familien",
+      "earlier": ["Always say yes"],
+      "asked": "A yes can only be ready for a group, or for when a certain person suggests something. Who is it for?",
+      "when": [
+        ["2027-04-07 18:00-20:00", "yes", "Familien"],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"]
+      ]
     }
   ]
 }

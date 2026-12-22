@@ -47,6 +47,8 @@ export interface PushFacts {
   chosenAt: number | null;
   /** A weekly event's week (#94) that someone can't make, or that is off; the day a rule found (#299). */
   weekAt?: number | null;
+  /** How many of the suggested dates their own yes is ready for (#299), and of how many. */
+  yes?: { ready: number; of: number };
 }
 
 const TIME_ZONE = "Europe/Copenhagen";
@@ -95,6 +97,17 @@ const NAMES = {
   en: { someone: "Someone", event: "Event" },
 };
 
+/** Their yes, ready to send (#299): never why, on the lock screen. Null when none is. */
+function readyText(yes: PushFacts["yes"], lang: Lang): string | null {
+  if (!yes || yes.ready === 0) return null;
+  const da = lang === "da";
+  if (yes.ready >= yes.of)
+    return da ? "Dit ja er klar til at sende." : "Your yes is ready to send.";
+  return da
+    ? `Dit ja til ${yes.ready} af ${yes.of} er klar til at sende.`
+    : `Your yes to ${yes.ready} of ${yes.of} is ready to send.`;
+}
+
 /** The notification for these facts, in this language. */
 export function composePush(facts: PushFacts, lang: Lang): PushMessage {
   const actor = facts.actorName?.trim();
@@ -111,7 +124,9 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
     case "invited":
       return {
         title: event,
-        body: da ? `${who} foreslog datoer. Svar nu.` : `${who} suggested dates. Tap to answer.`,
+        body: da
+          ? `${who} foreslog datoer. ${readyText(facts.yes, lang) ?? "Svar nu."}`
+          : `${who} suggested dates. ${readyText(facts.yes, lang) ?? "Tap to answer."}`,
         url: dates,
         thread,
       };
@@ -166,8 +181,8 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
       return {
         title: event,
         body: da
-          ? `${who} har fundet nye datoer. Stem igen.`
-          : `${who} found new dates. Vote again.`,
+          ? `${who} har fundet nye datoer. ${readyText(facts.yes, lang) ?? "Stem igen."}`
+          : `${who} found new dates. ${readyText(facts.yes, lang) ?? "Vote again."}`,
         url: dates,
         thread,
       };

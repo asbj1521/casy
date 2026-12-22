@@ -91,6 +91,59 @@ final class HomeUITests: XCTestCase {
         XCTAssertFalse(yes.isSelected)
     }
 
+    /// A yes a rule has ready (#299): one date taken out and put back, sent with one
+    /// tap, and the date it isn't ready for answered as always.
+    @MainActor func testAYesThatIsReadyIsSentWithOneTap() async throws {
+        let app = try await openReadyVote()
+        let send = app.buttons["vote.ready.send"]
+        XCTAssertEqual(send.label, "Send ja til 2 datoer")
+        XCTAssertFalse(app.buttons["vote.accepted"].exists, "nothing to answer one by one yet")
+        shot("vote-ready")
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'vote.ready.d'")).firstMatch
+        first.tap()
+        XCTAssertEqual(send.label, "Send ja til 1 dato")
+        XCTAssertFalse(first.isSelected)
+        shot("vote-ready-one-out")
+        first.tap()
+        send.tap()
+        let card = app.descendants(matching: .any)["vote.card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.label.contains("Dato 3 af 3"), card.label)
+        shot("vote-ready-rest")
+        app.buttons["vote.back"].tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Du svarede: Kan"), evaluatedWith: card)
+        waitForExpectations(timeout: 5)
+        app.buttons["vote.accepted"].tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Dato 3 af 3"), evaluatedWith: card)
+        waitForExpectations(timeout: 5)
+        app.buttons["vote.accepted"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["vote.thanks"].waitForExistence(timeout: 5))
+    }
+
+    /// Svar selv (#299): every date is answered as always, and nothing has been sent.
+    @MainActor func testAReadyYesCanBeLeftForYourOwnAnswers() async throws {
+        let app = try await openReadyVote(["-casyTheme", "dark", "-casy.appearance", "dark"])
+        shot("vote-ready-dark")
+        app.buttons["vote.ready.self"].tap()
+        let card = app.descendants(matching: .any)["vote.card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.label.contains("Dato 1 af 3"), card.label)
+        XCTAssertFalse(card.label.contains("Du svarede"), card.label)
+    }
+
+    @MainActor private func openReadyVote(_ more: [String] = []) async throws -> XCUIApplication {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"ruleYes":true}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = launch(more)
+        let pill = app.buttons["home.pill"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        pill.tap()
+        XCTAssertTrue(app.buttons["vote.ready.send"].waitForExistence(timeout: 10))
+        return app
+    }
+
     /// In dark, as the page's own dark month.
     func testTheMonthInDark() {
         let app = launch(["-casyTheme", "dark", "-casy.appearance", "dark"])

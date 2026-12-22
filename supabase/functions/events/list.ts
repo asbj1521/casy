@@ -4,6 +4,7 @@ import { currentDate, type EventMode } from "../_shared/events.ts";
 import { pictureLinks } from "../_shared/pictures.ts";
 import { cleanProfile } from "../_shared/profileAi.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
+import { readyYes } from "./readyYes.ts";
 import { ruleNotes } from "./ruleNotes.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
 
@@ -201,7 +202,14 @@ export async function listEvents(
     );
   // Your own rules on these dates (#293, #296): one that now says no, a question, what you
   // wanted to know. Yours alone.
-  const notes = await ruleNotes(db, profileId, proposals, inviteesOf, answerOf, nameOf, lang);
+  const [notes, ready] = await Promise.all([
+    ruleNotes(db, profileId, proposals, inviteesOf, answerOf, nameOf, lang),
+    // The dates their yes is ready for (#299). Without it the vote is answered as any other.
+    readyYes(db, profileId, proposals, inviteesOf, answerOf).catch((err) => {
+      console.error("events: no yes could be made ready", err);
+      return new Map<string, string[]>();
+    }),
+  ]);
 
   return proposals.map((p) => {
     const date = current.get(p.id) ?? null;
@@ -272,6 +280,7 @@ export async function listEvents(
       ),
       ...(notes.get(p.id)?.ruleNotes.length ? { ruleNotes: notes.get(p.id)!.ruleNotes } : {}),
       ...(notes.get(p.id)?.ruleAsks.length ? { ruleAsks: notes.get(p.id)!.ruleAsks } : {}),
+      ...(ready.has(p.id) ? { ruleYes: ready.get(p.id) } : {}),
       // Weekly (#94): the coming weeks someone can't make (named) or that are off.
       ...(weeksOf.has(p.id)
         ? {

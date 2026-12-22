@@ -58,14 +58,14 @@ export interface Notes {
   ruleAsks: RuleAsk[];
 }
 
-interface EventDate {
+export interface EventDate {
   id: string;
   starts_at: string;
   ends_at: string;
   chosen_at: string | null;
 }
 
-interface Event {
+export interface Event {
   id: string;
   group_id: string;
   status: string;
@@ -78,7 +78,7 @@ interface Event {
   event_proposal_dates: EventDate[];
 }
 
-interface RulesRow {
+export interface RulesRow {
   profile_id: string;
   built: unknown;
   states: unknown;
@@ -87,9 +87,12 @@ interface RulesRow {
   winter_week: number | null;
 }
 
-const EVENT =
+/** What is read of someone's rules, as `RulesRow` has it. */
+export const RULES = "profile_id, built, states, named, town, winter_week";
+
+export const EVENT =
   "id, group_id, status, mode, created_by, title, place, note, settings, event_proposal_dates(id, starts_at, ends_at, chosen_at), event_invitees(profile_id)";
-type EventRow = Event & { event_invitees: { profile_id: string }[] };
+export type EventRow = Event & { event_invitees: { profile_id: string }[] };
 
 const checkedRules = (row: Pick<RulesRow, "built">): BuiltRule[] =>
   storedBuilt(row.built).filter(isChecked);
@@ -99,20 +102,21 @@ const checkedRules = (row: Pick<RulesRow, "built">): BuiltRule[] =>
  * was read when it was planned, or read now (`run`) for one planned on the
  * website or in an older app, which say nothing while they search.
  */
-async function about(
+export async function about(
   db: Db,
   event: Event,
   owners: readonly RulesRow[],
   run: typeof runSkill | null = null,
+  rulesOf: (row: RulesRow) => BuiltRule[] = checkedRules,
 ): Promise<EventInfo | undefined> {
-  const asking = ownersAsking(owners.map((o) => ({ id: o.profile_id, rules: checkedRules(o) })));
+  const asking = ownersAsking(owners.map((o) => ({ id: o.profile_id, rules: rulesOf(o) })));
   if (asking.length === 0 || !event.created_by) return undefined;
   const plan = readPlan(event);
   return await eventInfo(db, event.created_by, plan, asking, encryptionKeyFromEnv, run);
 }
 
 /** The dates still to come that answers count for: a vote's, or the one it found. */
-function openDates(event: Event, now: number): EventDate[] {
+export function openDates(event: Event, now: number): EventDate[] {
   if (event.mode !== "vote") return [];
   const coming = event.event_proposal_dates.filter((d) => Date.parse(d.starts_at) > now);
   if (event.status === "pending") return coming;
@@ -120,7 +124,7 @@ function openDates(event: Event, now: number): EventDate[] {
 }
 
 /** What one person has told us that the answer hangs on, beside the rules themselves. */
-interface OwnerTold {
+export interface OwnerTold {
   /** By date, then question. */
   answers: ReadonlyMap<string, ReadonlyMap<string, boolean>>;
   own?: OwnTime;
@@ -129,8 +133,12 @@ interface OwnerTold {
 }
 
 /** Their answers about these dates, and their own time around them when a rule looks at it. */
-async function told(db: Db, owner: RulesRow, dates: readonly EventDate[]): Promise<OwnerTold> {
-  const rules = checkedRules(owner);
+export async function told(
+  db: Db,
+  owner: RulesRow,
+  dates: readonly EventDate[],
+  rules: readonly BuiltRule[] = checkedRules(owner),
+): Promise<OwnerTold> {
   const answers = new Map<string, Map<string, boolean>>();
   if (questionsOf(rules).length > 0 && dates.length > 0) {
     const { data, error } = await db
@@ -164,6 +172,41 @@ function without(own: OwnTime | undefined, span: { start: number; end: number })
   return own && { ...own, busy: own.busy.filter(other), plans: own.plans.filter(other) };
 }
 
+/** Everything one person's rules can ask about one date, as it is now. */
+export function contextOn(
+  owner: RulesRow,
+  event: Event,
+  groupMembers: readonly string[],
+  invited: readonly string[],
+  answerOf: ReadonlyMap<string, string>,
+  now: number,
+  { answers, own, weather }: OwnerTold,
+  info: EventInfo | undefined,
+  date: EventDate,
+  days: Days,
+  rules: readonly BuiltRule[],
+) {
+  const others = [...new Set([...invited, ...rules.flatMap(peopleAsked)])];
+  return {
+    groupId: event.group_id,
+    memberIds: groupMembers,
+    now,
+    states: statesById(storedStates(owner.states)),
+    coming: answered(
+      others.filter((id) => id !== owner.profile_id),
+      new Set(invited),
+      (id) => answerOf.get(`${date.id}:${id}`) as Answer | undefined,
+      days.range,
+    ),
+    named: storedTimes(owner.named),
+    own: without(own, { start: Date.parse(date.starts_at), end: Date.parse(date.ends_at) }),
+    event: info,
+    answers: answers.get(date.id),
+    weather,
+    winterWeek: winterWeekOf(owner.winter_week),
+  };
+}
+
 /** What one person's rules say about an event's dates now; a date they said no to is settled. */
 function checkDates(
   owner: RulesRow,
@@ -172,43 +215,33 @@ function checkDates(
   invited: readonly string[],
   answerOf: ReadonlyMap<string, string>,
   now: number,
-  { answers, own, weather }: OwnerTold,
+  theirs: OwnerTold,
   info?: EventInfo,
 ): (Found & { date: EventDate; mine: string | undefined })[] {
   const rules = checkedRules(owner);
-  const states = statesById(storedStates(owner.states));
-  const named = storedTimes(owner.named);
-  const asked = rules.flatMap(peopleAsked);
-  const others = [...new Set([...invited, ...asked])].filter((id) => id !== owner.profile_id);
   return openDates(event, now).flatMap((date) => {
     const mine = answerOf.get(`${date.id}:${owner.profile_id}`);
     if (mine === "declined") return [];
     const span = { start: Date.parse(date.starts_at), end: Date.parse(date.ends_at) };
     const days = new Days(span.start, span.end);
-    const coming = answered(
-      others,
-      new Set(invited),
-      (id) => answerOf.get(`${date.id}:${id}`) as Answer | undefined,
-      days.range,
-    );
-    const context = {
-      groupId: event.group_id,
-      memberIds: groupMembers,
+    const context = contextOn(
+      owner,
+      event,
+      groupMembers,
+      invited,
+      answerOf,
       now,
-      states,
-      coming,
-      named,
-      own: without(own, span),
-      event: info,
-      answers: answers.get(date.id),
-      weather,
-      winterWeek: winterWeekOf(owner.winter_week),
-    };
+      theirs,
+      info,
+      date,
+      days,
+      rules,
+    );
     return checkDate(rules, context, span, days).map((found) => ({ ...found, date, mine }));
   });
 }
 
-async function membersOf(db: Db, groupIds: string[]): Promise<Map<string, string[]>> {
+export async function membersOf(db: Db, groupIds: string[]): Promise<Map<string, string[]>> {
   const { data, error } = await db
     .from("group_members")
     .select("group_id, profile_id")
@@ -237,7 +270,7 @@ export async function ruleNotes(
   if (open.length === 0) return out;
   const { data, error } = await db
     .from("personal_rules")
-    .select("profile_id, built, states, named, town, winter_week")
+    .select(RULES)
     .eq("profile_id", me)
     .maybeSingle();
   if (error) throw error;
@@ -349,7 +382,7 @@ export async function answerRule(
 }
 
 /** Everything needed to check one event for several people: who is in it, what they answered, their names. */
-async function around(db: Db, event: EventRow) {
+export async function around(db: Db, event: EventRow) {
   const invited = event.event_invitees.map((i) => i.profile_id);
   const [members, answers, people] = await Promise.all([
     membersOf(db, [event.group_id]),
@@ -404,7 +437,7 @@ export async function tellRuleOwners(
   if (!event || openDates(event, now).length === 0) return;
   const { data: rows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, built, states, named, town, winter_week")
+    .select(RULES)
     .in(
       "profile_id",
       event.event_invitees.map((i) => i.profile_id).filter((id) => id !== by),
@@ -459,7 +492,7 @@ export async function checkNearDates(db: Db, now = Date.now()): Promise<number> 
   for (let i = 0; i < everyone.length; i += 200) {
     const { data: some, error: rulesErr } = await db
       .from("personal_rules")
-      .select("profile_id, built, states, named, town, winter_week")
+      .select(RULES)
       .in("profile_id", everyone.slice(i, i + 200));
     if (rulesErr) throw rulesErr;
     rows.push(...(some as RulesRow[]).filter((r) => checkedRules(r).length > 0));

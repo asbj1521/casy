@@ -1,6 +1,6 @@
 # Rules that cover everything: the plan
 
-Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293), 3 (#294, #301), 4 (#295), 5 (#296), 6 (#297) and the school holidays of 7 (#298) are now, and of 8 "I can, whatever my calendar says" (E9), "Set the plan up" (E8) and "Nudge me" (E6, #299). It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
+Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293), 3 (#294, #301), 4 (#295), 5 (#296), 6 (#297) and the school holidays of 7 (#298) are now, and of 8 "I can, whatever my calendar says" (E9), "Set the plan up" (E8), "Nudge me" (E6) and "Answer for me" (E7, #299). It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
 
 ## The idea
 
@@ -61,7 +61,7 @@ What to take from it:
 | E4 | Ask me first | "Ask me before anything past nine" | the date stays open and you get a question | 12 | medium | 5 |
 | E5 | Tell me, privately | "Let me know if it's the night before an exam" | a push and a note only you see | 9 | medium | 5 |
 | E6 | Nudge me | "If we haven't met for a month, find a date" | a daily check that makes a suggestion ready; you press send | 8 | hard | 8 |
-| E7 | Answer for me | "Always say yes to my sister" | fills in your vote, tells you, and can be undone | 6 | hard | 8 |
+| E7 | Answer for me | "Always say yes to my sister" | has your yes ready for the vote, sent when you press Send | 6 | hard | 8 |
 | E8 | Set the plan up | "When I plan football it's always two hours at the pitch" | fills in Planlæg before you start | 4 | medium | 8 |
 | E9 | I can, whatever my calendar says | "Ignore the gym if it's the old gang" | cuts your calendar blocks, as Tider du kan does | 1 | medium | 8 |
 | E10 | Part of it | "I can come, but I have to leave at ten" | the date stays possible, with a note the group sees | not tested | hard | later |
@@ -264,7 +264,7 @@ Each can be released by itself. "Sayable" is how many of the 280 sentences could
 | 5 | **Ask me and tell me.** A1 to A5, E4, E5, P8 (built, #296; the pushes go under the switch for changed events) | 75% | the check that runs as dates come closer; two new kinds of push |
 | 6 | **Weather.** O1 to O4 (built, #297; asks nobody until `WEATHER_CONTACT` is set, which is when MET's terms are accepted) | 82% | a forecast source, a store of forecasts, a home town |
 | 7 | **The rest of the world.** W15 (built, #298). V9, O5 to O9 (#302) | 93% | one small job per source, each by itself |
-| 8 | **Rules that act.** E9, E8 and E6 (built, #299) and, last, E7 (#299) | 100% | most care: something happens without you pressing |
+| 8 | **Rules that act.** E9, E8, E6 and E7 (built, #299). E7 is the careful version: a yes is made ready, never sent by itself | 100% | most care: something happens without you pressing |
 | Own jobs | Rain dates; changing a rule by talking; E10 and E11 | | |
 
 - **Your Anders sentence** works in full after steps 1, 2 and 6. Weather in the search needs only step 1, and the daily check from step 5, so it can be moved up without harm.

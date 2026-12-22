@@ -11,6 +11,8 @@
  * `can` goes the other way, and frees time the calendar blocks (freeing.ts).
  * `set` is about no time at all: it fills in the person's own plan (setups.ts),
  * and neither is `nudge`, which finds a day when it has been long (nudges.ts).
+ * `yes` keeps nothing free either: it has a yes ready for the dates of a vote,
+ * sent when its owner says so (readyYes.ts).
  * Only times and a score cross over: nobody sees which rule it was.
  *
  * Every test is worked out as moments, the stretches of time it is true in,
@@ -73,7 +75,17 @@ import {
  * `ask` and `tell` (#296) take no time away: the date stays possible, and the
  * person alone is asked, or told, when there is one that the rule is about.
  */
-export const EFFECTS = ["never", "rather", "prefer", "ask", "tell", "can", "set", "nudge"] as const;
+export const EFFECTS = [
+  "never",
+  "rather",
+  "prefer",
+  "ask",
+  "tell",
+  "can",
+  "yes",
+  "set",
+  "nudge",
+] as const;
 export type Effect = (typeof EFFECTS)[number];
 
 export type Test = { not?: true } & (
@@ -456,6 +468,7 @@ export function cleanBuilt(value: unknown): BuiltRule | null {
   if (any[0].length === 0 && except.length === 0) return null;
   if ((effect === "never" || effect === "rather") && shutsOut(any, except)) return null;
   if (effect === "can" && !canFree(any, except)) return null;
+  if (effect === "yes" && !(namesWho(any) && canAnswer(any, except))) return null;
   // What is freed is only what is that thing's alone (#299).
   const marked = (lists: All[]) =>
     lists.map((all) =>
@@ -488,6 +501,20 @@ function cleanSetup(
 /** The rules that say something about time: all but those that fill in a plan or find a day for one (#299). */
 export const aboutTime = (rules: readonly BuiltRule[]): BuiltRule[] =>
   rules.filter((r) => r.effect !== "set" && r.effect !== "nudge");
+
+const isWho = (t: Test) => !t.not && ["group", "member", "by"].includes(t.fact);
+
+/** Whether a yes that is ready (#299) says whom it is for: a group, or who suggests it. Never yes to everyone. */
+export const namesWho = (any: All[]): boolean =>
+  any.length > 0 && any.every((all) => all.some(isWho));
+
+/** What only they can answer they answer on the date itself, with their yes. */
+const canAnswer = (any: All[], except: All[]) =>
+  ![...any, ...except].flat().some((t) => t.fact === "answer");
+
+/** The rules that say when somebody can be met; what they like, and a yes that is ready, don't. */
+export const aboutBusy = (rules: readonly BuiltRule[]): BuiltRule[] =>
+  aboutTime(rules).filter((r) => r.effect !== "yes");
 
 /**
  * Whether a rule may free time (#299): never all of it, and never by asking

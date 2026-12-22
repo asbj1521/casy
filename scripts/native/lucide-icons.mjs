@@ -42,6 +42,7 @@ export const ICONS = {
   thermometer: [2],
   wind: [2],
   check: [2, 2.5, 3, 3.5],
+  "check-check": [2.5],
   "chevron-down": [2],
   "chevron-left": [2],
   "chevron-right": [2],

@@ -1023,6 +1023,9 @@ public struct BuiltRule: Codable, Sendable, Equatable, Hashable, Identifiable {
     /// It fills in a plan, or finds a day for one (#299): about no time, so it has no days and no type to change.
     public var isAboutPlans: Bool { effect == "set" || effect == "nudge" }
 
+    /// Whether it says something about days: a yes that is ready (#299) is about whose dates they are.
+    public var hasDays: Bool { !isAboutPlans && effect != "yes" }
+
     /// What a rule fills in when such a plan is begun (#299), or finds a day for, a part each; none on any other.
     public var set: [RuleTest] {
         get {

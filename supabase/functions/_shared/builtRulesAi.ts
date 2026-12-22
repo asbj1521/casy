@@ -31,6 +31,7 @@ import {
   type Effect,
   MAX_GROUP,
   type Moments,
+  namesWho,
   outside,
   overlap,
   shutsOut,
@@ -210,6 +211,7 @@ Effects:
 - ask: the date is fine, but they want to be asked before they are down for it: "ask me first", "check with me before anything after nine", "spørg mig først".
 - tell: the date is fine, but they want to know: "let me know if it's the night before an exam", "sig til, hvis det er en søndag". Only for being told or asked in so many words; a plain wish not to is never or rather.
 - can: they can be met then although their calendar says they are busy, every time and not only between two dates: "ignore the gym if it's the old gang", "I can always move swimming for the family", "familien må gerne lægge noget oven i mit arbejde". Always with what it is for, or which days: a group, a weekday, what is planned. The thing in their calendar that gives way is named, "during": one certain activity goes in who as they say it ("fitness", "svømning", "gym"), never as sport, which would free every other sport too; "work", "shift" and "lecture" go in list. To ignore, drop, forget, skip or move something of their own when it is a certain group ("glem yoga, når det er drengene") is always this: it is the yoga that gives way, not the group. When they name nothing that gives way ("I always have time for the family"), it is can with the group alone. Only when they say that something they have on gives way, or that they always can: "the family comes first" is prefer, and "best with the family" too.
+- yes: they want their yes to be given for them when dates are suggested: "always say yes to football", "sig altid ja til brætspil", "if Mette asks, I'm in", "svar ja for mig, når drengene foreslår noget om fredagen". Only for saying yes, answering or being in. Always with whom it is for: a group, or by, the one who suggests it. The days, the clock and the like that they say it for go in the same all, and what it doesn't go for in except. That they have time, can or would like to ("I always have time for the family") is can or prefer, never yes. Never for a no or a maybe: "always say no to Mondays" is never.
 - state: no rule at all, but a period of their life they tell about. See States. name is only for this one, "" for the others.
 
 The circumstances are "any": a list of alternatives, and the rule holds when one of them does. Each alternative is "all": tests that must all be true at the same time. Nearly always there is one alternative. Use two only for a real "or" between different kinds of test; a choice within one test (Monday or Tuesday) goes in that test's list. An empty "all" means always, and only ever stands in "any": for "only", it is any that is always, and what is fine goes in except, never the other way round.
@@ -255,7 +257,7 @@ What the plan is: known when somebody makes one, so use these whenever a wish ha
 - place: where it is: who, the places as they say them: "København", "Jonas". "Not at Jonas's" is never, place "Jonas": it is about his home, not him. "Only in Copenhagen" is never, place "Copenhagen" in except. How far away or how long the trip there is, is no place: that goes in cannot.
 - length: how long it lasts: from and to in minutes, both included, "" for no limit. "Nothing over three hours" is never, length from "181". "Under two hours is fine" is length to "119" in except. "Long things" without a number is from "240", "a quick one" is to "90". Whole days are 1440 each.
 - repeats: it is planned again and again, not once: "nothing regular on Tuesdays".
-- by: who suggests it: who. "If Mette asks, I'm in" is about by Mette. Only for the one suggesting: coming is for who is there.
+- by: who suggests it: who. "If Mette asks, I'm in" is yes, by Mette. Only for the one suggesting: coming is for who is there.
 
 - knownComing: someone they know is coming. Only ever in except: "only if I know someone there" is never with knownComing in except. "Not if there are people I don't know" is the same.
 
@@ -303,6 +305,8 @@ Examples:
 "Ask me before anything past nine in the evening": ask, all: clock 21:00 to 05:00.
 "Kun hvis min søster kan passe børnene": never, any: always, except: ask "Kan din søster passe børnene?".
 "Ignore the gym if it's the old gang": can, all: group the old gang; named who "gym", from "during".
+"Sig altid ja til drengene, bare ikke om søndagen": yes, all: group drengene; except: weekday 7.
+"Say yes to everything": yes, any: always; we ask whom it is for.
 "Fodbold er altid to timer på banen": setups, who fodbold, minutes 120, place "Banen"; no rule.
 "Hvis jeg ikke har set drengene i en måned, så find en lørdag": setups, who drengene, unmet 30, days 6; no rule.
 "Glem yoga, når det er drengene": can, all: group drengene; named who "yoga", from "during".
@@ -332,6 +336,8 @@ export interface BuiltRequest extends RulesRequest {
   knowsSet: boolean;
   /** Whether it can open a plan from a rule that finds a day (#299). */
   knowsNudge: boolean;
+  /** Whether it can show a yes that is ready to send (#299). */
+  knowsYes: boolean;
   /** What we asked them last, which `text` answers; none from an older app. */
   asked: string | null;
 }
@@ -353,6 +359,7 @@ export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | 
       knowsCan: body.can === true,
       knowsSet: body.set === true,
       knowsNudge: body.nudge === true,
+      knowsYes: body.yes === true,
       asked: cleanText(body.asked, 400),
     }
   );
@@ -685,6 +692,8 @@ export interface Reading {
   states: RuleState[];
   /** A rule against whoever is with a certain person was left out, or only tells of it (shutsOut). */
   against: "left" | "told" | null;
+  /** A yes to whatever anyone suggests was left out: it must say whom it is for (#299). */
+  toAll?: boolean;
   /** Names that are no group or person we know, or more than one. */
   unclear: { said: string; what: "group" | "person"; options: string[]; found: boolean }[];
   /** What no test says, in the person's words. */
@@ -817,10 +826,11 @@ function testFromWire(
   const upTo = (raw: string, otherwise: number) => (raw === "" ? otherwise : Number(raw));
   const not = t.not === true;
   switch (t.fact) {
+    // A single one is sometimes put in the field for numbers.
     case "weekday":
-      return { fact: "weekday", not, days: numbers };
+      return { fact: "weekday", not, days: numbers.length > 0 ? numbers : [t.number] };
     case "month":
-      return { fact: "month", not, months: numbers };
+      return { fact: "month", not, months: numbers.length > 0 ? numbers : [t.number] };
     case "clock":
       return { fact: "clock", not, from: time(t.from || "05:00"), to: time(t.to || "05:00") };
     case "dates":
@@ -981,6 +991,7 @@ export function readReading(
     knowsCan,
     knowsSet,
     knowsNudge,
+    knowsYes,
     text: said = "",
     earlier = [],
   }: Pick<
@@ -994,6 +1005,7 @@ export function readReading(
     | "knowsCan"
     | "knowsSet"
     | "knowsNudge"
+    | "knowsYes"
   > &
     Partial<Pick<BuiltRequest, "text" | "earlier">> = {
     states: [],
@@ -1005,6 +1017,7 @@ export function readReading(
     knowsCan: true,
     knowsSet: true,
     knowsNudge: true,
+    knowsYes: true,
   },
 ): Reading | null {
   if (stopReason !== "end_turn" || !answer) return null;
@@ -1066,6 +1079,7 @@ export function readReading(
   const today = localAt(nowMs, DEFAULT_ZONE).day.iso;
   const built: BuiltRule[] = [];
   let against: Reading["against"] = null;
+  let toAll = false;
 
   // States first, so a rule finds the one it is about: by its name, among
   // those just told, those on screen and those kept.
@@ -1153,15 +1167,27 @@ export function readReading(
       cannot.push("");
       continue;
     }
-    if (!knowsCan && rule.effect === "can") {
+    if ((!knowsCan && rule.effect === "can") || (!knowsYes && rule.effect === "yes")) {
       cannot.push("");
       continue;
     }
+    // "What the family suggests" is a plan with that group, whoever of them it is.
+    const asGroup = (t: WireTest): WireTest =>
+      t.fact === "by" &&
+      t.who.length > 0 &&
+      t.who.every((w) => {
+        const number = /^#(\d+)$/.exec(w.trim());
+        return number
+          ? world.groups.some((g) => g.id === ids[Number(number[1]) - 1])
+          : called(w, world.people).length === 0 && isGroup(w);
+      })
+        ? { ...t, fact: "group" }
+        : t;
     const lists = (all: { all: WireTest[] }[]) =>
       all.map((a) =>
         a.all.map((t) =>
           testFromWire(
-            t.fact === "ask" ? { ...t, who: t.who.map(inNames) } : t,
+            t.fact === "ask" ? { ...t, who: t.who.map(inNames) } : asGroup(t),
             find,
             stateOf,
             isGroup,
@@ -1191,6 +1217,8 @@ export function readReading(
         knowsAsks && cleanBuilt({ id: crypto.randomUUID(), effect: "tell", any, except });
       if (told) built.push(told);
       against = told ? "told" : "left";
+    } else if (!clean && when && rule.effect === "yes" && !namesWho(when)) {
+      toAll = true;
     } else if (!clean && cannot.length === 0) cannot.push("");
   }
   for (const s of (Array.isArray(r.setups) ? r.setups : []).slice(0, MAX_PER_ANSWER)) {
@@ -1230,6 +1258,7 @@ export function readReading(
     windows: rest.windows,
     states,
     against,
+    ...(toAll ? { toAll } : {}),
     unclear,
     cannot,
     question: question === null ? null : withoutDashes(question),
@@ -1546,6 +1575,11 @@ function taken(reading: Reading, days: Days, context: Context): Record<Effect, M
     ask: held("ask"),
     tell: held("tell"),
     can: held("can"),
+    // A yes steps aside for these, so whether it says so itself is no difference.
+    yes: overlap(
+      held("yes"),
+      outside(union(held("never"), held("rather"), held("ask"), held("tell")), days.range),
+    ),
     set: [],
     nudge: [],
   };
@@ -1787,6 +1821,11 @@ export function remark(reading: Reading, lang: Lang): string | null {
     return da
       ? `Vi kan ikke finde "${said}" i dine grupper. Hvad hedder personen i appen?`
       : `We can't find "${said}" in your groups. What are they called in the app?`;
+  }
+  if (reading.toAll) {
+    return da
+      ? "Et ja kan kun være klar til en gruppe, eller når en bestemt person foreslår noget. Hvem skal det gælde?"
+      : "A yes can only be ready for a group, or for when a certain person suggests something. Who is it for?";
   }
   if (reading.question) return reading.question;
   const dayless = reading.states.find((s) => s.when.length === 0);

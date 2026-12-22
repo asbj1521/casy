@@ -929,12 +929,12 @@ interface BuiltCase {
   earlier?: string[];
   asked?: string;
   /**
-   * "2027-04-07 18:00-20:00", block, ok, like, ask or tell (#296), can (#299), the group (the first when not
+   * "2027-04-07 18:00-20:00", block, ok, like, ask or tell (#296), can or yes (#299), the group (the first when not
    * said), and who of it can't come (everyone can when not said, #293).
    */
   when: [
     string,
-    "block" | "ok" | "like" | "ask" | "tell" | "can",
+    "block" | "ok" | "like" | "ask" | "tell" | "can" | "yes",
     string?,
     string[]?,
     CaseEvent?,
@@ -967,6 +967,7 @@ const KNOWS = {
   knowsCan: true,
   knowsSet: true,
   knowsNudge: true,
+  knowsYes: true,
 };
 
 async function rulesBuilt(): Promise<Result[]> {
@@ -1100,7 +1101,7 @@ async function rulesBuilt(): Promise<Result[]> {
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
     const days = new Days(span.start, span.end);
-    for (const effect of ["ask", "tell", "can"] as const) {
+    for (const effect of ["ask", "tell", "can", "yes"] as const) {
       const held = whenHeld(reading.built, effect, days, context);
       if (held.some(([s, e]) => s < span.end && e > span.start)) return effect;
     }

@@ -34,6 +34,24 @@ interface Device {
   lang: "da" | "en";
 }
 
+/** events/readyYes.ts, handed in by the push function. */
+export type ReadyIn = (
+  db: Db,
+  me: string,
+  proposalId: string,
+) => Promise<{ ready: number; of: number }>;
+
+/** Only for new dates to answer; without it the notification says what it always has. */
+async function readyFor(db: Db, row: QueueRow, readyIn: ReadyIn) {
+  if (!row.proposal_id || (row.topic !== "invited" && row.topic !== "new_dates")) return undefined;
+  try {
+    return await readyIn(db, row.profile_id, row.proposal_id);
+  } catch (err) {
+    console.error(`push row ${row.id}: no yes could be made ready`, err);
+    return undefined;
+  }
+}
+
 /** The event's name and chosen date, read once for a row. */
 async function eventFacts(db: Db, proposalId: string) {
   const { data, error } = await db
@@ -76,6 +94,8 @@ function stillTrue(row: QueueRow, event: { chosenAt: number | null } | null): bo
 export async function drainQueue(
   db: Db,
   key: ApnsKey,
+  /** How many of a vote's dates someone's own yes is ready for (#299). */
+  readyIn: ReadyIn = () => Promise.resolve({ ready: 0, of: 0 }),
 ): Promise<{ claimed: number; sent: number; dropped: number }> {
   let claimed = 0;
   let sent = 0;
@@ -113,6 +133,7 @@ export async function drainQueue(
           groupId: row.group_id,
           chosenAt: event?.chosenAt ?? null,
           weekAt: row.week_at ? Date.parse(row.week_at) : null,
+          yes: await readyFor(db, row, readyIn),
         };
         let reached = false;
         let unreachable = false;

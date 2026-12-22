@@ -18,7 +18,7 @@ private func shortDate(_ day: String) -> String {
 
 /// The line under a rule's sentence: the next days it is about.
 func builtDetail(_ said: SaidRule) -> String {
-    if said.rule.isAboutPlans { return CasyStrings.rulesBuilt("\(said.rule.effect).detail") }
+    if !said.rule.hasDays { return CasyStrings.rulesBuilt("\(said.rule.effect).detail") }
     if said.depends == "people" { return CasyStrings.rulesBuilt("people") }
     if said.depends == "days" { return CasyStrings.rulesBuilt("days") }
     if said.depends == "calendar" { return CasyStrings.rulesBuilt("calendar") }

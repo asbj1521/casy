@@ -148,3 +148,12 @@ Deno.test("a rule that finds a day names the group and the day, never the rule (
   assertEquals(composePush(nudge(null), "da").url, "/plan/g1");
   assertEquals(composePush(nudge(null), "en").body, "It has been a while. Shall we find a day?");
 });
+
+Deno.test("a yes that is ready is said with the invitation, never why (#299)", () => {
+  const body = (ready: number, of: number, lang: "da" | "en") =>
+    composePush(facts("invited", { yes: { ready, of } }), lang).body;
+  assertEquals(body(2, 3, "da"), "Sara foreslog datoer. Dit ja til 2 af 3 er klar til at sende.");
+  assertEquals(body(3, 3, "da"), "Sara foreslog datoer. Dit ja er klar til at sende.");
+  assertEquals(body(1, 3, "en"), "Sara suggested dates. Your yes to 1 of 3 is ready to send.");
+  assertEquals(body(0, 3, "da"), "Sara foreslog datoer. Svar nu.");
+});

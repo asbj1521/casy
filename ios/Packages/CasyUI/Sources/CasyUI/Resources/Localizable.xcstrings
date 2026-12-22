@@ -29088,6 +29088,108 @@
         }
       }
     },
+    "rules.built.yes": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sig ja for mig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say yes for me"
+          }
+        }
+      }
+    },
+    "rules.built.yes.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit ja sendes først, når du trykker Send"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your yes is only sent when you press Send"
+          }
+        }
+      }
+    },
+    "vote.ready.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit ja er klar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your yes is ready"
+          }
+        }
+      }
+    },
+    "vote.ready.send.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send ja til 1 dato"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send yes to 1 date"
+          }
+        }
+      }
+    },
+    "vote.ready.send.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send ja til %d datoer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send yes to %d dates"
+          }
+        }
+      }
+    },
+    "vote.ready.self": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svar selv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer myself"
+          }
+        }
+      }
+    },
     "rules.built.nudge.push": {
       "extractionState": "manual",
       "localizations": {

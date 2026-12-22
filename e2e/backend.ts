@@ -696,6 +696,15 @@ export class FakeBackend {
       };
       return ok({ ...said(null, rule), ...one });
     }
+    if (body.text === "sig altid ja til fredagsbar") {
+      const rule: BuiltRule = {
+        id: "ai-yes",
+        effect: "yes",
+        any: [[{ fact: "group", groups: ["g-friday"] }]],
+        except: [],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
     if (body.text === "kun hvis jeg har fået løn") {
       const rule: BuiltRule = {
         id: "ai-paid",
@@ -1380,6 +1389,8 @@ export class FakeBackend {
         const date = event.candidates.find((c) => c.id === body.dateId);
         if (!date || !me) return fail(400, "Unknown date");
         date.answers[ME.id] = body.response as EventResponse;
+        // As the real one: a date answered has no yes ready any more.
+        if (event.ruleYes) event.ruleYes = event.ruleYes.filter((id) => id !== date.id);
         this.changed();
         return ok({ ...list(), outcome: this.decideVote(event) });
       }

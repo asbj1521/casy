@@ -957,6 +957,10 @@ public enum CasyStrings {
     public static var voteHint: String { text("swipe.hintShort") }
     public static var voteDoneTitle: String { text("swipe.doneTitle") }
     public static func voteWaitingFor(_ names: String) -> String { format("swipe.waitingFor", names) }
+    /// Your yes, ready to send (#299).
+    public static var voteReadyTitle: String { text("vote.ready.title") }
+    public static func voteReadySend(_ n: Int) -> String { count("vote.ready.send", n) }
+    public static var voteReadySelf: String { text("vote.ready.self") }
     public static var voteLater: String { text("swipe.later") }
     public static var voteDone: String { text("swipe.done") }
     public static var voteMoveConfirm: String { text("swipe.moveConfirm") }

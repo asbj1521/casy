@@ -665,6 +665,8 @@ private struct ProposeRules: Encodable, Sendable {
     let set = true
     /// And opens one on a day they found (#299).
     let nudge = true
+    /// And sends a yes that a rule has ready (#299).
+    let yes = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {

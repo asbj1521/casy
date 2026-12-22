@@ -20,7 +20,7 @@ enum RuleLook {
         case "never": Theme.never.color
         case "rather": Theme.amber600.color
         // A time you can is no type, but is shown beside them.
-        case "prefer", "can": Theme.emerald600.color
+        case "prefer", "can", "yes": Theme.emerald600.color
         case "tell": Theme.sky700.color
         // What it fills in is no type to change to either.
         case "set", "nudge": Theme.violet700.color
@@ -55,7 +55,7 @@ enum RuleLook {
         "Du bliver spurgt først", "Du får besked", "Helst ikke", "Helst kun", "Aldrig", "Helst", "Kun",
         "You are asked first", "You are told", "Preferably only", "Preferably not", "Rather not", "Preferably",
         "Never", "Only", "Du kan godt", "Du kan", "You can",
-        "Når du planlægger", "When you plan", "Når der er gået", "After",
+        "Dit ja er klar", "Your yes is ready", "Når du planlægger", "When you plan", "Når der er gået", "After",
     ]
 
     static func sentence(_ text: String, _ effect: String) -> Text {
@@ -70,7 +70,7 @@ extension EnvironmentValues {
     @Entry var ruleMarkDraws = false
 }
 
-/// A cross, a line, a star, a question mark or a bell; a tick for a time you can, a wand for
+/// A cross, a line, a star, a question mark or a bell; a tick for a time you can, two for a yes that is ready, a wand for
 /// what fills in a plan, and a day in the calendar for what finds one.
 struct RuleMark: View {
     let effect: String
@@ -88,6 +88,7 @@ struct RuleMark: View {
         case "tell": LucideIcon("bell", size: size * 1.2)
         case "set": LucideIcon("wand-sparkles", size: size * 1.3)
         case "nudge": LucideIcon("calendar-heart", size: size * 1.3)
+        case "yes": LucideIcon("check-check", size: size * 1.4, stroke: 2.5)
         default: Text(verbatim: "?").font(.system(size: size * 1.3, weight: .bold))
         }
     }
@@ -507,11 +508,11 @@ struct BuiltEditor: View {
                 },
             edit: { editing = true }
         ) {
-            // One about plans (#299) is felt on no days.
+            // One about plans, or with a yes ready (#299), is felt on no days.
             RuleCard(
                 effect: said.rule.effect, text: said.say,
-                detail: said.rule.isAboutPlans ? builtDetail(said) : nil,
-                days: said.rule.isAboutPlans ? nil : RuleDays(said))
+                detail: said.rule.hasDays ? nil : builtDetail(said),
+                days: said.rule.hasDays ? RuleDays(said) : nil)
             if change == nil, said.rule.effect == "nudge" { NudgeNeedsPush() }
             if said.leavesNothing {
                 Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true).padding(.top, 12)
@@ -735,6 +736,11 @@ extension BuiltRule {
     fileprivate func canDrop(_ place: SaidRule.Test) -> Bool {
         // One that finds a day always says how long it may be.
         if place.in == "set" { return set.count > 1 && self[place]?.fact != "unmet" }
+        // One with a yes ready (#299) always says whom it is for.
+        if effect == "yes", place.in == "any", let all = any.dropFirst(place.all).first {
+            let who = all.indices.filter { ["group", "member", "by"].contains(all[$0].fact) && !all[$0].not }
+            if who == [place.test] { return false }
+        }
         let always = any.allSatisfy(\.isEmpty)
         return place.in == "except"
             ? !always || except.count > 1 || (except.first?.count ?? 0) > 1
@@ -820,7 +826,7 @@ struct RuleParts<More: View>: View {
 
     var body: some View {
         RuleCard(effect: said.rule.effect, text: said.say, busy: busy)
-        if !rule.isAboutPlans { RuleTypes(picked: rule.effect, set: setEffect) }
+        if rule.hasDays { RuleTypes(picked: rule.effect, set: setEffect) }
         ForEach(sections) { section in
             parts(section)
         }

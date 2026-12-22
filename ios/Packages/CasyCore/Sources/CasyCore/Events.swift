@@ -295,6 +295,8 @@ public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var ruleNotes: [RuleNote]?
     /// What your own rules ask or tell you of its dates (#296); missing from an older function.
     public var ruleAsks: [RuleHint]?
+    /// The dates your own yes is ready for (#299), by id; none from an older function.
+    public var ruleYes: [String]?
 
     public init(
         id: String,

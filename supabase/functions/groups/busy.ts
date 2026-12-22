@@ -9,7 +9,7 @@ import {
   type EventPriority,
 } from "../_shared/eventPriority.ts";
 import {
-  aboutTime,
+  aboutBusy,
   builtBlocks,
   Days,
   dependsOnOwn,
@@ -268,7 +268,7 @@ export async function groupBusy(
     (rules ? (ruleRows ?? []) : []).map((row) => ({
       id: row.profile_id as string,
       // What someone likes is asked when the dates are ranked (rankDates.ts).
-      rules: aboutTime(storedBuilt(row.built)).filter((r) => r.effect !== "prefer"),
+      rules: aboutBusy(storedBuilt(row.built)).filter((r) => r.effect !== "prefer"),
     })),
   );
   const aboutPlan = about.some((o) => o.rules.some(needsPlan));
@@ -281,7 +281,7 @@ export async function groupBusy(
   const forecasts = await forecastsNear(
     db,
     (ruleRows ?? []).map((row) => ({
-      rules: aboutTime(storedBuilt(row.built)).filter((r) => rules || r.effect === "can"),
+      rules: aboutBusy(storedBuilt(row.built)).filter((r) => rules || r.effect === "can"),
       town: row.town,
     })),
     from.getTime(),
@@ -399,7 +399,7 @@ export async function groupBusy(
     for (const row of ruleRows ?? []) {
       const own = busyByMember.get(row.profile_id);
       const theirs = storedRules(row.rules);
-      const built = aboutTime(storedBuilt(row.built));
+      const built = aboutBusy(storedBuilt(row.built));
       if (!own || theirs.length + built.length === 0) continue;
       ruleOwners.add(row.profile_id);
       const inputs = [...own, ...(lookahead.get(row.profile_id) ?? [])];
@@ -449,6 +449,7 @@ export async function groupBusy(
     outdated,
     truncated,
     ...(aboutPlan ? { aboutPlan } : {}),
-    ...(ownOf ? { own: ownTime(ownOf) } : {}),
+    // Whether their time is known at all: a rule alone says nothing of what is in a calendar.
+    ...(ownOf ? { own: ownTime(ownOf), ownKnown: hasTimes.has(ownOf) } : {}),
   };
 }

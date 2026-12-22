@@ -13,6 +13,7 @@
  * app too old, so the page asks it to update (#281), and `{ phoneCalendar:
  * { externalId, name } }` with that calendar on this phone (the app's labels, #282),
  * and `{ ruleNotes: true }` with dates that no longer fit Mia's rules about who comes (#293),
+ * `{ ruleYes: true }` with a yes ready to send (#299),
  * and `{ ruleAsks: true }` with a question of hers and something she wanted to know (#296),
  * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
@@ -139,6 +140,7 @@ createServer((request, response) => {
         reasons?: boolean;
         ruleNotes?: boolean;
         ruleAsks?: boolean;
+        ruleYes?: boolean;
       };
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
@@ -172,6 +174,13 @@ createServer((request, response) => {
             { dateId: date.id, kind: "tell", say: "dagen før en eksamen" },
             { dateId: date.id, kind: "question", say: "", question: "Har du fået løn?" },
           ];
+        }
+      }
+      // A yes ready for all but the last date of each vote (#299).
+      if (seed.ruleYes) {
+        for (const event of backend.world.events) {
+          const ids = event.candidates.map((c) => c.id).slice(0, -1);
+          if (event.status === "pending" && ids.length > 0) event.ruleYes = ids;
         }
       }
       // The app's own labels test (#282, TestPhone.swift): a calendar it made on the

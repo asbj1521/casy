@@ -163,6 +163,27 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(kept.label.contains("Fitness"), kept.label)
     }
 
+    /// "Always say yes to the Friday bar" (#299): kept as a rule that says nothing goes
+    /// before Send, without days or a type to change, and never without whom it is for.
+    func testARuleThatHasAYesReady() {
+        let app = openTell()
+        write(app, "sig altid ja til fredagsbar")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        shot("rules-yes")
+        text(app, "Dit ja er klar til datoer med Fredagsbar").tap()
+        XCTAssertTrue(text(app, "Dit ja sendes først, når du trykker Send").waitForExistence(timeout: 10))
+        shot("rules-yes-open")
+        change(app)
+        XCTAssertFalse(app.buttons["rules.built.effect.never"].exists, "no type to change to")
+        shot("rules-yes-editor")
+        app.navigationBars["Ret regel"].buttons.element(boundBy: 0).tap()
+        app.navigationBars["Din regel"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
+        shot("rules-yes-kept")
+    }
+
     /// "Always two hours at the pitch" (#299): kept as a rule without days, a part of it
     /// changed, and Planlæg filled in from it, taken back, and never over what you set.
     func testARuleThatFillsInThePlan() {

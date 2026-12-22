@@ -188,6 +188,12 @@ const da: LegalCopy = {
               og når du sletter din konto.
             </li>
             <li>
+              <Term>Regler, der har dit ja klar:</Term> beder du os sige ja for dig, når en gruppe
+              eller en bestemt person foreslår datoer, gør vi dit ja klar til de datoer, din
+              kalender er fri på. Det bliver først sendt, når du trykker Send, og de andre kan ikke
+              se, at du har reglen.
+            </li>
+            <li>
               <Term>Din by til vejret:</Term> spørger en af dine regler til vejret, som &quot;ikke i
               regnvejr&quot;, vælger du en by fra en liste. Vi gemmer kun byen, aldrig en adresse,
               og kun du kan se den. Vi henter byens vejrudsigt hos MET Norway, Norges meteorologiske
@@ -813,6 +819,12 @@ const en: LegalCopy = {
               nothing is sent to them until you do it yourself. We keep when you were last told
               about the group, so you don&apos;t hear it too often. It is deleted after a year, when
               you leave the group, and when you delete your account.
+            </li>
+            <li>
+              <Term>Rules that have your yes ready:</Term> if you ask us to say yes for you when a
+              group or a certain person suggests dates, we make your yes ready for the dates your
+              calendar is free on. It is only sent when you press Send, and the others can&apos;t
+              see that you have the rule.
             </li>
             <li>
               <Term>Your town for the weather:</Term> if one of your rules asks about the weather,

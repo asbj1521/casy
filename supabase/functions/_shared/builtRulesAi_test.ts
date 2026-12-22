@@ -373,6 +373,7 @@ Deno.test("who is coming is found here, and a rule against someone is said so", 
       knowsCan: true,
       knowsSet: true,
       knowsNudge: true,
+      knowsYes: true,
     },
   )!;
   assertEquals([old.built, old.against], [[], "left"]);
@@ -423,6 +424,7 @@ Deno.test("an app from before states gets none of them", () => {
       knowsCan: true,
       knowsSet: true,
       knowsNudge: true,
+      knowsYes: true,
     },
   )!;
   assertEquals([old.states, old.built, old.cannot], [[], [], ["Børnene er her"]]);
@@ -526,6 +528,7 @@ Deno.test("more dates for a kept state are added, and others take their place", 
         knowsCan: true,
         knowsSet: true,
         knowsNudge: true,
+        knowsYes: true,
       },
     )!.states.map((s) => s.when);
   assertEquals(told(june.from, june.to), [[[april], [june]]]);
@@ -558,6 +561,7 @@ Deno.test(
       knowsCan: true,
       knowsSet: true,
       knowsNudge: true,
+      knowsYes: true,
     })!;
     assertEquals([old.built.length, old.cannot.length], [0, 1]);
   },
@@ -655,6 +659,7 @@ Deno.test("the weather is read, told apart, and left out for an app without a to
     knowsCan: true,
     knowsSet: true,
     knowsNudge: true,
+    knowsYes: true,
   })!;
   assertEquals([old.built, old.cannot], [[], [""]]);
 });
@@ -685,6 +690,7 @@ Deno.test("school holidays are read, told apart, and left out for an app without
     knowsCan: true,
     knowsSet: true,
     knowsNudge: true,
+    knowsYes: true,
   })!;
   assertEquals([old.built, old.cannot], [[], [""]]);
 });
@@ -702,6 +708,8 @@ Deno.test("the AI's small slips are read for what they say, and never guessed at
   const ask = read({ rules: [{ effect: "ask", any: lists([nine]), except: lists([]) }] });
   assertEquals([ask.built.length, ask.built[0].except], [1, []]);
   assertEquals(read(never([[nine]], [[]])).built.length, 1);
+  assertEquals(read(never([[wire("weekday", { number: 5 })]])).built[0].any, [[FRIDAY]]);
+  assertEquals(read(never([[wire("weekday")]])).built, []);
   // Of an "only" it may be the rule turned round.
   const flags = {
     knowsStates: true,
@@ -712,6 +720,7 @@ Deno.test("the AI's small slips are read for what they say, and never guessed at
     knowsCan: true,
     knowsSet: true,
     knowsNudge: true,
+    knowsYes: true,
   };
   const only = { states: [], ...flags, text: "Kun efter ni" };
   const turned = readReading("end_turn", answer(never([[nine]], [[]])), world, [], now, only)!;
@@ -830,6 +839,7 @@ Deno.test("a rule that frees time is only for an app that can show it (#299)", (
       knowsCan,
       knowsSet: true,
       knowsNudge: true,
+      knowsYes: true,
     })!;
   assertEquals(
     read(true).built.map((r) => r.effect),
@@ -853,12 +863,14 @@ Deno.test("what a plan usually is becomes a rule that fills it in (#299)", () =>
     knowsCan: true,
     knowsSet: true,
     knowsNudge: true,
+    knowsYes: true,
   };
   const read = (more: Record<string, unknown>, knowsSet = true) =>
     readReading("end_turn", answer(setup(more)), world, [], now, {
       ...knows,
       knowsSet,
       knowsNudge: true,
+      knowsYes: true,
     })!;
   const football = read({ minutes: 120, place: "Banen", start: "18:00", days: [2] }).built[0];
   assertEquals(football.effect, "set");
@@ -927,6 +939,7 @@ Deno.test("a wish for a day when it has been long is a rule that finds one (#299
         knowsCan: true,
         knowsSet: true,
         knowsNudge,
+        knowsYes: true,
         text,
       },
     )!;
@@ -950,3 +963,51 @@ Deno.test("a wish for a day when it has been long is a rule that finds one (#299
   assertEquals(compare([read({}), read({ unmet: 60 })], world, now).readings.length, 2);
   assertEquals(compare([read({}), read({})], world, now).readings.length, 1);
 });
+
+Deno.test(
+  "a yes that is ready says whom it is for, and is left out for an app that can't send it (#299)",
+  () => {
+    const yes = (any: unknown[][], except: unknown[][] = []) => ({
+      rules: [{ effect: "yes", any: lists(...any), except: lists(...except) }],
+    });
+    const football = wire("group", { who: ["fodbold"] });
+    const reading = read(yes([[football]], [[friday]]));
+    assertEquals(
+      [reading.built[0].effect, reading.built[0].any, reading.built[0].except],
+      ["yes", [[{ fact: "group", groups: ["g-football"] }]], [[FRIDAY]]],
+    );
+    assertEquals(remark(reading, "da"), null);
+    // Told apart by when it holds, as any rule is.
+    assertEquals(compare([reading, read(yes([[football]]))], world, now).readings.length, 2);
+    assertEquals(compare([reading, reading], world, now).readings.length, 1);
+    // Yes to everything, or to a day, is asked about.
+    for (const any of [[[]], [[friday]]]) {
+      const all = read(yes(any));
+      assertEquals(all.built, []);
+      assertStringIncludes(remark(all, "da")!, "Hvem skal det gælde?");
+      assertStringIncludes(remark(all, "en")!, "Who is it for?");
+    }
+    const by = read(yes([[wire("by", { who: ["Mikkel"] })]]));
+    assertEquals(by.built[0].any, [[{ fact: "by", people: ["p-mikkel"] }]]);
+    assertEquals(by.against, null);
+    const family = read(yes([[wire("by", { who: ["Familien"] })]]));
+    assertEquals(family.built[0].any, [[{ fact: "group", groups: ["g-family"] }]]);
+    // By its number as well, and a person's number stays who suggests it.
+    const one = (id: string) => read(yes([[wire("by", { who: ["#1"] })]]), [id]).built[0].any;
+    assertEquals(one("g-family"), [[{ fact: "group", groups: ["g-family"] }]]);
+    assertEquals(one("p-anna"), [[{ fact: "by", people: ["p-anna"] }]]);
+    const old = readReading("end_turn", answer(yes([[football]])), world, [], now, {
+      states: [],
+      knowsStates: true,
+      knowsNamed: true,
+      knowsAsks: true,
+      knowsWeather: true,
+      knowsSchool: true,
+      knowsCan: true,
+      knowsSet: true,
+      knowsNudge: true,
+      knowsYes: false,
+    })!;
+    assertEquals([old.built, old.cannot], [[], [""]]);
+  },
+);
