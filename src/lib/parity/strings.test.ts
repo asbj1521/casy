@@ -1442,6 +1442,13 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     en: "We couldn't change it right now. Try again.",
   },
   "rules.built.choose": { da: "Hvad mener du?", en: "What do you mean?" },
+  "rules.built.chooseHow": {
+    da: "Det kan forstås på flere måder. Vælg den rigtige.",
+    en: "It can be read in more than one way. Choose the right one.",
+  },
+  "rules.built.or": { da: "eller", en: "or" },
+  "rules.built.take": { da: "Vælg", en: "Choose" },
+  "rules.built.neither": { da: "Ingen af dem", en: "None of these" },
   "rules.built.differ": { da: "Forskellen er fx %@.", en: "They differ on %@, for example." },
   "rules.built.differWith": {
     da: "Forskellen er fx %1$@ med %2$@.",

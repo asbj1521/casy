@@ -996,32 +996,86 @@ struct StateEditor: View {
 
 // MARK: - More than one way to read it
 
-/// What was said, read in more than one way: each as a row with what it would
-/// do, and a time they don't agree on. A tap takes that one.
+private struct ChoicePress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// What was said, read in more than one way, asked as a question to answer: a card
+/// for each with what it would do, and a time they don't agree on. A tap takes that one.
 struct RuleChoices: View {
     let readings: [RulesProposal.Reading]
     let doubt: RulesProposal.Doubt?
     let pick: (RulesProposal.Reading) -> Void
 
     var body: some View {
-        CardList(CasyStrings.rulesBuilt("choose"), footnote: doubt.map(doubtLine), spaced: false) {
+        VStack(spacing: 10) {
+            VStack(spacing: 4) {
+                Text(CasyStrings.rulesBuilt("choose"))
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Theme.foreground.color)
+                    .accessibilityAddTraits(.isHeader)
+                Text(CasyStrings.rulesBuilt("chooseHow"))
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.mutedForeground.color)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.top, 8)
+            .padding(.bottom, 6)
             ForEach(Array(readings.enumerated()), id: \.offset) { i, reading in
-                Button { pick(reading) } label: {
-                    CardRow(
-                        lines(reading), detail: detail(reading), chevron: true, wrap: true,
-                        leading: { badge(reading) })
+                if i > 0 {
+                    Text(CasyStrings.rulesBuilt("or"))
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.mutedForeground.color)
                 }
-                .buttonStyle(.cardRow)
-                .environment(\.cardRowWrapsLabel, true)
-                .accessibilityIdentifier("rules.choice.\(i)")
+                Button { pick(reading) } label: { card(reading) }
+                    .buttonStyle(ChoicePress())
+                    .accessibilityIdentifier("rules.choice.\(i)")
+            }
+            if let doubt {
+                Text(doubtLine(doubt))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.mutedForeground.color)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
             }
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// One way to read it, all of it to be pressed, with what pressing it does along its bottom.
+    private func card(_ reading: RulesProposal.Reading) -> some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                badge(reading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(lines(reading)).font(.system(size: 17)).foregroundStyle(Theme.foreground.color)
+                    if let detail = detail(reading) {
+                        Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground.color)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Text(CasyStrings.rulesBuilt("take"))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.primary.color)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(Theme.primary.color.opacity(0.14), in: Capsule())
+        }
+        .padding(16)
+        .ruleSurface()
+        .contentShape(Rectangle())
     }
 
     /// Its type, when everything in it is of the same one.
     private func badge(_ r: RulesProposal.Reading) -> RuleBadge {
         let types = Set(r.built.map(\.rule.effect) + r.rules.map(\.effect) + r.windows.map { _ in "can" })
-        return types.count == 1 ? RuleBadge(types.first!) : RuleBadge(icon: "list-checks")
+        return types.count == 1 ? RuleBadge(types.first!, size: 34) : RuleBadge(icon: "list-checks", size: 34)
     }
 
     private func lines(_ r: RulesProposal.Reading) -> String {

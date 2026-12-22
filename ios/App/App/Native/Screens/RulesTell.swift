@@ -153,6 +153,10 @@ struct RulesScreen: View {
                             .font(.system(size: 15))
                             .foregroundStyle(Theme.mutedForeground.color)
                     }
+                } else if !choices.isEmpty, !adding {
+                    GlassButton(size: .small, action: { adding = true }) { Text(CasyStrings.rulesBuilt("neither")) }
+                        .accessibilityIdentifier("rules.choice.neither")
+                        .frame(maxWidth: .infinity)
                 } else if !empty, !adding, !asked {
                     WrapLayout(spacing: 8) {
                         GlassButton(icon: "message-square-plus", size: .small, action: { adding = true }) {
@@ -359,6 +363,7 @@ struct RulesScreen: View {
     private func choose(_ reading: RulesProposal.Reading) {
         choices = []
         doubt = nil
+        adding = false
         // It was made before we asked, so it is simply there.
         put(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message)
     }

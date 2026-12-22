@@ -603,6 +603,10 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(text(app, "Forskellen er fx tors. 8. okt. kl. 09:00 med Løbeklubben.").exists)
         XCTAssertFalse(app.buttons["rules.tell.save"].exists, "nothing to keep until one is picked")
         shot("rules-built-choice")
+        // None of them: said another way, in the box under them.
+        app.buttons["rules.choice.neither"].tap()
+        XCTAssertTrue(app.textViews["tell.box"].waitForExistence(timeout: 10))
+        XCTAssertTrue(second.exists)
         second.tap()
         XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
         XCTAssertTrue(text(app, "Aldrig med Løbeklubben i weekenden før kl. 10:00").exists)
