@@ -8,7 +8,10 @@ import SwiftUI
 final class ProfileModel {
     static let shared = ProfileModel()
 
-    private(set) var whoAmI: WhoAmI?
+    private(set) var whoAmI: WhoAmI? {
+        // Whether the AI is on for you, for the next start: the plus and the field's ✨ are there at once.
+        didSet { if let whoAmI { PhoneKept.write("aiOn", whoAmI.aiAllowed == true) } }
+    }
     private(set) var email: String?
     /// Who is signed in, for marking "Dig" in admin mode's lists.
     private(set) var userId: String?

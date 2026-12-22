@@ -575,9 +575,9 @@ final class HomeModel {
             profile: ProfileModel.shared.whoAmI == nil ? page.badges.profile : ProfileModel.shared.invitations)
     }
 
-    /// Tilføj til kalender offered: the AI is on for you.
+    /// Tilføj til kalender offered: the AI is on for you, as last time until it is read again.
     var tell: Bool {
-        guard Self.ownData, let who = ProfileModel.shared.whoAmI else { return page.tell }
+        guard Self.ownData, let who = ProfileModel.shared.whoAmI else { return page.tell || keptTell }
         return who.aiAllowed == true
     }
 
@@ -589,6 +589,8 @@ final class HomeModel {
 
     /// The calendars gone through in the tour, kept here per person; the page's handed over.
     private(set) var tourSeen: Set<String> = []
+    /// The AI was on for you when the app was last here.
+    private var keptTell = false
     @ObservationIgnored private var userId: String?
     private static func tourKey(_ userId: String) -> String { "casy.calendarTourSeen.\(userId)" }
 
@@ -601,6 +603,7 @@ final class HomeModel {
             PhoneKept.forgetAll()
         }
         tourSeen = userId.flatMap { UserDefaults.standard.stringArray(forKey: Self.tourKey($0)) }.map(Set.init) ?? []
+        keptTell = PhoneKept.read("aiOn", as: Bool.self) == true
         // The faces beside Kalendere are there from the first moment (#288).
         if userId != nil { TogetherModel.shared.remembered() }
     }

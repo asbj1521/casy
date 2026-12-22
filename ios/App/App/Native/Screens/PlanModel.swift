@@ -796,7 +796,6 @@ final class PlanModel {
         if profile.whoAmI == nil { await profile.load() }
         guard let whoAmI = profile.whoAmI else { return }
         aiOn = whoAmI.aiAllowed == true
-        PhoneKept.write("aiOn", aiOn)
     }
 
     /// The plan as it stands, for the fill to play back from.
