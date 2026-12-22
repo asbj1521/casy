@@ -193,7 +193,7 @@ public func togetherPlan(
 
 /// How somebody is named on the page: in their circle, in a sentence, and by one letter.
 public struct TogetherName: Equatable, Sendable {
-    /// What a circle has room for: a short name whole, else its first four letters.
+    /// What a circle has room for: the name's first seven letters.
     public var circle: String
     /// "Jonas", or "Jonas Holm" when there is another Jonas.
     public var said: String
@@ -217,10 +217,12 @@ public func togetherNames(_ names: [String]) -> [TogetherName] {
         guard let own = words.first else { return TogetherName(circle: name, said: name, letter: "") }
         let last = words.count > 1 && shared.contains(first) ? words.last : nil
         let word = last ?? own
-        let cut = word.count <= 5 ? word : String(word.prefix(4))
+        // A name that is still the start of an email address ("sara.lund") is said as a name too;
+        // a double one ("Anne-Mette") stays whole.
+        let whole = capitalize(name.split { " ._".contains($0) }.first.map(String.init) ?? own)
         return TogetherName(
-            circle: cut.prefix(1).uppercased() + cut.dropFirst(),
-            said: last.map { "\(own) \($0)" } ?? String(name.split(separator: " ").first ?? Substring(name)),
+            circle: capitalize(String(word.prefix(7))),
+            said: last.map { "\(whole) \(capitalize($0))" } ?? whole,
             letter: word.prefix(1).uppercased())
     }
 }

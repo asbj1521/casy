@@ -299,7 +299,8 @@ struct HomeScreen: View {
             .modifier(TapBesideTheList())
             .casyTopBar { header }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottom(safe: bottomSafe) }
-            .accessibilityHidden(shownDay != nil)
+            // Behind an open day it isn't read out either; the header over it still is.
+            .accessibilityHidden(shownDay != nil || spreadDay != nil)
             // Under an open day nothing reaches it: no tap, no swipe, no pull to refresh.
             .allowsHitTesting(shownDay == nil && spreadDay == nil && together.isOpen == together.laid)
     }
@@ -970,6 +971,8 @@ struct HomeScreen: View {
         // Gone while a vote is answered, its card where they were (HomeBar's `hidden`).
         .opacity(deck == nil && !together.laid ? 1 : 0)
         .allowsHitTesting(deck == nil && !together.isOpen)
+        // Not only hidden: hidden alone, VoiceOver still found the buttons.
+        .accessibilityElement(children: together.isOpen ? .ignore : .contain)
         .accessibilityHidden(together.isOpen)
         .animation(.easeOut(duration: 0.2), value: deck == nil && !together.laid)
     }

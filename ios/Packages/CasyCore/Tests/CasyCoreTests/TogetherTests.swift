@@ -127,7 +127,7 @@ private func free(_ from: Double, _ to: Double, _ missing: String? = nil) -> Tog
 
 @Test func twoWithTheSameFirstNameGoByTheirLast() {
     let names = togetherNames(["Jonas Holm", "Sara Lund", "Jonas Kjeldsen", "Emil"])
-    #expect(names.map(\.circle) == ["Holm", "Sara", "Kjel", "Emil"])
+    #expect(names.map(\.circle) == ["Holm", "Sara", "Kjeldse", "Emil"])
     #expect(names.map(\.said) == ["Jonas Holm", "Sara", "Jonas Kjeldsen", "Emil"])
     #expect(names.map(\.letter) == ["H", "S", "K", "E"])
     // However they are written, and with a middle name.
@@ -137,8 +137,9 @@ private func free(_ from: Double, _ to: Double, _ missing: String? = nil) -> Tog
 }
 
 @Test func aCircleHasRoomForAShortName() {
-    #expect(togetherNames(["Christoffer Bang", "frederik.moe", "Anne-Mette Skov", "Benny"]).map(\.circle) == ["Chri", "Fred", "Anne", "Benny"])
-    #expect(togetherNames(["Anne-Mette Skov"]).map(\.said) == ["Anne-Mette"])
+    #expect(togetherNames(["Christoffer Bang", "frederik.moe", "Anne-Mette Skov", "Benny"]).map(\.circle) == ["Christo", "Frederi", "Anne", "Benny"])
+    #expect(togetherNames(["Anne-Mette Skov", "frederik.moe"]).map(\.said) == ["Anne-Mette", "Frederik"])
+    #expect(togetherNames(["sara.lund", "Sara Holm"]).map(\.said) == ["Sara Lund", "Sara Holm"])
 }
 
 @Test func aTitleNamesOnlyAnotherYear() {

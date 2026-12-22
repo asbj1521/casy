@@ -336,6 +336,7 @@ struct TogetherPeople: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Theme.foreground.color)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .frame(width: 56, height: 40, alignment: .leading)
                 .offset(x: 41)
                 .opacity(corner ? 1 : 0)
@@ -461,6 +462,9 @@ struct TogetherPeople: View {
                         Text(verbatim: person.called.circle)
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, 6)
                             .padding(.bottom, 5)
                             .frame(width: size, height: size * 0.5, alignment: .bottom)
                             .background(LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom))
@@ -478,7 +482,7 @@ struct TogetherPeople: View {
                     .font(.system(size: 14, weight: .semibold))
                     .tracking(-0.2)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.6)
                     .padding(.horizontal, 4)
                     .foregroundStyle(ink)
                     .opacity(named ? 1 : 0)
@@ -894,7 +898,7 @@ struct TogetherDayView: View {
                     }),
                 span: 1, pager: pager,
                 look: WeekLook(
-                    letters: false, inset: 0, name: "together.week", votes: false, dot: TogetherLook.picked,
+                    letters: false, inset: 0, name: "together.week", paper: Theme.card.color, votes: false, dot: TogetherLook.picked,
                     dotted: { d in model.days[d]?.contains { $0.free.missing == nil } ?? false },
                     said: togetherDayWords, reach: model.reaches))
             Rectangle().fill(Theme.border.color.opacity(0.7)).frame(height: 1)
@@ -1164,7 +1168,7 @@ private struct TogetherDayPage: View, Equatable {
             .overlay { Color(rgb: CasyCore.tint(color, dark: dark)).opacity(spread ? 1 : 0) }
             .overlay(alignment: .leading) { Color(rgb: color).frame(width: 3).opacity(spread ? 1 : 0) }
             .overlay(alignment: .topLeading) {
-                if column.person.id == model.me?.id { titles(b, at.height).opacity(spread ? 1 : 0) }
+                if column.person.id == model.me?.id { titles(b, at.size).opacity(spread ? 1 : 0) }
             }
             .clipShape(RoundedRectangle(cornerRadius: spread ? 7 : 2, style: .continuous))
             .frame(width: at.width, height: max(1, at.height))
@@ -1172,41 +1176,85 @@ private struct TogetherDayPage: View, Equatable {
             .opacity(cell == nil && !spread ? 0 : 1)
     }
 
-    /// Your own hours say what they are, to you; a tap opens the event.
-    private func titles(_ b: TogetherBlock, _ height: CGFloat) -> some View {
+    /// Your own hours say what they are, to you, where a name has room: one line of it. A tap
+    /// opens the event; where several lie on each other, it asks which.
+    private func titles(_ b: TogetherBlock, _ size: CGSize) -> some View {
         let shown = HomeModel.shared.day(day).calendar
         let opens = atHour(day, togetherFrom, appTimeZone)
-        let hours = { (ms: Int64) in togetherFrom + Double(ms - opens) / 3_600_000 }
-        let mine = shown.segments.filter { !$0.allDay && hours($0.end) > b.from && hours($0.start) < b.to }
+        let hour = { (ms: Int64) in togetherFrom + Double(ms - opens) / 3_600_000 }
+        let place = { (h: Double) in (min(b.to, max(b.from, h)) - b.from) / max(0.01, b.to - b.from) * size.height }
+        let mine = shown.segments
+            .filter { !$0.allDay && hour($0.end) > b.from && hour($0.start) < b.to }
+            .map { Mine(event: $0, top: place(hour($0.start)), bottom: place(hour($0.end))) }
         return ZStack(alignment: .topLeading) {
-            ForEach(Array(mine.enumerated()), id: \.offset) { _, s in
-                let from = max(b.from, hours(s.start))
-                let to = min(b.to, hours(s.end))
-                let y = (from - b.from) / max(0.01, b.to - b.from) * height
-                let h = (to - from) / max(0.01, b.to - b.from) * height
-                if h >= 15 {
-                    pressed { open(ShownEvent(segment: s, calendar: shown)) } label: {
-                        Text(verbatim: shown.label(s))
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color(rgb: CasyCore.shade(TogetherModel.yours, dark: dark)))
-                            // One word is never broken in two: a little smaller instead.
-                            .lineLimit(shown.label(s).contains(" ") ? max(1, Int(h / 14)) : 1)
-                            .minimumScaleFactor(0.8)
-                            .padding(.leading, 7)
-                            .padding(.trailing, 2)
-                            .padding(.top, h >= 20 ? 4 : 0)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .contentShape(Rectangle())
+            ForEach(Array(together(mine).enumerated()), id: \.offset) { _, several in
+                let top = several.map(\.top).min() ?? 0
+                let height = max(1, (several.map(\.bottom).max() ?? 0) - top)
+                Group {
+                    if several.count == 1, let one = several.first {
+                        pressed { open(ShownEvent(segment: one.event, calendar: shown)) } label: {
+                            name([shown.label(one.event)], CGSize(width: size.width, height: height))
+                        }
+                    } else {
+                        Menu {
+                            ForEach(Array(several.enumerated()), id: \.offset) { _, one in
+                                Button(shown.label(one.event)) { open(ShownEvent(segment: one.event, calendar: shown)) }
+                            }
+                        } label: {
+                            name(several.map { shown.label($0.event) }, CGSize(width: size.width, height: height))
+                        }
+                        .allowsHitTesting(here && !model.dropped)
+                        .accessibilityIdentifier("together.several")
                     }
-                    .buttonStyle(.plain)
-                    .frame(height: h)
-                    .overlay(alignment: .top) {
-                        if y > 1 { Color(rgb: TogetherModel.yours).opacity(0.3).frame(height: 1) }
-                    }
-                    .offset(y: y)
                 }
+                .buttonStyle(.plain)
+                .frame(height: height)
+                .overlay(alignment: .top) {
+                    if top > 1 { Color(rgb: TogetherModel.yours).opacity(0.3).frame(height: 1) }
+                }
+                .offset(y: top)
             }
         }
+    }
+
+    private struct Mine {
+        let event: DaySegment
+        let top: CGFloat
+        let bottom: CGFloat
+    }
+
+    /// Those that lie on each other, or too close for a finger to tell them apart, as one.
+    private func together(_ mine: [Mine]) -> [[Mine]] {
+        var out: [[Mine]] = []
+        for one in mine.sorted(by: { ($0.top, $0.bottom) < ($1.top, $1.bottom) }) {
+            if let last = out.last, let end = last.map(\.bottom).max(), let top = last.first?.top,
+                one.top < end - 1 || one.top - top < 15
+            {
+                out[out.count - 1].append(one)
+            } else {
+                out.append([one])
+            }
+        }
+        return out
+    }
+
+    /// The first one's name, and how many more; nothing in a column too narrow to read it in.
+    private func name(_ names: [String], _ size: CGSize) -> some View {
+        HStack(spacing: 3) {
+            if size.width >= 56, size.height >= 15 {
+                Text(verbatim: names.first ?? "").lineLimit(1)
+                if names.count > 1 { Text(verbatim: "+\(names.count - 1)").opacity(0.7).fixedSize() }
+            }
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(Color(rgb: CasyCore.shade(TogetherModel.yours, dark: dark)))
+        .padding(.leading, 7)
+        .padding(.trailing, 4)
+        .padding(.top, size.height >= 20 ? 4 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .accessibilityElement()
+        .accessibilityLabel(names.joined(separator: ", "))
     }
 
     /// The same button on every day, so nothing on the page is drawn anew as it comes to rest;
