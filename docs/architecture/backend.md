@@ -81,6 +81,17 @@ Edge Function actions, the data model, calendar writes, backups, retention, secr
 - Sign in with Apple (#138): `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_SIGN_IN_KEY` (the `.p8` file's contents, line breaks kept or written as `\n`), read only when an Apple sign-in is kept or revoked.
 - ICS links are looked up by `ics_url_hash` (HMAC with an HKDF-derived subkey), since encrypted values can't be compared.
 
+### Every environment variable
+
+_Moved out of CLAUDE.md (#307); how keys are handled is still there._
+
+- Frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (a publishable key, not a JWT). No CAPTCHA (#203): the sign-in page must work with any ad blocker, so auth emails are limited in the `auth-email` hook instead (see backend.md)
+- Local copies of server secrets: `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_OAUTH_CLIENT_ID/SECRET`, `MICROSOFT_OAUTH_CLIENT_ID/SECRET`, `OAUTH_STATE_SECRET`, `CALDAV_ENCRYPTION_KEY`, `CALENDAR_SYNC_SECRET`
+- Edge Function secrets (set with `supabase secrets set`): the ones above plus `FUNCTIONS_BASE_URL`, `ADMIN_USER_IDS` (comma-separated user ids with admin mode; not kept in `.env.local`), and `FRONTEND_ORIGINS` (comma-separated sites OAuth may return to, default first: `https://casy.app,https://casy-red.vercel.app,http://localhost:8080`; `FRONTEND_URL` is the older single-site fallback), `APNS_KEY_ID` and `APNS_KEY` (#139: the APNs key, `.p8`'s contents, for push notifications), `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_SIGN_IN_KEY` (#138: the Sign in with Apple key, for keeping and revoking an Apple sign-in; the `.p8` file's contents), `MIN_APP_VERSION` and `APP_STORE_URL` (#143: the oldest app release still supported and the App Store page; unset until v1 is live, read without a deploy), `WEATHER_CONTACT` (#297: how MET Norway can reach us, sent as the `User-Agent` when a forecast is asked for; unset, none ever is), `APPLE_MAPS_KEY_ID` and `APPLE_MAPS_KEY` (#305: a Maps key from the Apple developer account, the `.p8` file's contents, for how long it takes to a plan's place; unset, nothing is looked up; local copies in `.env.local`), and `ANTHROPIC_API_KEY` (the Console key `plan-ai` uses; a local copy is in `.env.local` for trying prompts)
+- Auth email through the hook (function secrets): `RESEND_SEND_KEY` (a Resend API key with sending access only, for casy.app; #78's notifications will share it) and `SEND_EMAIL_HOOK_SECRET` (the hook's signing secret, `v1,whsec_...`, from Authentication > Hooks in the dashboard).
+- Auth email fallback (Supabase Auth SMTP, used only while the hook is off; set in the Supabase **dashboard**, not with `supabase secrets set`): host `smtp.resend.com`, port 587, user `resend` (the literal word), password `RESEND_API_KEY` (kept in `.env.local`, never a function secret), sender `noreply@casy.app`, sender name `Casy`. The sending domain must be **verified in Resend** or it delivers only to the Resend account owner, which is the same dead end as Supabase's built-in mailer. `supabase/config.toml` records the same settings and reads the key as `env(RESEND_API_KEY)`.
+- Vercel project environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (a change needs a redeploy to take effect)
+
 ## Sync
 
 - `calendar-sync` refreshes accounts: Google/Outlook via refresh token (rotated tokens are stored again), iCloud via app password, ICS by re-fetching. Busy times are swapped in one transaction (`replace_busy_blocks`); a failed sync keeps the old data.

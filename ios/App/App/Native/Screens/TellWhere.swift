@@ -105,7 +105,7 @@ enum PhoneCalendars {
 }
 
 /// "Gem i": only in the app, or one of the phone's calendars, as list rows
-/// with a tick (CLAUDE.md, rule 5). Picking takes effect at once: Færdig.
+/// with a tick (design.md, rule 5). Picking takes effect at once: Færdig.
 struct TellTargetSheet: View {
     @Binding var target: TellTarget
     let accounts: [PhoneCalendars.Account]

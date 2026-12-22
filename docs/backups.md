@@ -45,7 +45,7 @@ How Casy's data is backed up off Supabase, how to get it back, and how you hear 
    ```
 4. **What a backup doesn't hold**, to set up again by hand:
    - **Vault secrets**: the hourly sync reads `calendar_sync_url` and `calendar_sync_secret` from Vault (`20260920120000_calendar_sync.sql`). Vault values are encrypted with the old project's own key, so create them again in the new project.
-   - **Function secrets**: all of them (`supabase secrets set`, see CLAUDE.md's Environment Variables), and the Auth settings and the Send Email hook in the dashboard.
+   - **Function secrets**: all of them (`supabase secrets set`, listed in `docs/architecture/backend.md`, Secrets), and the Auth settings and the Send Email hook in the dashboard.
    - **`CALDAV_ENCRYPTION_KEY` must be the same key as before.** Every calendar credential in `calendar_secrets` is encrypted with it. With a different key, everyone has to reconnect their calendars.
 
 **Not tried yet:** a test restore needs an empty database to restore into, ideally the local one from #77. Until it has been done once, treat this section as the plan, not a proven procedure.

@@ -924,7 +924,7 @@ struct EventSheet: View {
         }
     }
 
-    /// Deleting comes last, red and asked first (CLAUDE.md, rule 8); where it
+    /// Deleting comes last, red and asked first (design.md, rule 8); where it
     /// can't be done here, one line says why.
     @ViewBuilder private var deleting: some View {
         switch ability {

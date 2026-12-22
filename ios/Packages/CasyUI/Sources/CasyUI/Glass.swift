@@ -75,7 +75,7 @@ public enum FlowButtonKind: Sendable {
     /// What is lost for good: red.
     case danger
     /// Solid orange, kept for the one answer a screen is for: an invitation's
-    /// yes (CLAUDE.md, design rule 2; `InviteAction` on the web).
+    /// yes (design.md, rule 2; `InviteAction` on the web).
     case solid
 }
 

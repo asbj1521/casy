@@ -25,7 +25,7 @@ Smaller decisions that follow from these:
 - **Swift 6 language mode** for the new packages. The app target stays in Swift 5 mode while Capacitor is in it, and moves to 6 in Phase 6.
 - **No SwiftData or Core Data.** The server is the truth, as on the web: `@Observable` stores per kind of data, each with a staleness time like TanStack Query's (30 s by default), invalidated by mutations and the live pulse. Only the same five answers the web remembers (`queryPersistence.ts`: groups, calendar status, primary calendar, admin status, whoami) are kept on disk, per user, wiped on sign-out.
 - **Auth has one owner at any time.** Supabase rotates refresh tokens, so two clients refreshing the same session sign the person out. Until Phase 6 the web view owns the session and the native side borrows the access token through the bridge, in memory only. In Phase 6 the native side takes it over (supabase-swift's `Auth`, in the Keychain) and the web view is gone.
-- **The design language stays**: CLAUDE.md's nine rules hold, and most become plain SwiftUI (table below). Where iOS 26 has a system way of doing exactly what a rule says, the system way wins, because that is the point of going native.
+- **The design language stays**: the nine rules (`docs/architecture/design.md`) hold, and most become plain SwiftUI (table below). Where iOS 26 has a system way of doing exactly what a rule says, the system way wins, because that is the point of going native.
 - **Copy** lives in a String Catalog (`Localizable.xcstrings`, Danish and English), written from `da.tsx`/`en.tsx` as each screen is ported. The rules stay: no emojis, no em or en dashes (a test checks the catalog), "Apple Calendar"/"Apple-kalender", never "iCloud".
 - **Time** follows the web's rule: every date is Danish time. `CasyCore` builds its `Calendar` with `TimeZone(identifier: "Europe/Copenhagen")` explicitly and never touches `Calendar.current` or `TimeZone.current`; the test schemes run with `TZ=America/New_York`, as Vitest does, so a slip fails.
 
@@ -62,7 +62,7 @@ The bridge files: `ios/App/App/Native/Bridge/NativeBridgePlugin.swift` (the plug
 
 ## The design language in SwiftUI
 
-| Rule (CLAUDE.md) | Web piece | Native |
+| Rule (design.md) | Web piece | Native |
 |---|---|---|
 | 1. Pages | `ui/ListGroup`, `ListRow` | `List` with `.listStyle(.insetGrouped)` |
 | 1. Sheets from where they were pressed | `ui/BottomSheet` `origin`, `edge` | `.sheet` with `.presentationDetents`, the source button marked `matchedTransitionSource(id:in:)` and the sheet `.navigationTransition(.zoom(sourceID:in:))`; iOS 26 sheets are glass at partial heights. A known bug: the zoom misbehaves with a `.medium` detent; test it, use `.fraction` or `.large` if it does |
