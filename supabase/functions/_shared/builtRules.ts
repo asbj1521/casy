@@ -60,6 +60,7 @@ import {
   validDate,
 } from "./personalRules.ts";
 import { cleanSet, type SetPart } from "./setups.ts";
+import { type Home, MAX_TRAVEL } from "./travel.ts";
 import { DEFAULT_ZONE } from "./timezones.ts";
 import {
   AWAY_WHEN,
@@ -166,6 +167,8 @@ export interface Context {
   named?: NamedTimes;
   /** The plan itself (#295); without it, tests about it are "don't know yet". */
   event?: EventInfo;
+  /** Where the person sets out from (#305), for tests about how long it takes to get to the plan. */
+  home?: Home;
   /** What the person has answered about this date (#296), by `questionKey`; one not in it, we don't know. */
   answers?: ReadonlyMap<string, boolean>;
   /** The forecast for the person's town (#297), as far as it goes; past it, we don't know. */
@@ -362,6 +365,7 @@ function bare(t: Record<string, unknown>): Test | null {
     case "length":
     case "repeats":
     case "by":
+    case "travel":
       return cleanEventTest(t, ids);
     case "answer":
       return cleanAnswerTest(t);
@@ -409,6 +413,10 @@ function turned(test: Test): Test {
     case "length":
       if (test.min === 0) return { fact: "length", min: test.max + 1, max: MAX_LENGTH };
       if (test.max === MAX_LENGTH) return { fact: "length", min: 0, max: test.min - 1 };
+      return { ...test, not: true };
+    case "travel":
+      if (test.min === 0) return { ...test, min: test.max + 1, max: MAX_TRAVEL };
+      if (test.max === MAX_TRAVEL) return { ...test, min: 0, max: test.min - 1 };
       return { ...test, not: true };
     case "temperature":
     case "wind":
@@ -818,8 +826,9 @@ export class Days {
       case "place":
       case "length":
       case "repeats":
-      case "by": {
-        const says = eventSays(test, context.event);
+      case "by":
+      case "travel": {
+        const says = eventSays(test, context.event, context.home);
         return { yes: says ? [this.range] : [], may: says === false ? [] : [this.range] };
       }
       case "answer": {
@@ -1006,6 +1015,7 @@ export class Days {
       case "length":
       case "repeats":
       case "by":
+      case "travel":
       case "answer":
       case "sky":
       case "temperature":

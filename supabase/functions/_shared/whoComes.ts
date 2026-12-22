@@ -52,6 +52,7 @@ export interface Asking {
   named?: Context["named"];
   weather?: Context["weather"];
   winterWeek?: Context["winterWeek"];
+  home?: Context["home"];
 }
 
 type RuleBlock = ReturnType<typeof builtBlocks>[number];

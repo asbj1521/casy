@@ -449,7 +449,199 @@
     {
       "lang": "en",
       "say": "Not with Kollegerne if it takes more than an hour to get there",
-      "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Kollegerne",
+          [],
+          {
+            "travel": [70, 80, 200]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Kollegerne",
+          [],
+          {
+            "travel": [60, 80, 200]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [70, 80, 200]
+          }
+        ],
+        ["2027-04-07 18:00-20:00", "ok", "Kollegerne"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Over 40 minutter væk kun i weekenden",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "travel": [41, 60, 100]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [40, 60, 100]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [90, 99, 300]
+          }
+        ],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg gider ikke cykle mere end 20 minutter til noget på en hverdag",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "travel": [5, 10, 25]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [30, 40, 20]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [5, 10, 25]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Only things I can get to in half an hour by train on weeknights",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "travel": [10, 45, 60]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [45, 30, 60]
+          }
+        ],
+        [
+          "2027-04-10 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [45, 90, 160]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Helst noget tæt på",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "like",
+          "Fodbold",
+          [],
+          {
+            "travel": [10, 20, 20]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [50, 70, 160]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Spørg mig først, hvis der er langt derhen, altså mere end en time",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "ask",
+          "Fodbold",
+          [],
+          {
+            "travel": [61, 70, 200]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [45, 70, 200]
+          }
+        ]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke noget, der er mere end 50 kilometer væk",
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [61, 70, 200]
+          }
+        ]
+      ],
       "message": true,
       "none": true
     },
@@ -1865,9 +2057,27 @@
     {
       "lang": "da",
       "say": "Ikke hvis der er mere end 40 minutter derhen",
-      "when": [["2027-04-07 18:00-20:00", "ok"]],
-      "none": true,
-      "message": true
+      "when": [
+        [
+          "2027-04-07 18:00-20:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "travel": [41, 60, 100]
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "travel": [40, 60, 100]
+          }
+        ],
+        ["2027-04-07 18:00-20:00", "ok"]
+      ]
     },
     {
       "lang": "en",
@@ -2463,61 +2673,119 @@
       "lang": "da",
       "say": "Fodbold er altid to timer på banen",
       "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
-      "setups": [{ "who": "Fodbold", "minutes": 120, "place": "banen" }]
+      "setups": [
+        {
+          "who": "Fodbold",
+          "minutes": 120,
+          "place": "banen"
+        }
+      ]
     },
     {
       "lang": "en",
       "say": "Fodbold is always two hours at the pitch",
       "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
-      "setups": [{ "who": "Fodbold", "minutes": 120, "place": "pitch" }]
+      "setups": [
+        {
+          "who": "Fodbold",
+          "minutes": 120,
+          "place": "pitch"
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "Padel er tirsdag kl. 19",
       "when": [["2027-04-07 18:00-20:00", "ok"]],
-      "setups": [{ "who": "padel", "days": [2], "start": 19 }]
+      "setups": [
+        {
+          "who": "padel",
+          "days": [2],
+          "start": 19
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "Når vi spiller brætspil, er det altid hjemme hos mig fra 18 til 22",
       "when": [["2027-04-07 08:00-10:00", "ok", "Brætspil"]],
-      "setups": [{ "who": "Brætspil", "start": 18, "minutes": 240, "place": "mig|hjemme" }]
+      "setups": [
+        {
+          "who": "Brætspil",
+          "start": 18,
+          "minutes": 240,
+          "place": "mig|hjemme"
+        }
+      ]
     },
     {
       "lang": "en",
       "say": "Dinners usually last three hours",
       "when": [["2027-04-07 18:00-20:00", "ok"]],
-      "setups": [{ "who": "dinner|middag", "minutes": 180 }]
+      "setups": [
+        {
+          "who": "dinner|middag",
+          "minutes": 180
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "Vi ses altid i Fælledparken med kollegerne",
       "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
-      "setups": [{ "who": "Kollegerne", "place": "Fælledparken" }]
+      "setups": [
+        {
+          "who": "Kollegerne",
+          "place": "Fælledparken"
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "En løbetur tager en time, og den er helst om morgenen",
       "when": [["2027-04-07 18:00-20:00", "ok"]],
-      "setups": [{ "who": "løb", "minutes": 60 }]
+      "setups": [
+        {
+          "who": "løb",
+          "minutes": 60
+        }
+      ]
     },
     {
       "lang": "en",
       "say": "Lunch with Familien is on Sundays at 12",
       "when": [["2027-04-07 18:00-20:00", "ok", "Familien"]],
-      "setups": [{ "who": "Familien", "days": [7], "start": 12 }]
+      "setups": [
+        {
+          "who": "Familien",
+          "days": [7],
+          "start": 12
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "Fodbold plejer at vare halvanden time og starter kl. 17",
       "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
-      "setups": [{ "who": "Fodbold", "minutes": 90, "start": 17 }]
+      "setups": [
+        {
+          "who": "Fodbold",
+          "minutes": 90,
+          "start": 17
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "Bowling er altid i City Bowling, onsdag eller torsdag",
       "when": [["2027-04-05 18:00-20:00", "ok"]],
-      "setups": [{ "who": "bowling", "days": [3, 4], "place": "City Bowling" }]
+      "setups": [
+        {
+          "who": "bowling",
+          "days": [3, 4],
+          "place": "City Bowling"
+        }
+      ]
     },
     {
       "lang": "da",
@@ -2539,8 +2807,24 @@
       "lang": "en",
       "say": "Fodbold at most two hours",
       "when": [
-        ["2027-04-07 18:00-21:00", "block", "Fodbold", [], { "minutes": 180 }],
-        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "minutes": 120 }]
+        [
+          "2027-04-07 18:00-21:00",
+          "block",
+          "Fodbold",
+          [],
+          {
+            "minutes": 180
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "minutes": 120
+          }
+        ]
       ]
     },
     {
@@ -2550,37 +2834,72 @@
         ["2027-04-09 18:00-20:00", "block", "Fodbold"],
         ["2027-04-07 18:00-20:00", "ok", "Fodbold"]
       ],
-      "setups": [{ "who": "Fodbold", "minutes": 120, "place": "banen" }]
+      "setups": [
+        {
+          "who": "Fodbold",
+          "minutes": 120,
+          "place": "banen"
+        }
+      ]
     },
     {
       "lang": "en",
       "say": "Set Fodbold nights to two hours and start them at eight in the evening",
       "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
-      "setups": [{ "who": "Fodbold|football", "minutes": 120, "start": 20 }]
+      "setups": [
+        {
+          "who": "Fodbold|football",
+          "minutes": 120,
+          "start": 20
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "Hvis jeg ikke har set Fodbold i en måned, så find en dag",
       "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
-      "setups": [{ "who": "Fodbold", "unmet": 30 }]
+      "setups": [
+        {
+          "who": "Fodbold",
+          "unmet": 30
+        }
+      ]
     },
     {
       "lang": "en",
       "say": "If Fodbold haven't met for six weeks, find a Saturday",
       "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
-      "setups": [{ "who": "Fodbold", "unmet": 42, "days": [6] }]
+      "setups": [
+        {
+          "who": "Fodbold",
+          "unmet": 42,
+          "days": [6]
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "Mind mig om at finde en aften med Kollegerne, hvis der er gået mere end tre uger",
       "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
-      "setups": [{ "who": "Kollegerne", "unmet": 21 }]
+      "setups": [
+        {
+          "who": "Kollegerne",
+          "unmet": 21
+        }
+      ]
     },
     {
       "lang": "da",
       "say": "Sørg for at jeg får set Familien mindst hver anden måned, gerne en søndag kl. 12",
       "when": [["2027-04-07 18:00-20:00", "ok", "Familien"]],
-      "setups": [{ "who": "Familien", "unmet": 60, "days": [7], "start": 12 }]
+      "setups": [
+        {
+          "who": "Familien",
+          "unmet": 60,
+          "days": [7],
+          "start": 12
+        }
+      ]
     },
     {
       "lang": "en",
@@ -2598,7 +2917,14 @@
       "lang": "da",
       "say": "Når det er to måneder siden, vi spillede Brætspil, så find en fredag hjemme hos mig",
       "when": [["2027-04-07 18:00-20:00", "ok", "Brætspil"]],
-      "setups": [{ "who": "Brætspil", "unmet": 60, "days": [5], "place": "mig|hjemme" }]
+      "setups": [
+        {
+          "who": "Brætspil",
+          "unmet": 60,
+          "days": [5],
+          "place": "mig|hjemme"
+        }
+      ]
     },
     {
       "lang": "da",
@@ -2621,16 +2947,48 @@
       "lang": "da",
       "say": "Svar ja for mig, når Mikkel foreslår noget",
       "when": [
-        ["2027-04-07 18:00-20:00", "yes", "Fodbold", [], { "by": "Mikkel" }],
-        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "by": "Anna" }]
+        [
+          "2027-04-07 18:00-20:00",
+          "yes",
+          "Fodbold",
+          [],
+          {
+            "by": "Mikkel"
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Fodbold",
+          [],
+          {
+            "by": "Anna"
+          }
+        ]
       ]
     },
     {
       "lang": "en",
       "say": "If Karen asks, I'm in",
       "when": [
-        ["2027-04-07 18:00-20:00", "yes", "Familien", [], { "by": "Karen" }],
-        ["2027-04-07 18:00-20:00", "ok", "Familien", [], { "by": "Ole" }]
+        [
+          "2027-04-07 18:00-20:00",
+          "yes",
+          "Familien",
+          [],
+          {
+            "by": "Karen"
+          }
+        ],
+        [
+          "2027-04-07 18:00-20:00",
+          "ok",
+          "Familien",
+          [],
+          {
+            "by": "Ole"
+          }
+        ]
       ]
     },
     {

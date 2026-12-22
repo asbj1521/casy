@@ -48,6 +48,7 @@ export type Skill =
   | "event-relabel"
   | "event-profile"
   | "event-asks"
+  | "travel-place"
   | "entries-ai"
   | "rules-ai"
   | "reason-ai"
@@ -72,6 +73,8 @@ export const SKILLS: Record<
   "event-profile": { perPersonPerDay: 40, waiting: true },
   // What a plan is, for the rules that ask (#295): once per name, place and note, then kept.
   "event-asks": { perPersonPerDay: 40, waiting: true },
+  // Where a plan is, for rules about how long it takes to get there (#305): once per name and place, then kept.
+  "travel-place": { perPersonPerDay: 40, waiting: true },
   // Tell Casy (#116): a go at saying when you're away or busy, and each correction of it.
   "entries-ai": { perPersonPerDay: 10, waiting: true, spareOnly: true },
   // Say your rules (#66): a go at saying them, and each correction of it.

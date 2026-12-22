@@ -26,6 +26,7 @@ import { winterWeekOf } from "../_shared/schoolHolidays.ts";
 import { storedTimes } from "../_shared/namedTime.ts";
 import type { OwnTime } from "../_shared/ownTime.ts";
 import { ruleBlocks, storedRules } from "../_shared/personalRules.ts";
+import { homeOf } from "../_shared/travel.ts";
 import { statesById, storedStates } from "../_shared/ruleStates.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 import { type Asking, comingBlocks } from "../_shared/whoComes.ts";
@@ -245,7 +246,7 @@ export async function groupBusy(
   // Each member's personal rules and available windows (#66), one row each.
   const { data: ruleRows, error: rulesErr } = await db
     .from("personal_rules")
-    .select("profile_id, rules, available, built, states, named, town, winter_week")
+    .select("profile_id, rules, available, built, states, named, town, winter_week, travel_by")
     .in("profile_id", memberIds);
   if (rulesErr) throw rulesErr;
 
@@ -269,6 +270,7 @@ export async function groupBusy(
       id: row.profile_id as string,
       // What someone likes is asked when the dates are ranked (rankDates.ts).
       rules: aboutBusy(storedBuilt(row.built)).filter((r) => r.effect !== "prefer"),
+      home: homeOf(row),
     })),
   );
   const aboutPlan = about.some((o) => o.rules.some(needsPlan));
@@ -293,6 +295,7 @@ export async function groupBusy(
     named: storedTimes(row.named),
     weather: forecasts.get(row.town),
     winterWeek: winterWeekOf(row.winter_week),
+    home: homeOf(row),
   });
 
   // Rules that say "I can, whatever my calendar says" (#299), where the windows are for

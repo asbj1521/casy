@@ -9,6 +9,7 @@ import { type RuleState, statesById, storedStates } from "./ruleStates.ts";
 import type { Names } from "./saidRule.ts";
 import { forecastsFor } from "./forecasts.ts";
 import { townOf } from "./towns.ts";
+import { type Home, homeOf } from "./travel.ts";
 import { type WinterWeek, winterWeekOf } from "./schoolHolidays.ts";
 import type { Part } from "./weather.ts";
 import type { Db } from "./supabaseAdmin.ts";
@@ -27,6 +28,8 @@ export interface RuleWorld {
   weather?: readonly Part[];
   /** The week they picked for the winter holiday (#298). */
   winterWeek?: WinterWeek | null;
+  /** Where they set out from, and how (#305): the same town as for the weather. */
+  home?: Home;
 }
 
 export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
@@ -37,7 +40,7 @@ export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
       .eq("profile_id", me),
     db
       .from("personal_rules")
-      .select("states, named, town, winter_week")
+      .select("states, named, town, winter_week, travel_by")
       .eq("profile_id", me)
       .maybeSingle(),
   ]);
@@ -48,7 +51,8 @@ export async function ruleWorld(db: Db, me: string): Promise<RuleWorld> {
   const town = townOf(kept.data?.town)?.id;
   const weather = town ? (await forecastsFor(db, [town])).get(town) : undefined;
   const winterWeek = winterWeekOf(kept.data?.winter_week);
-  const own = { states, named, town, weather, winterWeek };
+  const home = homeOf(kept.data);
+  const own = { states, named, town, weather, winterWeek, home };
   type Row = {
     friend_groups: {
       id: string;
@@ -91,12 +95,13 @@ export const namesIn = (world: RuleWorld): Names => ({
   states: new Map(world.states.map((s) => [s.id, s.name])),
   town: world.town,
   winterWeek: world.winterWeek,
+  travelBy: world.home?.by,
 });
 
 /** Every plan a rule could meet: with each group, and with friends outside one. */
 export function contextsIn(world: RuleWorld, now: number): Context[] {
   const states = statesById(world.states);
-  const { named, weather, winterWeek } = world;
+  const { named, weather, winterWeek, home } = world;
   return [
     ...world.groups.map((g) => ({
       groupId: g.id,
@@ -106,7 +111,8 @@ export function contextsIn(world: RuleWorld, now: number): Context[] {
       named,
       weather,
       winterWeek,
+      home,
     })),
-    { groupId: null, memberIds: [world.me], now, states, named, weather, winterWeek },
+    { groupId: null, memberIds: [world.me], now, states, named, weather, winterWeek, home },
   ];
 }

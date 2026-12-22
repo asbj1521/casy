@@ -16,6 +16,7 @@ import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./en
 import { type BuiltRule, storedBuilt } from "./builtRules.ts";
 import { storedTimes } from "./namedTime.ts";
 import { townOf } from "./towns.ts";
+import { type TravelBy, travelByOf } from "./travel.ts";
 import { winterWeekOf } from "./schoolHolidays.ts";
 import { type RuleState, storedStates } from "./ruleStates.ts";
 import { type PersonalRule, storedRules } from "./personalRules.ts";
@@ -118,6 +119,8 @@ export interface MyData {
   weatherTown: string | null;
   /** The week you picked for the winter holiday in your rules (#298); null for none. */
   winterWeek: number | null;
+  /** How you get around, for rules about how long it takes to get there (#305): car, transit or bike; null for none. */
+  travelBy: TravelBy | null;
   /** What you answered to your rules' own questions (#296): how many answers. Missing from an older function. */
   ruleAnswers: { count: number };
   /** Groups a rule of yours has told you it has been a while since (#299): how many. Missing from an older function. */
@@ -455,7 +458,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ),
     db
       .from("personal_rules")
-      .select("rules, available, built, states, named, town, winter_week")
+      .select("rules, available, built, states, named, town, winter_week, travel_by")
       .eq("profile_id", me)
       .maybeSingle(),
     count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
@@ -538,6 +541,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     declineReasons: { count: reasonsCount },
     weatherTown: townOf(rulesRow.data?.town)?.name ?? null,
     winterWeek: winterWeekOf(rulesRow.data?.winter_week),
+    travelBy: travelByOf(rulesRow.data?.travel_by),
     ruleAnswers: { count: ruleAnswers },
     ruleNudges: { count: ruleNudges },
     safety: { blocked: blockedCount, reportsSent: reportsCount },

@@ -38,6 +38,8 @@ import {
 import { lookupHash } from "./secretBox.ts";
 import type { Db } from "./supabaseAdmin.ts";
 import { cleanText } from "./text.ts";
+import { type Home, type Minutes, waysAsked } from "./travel.ts";
+import { travelTo } from "./travelTimes.ts";
 
 /** The plan as Planlæg or a suggested event has it. */
 export interface Plan {
@@ -223,12 +225,8 @@ const asked = (plan: Plan, ask: EventAsk) =>
     askKey(ask),
   ]);
 
-/** Runs the skill: runSkill, unless a test stands in for it. */
-type Run = (
-  db: Db,
-  profileId: string,
-  call: SkillCall<Map<string, boolean | null>>,
-) => Promise<{ result: Map<string, boolean | null> }>;
+/** Runs a skill: runSkill, unless a test stands in for it. */
+export type Run = <T>(db: Db, profileId: string, call: SkillCall<T>) => Promise<{ result: T }>;
 
 /** At most this many things of one plan at a time; the rest can't be told this time. */
 const MAX_ASKS = 40;
@@ -290,6 +288,8 @@ export async function readsOf(
 export interface RuleOwner {
   id: string;
   rules: readonly BuiltRule[];
+  /** Where they set out from, for a rule about how long it takes (#305). */
+  home?: Home;
 }
 
 /**
@@ -306,29 +306,53 @@ export async function eventInfo(
   run: Run | null,
 ): Promise<EventInfo> {
   if (!plan) return { by, minutes: null, repeats: null, reads: new Map() };
-  const info = { by, minutes: plan.minutes, repeats: plan.repeats };
-  try {
-    // Words of someone's own go to the AI only with their yes, though they gave it once.
-    const mayAsk = await Promise.all(
-      owners.map(async ({ id, rules }) => {
-        const asks = eventAsksOf(rules);
-        const own = asks.some((a) => !("is" in a));
-        return own && !(await aiContentAllowed(db, id)) ? asks.filter((a) => "is" in a) : asks;
-      }),
-    );
-    const asks = [...new Map(mayAsk.flat().map((a) => [askKey(a), a])).values()];
-    if (asks.length === 0) return { ...info, reads: new Map() };
-    return { ...info, reads: await readsOf(db, by, plan, asks, key(), run) };
-  } catch (err) {
-    console.error("event-asks: the plan couldn't be read, so its rules wait", err);
-    return { ...info, reads: new Map() };
-  }
+  const [reads, travel] = await Promise.all([
+    asReads(db, by, plan, owners, key, run).catch((err) => {
+      console.error("event-asks: the plan couldn't be read, so its rules wait", err);
+      return new Map<string, boolean | null>();
+    }),
+    asTravel(db, by, plan, owners, key, run).catch((err) => {
+      console.error("travel: the place couldn't be looked up, so its rules wait", err);
+      return new Map<string, Minutes>();
+    }),
+  ]);
+  return { by, minutes: plan.minutes, repeats: plan.repeats, reads, travel };
 }
+
+type From<T> = (
+  db: Db,
+  by: string,
+  plan: Plan,
+  owners: readonly RuleOwner[],
+  key: () => string,
+  run: Run | null,
+) => Promise<Map<string, T>>;
+
+const asReads: From<boolean | null> = async (db, by, plan, owners, key, run) => {
+  // Words of someone's own go to the AI only with their yes, though they gave it once.
+  const mayAsk = await Promise.all(
+    owners.map(async ({ id, rules }) => {
+      const asks = eventAsksOf(rules);
+      const own = asks.some((a) => !("is" in a));
+      return own && !(await aiContentAllowed(db, id)) ? asks.filter((a) => "is" in a) : asks;
+    }),
+  );
+  const asks = [...new Map(mayAsk.flat().map((a) => [askKey(a), a])).values()];
+  return asks.length === 0 ? new Map() : await readsOf(db, by, plan, asks, key(), run);
+};
+
+const asTravel: From<Minutes> = async (db, by, plan, owners, key, run) => {
+  const ways = waysAsked(owners);
+  // A name of our own ("Dinner") without a place is nowhere to look for.
+  const name = plan.title.toLowerCase();
+  const nowhere = plan.place === "" && (SAYS_NOTHING.has(name) || name in NAMED);
+  return ways.length === 0 || nowhere ? new Map() : await travelTo(db, by, plan, ways, key(), run);
+};
 
 export const ownersAsking = (rows: readonly RuleOwner[]): RuleOwner[] =>
   rows
-    .map(({ id, rules }) => ({
-      id,
+    .map(({ rules, ...owner }) => ({
+      ...owner,
       rules: rules.filter((r) => [...r.any, ...r.except].flat().some(isEventTest)),
     }))
     .filter(({ rules }) => rules.length > 0);

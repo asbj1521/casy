@@ -4,6 +4,7 @@
  * "nothing over three hours on a weeknight".
  *
  * The length, whether it repeats and who suggests it are known from the plan.
+ * How long it takes to get there hangs on who asks too (#305, travel.ts).
  * What kind of thing it is, where, and anything else its words tell, the AI
  * answers from its name, place and note: yes, no or can't tell (eventReads.ts).
  * Can't tell takes nothing away, and so does a plan nobody told us about: an
@@ -11,6 +12,7 @@
  */
 import type { BuiltRule, Test } from "./builtRules.ts";
 import { cleanText } from "./text.ts";
+import { cleanTravelTest, type Home, type Minutes, travelSays, type TravelTest } from "./travel.ts";
 
 /** What a plan can be, and what it can involve. */
 export const EVENT_IS = [
@@ -46,9 +48,11 @@ export type EventTest =
   /** It is planned again and again, not once. */
   | { fact: "repeats" }
   /** One of these people suggests it. */
-  | { fact: "by"; people: string[] };
+  | { fact: "by"; people: string[] }
+  /** How long it takes them to get there (#305). */
+  | TravelTest;
 
-export const EVENT_FACTS = ["event", "place", "length", "repeats", "by"] as const;
+export const EVENT_FACTS = ["event", "place", "length", "repeats", "by", "travel"] as const;
 
 /** Thirty days, the longest plan there is. */
 export const MAX_LENGTH = 30 * 24 * 60;
@@ -63,6 +67,8 @@ export interface EventInfo {
   repeats: boolean | null;
   /** What the AI made of it, by what was asked (`askKey`); null is "can't tell". */
   reads: ReadonlyMap<string, boolean | null>;
+  /** How long it takes to get there (#305), by `wayKey`; one not in it, we don't know. */
+  travel?: ReadonlyMap<string, Minutes>;
 }
 
 /** One thing asked of a plan. */
@@ -108,6 +114,8 @@ export function cleanEventTest(
       const who = people(t.people);
       return who ? { fact: "by", people: who } : null;
     }
+    case "travel":
+      return cleanTravelTest(t);
     default:
       return null;
   }
@@ -116,8 +124,12 @@ export function cleanEventTest(
 export const isEventTest = (t: Test): t is EventTest & { not?: true } =>
   (EVENT_FACTS as readonly string[]).includes(t.fact);
 
-/** What a test says of a plan: yes, no, or null for "don't know". */
-export function eventSays(test: EventTest, event: EventInfo | undefined): boolean | null {
+/** What a test says of a plan: yes, no, or null for "don't know". `home` is where the rule's owner sets out from. */
+export function eventSays(
+  test: EventTest,
+  event: EventInfo | undefined,
+  home?: Home,
+): boolean | null {
   if (!event) return null;
   const some = (keys: EventAsk[]): boolean | null => {
     const answers = keys.map((k) => event.reads.get(askKey(k)) ?? null);
@@ -134,6 +146,8 @@ export function eventSays(test: EventTest, event: EventInfo | undefined): boolea
       return event.repeats;
     case "by":
       return event.by === null ? null : test.people.includes(event.by);
+    case "travel":
+      return travelSays(test, home, event.travel);
   }
 }
 

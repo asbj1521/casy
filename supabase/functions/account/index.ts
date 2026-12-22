@@ -58,6 +58,7 @@ import { exportMyData, readMyData } from "../_shared/myData.ts";
 import { cleanRules, storedRules } from "../_shared/personalRules.ts";
 import { cleanWindows, storedWindows } from "../_shared/availableWindows.ts";
 import { TOWNS, townOf } from "../_shared/towns.ts";
+import { homeOf, travelByOf } from "../_shared/travel.ts";
 import { winterWeekOf } from "../_shared/schoolHolidays.ts";
 import { asksOf, cleanTimes, stillAsked } from "../_shared/namedTime.ts";
 import { type BuiltRule, cleanBuiltRules, storedBuilt } from "../_shared/builtRules.ts";
@@ -252,12 +253,12 @@ serve("account", async (req, body) => {
     case "town": {
       const { data, error } = await db
         .from("personal_rules")
-        .select("town")
+        .select("town, travel_by")
         .eq("profile_id", profileId)
         .maybeSingle();
       if (error) throw error;
       return {
-        town: townOf(data?.town)?.id ?? null,
+        ...homeOf(data),
         towns: TOWNS.map(({ id, name }) => ({ id, name })),
       };
     }
@@ -274,6 +275,20 @@ serve("account", async (req, body) => {
         );
       if (error) throw error;
       return { town };
+    }
+    case "travel-by-set": {
+      const by = travelByOf(body.by);
+      if (body.by !== null && by === null)
+        throw new HttpError(400, "Pick how you get around from the list.");
+      // Only this column, as for the available windows below.
+      const { error } = await db
+        .from("personal_rules")
+        .upsert(
+          { profile_id: profileId, travel_by: by, updated_at: new Date().toISOString() },
+          { onConflict: "profile_id" },
+        );
+      if (error) throw error;
+      return { by };
     }
     case "winter-week": {
       const { data, error } = await db

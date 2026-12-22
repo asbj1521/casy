@@ -369,6 +369,7 @@ Deno.test("who is coming is found here, and a rule against someone is said so", 
       knowsNamed: true,
       knowsAsks: false,
       knowsWeather: false,
+      knowsTravel: false,
       knowsSchool: false,
       knowsCan: true,
       knowsSet: true,
@@ -420,6 +421,7 @@ Deno.test("an app from before states gets none of them", () => {
       knowsNamed: false,
       knowsAsks: false,
       knowsWeather: false,
+      knowsTravel: false,
       knowsSchool: false,
       knowsCan: true,
       knowsSet: true,
@@ -524,6 +526,7 @@ Deno.test("more dates for a kept state are added, and others take their place", 
         knowsNamed: true,
         knowsAsks: true,
         knowsWeather: true,
+        knowsTravel: true,
         knowsSchool: true,
         knowsCan: true,
         knowsSet: true,
@@ -557,6 +560,7 @@ Deno.test(
       knowsNamed: false,
       knowsAsks: false,
       knowsWeather: false,
+      knowsTravel: false,
       knowsSchool: false,
       knowsCan: true,
       knowsSet: true,
@@ -575,6 +579,8 @@ Deno.test("what the plan is comes out as it is stored, and goes back the same wa
     ],
     [wire("place", { who: ["København"] }), { fact: "place", places: ["københavn"] }],
     [wire("length", { from: "181" }), { fact: "length", min: 181, max: 43200 }],
+    [wire("travel", { from: "41" }), { fact: "travel", min: 41, max: 1440 }],
+    [wire("travel", { list: ["bike"], to: "20" }), { fact: "travel", min: 0, max: 20, by: "bike" }],
     [wire("repeats"), { fact: "repeats" }],
   ];
   for (const [sent, stored] of cases) {
@@ -655,6 +661,7 @@ Deno.test("the weather is read, told apart, and left out for an app without a to
     knowsNamed: true,
     knowsAsks: true,
     knowsWeather: false,
+    knowsTravel: false,
     knowsSchool: false,
     knowsCan: true,
     knowsSet: true,
@@ -663,6 +670,27 @@ Deno.test("the weather is read, told apart, and left out for an app without a to
   })!;
   assertEquals([old.built, old.cannot], [[], [""]]);
 });
+
+Deno.test(
+  "how long it takes to get there is told apart, and left out for an app without it",
+  () => {
+    const far = (from: string, list: string[] = []) => never([[wire("travel", { from, list })]]);
+    const trial = (...said: ReturnType<typeof far>[]) =>
+      compare(
+        said.map((s) => read(s)),
+        world,
+        now,
+      ).readings.length;
+    assertEquals(trial(far("41"), far("41")), 1);
+    assertEquals(trial(far("41"), far("40")), 2);
+    assertEquals(trial(far("41"), far("41", ["bike"])), 2);
+    // "Only up to 40" is "never over 40", however it is put.
+    assertEquals(trial(far("41"), never([[]], [[wire("travel", { to: "40" })]])), 1);
+    const request = readBuiltRequest({ text: "x", weather: true })!;
+    const old = readReading("end_turn", answer(far("41")), world, [], now, request)!;
+    assertEquals([old.built, old.cannot], [[], [""]]);
+  },
+);
 
 Deno.test("school holidays are read, told apart, and left out for an app without the week", () => {
   const said = (fields: Partial<Parameters<typeof wire>[1]>) =>
@@ -686,6 +714,7 @@ Deno.test("school holidays are read, told apart, and left out for an app without
     knowsNamed: true,
     knowsAsks: true,
     knowsWeather: true,
+    knowsTravel: true,
     knowsSchool: false,
     knowsCan: true,
     knowsSet: true,
@@ -716,6 +745,7 @@ Deno.test("the AI's small slips are read for what they say, and never guessed at
     knowsNamed: true,
     knowsAsks: true,
     knowsWeather: true,
+    knowsTravel: true,
     knowsSchool: true,
     knowsCan: true,
     knowsSet: true,
@@ -831,6 +861,7 @@ Deno.test("a rule that frees time is only for an app that can show it (#299)", (
     knowsNamed: true,
     knowsAsks: true,
     knowsWeather: true,
+    knowsTravel: true,
     knowsSchool: true,
   };
   const read = (knowsCan: boolean) =>
@@ -859,6 +890,7 @@ Deno.test("what a plan usually is becomes a rule that fills it in (#299)", () =>
     knowsNamed: true,
     knowsAsks: true,
     knowsWeather: true,
+    knowsTravel: true,
     knowsSchool: true,
     knowsCan: true,
     knowsSet: true,
@@ -935,6 +967,7 @@ Deno.test("a wish for a day when it has been long is a rule that finds one (#299
         knowsNamed: true,
         knowsAsks: true,
         knowsWeather: true,
+        knowsTravel: true,
         knowsSchool: true,
         knowsCan: true,
         knowsSet: true,
@@ -1001,6 +1034,7 @@ Deno.test(
           knowsNamed: true,
           knowsAsks: true,
           knowsWeather: true,
+          knowsTravel: true,
           knowsSchool: true,
           knowsCan: true,
           knowsSet: true,
@@ -1031,6 +1065,7 @@ Deno.test(
       knowsNamed: true,
       knowsAsks: true,
       knowsWeather: true,
+      knowsTravel: true,
       knowsSchool: true,
       knowsCan: true,
       knowsSet: true,

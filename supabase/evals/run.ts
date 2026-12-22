@@ -6,7 +6,7 @@
  * every run costs a little (cents) and needs the API key.
  *
  *   ANTHROPIC_API_KEY=... deno run --node-modules-dir=none --allow-net --allow-env --allow-read \
- *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | rules-built | event-asks | reason-ai | trip-legs | occasions]
+ *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | rules-built | event-asks | travel-place | reason-ai | trip-legs | occasions]
  *
  * The cases are invented: the repo is public, so no real calendar names,
  * titles or descriptions belong in them. An expected value may be
@@ -27,6 +27,13 @@ import {
   buildAsksMessage,
   readAsks,
 } from "../functions/_shared/eventReads.ts";
+import { TRAVEL_BY, wayKey } from "../functions/_shared/travel.ts";
+import {
+  buildPlaceMessage,
+  PLACE_SCHEMA,
+  PLACE_SYSTEM_PROMPT,
+  readPlaces,
+} from "../functions/_shared/travelTimes.ts";
 import { estimateCost, skillRequest, type Usage } from "../functions/_shared/ai.ts";
 import {
   buildCategorizeMessage,
@@ -429,6 +436,31 @@ async function eventAsks(): Promise<Result[]> {
       return [want].flat().includes(got) ? [] : [`${key}: wanted ${want}, got ${got}`];
     });
     return { name: c.title, failures };
+  });
+}
+
+/** Where a plan is, as a map has it (#305): how many places, each a pattern, and the country. */
+async function travelPlace(): Promise<Result[]> {
+  const { cases } = (await load("travel-place.json")) as {
+    cases: { title: string; place: string; expect: string[]; country?: string }[];
+  };
+  return await pool(cases, 6, async (c) => {
+    const { stop, text } = await ask(
+      skillRequest({
+        system: PLACE_SYSTEM_PROMPT,
+        message: buildPlaceMessage(c),
+        schema: PLACE_SCHEMA,
+        maxTokens: 1500,
+      }),
+    );
+    const name = `${c.title} / ${c.place}`;
+    const places = readPlaces(stop, text);
+    if (!places) return { name, failures: [`no answer (stop_reason ${stop})`] };
+    const right =
+      places.length === c.expect.length &&
+      c.expect.every((e) => places.some((p) => new RegExp(e, "i").test(p.name))) &&
+      places.every((p) => p.country === (c.country ?? "DK"));
+    return { name, failures: right ? [] : [`got ${JSON.stringify(places)}`] };
   });
 }
 
@@ -920,6 +952,8 @@ interface CaseEvent {
   answer?: boolean;
   /** The weather all of it is in (#297): sky, degrees and metres a second; not said: no forecast yet. */
   weather?: [Sky[], number, number];
+  /** Minutes to get there (#305) by car, which is how they get around, by bus and train, and by bike; not said: nobody knows. */
+  travel?: [number, number, number];
 }
 
 interface BuiltCase {
@@ -963,6 +997,7 @@ const KNOWS = {
   knowsNamed: true,
   knowsAsks: true,
   knowsWeather: true,
+  knowsTravel: true,
   knowsSchool: true,
   knowsCan: true,
   knowsSet: true,
@@ -1021,6 +1056,11 @@ async function rulesBuilt(): Promise<Result[]> {
     by: e.by ?? "me",
     minutes: e.minutes ?? 120,
     repeats: e.repeats ?? false,
+    travel: new Map(
+      TRAVEL_BY.flatMap((by, i) =>
+        e.travel ? [[wayKey("here", by), { min: e.travel[i], max: e.travel[i] }] as const] : [],
+      ),
+    ),
     reads: new Map(
       eventAsksOf(reading.built).map((ask) => [
         askKey(ask),
@@ -1097,6 +1137,7 @@ async function rulesBuilt(): Promise<Result[]> {
       weather,
       // Week 7, as in Copenhagen (#298).
       winterWeek: 7 as const,
+      home: { town: "here", by: "car" as const },
     };
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
@@ -1243,6 +1284,7 @@ const SETS: Record<string, () => Promise<Result[]>> = {
   "rules-ai": rulesAi,
   "rules-built": rulesBuilt,
   "event-asks": eventAsks,
+  "travel-place": travelPlace,
   "reason-ai": reasonAi,
   "trip-legs": tripLegs,
   occasions,

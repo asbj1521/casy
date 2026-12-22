@@ -31,6 +31,7 @@ import { type RuleState, statesById } from "./ruleStates.ts";
 import type { SetPart } from "./setups.ts";
 import { DEFAULT_ZONE } from "./timezones.ts";
 import type { SchoolHoliday, SchoolTest, WinterWeek } from "./schoolHolidays.ts";
+import { asksTravel, asksWay, MAX_TRAVEL, type TravelBy, type TravelTest } from "./travel.ts";
 import { asksWeather, COLDEST, HOTTEST, MAX_WIND, type Sky, type WeatherTest } from "./weather.ts";
 
 /** What the ids in a rule are called, and the groups it could meet. */
@@ -43,6 +44,8 @@ export interface Names {
   town?: string;
   /** The week the winter holiday is in where they live (#298); none picked yet. */
   winterWeek?: WinterWeek | null;
+  /** How they get around (#305); without it such a rule can't say anything. */
+  travelBy?: TravelBy | null;
 }
 
 const DAYS = {
@@ -305,6 +308,7 @@ export function testWords(test: Test, names: Names, lang: Lang): string {
     case "length":
     case "repeats":
     case "by":
+    case "travel":
       return eventWords(test, false, names, lang);
     case "answer":
       return answerWords(test.question, true, lang);
@@ -514,9 +518,32 @@ function eventWords(test: Test, not: boolean, names: Names, lang: Lang): string 
       if (da) return `når ${who} ${not ? "ikke foreslår" : "foreslår"} det`;
       return `when ${who} ${not ? "doesn't suggest" : "suggests"} it`;
     }
+    case "travel":
+      return travelWords(test, not, lang);
     default:
       return "";
   }
+}
+
+const BY_WORDS: Record<Lang, Record<TravelBy, string>> = {
+  da: { car: "i bil", transit: "med bus og tog", bike: "på cykel" },
+  en: { car: "by car", transit: "by bus and train", bike: "by bike" },
+};
+
+/** How long it takes to get there (#305): "når der er over 40 minutter dertil på cykel". */
+function travelWords({ min, max, by }: TravelTest, not: boolean, lang: Lang): string {
+  const da = lang === "da";
+  // Kept to the minute: "over 40" is from 41, "under 30" to 29.
+  const [over, under] = [min % 5 === 1, max % 5 === 4];
+  const size =
+    max === MAX_TRAVEL
+      ? `${over ? "over" : da ? "mindst" : "at least"} ${lengthWords(over ? min - 1 : min, lang)}`
+      : min === 0
+        ? `${under ? "under" : da ? "højst" : "at most"} ${lengthWords(under ? max + 1 : max, lang)}`
+        : `${lengthWords(min, lang)} ${da ? "til" : "to"} ${lengthWords(max, lang)}`;
+  const how = by ? ` ${BY_WORDS[lang][by]}` : "";
+  if (da) return `når der ${not ? "ikke er" : "er"} ${size} dertil${how}`;
+  return `when it ${not ? "doesn't take" : "takes"} ${size} to get there${how}`;
 }
 
 /** Each kind of thing in a calendar, as it is said after "dagen efter". */
@@ -800,6 +827,7 @@ const ORDER: Test["fact"][] = [
   "event",
   "place",
   "length",
+  "travel",
   "repeats",
   "nth",
   "weekday",
@@ -1037,11 +1065,20 @@ export interface SaidRule {
   /**
    * What its days hang on that isn't known until a date is looked for (who is
    * coming, #293, what is planned, #295, or what they answer, #296), only days before (the weather, #297), or at all
-   * (a state without days, weather without a town). `next` is then the days it may hold on, but for
+   * (a state without days, weather without a town, how far away it is without a way to get there, #305). `next` is then the days it may hold on, but for
    * a winter holiday whose week isn't picked (#298): the days that are certain without it.
    */
   depends:
-    "people" | "days" | "calendar" | "event" | "answer" | "town" | "winterWeek" | "weather" | null;
+    | "people"
+    | "days"
+    | "calendar"
+    | "event"
+    | "answer"
+    | "town"
+    | "travelBy"
+    | "winterWeek"
+    | "weather"
+    | null;
 }
 
 /** The calendar ahead, shared by every rule said at once. */
@@ -1088,23 +1125,25 @@ export function said(
   const dayless = statesAsked(rule).some((id) => !contexts[0]?.states?.get(id)?.length);
   const winterless = !names.winterWeek && asksWinterWeek(rule, contexts[0]?.states);
   const depends =
-    asksWeather(rule) && !names.town
+    (asksWeather(rule) || asksTravel(rule)) && !names.town
       ? "town"
-      : winterless
-        ? "winterWeek"
-        : dependsOnPeople(rule)
-          ? "people"
-          : (dependsOnOwn(rule) && !contexts[0]?.own) || waitsForPhone(rule, contexts[0]?.named)
-            ? "calendar"
-            : dayless
-              ? "days"
-              : asksEvent(rule) && !contexts[0]?.event
-                ? "event"
-                : questionsOf([rule]).length > 0
-                  ? "answer"
-                  : asksWeather(rule)
-                    ? "weather"
-                    : null;
+      : asksWay(rule) && !names.travelBy
+        ? "travelBy"
+        : winterless
+          ? "winterWeek"
+          : dependsOnPeople(rule)
+            ? "people"
+            : (dependsOnOwn(rule) && !contexts[0]?.own) || waitsForPhone(rule, contexts[0]?.named)
+              ? "calendar"
+              : dayless
+                ? "days"
+                : asksEvent(rule) && !contexts[0]?.event
+                  ? "event"
+                  : questionsOf([rule]).length > 0
+                    ? "answer"
+                    : asksWeather(rule)
+                      ? "weather"
+                      : null;
   const only = isAlways(rule);
   const sure = depends === "winterWeek" ? "yes" : "may";
   const about = only

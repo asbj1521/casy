@@ -26,6 +26,7 @@ import { forecastsNear } from "../_shared/forecasts.ts";
 import { storedTimes } from "../_shared/namedTime.ts";
 import type { OwnTime } from "../_shared/ownTime.ts";
 import { winterWeekOf } from "../_shared/schoolHolidays.ts";
+import { homeOf } from "../_shared/travel.ts";
 import { asksWeather, type Part } from "../_shared/weather.ts";
 import { checkDate, type Found, isChecked } from "../_shared/ruleChecks.ts";
 import { statesById, storedStates } from "../_shared/ruleStates.ts";
@@ -87,10 +88,11 @@ export interface RulesRow {
   named: unknown;
   town: string | null;
   winter_week: number | null;
+  travel_by: string | null;
 }
 
 /** What is read of someone's rules, as `RulesRow` has it. */
-export const RULES = "profile_id, built, states, named, town, winter_week";
+export const RULES = "profile_id, built, states, named, town, winter_week, travel_by";
 
 export const EVENT =
   "id, group_id, status, mode, created_by, title, place, note, settings, impact, event_proposal_dates(id, starts_at, ends_at, chosen_at), event_invitees(profile_id)";
@@ -111,7 +113,9 @@ export async function about(
   run: typeof runSkill | null = null,
   rulesOf: (row: RulesRow) => BuiltRule[] = checkedRules,
 ): Promise<EventInfo | undefined> {
-  const asking = ownersAsking(owners.map((o) => ({ id: o.profile_id, rules: rulesOf(o) })));
+  const asking = ownersAsking(
+    owners.map((o) => ({ id: o.profile_id, rules: rulesOf(o), home: homeOf(o) })),
+  );
   if (asking.length === 0 || !event.created_by) return undefined;
   const plan = readPlan(event);
   return await eventInfo(db, event.created_by, plan, asking, encryptionKeyFromEnv, run);
@@ -206,6 +210,7 @@ export function contextOn(
     answers: answers.get(date.id),
     weather,
     winterWeek: winterWeekOf(owner.winter_week),
+    home: homeOf(owner),
   };
 }
 

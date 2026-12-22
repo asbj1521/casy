@@ -62,6 +62,7 @@ import { SCHOOL_HOLIDAYS } from "./schoolHolidays.ts";
 import { MAX_SET_MINUTES, MAX_UNMET, MIN_UNMET, type SetPart } from "./setups.ts";
 import { cleanText } from "./text.ts";
 import { DEFAULT_ZONE, wallClockToUtc } from "./timezones.ts";
+import { type Home, MAX_TRAVEL, TRAVEL_BY, wayKey } from "./travel.ts";
 import {
   asksWeather,
   COLDEST,
@@ -128,6 +129,7 @@ const FACTS = [
   "length",
   "repeats",
   "by",
+  "travel",
   "ask",
   "sky",
   "temperature",
@@ -254,14 +256,15 @@ Their own time: what is already in their calendar and their plans in the app. Th
 
 What the plan is: known when somebody makes one, so use these whenever a wish hangs on what they are going to do.
 - event: what kind of plan it is, or what it involves: list, the ones meant, one is enough: ${EVENT_IS.join(", ")}. "drinks" is going out for drinks, "alcohol" anything with drinking in it, "sport" taking part in sport, "exercise" anything hard on the body, "game" board games and gaming, "culture" a concert, film, theatre or museum, "online" not in person. "Dinner only at weekends" is never, event dinner, except weekday 6, 7. "Weeknights only for coffee" is never, weekday 1 to 5, except event coffee. "Ikke noget med druk før arbejde" is event alcohol. "Middag" is dinner, and never lunch. An activity named as something they go to ("brætspil", "fodbold", "padel", "the book club") is a group, never event: "no board games with brætspil after 22" and "ikke brætspil efter 22" are group brætspil. event is for the kinds of plan anybody can make: a dinner, drinks, sport in general. One certain activity that a wish is about, and that is no group ("svømning kun når...", "ingen sejlads hvis..."), goes in who, never as sport, which would be every other sport too. What none of the kinds says goes in who instead, one short phrase for each, as something that is so of the plan, in their own words and never translated ("gratis" stays "gratis"): "free" ("only if it's free", "not if it costs money" is the same with it in except), "børn er velkomne", "I have to cook". Never a kind and the same thing in words.
-- place: where it is: who, the places as they say them: "København", "Jonas". "Not at Jonas's" is never, place "Jonas": it is about his home, not him. "Only in Copenhagen" is never, place "Copenhagen" in except. How far away or how long the trip there is, is no place: that goes in cannot.
+- place: where it is: who, the places as they say them: "København", "Jonas". "Not at Jonas's" is never, place "Jonas": it is about his home, not him. "Only in Copenhagen" is never, place "Copenhagen" in except. How long it takes to get there is travel, and no place.
 - length: how long it lasts: from and to in minutes, both included, "" for no limit. "Nothing over three hours" is never, length from "181". "Under two hours is fine" is length to "119" in except. "Long things" without a number is from "240", "a quick one" is to "90". Whole days are 1440 each.
+- travel: how long it takes to get there from where they live, one way: from and to in whole minutes, both included, "" for no limit. "Over 40 minutes away only at weekends" is never, travel from "41", except weekday 6, 7. "Not more than an hour from home" is never, travel from "61". "Only if I can be there in half an hour" is never, any: always, except: travel to "30". list is ["car"], ["transit"] (bus, train, metro) or ["bike"] only when they say how they would get there ("over 20 min på cykel"), otherwise []. Without a number: "far away" is from "61", "close by" ("tæt på", "i nærheden") is to "20". Kilometres, the way home, and the way from work or another plan are not known: cannot.
 - repeats: it is planned again and again, not once: "nothing regular on Tuesdays".
 - by: who suggests it: who. "If Mette asks, I'm in" is yes, by Mette. Only for the one suggesting: coming is for who is there.
 
 - knownComing: someone they know is coming. Only ever in except: "only if I know someone there" is never with knownComing in except. "Not if there are people I don't know" is the same.
 
-- ask: what nobody but the person can know, and they can answer yes or no to when there is a date: whether they have the money or have been paid, how they feel or have slept, whether they have found a babysitter, a lift or a bed, somebody else's plans that no test tells of. who: one short question to them, in their own language, where yes means that what they said is so: "only if I've been paid" is never, any: always, except: ask "Have you been paid?"; "no dinners until I've been paid" is never, event dinner, except the same; "ikke hvis jeg er træt" is never, ask "Er du træt?"; "if Ben is driving" is ask "Is Ben driving?". Last of all: never when another test says it, never for how far away it is, and never for what kind of plan it is or costs, which is event.
+- ask: what nobody but the person can know, and they can answer yes or no to when there is a date: whether they have the money or have been paid, how they feel or have slept, whether they have found a babysitter, a lift or a bed, somebody else's plans that no test tells of. who: one short question to them, in their own language, where yes means that what they said is so: "only if I've been paid" is never, any: always, except: ask "Have you been paid?"; "no dinners until I've been paid" is never, event dinner, except the same; "ikke hvis jeg er træt" is never, ask "Er du træt?"; "if Ben is driving" is ask "Is Ben driving?". Last of all: never when another test says it, never for how far away it is, which is travel, and never for what kind of plan it is or costs, which is event.
 
 The weather where they live, known some days before a date.
 - sky: one of these in that part of the day: list "sunny" (sun, or a clear sky), "cloudy" (grey), "rain", "snow", "thunder". "Grille kun i solskin" is never, event who "grille", except: sky sunny. "Good weather" and "nice weather" are sunny, "bad weather" is rain, snow and thunder. "Only if it's dry" ("tørvejr") is never, sky rain, snow.
@@ -285,7 +288,7 @@ States are periods of their life that no calendar holds and that they tell once:
 - any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. A state that comes once, like exams all of May, is dates and not month; a rule's own "in May" is still month. Never make days up, and never ask for them in question: we ask ourselves.
 Someone who only tells you such a period ("I have the children this week", "exams from 10 to 20 January") gets the state and no other rule. Monday to Sunday is a week. Days they give themselves in the rule are just tests: "not in January" needs no state, and neither does a birthday, or choir on Thursdays. Never guess at an illness or anything else they didn't say.
 
-What no test says goes in cannot, in their words, short: how far away it is. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a thing in it, on days they don't give, is named: "an exam", "a night shift", "a match", "before I fly". A stretch of their life with a beginning and an end ("while I have exams", "during my exams") is still a state.
+What no test says goes in cannot, in their words, short: how many kilometres away it is, how full the train is. Then leave that whole rule out: a rule without one of its circumstances would take away far too much. Make the other rules all the same. Why they want something is no circumstance: "not Wednesdays from 16 to 18, I pick up my son then" is the weekday and the clock, and the reason is left out of everything, cannot too. Their own birthday, choir or training on a day they name is that day, not something in their calendar. So is where they are then: "every odd week I work in Odense, so no Thursdays" is weeks odd and weekday 4, and Odense is only the reason. What their calendar holds is no state: work and school are workDay, near and earlyNext; a thing in it, on days they don't give, is named: "an exam", "a night shift", "a match", "before I fly". A stretch of their life with a beginning and an end ("while I have exams", "during my exams") is still a state.
 
 Never make a rule they didn't ask for, and never make a circumstance up. "Only" turns round: read each never rule back once, it must name the times they can NOT. "A over B" is prefer A, and nothing about B.
 question: one short question in the language the message names, when a rule can't be made without the answer; otherwise "". Don't ask when there is a reasonable reading.
@@ -312,7 +315,8 @@ Examples:
 "Hvis jeg ikke har set drengene i en måned, så find en lørdag": setups, who drengene, unmet 30, days 6; no rule.
 "Glem yoga, når det er drengene": can, all: group drengene; named who "yoga", from "during".
 "Not with my colleagues if it rains": never, all: group my colleagues; sky rain.
-"Not with my colleagues if it takes over an hour to get there": no rule, cannot: "over an hour to get there".`;
+"Not with my colleagues if it takes over an hour to get there": never, all: group my colleagues; travel from 61.
+"Never more than 50 km from home": no rule, cannot: "more than 50 km from home".`;
 
 // ---------------------------------------------------------------------------
 // The message.
@@ -329,6 +333,8 @@ export interface BuiltRequest extends RulesRequest {
   knowsAsks: boolean;
   /** Whether it can ask which town they live in, for the weather; one from before #297 can't. */
   knowsWeather: boolean;
+  /** Whether it can ask how they get around, for how long it takes to get there; one from before #305 can't. */
+  knowsTravel: boolean;
   /** Whether it can ask which week the winter holiday is in; one from before #298 can't. */
   knowsSchool: boolean;
   /** Whether it can show a rule that frees time (#299), and find what is a thing's alone. */
@@ -356,6 +362,7 @@ export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | 
       knowsNamed: body.named === true,
       knowsAsks: body.asks === true,
       knowsWeather: body.weather === true,
+      knowsTravel: body.travel === true,
       knowsSchool: body.school === true,
       knowsCan: body.can === true,
       knowsSet: body.set === true,
@@ -521,6 +528,14 @@ function testToWire(
         ...not,
         from: test.min === 0 ? "" : String(test.min),
         to: test.max === MAX_LENGTH ? "" : String(test.max),
+      };
+    case "travel":
+      return {
+        fact: "travel",
+        ...not,
+        list: test.by ? [test.by] : [],
+        from: test.min === 0 ? "" : String(test.min),
+        to: test.max === MAX_TRAVEL ? "" : String(test.max),
       };
     case "repeats":
       return { fact: "repeats", ...not };
@@ -956,6 +971,14 @@ function testFromWire(
       return { fact: "place", not, places: t.who };
     case "length":
       return { fact: "length", not, min: upTo(t.from, 0), max: upTo(t.to, MAX_LENGTH) };
+    case "travel":
+      return {
+        fact: "travel",
+        not,
+        min: upTo(t.from, 0),
+        max: upTo(t.to, MAX_TRAVEL),
+        ...(t.list.length > 0 ? { by: t.list[0] } : {}),
+      };
     case "repeats":
       return { fact: "repeats", not };
     case "by":
@@ -990,6 +1013,7 @@ export function readReading(
     knowsNamed,
     knowsAsks,
     knowsWeather,
+    knowsTravel,
     knowsSchool,
     knowsCan,
     knowsSet,
@@ -1004,6 +1028,7 @@ export function readReading(
     | "knowsNamed"
     | "knowsAsks"
     | "knowsWeather"
+    | "knowsTravel"
     | "knowsSchool"
     | "knowsCan"
     | "knowsSet"
@@ -1016,6 +1041,7 @@ export function readReading(
     knowsNamed: true,
     knowsAsks: true,
     knowsWeather: true,
+    knowsTravel: true,
     knowsSchool: true,
     knowsCan: true,
     knowsSet: true,
@@ -1160,6 +1186,14 @@ export function readReading(
       .flatMap((a) => a.all ?? [])
       .some((t) => isWeatherTest(t));
     if (!knowsWeather && sky) {
+      cannot.push("");
+      continue;
+    }
+    // Nor how they get around.
+    const far = [...(rule.any ?? []), ...(rule.except ?? [])]
+      .flatMap((a) => a.all ?? [])
+      .some((t) => t.fact === "travel");
+    if (!knowsTravel && far) {
       cannot.push("");
       continue;
     }
@@ -1378,8 +1412,15 @@ function trials(world: RuleWorld, all: readonly Reading[], now: number): Context
     ...(events.length > 1 && rules.some(dependsOnPeople)
       ? plans.map((c) => ({ ...c, event: events[1] }))
       : []),
-  ].flatMap((c) => (answers.length > 0 ? answers.map((a) => ({ ...c, answers: a })) : c));
+  ].flatMap((c) =>
+    answers.length > 0
+      ? answers.map((a) => ({ ...c, home: TRIED, answers: a }))
+      : { ...c, home: TRIED },
+  );
 }
+
+/** Where they set out from as readings are compared (#305), whatever they have picked themselves. */
+const TRIED: Home = { town: "here", by: "car" };
 
 /**
  * Made-up plans for rules that ask what is planned (#295): one that is none of
@@ -1390,17 +1431,41 @@ function madeUpEvents(rules: readonly BuiltRule[]): EventInfo[] {
   const tests = rules.flatMap((r) => [...r.any, ...r.except].flat()).filter(isEventTest);
   const asks = eventAsksOf(rules).map(askKey);
   const reads = (is: (key: string) => boolean) => new Map(asks.map((k) => [k, is(k)]));
-  const none: EventInfo = { by: "nobody", minutes: 120, repeats: false, reads: reads(() => false) };
+  // Every way takes as long, or the ones a rule names take another time than their own.
+  const travel = (own: number, named = own) =>
+    new Map(
+      TRAVEL_BY.map((by) => [wayKey(TRIED.town!, by), by === TRIED.by ? own : named] as const).map(
+        ([way, n]) => [way, { min: n, max: n }],
+      ),
+    );
+  const none: EventInfo = {
+    by: "nobody",
+    minutes: 120,
+    repeats: false,
+    reads: reads(() => false),
+    travel: travel(5),
+  };
   if (tests.length === 0) return [none];
+  const far = tests.flatMap((t) => (t.fact === "travel" ? [t.min, t.max, t.max + 1] : []));
   const lengths = tests.flatMap((t) => (t.fact === "length" ? [t.min, t.max, t.max + 1] : []));
   const by = tests.flatMap((t) => (t.fact === "by" ? t.people : []));
   return [
     none,
-    { by: by[0] ?? "nobody", minutes: 600, repeats: true, reads: reads(() => true) },
+    {
+      by: by[0] ?? "nobody",
+      minutes: 600,
+      repeats: true,
+      reads: reads(() => true),
+      travel: travel(600),
+    },
     ...asks.map((one) => ({ ...none, reads: reads((k) => k === one) })),
     ...[...new Set([30, 60, 90, 180, 240, 480, 4320, ...lengths])]
-      .filter(() => lengths.length > 0)
+      .filter((n) => lengths.length > 0 && n <= MAX_LENGTH)
       .map((minutes) => ({ ...none, minutes })),
+    ...[...new Set([15, 30, 45, 60, 90, 180, ...far])]
+      .filter((n) => far.length > 0 && n <= MAX_TRAVEL)
+      .flatMap((n) => [travel(n), travel(n, 5), travel(5, n)])
+      .map((t) => ({ ...none, travel: t })),
     ...[...new Set(by)].map((id) => ({ ...none, by: id })),
     { ...none, repeats: true },
   ];
