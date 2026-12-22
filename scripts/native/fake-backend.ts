@@ -65,7 +65,18 @@ createServer((request, response) => {
     if (request.method === "OPTIONS") return send(204);
     const text = Buffer.concat(chunks).toString();
     if (url.pathname === "/someone") {
-      const asked = (text ? JSON.parse(text) : {}) as { trips?: boolean; weekly?: boolean };
+      const asked = (text ? JSON.parse(text) : {}) as {
+        trips?: boolean;
+        weekly?: boolean;
+        /** A new plan in Jonas's calendar (#288), and everyone told that something changed. */
+        jonasBusy?: { start: string; end: string };
+      };
+      if (asked.jonasBusy) {
+        backend.world.moreBusy = [{ profileId: PEOPLE.jonas.id, ...asked.jonasBusy }];
+        backend.world.version++;
+        broadcastPulse();
+        return send(200, {});
+      }
       // Two agreed events over several days (#202): a weekend away and three weeks in Norway.
       const run = backend.world.events.find((e) => e.title === "Løbetur");
       if (asked.weekly && run && run.settings.kind === "single") {

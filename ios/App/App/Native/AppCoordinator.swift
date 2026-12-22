@@ -710,6 +710,8 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             guard let self else { return }
             // Cleared first: its first frame would otherwise be the last pile.
             PileModel.shared.reset()
+            // Planned from everyone's calendars together: the pile is Planlæg's own now (#288).
+            TogetherModel.shared.close()
             self.pileUp = true
             let pile = PileScreen(
                 onChange: { [weak self] in
@@ -907,6 +909,12 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         }
         if Asks.on && action == "landed" {
             Asks.shared.review(in: root?.view.window?.windowScene)
+            return true
+        }
+        // Planlæg from everyone's calendars together (#288): the plan is laid already.
+        if action == "together" {
+            guard Self.nativeScreens.contains("plan"), let presenter = root, openScreen == nil else { return false }
+            present("plan", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: ["keep": true])
             return true
         }
         guard Self.nativeScreens.contains(action), let presenter = root, openScreen == nil else {

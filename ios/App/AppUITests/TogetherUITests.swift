@@ -1,0 +1,180 @@
+import XCTest
+
+/// Everyone's calendars on top of yours (#288), on the native home page against the fake
+/// backend: Mia's Fredagsbar with Jonas and Sara, whose calendars are read, and Emil, who
+/// has none; Freja and Oliver from Løbeklubben. Wednesday 7 October 2026, ten in the morning.
+final class TogetherUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments =
+            [
+                "-casyBackend", testBackend,
+                "-casyNativeHome", "YES",
+                "-casyLang", "da", "-casyTheme", "light",
+                "-casyNow", "2026-10-07T08:00:00.000Z",
+            ] + extra
+        app.launch()
+        XCTAssertTrue(app.staticTexts["home.title"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    /// Launched, and everyone in Fredagsbar laid on the month.
+    private func open(_ extra: [String] = []) -> XCUIApplication {
+        let app = launch(extra)
+        let faces = app.buttons["home.together"]
+        XCTAssertTrue(faces.waitForExistence(timeout: 15), "the faces in the toolbar")
+        faces.tap()
+        XCTAssertTrue(says(app, "2026-10-07", "alle kan fra 16"), "both calendars landed")
+        return app
+    }
+
+    /// What a day of the month says it is, waited for.
+    private func says(_ app: XCUIApplication, _ day: String, _ words: String, within: TimeInterval = 10) -> Bool {
+        let cell = app.buttons.matching(
+            NSPredicate(format: "identifier == %@ AND label CONTAINS[c] %@", "day.\(day)", words))
+        return cell.firstMatch.waitForExistence(timeout: within)
+    }
+
+    private func plan(_ app: XCUIApplication, _ words: String) -> Bool {
+        app.buttons.matching(NSPredicate(format: "identifier == 'together.plan' AND label == %@", words))
+            .firstMatch.waitForExistence(timeout: 10)
+    }
+
+    private func poke(_ body: String) async throws {
+        var poke = URLRequest(url: URL(string: "\(testBackend)/someone")!)
+        poke.httpMethod = "POST"
+        poke.httpBody = Data(body.utf8)
+        _ = try await URLSession.shared.data(for: poke)
+    }
+
+    /// Fredagsbar on the month: free is what is left of everyone's day, and the button has the next time.
+    func testTheGroupLiesOnTheMonth() {
+        let app = open()
+        XCTAssertEqual(app.staticTexts["home.title"].label, "Oktober")
+        XCTAssertTrue(plan(app, "Planlæg ons. 7. okt. fra 16"))
+        XCTAssertTrue(says(app, "2026-10-08", "alle kan 16-19"))
+        XCTAssertTrue(says(app, "2026-10-10", "alle kan hele dagen"))
+        XCTAssertTrue(app.staticTexts["Fredagsbar uden Emil"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("together")
+        // Emil has no calendar: said, never counted as free.
+        let emil = app.buttons["together.face.Emil"]
+        XCTAssertEqual(emil.value as? String, "Ingen kalender endnu")
+        emil.tap()
+        XCTAssertTrue(app.staticTexts["Emil har ingen kalender endnu"].waitForExistence(timeout: 3))
+        // Back on your own month, as it was.
+        app.buttons["together.close"].tap()
+        XCTAssertTrue(app.buttons["home.together"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["home.plan"].isHittable)
+    }
+
+    /// A face lifts its calendar off and lays it back; + adds and removes people and whole groups.
+    func testWhoIsOnThePile() {
+        let app = open()
+        // Jonas has Thursday evenings to 22: without his, the evening opens an hour sooner.
+        XCTAssertFalse(says(app, "2026-10-08", "fra 21", within: 1))
+        let jonas = app.buttons["together.face.Jonas"]
+        jonas.tap()
+        XCTAssertTrue(says(app, "2026-10-08", "alle kan 16-19, alle kan fra 21"))
+        XCTAssertEqual(jonas.value as? String, "Ikke med")
+        jonas.tap()
+        let evening = NSPredicate(format: "identifier == 'day.2026-10-08' AND label CONTAINS 'fra 21'")
+        XCTAssertTrue(app.buttons.matching(evening).firstMatch.waitForNonExistence(timeout: 5), "his calendar back on it")
+        // Freja too: four of you, and a Friday only Sara can't.
+        app.buttons["together.add"].tap()
+        let freja = app.buttons["together.friend.Freja"]
+        XCTAssertTrue(freja.waitForExistence(timeout: 5))
+        shot("together-people")
+        freja.tap()
+        XCTAssertTrue(freja.isSelected)
+        away(app)
+        XCTAssertTrue(says(app, "2026-10-16", "alle undtagen Sara fra 16"))
+        XCTAssertTrue(app.staticTexts["Dig, Jonas, Sara og Freja"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("together-four")
+        // Another group: theirs and nobody else's.
+        app.buttons["together.add"].tap()
+        app.buttons["together.group.Løbeklubben"].tap()
+        XCTAssertTrue(app.buttons["together.group.Løbeklubben"].isSelected)
+        away(app)
+        XCTAssertTrue(app.staticTexts["Løbeklubben"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["together.face.Jonas"].exists)
+        XCTAssertTrue(says(app, "2026-10-07", "alle kan fra 21"))
+    }
+
+    /// A day spread out side by side: who is busy when, the time everyone has, and the next day along.
+    func testADaySideBySide() {
+        let app = open()
+        app.buttons["day.2026-10-08"].tap()
+        let title = app.staticTexts["home.title"]
+        XCTAssertTrue(app.descendants(matching: .any)["together.column.Jonas"].waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "Torsdag 8. oktober")
+        XCTAssertEqual(
+            app.descendants(matching: .any)["together.column.Jonas"].value as? String, "Optaget til 15, 19-22")
+        XCTAssertEqual(app.buttons["together.free"].label, "16-19, Alle kan")
+        XCTAssertTrue(plan(app, "Planlæg tors. 8. okt. 16-19"))
+        Thread.sleep(forTimeInterval: 0.8)
+        shot("together-day")
+        // Swiped on, and a day of the week tapped.
+        app.swipeLeft()
+        XCTAssertTrue(plan(app, "Planlæg fre. 9. okt. fra 16"))
+        XCTAssertEqual(title.label, "Fredag 9. oktober")
+        app.buttons["together.week.2026-10-06"].tap()
+        XCTAssertTrue(plan(app, "Ingen tid, hvor alle kan"))
+        XCTAssertFalse(app.buttons["together.plan"].isEnabled)
+        app.buttons["together.week.2026-10-10"].tap()
+        XCTAssertTrue(plan(app, "Planlæg lør. 10. okt."))
+        // Back on the month: the day looked at is still the one offered.
+        app.buttons["together.month"].tap()
+        XCTAssertTrue(app.buttons["together.close"].waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "Oktober")
+        XCTAssertTrue(plan(app, "Planlæg lør. 10. okt."))
+    }
+
+    /// Planlæg from the pile: the group, the day and the hour filled in, nothing sent.
+    func testItIsPlannedFromThere() {
+        let app = open()
+        app.buttons["together.plan"].tap()
+        XCTAssertTrue(app.buttons["plan.group"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["plan.group"].label.contains("Fredagsbar"))
+        XCTAssertTrue(app.staticTexts["16:00 - 19:00"].waitForExistence(timeout: 5))
+        shot("together-plan")
+        // Closed again: still on the pile.
+        app.buttons["Annuller"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["together.plan"].waitForExistence(timeout: 5))
+        // Without Jonas it is nobody's group: planned with exactly those who are left.
+        app.buttons["together.add"].tap()
+        for name in ["Jonas", "Emil"] { app.buttons["together.friend.\(name)"].tap() }
+        away(app)
+        XCTAssertTrue(app.staticTexts["Dig og Sara"].waitForExistence(timeout: 5))
+        app.buttons["together.plan"].tap()
+        XCTAssertTrue(app.buttons["plan.group"].waitForExistence(timeout: 10))
+        let sara = NSPredicate(format: "label CONTAINS 'Sara' AND NOT label CONTAINS 'Fredagsbar'")
+        expectation(for: sara, evaluatedWith: app.buttons["plan.group"])
+        waitForExpectations(timeout: 10)
+    }
+
+    /// A friend gets a new plan while you look: the day changes by itself.
+    @MainActor func testItFollowsTheirCalendars() async throws {
+        let app = open(["-casyLive", "YES"])
+        XCTAssertTrue(plan(app, "Planlæg ons. 7. okt. fra 16"))
+        // Wednesday 14 October 18:00 to 23:00, Jonas.
+        XCTAssertTrue(says(app, "2026-10-14", "alle kan fra 16"))
+        try await Task.sleep(for: .seconds(3))
+        try await poke(#"{"jonasBusy":{"start":"2026-10-14T16:00:00.000Z","end":"2026-10-14T21:00:00.000Z"}}"#)
+        XCTAssertTrue(says(app, "2026-10-14", "alle kan 16-18"))
+    }
+
+    /// The list under + put away by a tap beside it.
+    private func away(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.86)).tap()
+        XCTAssertTrue(app.buttons["together.friend.Freja"].waitForNonExistence(timeout: 5))
+    }
+}

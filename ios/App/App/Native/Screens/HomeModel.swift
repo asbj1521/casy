@@ -622,6 +622,7 @@ final class HomeModel {
 
     func reset() {
         HomeStars.shared.reset()
+        TogetherModel.shared.reset()
         months = []
         own = []
         for pending in pendingLevels.values { pending.task.cancel() }

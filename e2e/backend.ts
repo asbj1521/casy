@@ -1168,7 +1168,12 @@ export class FakeBackend {
       // Planlæg with friends picked one by one (#285): their hidden group, made once.
       case "plan-with": {
         const ids = (body.profileIds as string[]) ?? [];
-        const picked = w.friends.filter((f) => ids.includes(f.profileId));
+        // Friends, and anyone in a group with you, as the real one.
+        const near = [...w.friends, ...w.groups.flatMap((g) => g.members)];
+        const picked = near.filter(
+          (f, i) =>
+            ids.includes(f.profileId) && near.findIndex((o) => o.profileId === f.profileId) === i,
+        );
         if (picked.length === 0 || picked.length !== ids.length) {
           return fail(400, "You can only plan with your friends.");
         }

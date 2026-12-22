@@ -161,6 +161,38 @@ final class PlanModel {
         fitSetup()
     }
 
+    /// Begun from everyone's calendars on top of yours (#288): that day, from the hour the
+    /// free stretch starts, with those on the pile: their own group when it is exactly
+    /// them, else the plan with these friends (#285), named while it is made.
+    func begin(
+        together ids: [String], names: String, group: CasyAPI.Group?, groups known: [CasyAPI.Group], day: Int64,
+        free: TogetherFree
+    ) {
+        endAgain()
+        fillTask?.cancel()
+        fill = nil
+        questions = []
+        aiFailure = nil
+        name = ""
+        extras = .defaults
+        settings = togetherPlan(day, free, zone, onto: Self.randomSettings())
+        // When, and for how long, was seen and chosen; where is still open.
+        filling = PlanFilling(yours: [.days, .starts, .lasts])
+        peopleChoices = [:]
+        extraTimes = []
+        steps = .restart()
+        prime = nil
+        nudged = nil
+        closedAt = nil
+        if groups == nil { groups = known }
+        if let group {
+            selectedGroupId = group.id
+            fitSetup()
+        } else if !ids.isEmpty {
+            Task { _ = await planWith(ids, names: names) }
+        }
+    }
+
     /// Opened from the pill: no starred day said, the plan as it was left
     /// (a vote searched again leaves it as it was before).
     func forgetStart() {
@@ -270,7 +302,11 @@ final class PlanModel {
         guard let api = await Native.api() else { return }
         async let friendsRead = try? api.friends()
         do {
-            let read = try await api.groups(errorMessage: CasyStrings.groupsLoadFailed)
+            var read = try await api.groups(errorMessage: CasyStrings.groupsLoadFailed)
+            // The plan with friends may have been made while this was on its way.
+            if let mine = groups?.first(where: { $0.id == selectedGroupId && $0.isHidden }), !read.contains(where: { $0.id == mine.id }) {
+                read.append(mine)
+            }
             groups = read
             groupsFailed = false
             PhoneKept.write("groups", read)

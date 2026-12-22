@@ -614,6 +614,8 @@ export interface World {
   invitations: Invitation[];
   /** People from groups since gone (#222). */
   friends: { profileId: string; name: string }[];
+  /** Something new in somebody's calendar while the page is open (#288). */
+  moreBusy?: { profileId: string; start: string; end: string }[];
   events: SuggestedEvent[];
   /** Bumped on every change, so the live-update pulse moves like the real one. */
   version: number;
@@ -690,9 +692,12 @@ export function groupBusy(world: World, groupId: string, from: string, to: strin
     const has = m.profileId === ME.id ? world.connections.length > 0 : CONNECTED.has(m.profileId);
     connected[m.profileId] = has;
     busy[m.profileId] = has
-      ? busyOf(m.profileId)
+      ? [
+          ...busyOf(m.profileId),
+          ...(world.moreBusy ?? []).filter((b) => b.profileId === m.profileId),
+        ]
           .filter((b) => b.end > from && b.start < to)
-          .map(({ start, end, category }) => ({ start, end, category }))
+          .map(({ start, end, category }: Busy) => ({ start, end, category }))
       : [];
   }
   return { busy, connected, truncated: false };

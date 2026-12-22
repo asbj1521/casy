@@ -251,6 +251,7 @@ final class LivePulse {
         async let profile: Void = ProfileModel.shared.load()
         async let mine: Void = groups.groups == nil ? () : groups.load()
         _ = await (events, profile, mine)
+        TogetherModel.shared.changed()
         if groups.groups != nil, Self.membership(groups.groups) != before {
             HomeStars.shared.refresh(force: true)
         }

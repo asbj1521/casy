@@ -1617,7 +1617,7 @@ private struct SharedCard: View, Animatable {
 /// and the hit, animated straight, and the pose worked out from it each frame
 /// (`TossPose`). With keyframe animations the fall was never drawn: each sheet
 /// appeared already lying where it landed.
-private struct ThrownLayer<Content: View>: View {
+struct ThrownLayer<Content: View>: View {
     let k: Int
     let land: PileLand
     /// On the pile already (#240): lying as it landed, never thrown.

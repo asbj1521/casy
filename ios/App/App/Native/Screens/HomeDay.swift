@@ -1033,7 +1033,7 @@ private struct DayColumn: View {
 /// the length beside it, muted), where it comes from (14 muted), where it is
 /// with a 14 point pin, its notes and whether it carries on (12 muted); the
 /// category as a pill at the end. As tall as that, in iOS's glass.
-private struct EventSheet: View {
+struct EventSheet: View {
     let event: ShownEvent
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme

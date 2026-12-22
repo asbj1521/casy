@@ -939,6 +939,31 @@ public enum CasyStrings {
     public static func homeVoteAnswer(_ title: String) -> String { format("homeVote.answer", title) }
     public static func homeVotesWaiting(_ n: Int) -> String { format("homeVote.waiting.many", n) }
 
+    // Everyone's calendars on top of yours (#288).
+    public static var togetherOpen: String { text("together.open") }
+    public static var togetherBack: String { text("together.back") }
+    public static var togetherJustYou: String { text("together.justYou") }
+    public static func togetherNoCalendar(_ name: String) -> String { format("together.noCalendar", name) }
+    public static func togetherWithout(_ group: String, _ names: String) -> String { format("together.without", group, names) }
+    public static var togetherYouNoCalendar: String { text("together.youNoCalendar") }
+    public static func togetherFromHour(_ hour: String) -> String { format("together.from", hour) }
+    public static func togetherUntilHour(_ hour: String) -> String { format("together.until", hour) }
+    public static var togetherAllDay: String { text("together.allDay") }
+    public static var togetherEveryone: String { text("together.everyone") }
+    public static var togetherYouCan: String { text("together.youCan") }
+    public static func togetherAllBut(_ name: String) -> String { format("together.allBut", name) }
+    public static var togetherNobody: String { text("together.nobody") }
+    public static func togetherPlanAt(_ when: String) -> String { format("together.plan", when) }
+    public static var togetherNoDay: String { text("together.noDay") }
+    public static var togetherNoTime: String { text("together.noTime") }
+    public static var togetherAdd: String { text("together.add") }
+    public static var togetherNote: String { text("together.note") }
+    public static var togetherIsOn: String { text("together.on") }
+    public static var togetherIsOff: String { text("together.off") }
+    public static var togetherNoneYet: String { text("together.noneYet") }
+    public static func togetherSince(_ day: String) -> String { format("together.since", day) }
+    public static func togetherBusy(_ hours: String) -> String { format("together.busy", hours) }
+
     // Answering a vote over the day view (#282): the web's HomeVote, CardFace, SwipeCard.
     public static func voteDateOf(_ n: Int, _ total: Int) -> String { format("swipe.dateOf", n, total) }
     public static func voteMatchScore(_ n: Int) -> String { format("swipe.matchScore", n) }

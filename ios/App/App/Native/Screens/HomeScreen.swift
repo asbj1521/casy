@@ -62,6 +62,15 @@ struct HomeScreen: View {
     @State private var awaySince: Date?
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Everyone's calendars on top of yours (#288), and the day of theirs spread out:
+    /// the one its pages stand around, whether it has grown out of its cell, and the cell.
+    private let together = TogetherModel.shared
+    @State private var spreadDay: Int64?
+    @State private var spread = false
+    @State private var spreadCell: CGRect?
+    @State private var todayWidth: CGFloat = 0
+    @State private var planBar: CGFloat = 48
+
     /// The toolbar's row (HomeToolbar's stand-in): 8 under the safe area, 40
     /// tall; the day view leaves its bottom and 8 (PhoneCalendar's dayFrame.room).
     static let toolbarRoom: CGFloat = 8 + 40 + 8
@@ -73,8 +82,13 @@ struct HomeScreen: View {
     var body: some View {
         GeometryReader { box in
             let column = box.size.width / 7
+            let paper = box.frame(in: .global).minY + TogetherLook.paperTop
             ZStack(alignment: .top) {
+                // The month as paper on a table while calendars lie on it (#288).
+                TogetherTable(dark: scheme == .dark).opacity(together.isOpen ? 1 : 0)
                 months(column, bottomSafe: box.safeAreaInsets.bottom)
+                    .background((together.isOpen ? Theme.card.color : Theme.background.color).ignoresSafeArea())
+                    .clipShape(TogetherPaper(open: together.isOpen ? 1 : 0))
                     // The taller day must never participate in sizing the month or its bar.
                     .overlay(alignment: .top) {
                         if let day = shownDay {
@@ -94,9 +108,39 @@ struct HomeScreen: View {
                             .background(Theme.background.color.ignoresSafeArea().opacity(dayOpen ? 1 : 0))
                         }
                     }
+                if let spreadDay {
+                    let top = headerBottom - box.frame(in: .global).minY
+                    TogetherDayView(
+                        day: Binding(get: { spreadDay }, set: { self.spreadDay = $0 }), spread: spread,
+                        cell: spreadCell?.offsetBy(dx: -box.frame(in: .global).minX, dy: -headerBottom),
+                        bottom: planBar + 14 + max(0, 12 - box.safeAreaInsets.bottom)
+                    )
+                    .padding(.top, top)
+                }
+                if together.isOpen {
+                    TogetherFlights(
+                        size: CGSize(
+                            width: box.size.width,
+                            height: box.size.height + box.safeAreaInsets.bottom - TogetherLook.paperTop)
+                    )
+                    .offset(y: TogetherLook.paperTop)
+                    .onAppear { HomeFrames.shared.paperTop = paper }
+                    .zIndex(1)
+                    VStack {
+                        Spacer()
+                        TogetherPlanBar()
+                            // Any larger, it would cover the day it is about.
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { planBar = $0 }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, max(0, 12 - box.safeAreaInsets.bottom))
+                    }
+                    .transition(.opacity)
+                    .zIndex(2)
+                }
                 // A vote as tall as the screen (large text) lies over it: its glass would still take the touches.
                 let covered = deck != nil && voteClear > box.size.height + box.safeAreaInsets.bottom - Self.toolbarRoom
-                toolbar
+                toolbar(box.size.width)
                     .opacity(covered ? 0 : 1)
                     .allowsHitTesting(!covered)
                     .accessibilityHidden(covered)
@@ -136,6 +180,8 @@ struct HomeScreen: View {
             try? await Task.sleep(for: .milliseconds(1200))
             settled = true
             model.onSettled?()
+            // Who can be laid on your calendar (#288): the faces in the toolbar.
+            await together.loadPeople()
             // Tid til hinanden's stars, once the home page has settled (the page's usePrimeDates).
             if HomeStars.on { HomeStars.shared.refresh() }
             // Your AI setting and invitations, for Tilføj til kalender and Profil's count.
@@ -157,11 +203,16 @@ struct HomeScreen: View {
         }
         .onChange(of: deck?.view) { _, view in showVote(view) }
         .onChange(of: voteClear) { _, clear in model.voting?.clear = clear }
+        .onChange(of: together.isOpen) { _, open in
+            // Closed from outside (Planlæg's own pile, signing out): no day of it left open.
+            if !open { (spreadDay, spread) = (nil, false) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { awaySince = Date() }
             if phase == .active, let since = awaySince {
                 if Date().timeIntervalSince(since) >= 30 * 60 { votesAway = false }
                 awaySince = nil
+                together.changed()
             }
         }
         .overlay {
@@ -217,12 +268,14 @@ struct HomeScreen: View {
             .onChange(of: model.voteToOpen, initial: true) { _, id in
                 guard let id else { return }
                 model.voteToOpen = nil
+                closeTogether()
                 if let vote = waiting.first(where: { $0.id == id }) { openVote(vote, from: nil) }
             }
             // A day from Aftaler: the month there, then its day view.
             .onChange(of: model.dayToOpen) { _, day in
                 guard let day else { return }
                 model.dayToOpen = nil
+                closeTogether()
                 position = startOfMonth(day, appTimeZone)
                 openDayView(day, from: HomeFrames.shared.cell(of: day))
             }
@@ -232,6 +285,7 @@ struct HomeScreen: View {
                 model.focus = nil
             }
             .refreshable {
+                if together.isOpen { await together.read() }
                 await model.load()
                 if HomeStars.on { HomeStars.shared.refresh(force: true) }
             }
@@ -240,7 +294,7 @@ struct HomeScreen: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { bottom(safe: bottomSafe) }
             .accessibilityHidden(shownDay != nil)
             // Under an open day nothing reaches it: no tap, no swipe, no pull to refresh.
-            .allowsHitTesting(shownDay == nil)
+            .allowsHitTesting(shownDay == nil && spreadDay == nil)
     }
 
     // MARK: The day view
@@ -248,6 +302,11 @@ struct HomeScreen: View {
     /// A tap on a day: the page's when it has something there (a trip
     /// waiting, a vote's date, a starred day), else its day view, zoomed out of its cell.
     private func pick(_ day: Int64, _ from: CGRect?) {
+        // Everyone's calendars on it (#288): the day spread out side by side.
+        if together.isOpen {
+            spreadOut(day, from: from)
+            return
+        }
         // While a vote is answered, a day opens in the day view, the vote still on.
         if deck != nil {
             voteOnMonth = false
@@ -273,6 +332,71 @@ struct HomeScreen: View {
             return
         }
         openDayView(day, from: from)
+    }
+
+    // MARK: Everyone's calendars on top of yours (#288)
+
+    /// Whose calendars they are. Beside a day's longer title only when it fits whole: the
+    /// columns have their faces.
+    @ViewBuilder
+    private func names(shortened: Bool) -> some View {
+        if shortened, together.about == nil, together.failure == nil {
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: together.title).lineLimit(1)
+                Color.clear.frame(width: 0, height: 0)
+            }
+        } else {
+            Text(verbatim: together.title).lineLimit(shortened ? 2 : 1).multilineTextAlignment(.trailing).minimumScaleFactor(0.85)
+        }
+    }
+
+    private func openTogether() {
+        withAnimation(Self.morph) { together.open() }
+    }
+
+    private func closeTogether() {
+        guard together.isOpen else { return }
+        spreadDay = nil
+        spread = false
+        withAnimation(Self.morph) { together.close() }
+    }
+
+    /// A day of the pile grown out of its cell, a column for each of you.
+    private func spreadOut(_ day: Int64, from: CGRect?) {
+        spreadCell = from
+        spread = false
+        spreadDay = day
+        Task { @MainActor in
+            withAnimation(TogetherLook.spread) {
+                spread = true
+                together.show(day)
+            }
+        }
+    }
+
+    /// Back on the pile, into the cell of the day it is on now.
+    private func gather() {
+        guard let day = together.day ?? spreadDay else { return }
+        let back = {
+            spreadDay = day
+            withAnimation(TogetherLook.spread) {
+                spread = false
+                together.show(nil)
+            } completion: {
+                if together.day == nil { spreadDay = nil }
+            }
+        }
+        spreadCell = HomeFrames.shared.cell(of: day)
+        if spreadCell != nil {
+            back()
+            return
+        }
+        position = startOfMonth(day, appTimeZone)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(30))
+            spreadCell = HomeFrames.shared.cell(of: day)
+            back()
+        }
     }
 
     /// Its day view, zoomed out of its cell.
@@ -324,15 +448,25 @@ struct HomeScreen: View {
     /// How much of the right capsule shows: I dag and the plus, and the 1/2
     /// day switch beside them in the day view; nil until measured (all of it).
     private var rightWidth: CGFloat? {
-        pinnedWidth > 0 ? pinnedWidth + (toolbarDay && shownDay != nil ? spanWidth : 0) : nil
+        // With everyone's calendars on the month only I dag is left of it.
+        if together.isOpen { return todayWidth > 0 ? todayWidth : nil }
+        return pinnedWidth > 0 ? pinnedWidth + (toolbarDay && shownDay != nil ? spanWidth : 0) : nil
     }
 
-    private var toolbar: some View {
+    private func toolbar(_ width: CGFloat) -> some View {
         let day = toolbarDay && shownDay != nil
-        let month = shownDay.map { capitalize(monthName($0, lang)) } ?? ""
+        // Everyone's calendars (#288): an arrow back, "‹ Oktober" from a day of them.
+        let pile = together.isOpen
+        let spreadOn = pile && spread
+        let month = (spreadOn ? together.day : shownDay).map { capitalize(monthName($0, lang)) } ?? ""
+        let named = day || spreadOn
         return HStack(alignment: .top) {
             Button {
-                if !day {
+                if spreadOn {
+                    gather()
+                } else if pile {
+                    closeTogether()
+                } else if !day {
                     model.press("calendars", nil)
                 } else if deck != nil {
                     voteToMonth()
@@ -351,7 +485,10 @@ struct HomeScreen: View {
                     .padding(.trailing, 16)
                     .fixedSize()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
-                    .opacity(day ? 0 : 1)
+                    .opacity(day || pile ? 0 : 1)
+                    LucideIcon("chevron-left", size: 24)
+                        .frame(width: 40, height: 40)
+                        .opacity(pile && !spreadOn ? 1 : 0)
                     HStack(spacing: 2) {
                         LucideIcon("chevron-left", size: 24)
                         if !dynamicTypeSize.isAccessibilitySize {
@@ -362,20 +499,22 @@ struct HomeScreen: View {
                     .padding(.trailing, 16)
                     .fixedSize()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { backWidth = $0 }
-                    .opacity(day ? 1 : 0)
+                    .opacity(named ? 1 : 0)
                 }
-                .animation(.linear(duration: 0.18), value: day)
-                .frame(width: (day ? backWidth : listWidth).nonZero, height: 40, alignment: .leading)
+                .animation(.linear(duration: 0.18), value: named)
+                .animation(.linear(duration: 0.18), value: pile)
+                .frame(width: (named ? backWidth : pile ? 40 : listWidth).nonZero, height: 40, alignment: .leading)
                 .clipped()
                 .contentShape(Capsule())
                 .casyGlass(clear: true)
             }
-            .overlay(alignment: .topTrailing) { if !day { badge(model.badges.calendars) } }
-            .accessibilityLabel(day ? CasyStrings.dayShowMonth(month) : CasyStrings.calendarsTitle)
+            .overlay(alignment: .topTrailing) { if !day && !pile { badge(model.badges.calendars) } }
+            .accessibilityLabel(
+                named ? CasyStrings.dayShowMonth(month) : pile ? CasyStrings.togetherBack : CasyStrings.calendarsTitle)
             .accessibilityValue(
-                !day && model.badges.calendars > 0 ? CasyStrings.homeToSort(model.badges.calendars) : "")
-            .accessibilityIdentifier(day ? "day.back" : "home.calendars")
-            Spacer()
+                !day && !pile && model.badges.calendars > 0 ? CasyStrings.homeToSort(model.badges.calendars) : "")
+            .accessibilityIdentifier(spreadOn ? "together.month" : day ? "day.back" : pile ? "together.close" : "home.calendars")
+            Spacer(minLength: 0)
             // The plus and I dag never move: pinned to the capsule's right edge,
             // with the 1/2 day switch laid out to their left. Only the capsule's
             // width (its clip and glass) morphs, revealing the switch leftward
@@ -409,10 +548,15 @@ struct HomeScreen: View {
                         }
                         .accessibilityLabel(CasyStrings.homeTell)
                         .accessibilityIdentifier("home.tell")
-                        divider
+                        .opacity(pile ? 0 : 1)
+                        .allowsHitTesting(!pile)
+                        .accessibilityHidden(pile)
+                        divider.opacity(pile ? 0 : 1)
                     }
                     Button {
-                        if shownDay != nil {
+                        if spreadOn {
+                            withAnimation(TogetherModel.settle) { together.show(startOfDay(Native.now, appTimeZone)) }
+                        } else if shownDay != nil {
                             withAnimation(.snappy) { shownDay = startOfDay(Native.now, appTimeZone) }
                         } else {
                             goToday()
@@ -424,6 +568,7 @@ struct HomeScreen: View {
                             .frame(height: 40)
                             .contentShape(Rectangle())
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { todayWidth = $0 }
                     .accessibilityIdentifier(day ? "day.today" : "home.today")
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pinnedWidth = $0 }
@@ -438,12 +583,30 @@ struct HomeScreen: View {
                 Color.clear.frame(width: rightWidth, height: 40).casyGlass(clear: true)
             }
         }
+        // Your friends' calendars on yours (#288): beside the left capsule, over the row rather
+        // than in it (the right one is laid out with all it may show). Not while a day or a
+        // vote is open.
+        .overlay(alignment: .topLeading) {
+            let left = named ? backWidth : pile ? 40 : listWidth
+            if together.offered, left > 0, pile || (shownDay == nil && deck == nil) {
+                TogetherFaces(room: facesRoom(width, back: left), open: openTogether)
+                    .offset(x: left + 8)
+                    .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
+            }
+        }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.primary.color)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .animation(Self.morph, value: day)
         .animation(Self.morph, value: span)
+        .animation(Self.morph, value: together.offered)
+        .animation(Self.morph, value: shownDay == nil)
+    }
+
+    /// What the faces may take: the row, less the way back, I dag and the gaps.
+    private func facesRoom(_ width: CGFloat, back: CGFloat) -> CGFloat {
+        max(80, width - 32 - back - todayWidth - 16)
     }
 
     /// The toolbar capsule's divider: 1 by 20 in the orange at 30 %.
@@ -511,7 +674,7 @@ struct HomeScreen: View {
 
     /// Nothing over the month: no vote, no open day, nothing of the page's, no flight.
     private var idle: Bool {
-        settled && deck == nil && shownDay == nil && !model.page.covered && flight == nil && agreed == nil
+        settled && deck == nil && shownDay == nil && !together.isOpen && !model.page.covered && flight == nil && agreed == nil
             && pendingLanding == nil
     }
 
@@ -682,15 +845,30 @@ struct HomeScreen: View {
             if let failure = model.failure {
                 Notice(failure, tone: .error).padding(.horizontal, 16).padding(.bottom, 8)
             }
-            Text(verbatim: monthTitle(titleMonth))
-                .font(.system(size: 30, weight: .bold))
-                .tracking(-0.75)
-                .foregroundStyle(Theme.foreground.color)
-                .frame(height: 37.5)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("home.title")
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                let day = together.isOpen && spread ? together.day : nil
+                Text(verbatim: day.map { capitalize(dayLabel($0, lang)) } ?? monthTitle(titleMonth))
+                    .font(.system(size: day == nil ? 30 : 24, weight: .bold))
+                    .tracking(-0.75)
+                    .lineLimit(1)
+                    .foregroundStyle(Theme.foreground.color)
+                    .layoutPriority(1)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("home.title")
+                if together.isOpen {
+                    // Whose calendars lie here (#288).
+                    Spacer(minLength: 0)
+                    names(shortened: day != nil)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.mutedForeground.color)
+                        .contentTransition(.opacity)
+                        .transition(.opacity)
+                        .accessibilityIdentifier("together.title")
+                }
+            }
+            .frame(height: 37.5)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { c in
                     // Monday first; 5 January 2026 was a Monday.
@@ -777,9 +955,10 @@ struct HomeScreen: View {
         // The safe area is under it already; a phone without one keeps 12.
         .padding(.bottom, max(0, 12 - safe))
         // Gone while a vote is answered, its card where they were (HomeBar's `hidden`).
-        .opacity(deck == nil ? 1 : 0)
-        .allowsHitTesting(deck == nil)
-        .animation(.easeOut(duration: 0.2), value: deck == nil)
+        .opacity(deck == nil && !together.isOpen ? 1 : 0)
+        .allowsHitTesting(deck == nil && !together.isOpen)
+        .accessibilityHidden(together.isOpen)
+        .animation(.easeOut(duration: 0.2), value: deck == nil && !together.isOpen)
     }
 
     private func round(
@@ -947,7 +1126,8 @@ private struct WeekRow: View {
                         }
                     }
                     .frame(height: 40)
-                    ZStack(alignment: .topLeading) {
+                    // Your items; everyone's hours in their place while the pile is on the month (#288).
+                    TogetherWeek(days: week.days, column: column, today: today, dark: dark) {
                         ForEach(Array(week.layout.placed.enumerated()), id: \.offset) { _, p in
                             bar(p)
                         }
@@ -981,8 +1161,9 @@ private struct WeekRow: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(
-                                starred.contains(day.date)
-                                    ? "\(dayLabel(day.date, lang)), \(CasyStrings.homeStarred)" : dayLabel(day.date, lang))
+                                togetherDayWords(day.date).map { "\(dayLabel(day.date, lang)), \($0)" }
+                                    ?? (starred.contains(day.date)
+                                        ? "\(dayLabel(day.date, lang)), \(CasyStrings.homeStarred)" : dayLabel(day.date, lang)))
                             .accessibilityIdentifier("day.\(dayKey(day.date, appTimeZone))")
                         } else {
                             Color.clear.accessibilityHidden(true)
@@ -1009,7 +1190,7 @@ private struct WeekRow: View {
                     .frame(width: 32, height: 32)
                     .background(isToday ? Theme.cta.color : .clear, in: Circle())
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if starred.contains(day.date) {
+                if starred.contains(day.date), !TogetherModel.shared.isOpen {
                     Image(systemName: "star.fill")
                         .font(.system(size: 8))
                         .foregroundStyle(Theme.primary.color)
@@ -1084,7 +1265,18 @@ final class HomeFrames {
     @MainActor static let shared = HomeFrames()
     var rows: [String: (frame: CGRect, column: CGFloat)] = [:]
 
+    /// Where the shared calendar's paper starts (#288), in the screen's coordinates.
+    @MainActor var paperTop: CGFloat = 0
+
     static func key(_ month: Int64, _ week: Int64) -> String { "\(month):\(week)" }
+
+    /// The weeks drawn now, for a calendar thrown onto them (#288).
+    @MainActor func weeks() -> [(month: Int64, id: Int64, frame: CGRect, column: CGFloat)] {
+        rows.compactMap { key, row in
+            let ids = key.split(separator: ":").compactMap { Int64($0) }
+            return ids.count == 2 ? (ids[0], ids[1], row.frame, row.column) : nil
+        }
+    }
 
     /// A day's cell, in the screen's coordinates, if it is drawn and in sight.
     @MainActor func cell(of day: Int64) -> CGRect? {
