@@ -563,6 +563,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var weatherTown: String?
     /// The week you picked for the winter holiday in your rules (#298).
     public var winterWeek: Int?
+    /// How you get around (#305): "car", "transit" or "bike".
+    public var travelBy: String?
     /// Why you couldn't make a date (#66); missing from an older function.
     public var declineReasons: Count?
     public var safety: Safety
@@ -577,7 +579,8 @@ public struct WinterWeek: Decodable, Sendable, Equatable {
     public init(week: Int?) { self.week = week }
 }
 
-/// The town the weather in your rules is for (#297), of the ones that can be picked.
+/// The town your rules go by, for the weather (#297) and for how long it takes to get
+/// there (#305), of the ones that can be picked, and how you get around.
 public struct WeatherTown: Decodable, Sendable, Equatable {
     public struct Town: Decodable, Sendable, Equatable, Identifiable {
         public let id: String
@@ -585,6 +588,8 @@ public struct WeatherTown: Decodable, Sendable, Equatable {
     }
 
     public var town: String?
+    /// "car", "transit" or "bike"; nil until picked.
+    public var by: String?
     public let towns: [Town]
 
     public var name: String? { towns.first { $0.id == town }?.name }
@@ -1125,7 +1130,8 @@ public struct SaidRule: Codable, Sendable, Equatable, Hashable, Identifiable {
     public var leavesNothing: Bool
     /// What it waits for (#293): "people" (who comes; `next` are then days it may
     /// be about) or "days" (a period we don't know the days of). "winterWeek" (#298) is a
-    /// winter holiday whose week isn't picked; `next` are the days it is sure of. Nil for none.
+    /// winter holiday whose week isn't picked; `next` are the days it is sure of. "town" and
+    /// "travelBy" (#305) are what you haven't picked yet. Nil for none.
     public var depends: String?
 
     public var id: String { rule.id }

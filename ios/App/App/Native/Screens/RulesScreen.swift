@@ -22,7 +22,8 @@ final class RulesModel {
     }
     /// The periods rules can ask about (#293), the same way.
     private(set) var states: [SaidState]?
-    /// The town the weather in the rules is for (#297); nil until read.
+    /// The town the rules go by, for the weather (#297) and how long it takes to get there
+    /// (#305), and how you get around; nil until read.
     private(set) var town: WeatherTown?
     /// The week of the winter holiday (#298); nil until read.
     private(set) var winterWeek: WinterWeek?
@@ -192,13 +193,24 @@ final class RulesModel {
         }
     }
 
-    /// Another town for the weather (#297); the rules are said again, as they may have waited for it.
+    /// Another town for the weather and the way there (#297, #305); the rules are said again, as they may have waited for it.
     func setTown(_ id: String) async throws {
         guard let api = await Native.api() else {
             throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
         }
         try await api.setWeatherTown(id, errorMessage: CasyStrings.rulesWeather("failed"))
         town?.town = id
+        changed()
+        await sayAgain(api)
+    }
+
+    /// How you get around (#305); the rules are said again, as they may have waited for it.
+    func setTravelBy(_ by: String) async throws {
+        guard let api = await Native.api() else {
+            throw APIError.failed(status: 401, message: CasyStrings.rulesSaveFailed)
+        }
+        try await api.setTravelBy(by, errorMessage: CasyStrings.rulesTravel("failed"))
+        town?.by = by
         changed()
         await sayAgain(api)
     }
@@ -428,7 +440,7 @@ struct KeptRules: View {
     private static let shownUnfolded = 3
 
     private enum Opened: Hashable {
-        case rule(PersonalRule), window(AvailableWindow), built(SaidRule), state(SaidState), town
+        case rule(PersonalRule), window(AvailableWindow), built(SaidRule), state(SaidState)
     }
 
     private var count: Int { (model.list?.count ?? 0) + (model.windows?.count ?? 0) + (model.built?.count ?? 0) }
@@ -474,18 +486,6 @@ struct KeptRules: View {
                     }
                 }
             }
-            // Only once a rule asks about the weather: until then nobody needs to say where they live.
-            if let town = model.town, model.built?.contains(where: { $0.rule.asksWeather }) == true {
-                CardList(CasyStrings.rulesWeather("title"), footnote: CasyStrings.rulesWeather("footnote")) {
-                    Button { opened = .town } label: {
-                        CardRow(
-                            CasyStrings.rulesWeather("town"), value: town.name ?? CasyStrings.rulesWeather("pick"),
-                            chevron: true, leading: { RuleBadge(icon: "map-pin") })
-                    }
-                    .buttonStyle(.cardRow)
-                    .accessibilityIdentifier("rules.town")
-                }
-            }
             if let states = model.states, !states.isEmpty {
                 CardList(CasyStrings.rulesStates("title"), footnote: CasyStrings.rulesStates("footnote")) {
                     ForEach(Array(states.enumerated()), id: \.element.id) { i, said in
@@ -501,7 +501,6 @@ struct KeptRules: View {
         }
         .navigationDestination(item: $opened) { what in
             switch what {
-            case .town: TownPicker(finished: { opened = nil })
             case .state(let said): StateEditor(start: said, isNew: false, finished: { opened = nil })
             case .rule(let rule): RuleEditor(start: rule, isNew: false, finished: { opened = nil })
             case .window(let window): WindowEditor(start: window, isNew: false, finished: { opened = nil })
@@ -592,67 +591,6 @@ struct WinterWeekRows: View {
                 failure = error.localizedDescription
             }
             picking = nil
-        }
-    }
-}
-
-/// The town the weather in your rules is for (#297): a tap picks it and goes back.
-private struct TownPicker: View {
-    let finished: () -> Void
-    private let model = RulesModel.shared
-    @Environment(\.closeSheet) private var closeSheet
-    @State private var search = ""
-    @State private var picking: String?
-    @State private var failure: String?
-
-    private var found: [WeatherTown.Town] {
-        let words = search.trimmingCharacters(in: .whitespaces)
-        let all = model.town?.towns ?? []
-        return words.isEmpty ? all : all.filter { $0.name.localizedStandardContains(words) }
-    }
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                CasyField(
-                    CasyStrings.rulesWeather("search"), text: $search, placeholder: CasyStrings.rulesWeather("search.example")
-                )
-                .accessibilityIdentifier("rules.town.search")
-                if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 12) }
-                if found.isEmpty {
-                    Text(CasyStrings.rulesWeather("none"))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.mutedForeground.color)
-                        .padding(.top, 16)
-                        .padding(.horizontal, 4)
-                } else {
-                    CardList(footnote: CasyStrings.rulesWeather("near")) {
-                        ForEach(found) { town in
-                            PickRow(town.name, picked: (picking ?? model.town?.town) == town.id) { pick(town.id) }
-                                .accessibilityIdentifier("rules.town.\(town.id)")
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .casyPushedBar(CasyStrings.rulesWeather("town"), close: CasyStrings.done, action: closeSheet)
-        .disabled(picking != nil)
-    }
-
-    private func pick(_ id: String) {
-        picking = id
-        failure = nil
-        Task {
-            defer { picking = nil }
-            do {
-                try await model.setTown(id)
-                finished()
-            } catch {
-                failure = error.localizedDescription
-            }
         }
     }
 }

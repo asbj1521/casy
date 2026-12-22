@@ -81,6 +81,7 @@
   },
   "weatherTown": null,
   "winterWeek": null,
+  "travelBy": null,
   "declineReasons": {
     "count": 0
   },

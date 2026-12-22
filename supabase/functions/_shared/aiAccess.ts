@@ -38,7 +38,7 @@ export async function aiTesterAllowed(db: Pick<Db, "from">, profileId: string): 
  * date, said in their own words, becomes a line for whoever suggested it, once
  * they have approved it. 7 (#295): the name, place and note of a plan are read
  * for the rules of those it is for, and words from a rule ("only if it's free")
- * go along whenever someone plans. Keep it in step with the privacy policy's AI section.
+ * go along whenever someone plans; #305 reads the same name and place for how far away it is. Keep it in step with the privacy policy's AI section.
  */
 export const CONSENT_VERSION = 7;
 

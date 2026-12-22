@@ -21,6 +21,7 @@ import type { BuiltRule } from "../supabase/functions/_shared/builtRules.ts";
 import type { StoredNamed } from "../supabase/functions/_shared/namedTime.ts";
 import type { RuleState } from "../supabase/functions/_shared/ruleStates.ts";
 import { townOf } from "../supabase/functions/_shared/towns.ts";
+import type { TravelBy } from "../supabase/functions/_shared/travel.ts";
 
 /** The frozen "now": Wednesday 7 October 2026, 10:00 Danish time. */
 export const NOW = "2026-10-07T08:00:00.000Z";
@@ -580,6 +581,8 @@ export interface World {
   town: string | null;
   /** The week picked for the winter holiday in their rules (#298). */
   winterWeek: number | null;
+  /** How they get around, for rules about how long it takes to get there (#305). */
+  travelBy: TravelBy | null;
   /** Available windows (#66, times free despite the calendar), as kept; none by default. */
   available: unknown[];
   /** The corrections sent to Casy, as admin mode lists them (#122). */
@@ -646,6 +649,7 @@ export function makeWorld(options: WorldOptions): World {
     states: [],
     town: null,
     winterWeek: null,
+    travelBy: null,
     ruleTimes: {},
     available: [],
     corrections: [],
@@ -764,6 +768,7 @@ export function myData(world: World): MyData {
     ruleTimes: { count: Object.values(world.ruleTimes).flat().length },
     weatherTown: townOf(world.town)?.name ?? null,
     winterWeek: world.winterWeek,
+    travelBy: world.travelBy,
     declineReasons: {
       count: world.events.filter((e) => e.reasons?.some((r) => r.profileId === ME.id)).length,
     },

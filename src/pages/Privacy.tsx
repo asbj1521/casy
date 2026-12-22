@@ -203,6 +203,16 @@ const da: LegalCopy = {
               konto.
             </li>
             <li>
+              <Term>Din by og hvordan du kommer rundt:</Term> spørger en af dine regler til, hvor
+              lang tid der er derhen, som &quot;over 40 minutter væk kun i weekenden&quot;, vælger
+              du din by og bil, bus og tog eller cykel. Vi gemmer kun de to valg, og kun du kan se
+              dem. Når nogen planlægger noget med dig, spørger vi Apples kort, hvor lang tid der er
+              fra midten af din by til stedet. Apple får kun stedet, byens midtpunkt og måden at
+              komme frem på, aldrig hvem der planlægger, hvem det er med, eller hvis regel det er.
+              Svaret gemmes i 7 dage under en kode, som hverken stedet eller byen kan læses ud af,
+              og ingen får det at se. Du kan altid vælge om, og valgene slettes med din konto.
+            </li>
+            <li>
               <Term>Ugen for din vinterferie:</Term> spørger en af dine regler til vinterferien
               eller alle skoleferier, vælger du ugen, oftest uge 7 eller 8. Vi gemmer kun ugen, og
               kun du kan se den. Skoleferierne regner vi selv ud og spørger ingen om. Du kan altid
@@ -359,6 +369,8 @@ const da: LegalCopy = {
             kalender. Anthropic svarer ja, nej eller ved ikke. Det kræver ja til AI fra den, der
             planlægger, og ord fra en regel sendes kun med ja fra den, der har skrevet den. Vi
             gemmer svaret i 30 dage under en kode, som hverken planen eller reglen kan læses ud af.
+            Spørger en regel til, hvor lang tid der er derhen, sender vi kun planens navn og sted,
+            og Anthropic svarer med stedets fulde navn, som vi slår op på Apples kort.
           </p>
 
           <p>
@@ -552,7 +564,8 @@ const da: LegalCopy = {
           sendt, og en kode lavet ud fra modtagerens adresse, som ikke kan regnes tilbage til
           adressen. AI i appen går gennem Anthropic, som beskrevet ovenfor. Notifikationer i
           iPhone-appen sendes gennem Apples notifikationstjeneste, som får beskeden for at kunne
-          levere den. Vi bruger ingen analyse- eller reklamesporing. Din browser gemmer din
+          levere den. Steder i planer slås op på Apples kort, når en regel spørger til, hvor lang
+          tid der er derhen. Vi bruger ingen analyse- eller reklamesporing. Din browser gemmer din
           login-session, så du forbliver logget ind, det sprog, du har valgt, og en kopi af din egen
           gruppeliste, dine kalenderforbindelser og om du har admin-adgang, så siderne åbner med det
           samme. Kopien slettes, når du logger ud, og gemmes aldrig i mere end en uge. Intet om
@@ -583,6 +596,9 @@ const da: LegalCopy = {
             <li>koden for en adresse, vi har sendt en login-e-mail til, efter et døgn;</li>
             <li>notatet om dine AI-svar efter 30 dage;</li>
             <li>AI&apos;ens svar om planer, som regler spurgte til, efter 30 dage;</li>
+            <li>
+              hvor lang tid der er til stederne i planer, som regler spurgte til, efter 7 dage;
+            </li>
             <li>dine svar på spørgsmål i dine egne regler 30 dage efter datoen;</li>
             <li>hvornår en regel sidst fandt en dag med en gruppe, efter et år;</li>
             <li>tider, du selv har tilføjet, 30 dage efter, at de er slut;</li>
@@ -836,6 +852,17 @@ const en: LegalCopy = {
               another town, and it is deleted with your account.
             </li>
             <li>
+              <Term>Your town and how you get around:</Term> if one of your rules asks how long it
+              takes to get there, like &quot;over 40 minutes away only at weekends&quot;, you pick
+              your town, and car, bus and train, or bike. We keep only the two choices, and only you
+              can see them. When someone plans something with you, we ask Apple&apos;s map how long
+              it takes from the middle of your town to the place. Apple gets only the place, the
+              middle of the town and the way to get there, never who is planning, who it is with or
+              whose rule it is. The answer is kept for 7 days under a code that neither the place
+              nor the town can be read from, and nobody is shown it. You can always pick again, and
+              the choices are deleted with your account.
+            </li>
+            <li>
               <Term>The week of your winter holiday:</Term> if one of your rules asks about the
               winter holiday or all school holidays, you pick the week, usually week 7 or 8. We keep
               only the week, and only you can see it. We work the school holidays out ourselves and
@@ -992,7 +1019,9 @@ const en: LegalCopy = {
             dates or anyone&apos;s calendar. Anthropic answers yes, no or can&apos;t tell. It takes
             a yes to AI from whoever is planning, and words from a rule are sent only with a yes
             from the person who wrote it. We keep the answer for 30 days under a code that neither
-            the plan nor the rule can be read from.
+            the plan nor the rule can be read from. If a rule asks how long it takes to get there,
+            we send only the plan&apos;s name and place, and Anthropic answers with the place&apos;s
+            full name, which we look up on Apple&apos;s map.
           </p>
 
           <p>
@@ -1185,16 +1214,17 @@ const en: LegalCopy = {
           a code made from the recipient&apos;s address, which can&apos;t be turned back into the
           address. AI in the app goes through Anthropic, as described above. Notifications in the
           iPhone app are sent through Apple&apos;s notification service, which receives the message
-          in order to deliver it. We use no analytics or advertising trackers. Your browser keeps
-          your login session so you stay signed in, the language you picked, and a copy of your own
-          group list, your calendar connections and whether you have admin access, so pages open
-          instantly. That copy is deleted when you sign out and is never kept for more than a week.
-          Nothing about other people&apos;s calendars is stored in your browser. In the iPhone app,
-          your login is kept in the phone&apos;s keychain and deleted when you sign out. The app
-          also keeps the language and appearance you picked, the phone&apos;s calendar connection,
-          and what the AI made of the events in your own calendar and your answers about trips, so
-          it doesn&apos;t ask again. Nothing about other people&apos;s calendars is stored on the
-          phone.
+          in order to deliver it. Places in plans are looked up on Apple&apos;s map when a rule asks
+          how long it takes to get there. We use no analytics or advertising trackers. Your browser
+          keeps your login session so you stay signed in, the language you picked, and a copy of
+          your own group list, your calendar connections and whether you have admin access, so pages
+          open instantly. That copy is deleted when you sign out and is never kept for more than a
+          week. Nothing about other people&apos;s calendars is stored in your browser. In the iPhone
+          app, your login is kept in the phone&apos;s keychain and deleted when you sign out. The
+          app also keeps the language and appearance you picked, the phone&apos;s calendar
+          connection, and what the AI made of the events in your own calendar and your answers about
+          trips, so it doesn&apos;t ask again. Nothing about other people&apos;s calendars is stored
+          on the phone.
         </p>
       ),
     },
@@ -1218,6 +1248,7 @@ const en: LegalCopy = {
             <li>the code for an address we sent a sign-in email to, after a day;</li>
             <li>the note about your AI answers after 30 days;</li>
             <li>the AI&apos;s answers about plans that rules asked about, after 30 days;</li>
+            <li>how long it takes to the places in plans that rules asked about, after 7 days;</li>
             <li>your answers to questions in your own rules 30 days after the date;</li>
             <li>when a rule last found a day with a group, after a year;</li>
             <li>times you added yourself, 30 days after they end;</li>

@@ -272,6 +272,7 @@ const WEB: Record<string, (t: Messages) => string> = {
   "admin.aiSkills.event-label": (t) => t.admin.aiSkills["event-label"],
   "admin.aiSkills.event-relabel": (t) => t.admin.aiSkills["event-relabel"],
   "admin.aiSkills.event-asks": (t) => t.admin.aiSkills["event-asks"],
+  "admin.aiSkills.travel-place": (t) => t.admin.aiSkills["travel-place"],
   "admin.aiSkills.event-profile": (t) => t.admin.aiSkills["event-profile"],
   "admin.aiSkills.entries-ai": (t) => t.admin.aiSkills["entries-ai"],
   "admin.aiSkills.rules-ai": (t) => t.admin.aiSkills["rules-ai"],
@@ -1420,6 +1421,34 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Et ja betyder, at det passer. Du bliver spurgt, når der er en dato, og kun du ser det.",
     en: "A yes means that it is so. You are asked when there is a date, and only you see it.",
   },
+  // How long it takes to get there (#305).
+  "rules.built.fact.travel": { da: "Hvor lang tid derhen", en: "How long to get there" },
+  "rules.travel.way": { da: "Du kommer rundt", en: "You get around" },
+  "rules.travel.by.car": { da: "I bil", en: "By car" },
+  "rules.travel.by.transit": { da: "Med bus og tog", en: "By bus and train" },
+  "rules.travel.by.bike": { da: "På cykel", en: "By bike" },
+  "rules.travel.by.usual": { da: "Som du plejer", en: "The way you usually do" },
+  "rules.travel.footnote": {
+    da: "Vi regner fra midten af din by og slår stedet op hos Apple, uden at sige hvem der spørger.",
+    en: "We count from the middle of your town and look the place up with Apple, without saying who is asking.",
+  },
+  "rules.travel.way.footnote": {
+    da: "Det gælder alle dine regler om, hvor lang tid der er derhen.",
+    en: "For all your rules about how long it takes to get there.",
+  },
+  "rules.travel.editor.footnote": {
+    da: "Ved vi ikke, hvor en plan er, tager reglen ingen datoer.",
+    en: "If we don't know where a plan is, the rule takes no dates.",
+  },
+  "rules.travel.town.missing": {
+    da: "Vælg din by, så vi ved, hvor langt der er",
+    en: "Pick your town so we know how far it is",
+  },
+  "rules.travel.way.missing": {
+    da: "Vælg, hvordan du kommer rundt",
+    en: "Pick how you get around",
+  },
+  "rules.travel.failed": { da: "Valget kunne ikke gemmes", en: "Couldn't save your choice" },
   "rules.weather.title": { da: "Vejret", en: "The weather" },
   "rules.weather.town": { da: "Din by", en: "Your town" },
   "rules.weather.pick": { da: "Vælg", en: "Pick" },
@@ -1658,7 +1687,8 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     en: "Groups a rule has reminded you of",
   },
   "myData.ruleAnswers": { da: "Svar til dine regler", en: "Answers to your rules" },
-  "myData.weatherTown": { da: "Din by til vejret", en: "Your town for the weather" },
+  "myData.weatherTown": { da: "Din by til dine regler", en: "Your town for your rules" },
+  "myData.travelBy": { da: "Sådan kommer du rundt", en: "How you get around" },
   "myData.winterWeek": { da: "Din vinterferie", en: "Your winter holiday" },
   "rules.built.people": { da: "Afhænger af, hvem der kommer", en: "Depends on who's coming" },
   "rules.built.people.footnote": {

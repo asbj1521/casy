@@ -25,7 +25,7 @@ enum RuleFacts {
         ("state", "bookmark"), ("workDay", "briefcase"), ("emptyDay", "calendar-x"), ("near", "move-horizontal"),
         ("earlyNext", "sunrise"), ("lateBefore", "bed"), ("already", "list-checks"),
         ("row", "link"), ("keepFree", "armchair"), ("away", "plane"), ("named", "text-search"),
-        ("event", "utensils"), ("place", "map-pin"), ("length", "timer"),
+        ("event", "utensils"), ("place", "map-pin"), ("length", "timer"), ("travel", "route"),
         ("repeats", "refresh-cw"), ("answer", "circle-question-mark"), ("sky", "cloud-sun"),
         ("temperature", "thermometer"), ("wind", "wind"),
         // What a plan is filled in with (#299).
@@ -92,7 +92,7 @@ struct RulePiece: Equatable, Identifiable {
     }
 
     private var counted: Bool {
-        ["near", "notice", "groupSize", "comingCount", "length", "already", "row", "temperature", "wind"].contains(fact)
+        ["near", "notice", "groupSize", "comingCount", "length", "travel", "already", "row", "temperature", "wind"].contains(fact)
     }
 
     /// The last clock in it runs its last hour and a half, else its last number the last three.

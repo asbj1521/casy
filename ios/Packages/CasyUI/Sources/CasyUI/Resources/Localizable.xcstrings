@@ -25314,6 +25314,244 @@
         }
       }
     },
+    "rules.built.fact.travel": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hvor lang tid derhen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How long to get there"
+          }
+        }
+      }
+    },
+    "rules.travel.way": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kommer rundt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You get around"
+          }
+        }
+      }
+    },
+    "rules.travel.by.car": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I bil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By car"
+          }
+        }
+      }
+    },
+    "rules.travel.by.transit": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Med bus og tog"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By bus and train"
+          }
+        }
+      }
+    },
+    "rules.travel.by.bike": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "På cykel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By bike"
+          }
+        }
+      }
+    },
+    "rules.travel.by.usual": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Som du plejer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The way you usually do"
+          }
+        }
+      }
+    },
+    "rules.travel.footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi regner fra midten af din by og slår stedet op hos Apple, uden at sige hvem der spørger."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We count from the middle of your town and look the place up with Apple, without saying who is asking."
+          }
+        }
+      }
+    },
+    "rules.travel.way.footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det gælder alle dine regler om, hvor lang tid der er derhen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For all your rules about how long it takes to get there."
+          }
+        }
+      }
+    },
+    "rules.travel.editor.footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ved vi ikke, hvor en plan er, tager reglen ingen datoer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If we don't know where a plan is, the rule takes no dates."
+          }
+        }
+      }
+    },
+    "rules.travel.town.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg din by, så vi ved, hvor langt der er"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick your town so we know how far it is"
+          }
+        }
+      }
+    },
+    "rules.travel.way.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg, hvordan du kommer rundt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick how you get around"
+          }
+        }
+      }
+    },
+    "rules.travel.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valget kunne ikke gemmes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save your choice"
+          }
+        }
+      }
+    },
+    "myData.travelBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sådan kommer du rundt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How you get around"
+          }
+        }
+      }
+    },
+    "admin.aiSkills.travel-place": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steder fundet til regler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Places found for rules"
+          }
+        }
+      }
+    },
     "rules.weather.title": {
       "extractionState": "manual",
       "localizations": {
@@ -28329,13 +28567,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Din by til vejret"
+            "value": "Din by til dine regler"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your town for the weather"
+            "value": "Your town for your rules"
           }
         }
       }

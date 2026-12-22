@@ -482,6 +482,7 @@ struct MyDataScreen: View {
                 fact(CasyStrings.myDataRuleNudges, "\(nudges.count)")
             }
             if let town = data.weatherTown { fact(CasyStrings.myDataWeatherTown, town) }
+            if let by = data.travelBy { fact(CasyStrings.myDataTravelBy, CasyStrings.rulesTravel("by.\(by)")) }
             if let week = data.winterWeek { fact(CasyStrings.myDataWinterWeek, CasyStrings.rulesSchoolWeek(week)) }
             fact(CasyStrings.myDataGroupPictures, "\(data.groupPictures?.count ?? 0)")
         }

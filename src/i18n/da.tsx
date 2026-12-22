@@ -1976,6 +1976,7 @@ export const da = {
       "event-relabel": "Rettede vurderinger",
       "event-profile": "Profil af planlagte aftaler",
       "event-asks": "Planer læst til regler",
+      "travel-place": "Steder fundet til regler",
       "entries-ai": "Tilføj til kalender",
       "rules-ai": "Regler med egne ord",
       "reason-ai": "Hvorfor man ikke kan",

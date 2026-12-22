@@ -26,6 +26,7 @@ import {
 import { said, saidState } from "../supabase/functions/_shared/saidRule.ts";
 import { winterWeekOf } from "../supabase/functions/_shared/schoolHolidays.ts";
 import { TOWNS, townOf } from "../supabase/functions/_shared/towns.ts";
+import { homeOf, travelByOf } from "../supabase/functions/_shared/travel.ts";
 import { adminOverview, groupBusy, ME, myData, myOverview, NOW, type World } from "./world";
 
 /** One transparent pixel, for an invite with a picture. */
@@ -361,12 +362,21 @@ export class FakeBackend {
         }
         // The town for the weather in the rules (#297), from the real list.
         if (action === "town") {
-          return ok({ town: w.town, towns: TOWNS.map(({ id, name }) => ({ id, name })) });
+          return ok({
+            ...homeOf({ town: w.town, travel_by: w.travelBy }),
+            towns: TOWNS.map(({ id, name }) => ({ id, name })),
+          });
         }
         if (action === "town-set") {
           if (body.town !== null && !townOf(body.town)) return fail(400, "Vælg en by fra listen.");
           w.town = townOf(body.town)?.id ?? null;
           return ok({ town: w.town });
+        }
+        // How they get around (#305).
+        if (action === "travel-by-set") {
+          w.travelBy = travelByOf(body.by);
+          if (!w.travelBy) return fail(400, "Vælg fra listen, hvordan du kommer rundt.");
+          return ok({ by: w.travelBy });
         }
         // The week of the winter holiday (#298).
         if (action === "winter-week") return ok({ week: w.winterWeek });
@@ -570,6 +580,7 @@ export class FakeBackend {
       people: new Map(groups.flatMap((g) => g.members.map((m) => [m.profileId, m.name] as const))),
       states: new Map(all.map((s) => [s.id, s.name])),
       town: this.world.town ?? undefined,
+      travelBy: this.world.travelBy,
       winterWeek,
     };
     const contexts = [
@@ -711,6 +722,15 @@ export class FakeBackend {
         effect: "never",
         any: [[]],
         except: [[{ fact: "answer", question: "Har du fået løn?" }]],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
+    if (body.text === "over 40 minutter væk kun i weekenden") {
+      const rule: BuiltRule = {
+        id: "ai-far",
+        effect: "never",
+        any: [[{ fact: "travel", min: 41, max: 1440 }]],
+        except: [[{ fact: "weekday", days: [6, 7] }]],
       };
       return ok({ ...said(null, rule), ...one });
     }

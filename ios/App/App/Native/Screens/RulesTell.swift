@@ -132,9 +132,13 @@ struct RulesScreen: View {
                     if model.winterWeek != nil,
                         built.contains(where: \.rule.asksWinter) || states.contains(where: \.state.asksWinter)
                     {
-                        WinterWeekRows(picked: sayWinterAgain)
+                        WinterWeekRows(picked: { sayAgain { $0.rule.asksWinter || $0.depends == "winterWeek" } })
                             .allowsHitTesting(!pending && !saving)
                     }
+                    HomeRows(rules: built.map(\.rule), close: CasyStrings.cancel) {
+                        sayAgain { $0.rule.asksWeather || $0.rule.asksTravel }
+                    }
+                    .allowsHitTesting(!pending && !saving)
                     if built.contains(where: \.leavesNothing) {
                         Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true)
                     }
@@ -207,12 +211,12 @@ struct RulesScreen: View {
         states = now
     }
 
-    /// The week of the winter holiday picked: the rules about it are said again, with their days.
-    private func sayWinterAgain() {
+    /// The week of the winter holiday, the town or the way there picked: the rules that waited for it are said again.
+    private func sayAgain(_ asks: @escaping (SaidRule) -> Bool) {
         let all = states.map(\.state)
         Task {
             guard let api = await Native.api() else { return }
-            for said in built where said.rule.asksWinter || said.depends == "winterWeek" {
+            for said in built where asks(said) {
                 guard let new = try? await api.sayBuiltRule(said.rule, states: all) else { continue }
                 built = built.map { $0.id == said.id ? new : $0 }
             }

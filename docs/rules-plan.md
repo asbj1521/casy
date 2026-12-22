@@ -170,7 +170,7 @@ Planlæg already knows the type, the length and often the place. The AI already 
 | V6 | Online or in person * | "weeknights only if it's online" | the AI reads the event | not tested | medium | 4 |
 | V7 | Staying overnight * | "no sleepovers on Sundays" | length and the AI | not tested | medium | 4 |
 | V8 | Anything else the event's words tell | "only if it's free", "only where children are welcome", "not if I have to cook" | the AI answers yes, no or can't tell from name, place and note | 17 | medium | 4 |
-| V9 | How long it takes to get there | "more than 40 minutes away only at weekends" | directions on the phone, from your home town or the thing before | 5 | hard | 7 |
+| V9 | How long it takes to get there | "more than 40 minutes away only at weekends" | Apple's map on the server, from your home town (built, #305); from the thing before is left | 5 | hard | 7 |
 
 V8 is the wide one: one test that takes any words, so nobody has to foresee price, dress code or the menu. The AI is asked once per event and only if someone's rule needs it.
 
@@ -263,7 +263,7 @@ Each can be released by itself. "Sayable" is how many of the 280 sentences could
 | 4 | **The event.** V1 to V8, P9, P11 (built, #295) | 72% | Planlæg sends what it knows with the search; the AI reads the event when a rule needs it |
 | 5 | **Ask me and tell me.** A1 to A5, E4, E5, P8 (built, #296; the pushes go under the switch for changed events) | 75% | the check that runs as dates come closer; two new kinds of push |
 | 6 | **Weather.** O1 to O4 (built, #297; asks nobody until `WEATHER_CONTACT` is set, which is when MET's terms are accepted) | 82% | a forecast source, a store of forecasts, a home town |
-| 7 | **The rest of the world.** W15 (built, #298). V9, O5 to O9 (#302) | 93% | one small job per source, each by itself |
+| 7 | **The rest of the world.** W15 (built, #298). V9 (built, #305). O5 to O9 (#302) | 93% | one small job per source, each by itself |
 | 8 | **Rules that act.** E9, E8, E6 and E7 (built, #299). E7 is the careful version: a yes is made ready, never sent by itself | 100% | most care: something happens without you pressing |
 | Own jobs | Rain dates; changing a rule by talking; E10 and E11 | | |
 

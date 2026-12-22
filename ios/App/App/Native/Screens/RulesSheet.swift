@@ -222,7 +222,7 @@ struct RuleDays: View {
         effect = said.rule.effect
         days = RuleMarks(said)
         line = switch said.depends {
-        case "days", "calendar", "answer", "weather", "town": builtDetail(said)
+        case "days", "calendar", "event", "answer", "weather", "town", "travelBy": builtDetail(said)
         default: days.isEmpty ? builtDetail(said) : days.everyDayInPart ? CasyStrings.rulesBuilt("everyDay") : nil
         }
     }
@@ -534,6 +534,7 @@ struct BuiltEditor: View {
             if change == nil, let week = model.winterWeek, week.week == nil, asksWinter(said.rule, states) {
                 CardList { WinterWeekRow { picking = true } }
             }
+            if change == nil { HomeRows(rules: [said.rule], missing: true, close: CasyStrings.done) }
         }
         .navigationDestination(isPresented: $editing) {
             BuiltChange(start: said, proposed: proposed, isKept: change == nil) { new in
@@ -645,6 +646,9 @@ private struct BuiltChange: View {
                 ) {
                     if isKept, model.winterWeek != nil, asksWinter(rule, states) {
                         CardList { WinterWeekRow { picking = true } }
+                    }
+                    if isKept {
+                        HomeRows(rules: [rule], close: CasyStrings.cancel) { say(again: true) { _ in } }
                     }
                 }
                 .disabled(moving)
@@ -1020,5 +1024,182 @@ private struct WinterWeekScreen: View {
                 .padding(.bottom, 16)
         }
         .casyPushedBar(CasyStrings.rulesSchool("winter"), close: close, action: closeSheet)
+    }
+}
+
+// MARK: - Your town and how you get around
+
+/// What a rule needs to know of you before it can say anything: your town, for the
+/// weather (#297) and for how long it takes to get somewhere (#305), and how you
+/// get around. A row each, orange until it is picked, shown where such a rule is
+/// made or opened. Kept at once, for every rule; `picked` after each.
+struct HomeRows: View {
+    let rules: [BuiltRule]
+    /// Only what isn't picked yet.
+    var missing = false
+    let close: String
+    var picked: () -> Void = {}
+    private let model = RulesModel.shared
+    @State private var opened: Need?
+
+    private enum Need: String, Identifiable {
+        case town, way
+        var id: String { rawValue }
+    }
+
+    private var needs: [Need] {
+        guard let home = model.town else { return [] }
+        let town = rules.contains { $0.asksWeather || $0.asksTravel } && !(missing && home.town != nil)
+        let way = rules.contains(where: \.asksWay) && !(missing && home.by != nil)
+        return (town ? [.town] : []) + (way ? [.way] : [])
+    }
+
+    private var footnote: String {
+        [
+            rules.contains(where: \.asksTravel) ? CasyStrings.rulesTravel("footnote") : nil,
+            rules.contains(where: \.asksWeather) ? CasyStrings.rulesWeather("footnote") : nil,
+        ].compactMap { $0 }.joined(separator: " ")
+    }
+
+    var body: some View {
+        // The group stays while a picker it opened is on screen, though nothing is missing any more.
+        VStack(spacing: 0) {
+            if !needs.isEmpty {
+                CardList(footnote: footnote) {
+                    ForEach(needs) { need in
+                        switch need {
+                        case .town: row(.town, CasyStrings.rulesWeather("town"), model.town?.name)
+                        case .way:
+                            row(.way, CasyStrings.rulesTravel("way"), model.town?.by.map { CasyStrings.rulesTravel("by.\($0)") })
+                        }
+                    }
+                }
+            }
+        }
+        .navigationDestination(item: $opened) { need in
+            switch need {
+            case .town: TownPicker(close: close, finished: done)
+            case .way: WayPicker(close: close, finished: done)
+            }
+        }
+    }
+
+    private func row(_ need: Need, _ name: String, _ value: String?) -> some View {
+        Button { opened = need } label: {
+            ValueRow(
+                name, value ?? CasyStrings.rulesWeather("pick"),
+                color: value == nil ? Theme.primary.color : Theme.foreground.color)
+        }
+        .buttonStyle(.cardRow)
+        .accessibilityIdentifier("rules.\(need.rawValue)")
+    }
+
+    private func done() {
+        opened = nil
+        picked()
+    }
+}
+
+/// How you get around (#305): a tap picks it and goes back.
+private struct WayPicker: View {
+    let close: String
+    let finished: () -> Void
+    private let model = RulesModel.shared
+    @Environment(\.closeSheet) private var closeSheet
+    @State private var picking: String?
+    @State private var failure: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let failure { Notice(failure, tone: .error, bare: true).padding(.bottom, 12) }
+                CardList(footnote: CasyStrings.rulesTravel("way.footnote"), spaced: false) {
+                    ForEach(TravelWays.all, id: \.self) { by in
+                        PickRow(CasyStrings.rulesTravel("by.\(by)"), picked: (picking ?? model.town?.by) == by) { pick(by) }
+                            .accessibilityIdentifier("rules.way.\(by)")
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .casyPushedBar(CasyStrings.rulesTravel("way"), close: close, action: closeSheet)
+        .disabled(picking != nil)
+    }
+
+    private func pick(_ by: String) {
+        picking = by
+        failure = nil
+        Task {
+            defer { picking = nil }
+            do {
+                try await model.setTravelBy(by)
+                finished()
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// The town your rules go by: a tap picks it and goes back.
+private struct TownPicker: View {
+    let close: String
+    let finished: () -> Void
+    private let model = RulesModel.shared
+    @Environment(\.closeSheet) private var closeSheet
+    @State private var search = ""
+    @State private var picking: String?
+    @State private var failure: String?
+
+    private var found: [WeatherTown.Town] {
+        let words = search.trimmingCharacters(in: .whitespaces)
+        let all = model.town?.towns ?? []
+        return words.isEmpty ? all : all.filter { $0.name.localizedStandardContains(words) }
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                CasyField(
+                    CasyStrings.rulesWeather("search"), text: $search, placeholder: CasyStrings.rulesWeather("search.example")
+                )
+                .accessibilityIdentifier("rules.town.search")
+                if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 12) }
+                if found.isEmpty {
+                    Text(CasyStrings.rulesWeather("none"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.mutedForeground.color)
+                        .padding(.top, 16)
+                        .padding(.horizontal, 4)
+                } else {
+                    CardList(footnote: CasyStrings.rulesWeather("near")) {
+                        ForEach(found) { town in
+                            PickRow(town.name, picked: (picking ?? model.town?.town) == town.id) { pick(town.id) }
+                                .accessibilityIdentifier("rules.town.\(town.id)")
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .casyPushedBar(CasyStrings.rulesWeather("town"), close: close, action: closeSheet)
+        .disabled(picking != nil)
+    }
+
+    private func pick(_ id: String) {
+        picking = id
+        failure = nil
+        Task {
+            defer { picking = nil }
+            do {
+                try await model.setTown(id)
+                finished()
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
     }
 }

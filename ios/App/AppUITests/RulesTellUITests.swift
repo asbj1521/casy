@@ -414,10 +414,8 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(text(app, "Aldrig når der er regn eller sne").waitForExistence(timeout: 10))
         save(app)
         XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
-        app.buttons["rules.tell.save"].tap()
         let town = app.buttons["rules.town"]
-        XCTAssertTrue(town.waitForExistence(timeout: 10))
-        if !town.isHittable { app.swipeUp() }
+        XCTAssertTrue(town.waitForExistence(timeout: 10), "asked where the rule is made")
         shot("rules-town")
         town.tap()
         let search = app.textFields["rules.town.search"]
@@ -427,8 +425,54 @@ final class RulesTellUITests: XCTestCase {
         search.typeText("aarh")
         app.descendants(matching: .any)["rules.town.aarhus"].firstMatch.tap()
         XCTAssertTrue(text(app, "Aarhus").waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
         XCTAssertTrue(text(app, "Vi ser på vejret").waitForExistence(timeout: 10), "the rule no longer waits for it")
+        XCTAssertFalse(town.exists, "Dine regler itself is only the rules")
         shot("rules-town-kept")
+    }
+
+    /// How long it takes to get there (#305): the town and how you get around are asked where the rule is made.
+    func testARuleAboutHowFarItIsAsksWhereFromAndHow() {
+        let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        write(app, "over 40 minutter væk kun i weekenden")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        let (town, way) = (app.buttons["rules.town"], app.buttons["rules.way"])
+        XCTAssertTrue(town.waitForExistence(timeout: 10))
+        XCTAssertTrue(way.label.contains("Vælg"), way.label)
+        shot("rules-travel-asked")
+        town.tap()
+        XCTAssertTrue(app.textFields["rules.town.search"].waitForExistence(timeout: 10))
+        app.descendants(matching: .any)["rules.town.aarhus"].firstMatch.tap()
+        XCTAssertTrue(way.waitForExistence(timeout: 10))
+        way.tap()
+        XCTAssertTrue(app.navigationBars["Du kommer rundt"].waitForExistence(timeout: 10))
+        shot("rules-travel-way")
+        app.descendants(matching: .any)["rules.way.bike"].firstMatch.tap()
+        XCTAssertTrue(way.waitForExistence(timeout: 10))
+        XCTAssertTrue(way.label.contains("På cykel"), way.label)
+        // The rule itself, and how far changed by hand.
+        text(app, "over 40 minutter dertil").tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        shot("rules-travel")
+        change(app)
+        app.buttons["rules.built.test.0"].tap()
+        XCTAssertTrue(app.navigationBars["Hvor lang tid derhen"].waitForExistence(timeout: 10))
+        let car = app.descendants(matching: .any)["rules.test.by.car"].firstMatch
+        XCTAssertTrue(car.waitForExistence(timeout: 10))
+        if !car.isHittable { app.swipeUp() }
+        car.tap()
+        shot("rules-travel-editor")
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "over 40 minutter dertil i bil").waitForExistence(timeout: 10))
+        save(app)
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(town.waitForExistence(timeout: 10))
+        XCTAssertFalse(way.exists, "the rule says how itself")
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
+        XCTAssertFalse(town.exists)
+        shot("rules-travel-kept")
     }
 
     /// School holidays (#298): only a rule about the winter one asks for its week, and shows its days once it is picked.

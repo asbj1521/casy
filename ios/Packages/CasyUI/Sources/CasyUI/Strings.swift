@@ -302,6 +302,7 @@ public enum CasyStrings {
     public static var myDataRuleTimes: String { text("myData.ruleTimes") }
     public static var myDataWeatherTown: String { text("myData.weatherTown") }
     public static var myDataWinterWeek: String { text("myData.winterWeek") }
+    public static var myDataTravelBy: String { text("myData.travelBy") }
     public static var myDataRuleAnswers: String { text("myData.ruleAnswers") }
     public static var myDataRuleNudges: String { text("myData.ruleNudges") }
     public static var myDataShortcutPictures: String { text("myData.shortcutPictures") }
@@ -1387,6 +1388,8 @@ public enum CasyStrings {
     }
     /// The weather in your rules (#297), and the town it is for.
     public static func rulesWeather(_ key: String) -> String { text("rules.weather.\(key)") }
+    /// How long it takes to get there (#305).
+    public static func rulesTravel(_ key: String) -> String { text("rules.travel.\(key)") }
     /// The school holidays in your rules (#298), and the week of the winter one.
     public static func rulesSchool(_ key: String) -> String { text("rules.school.\(key)") }
     public static func rulesSchoolWeek(_ week: Int) -> String { String(format: text("rules.school.week"), week) }

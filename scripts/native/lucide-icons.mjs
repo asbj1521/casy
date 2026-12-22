@@ -93,6 +93,7 @@ export const ICONS = {
   plus: [2, 2.25],
   "qr-code": [2],
   "refresh-cw": [2],
+  route: [2],
   search: [2],
   "rotate-ccw": [2],
   settings: [2],

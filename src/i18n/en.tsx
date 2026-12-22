@@ -1898,6 +1898,7 @@ export const en: Messages = {
       "event-relabel": "Corrected labels",
       "event-profile": "Profiling planned events",
       "event-asks": "Plans read for rules",
+      "travel-place": "Places found for rules",
       "entries-ai": "Add to calendar",
       "rules-ai": "Rules in own words",
       "reason-ai": "Why someone can't",

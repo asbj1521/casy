@@ -50,6 +50,11 @@ private struct WinterWeekSet: Encodable, Sendable {
     let week: Int
 }
 
+private struct TravelBySet: Encodable, Sendable {
+    let action = "travel-by-set"
+    let by: String
+}
+
 private struct RuleAsks: Decodable, Sendable {
     let asks: [RuleAsk]
 }
@@ -657,6 +662,8 @@ private struct ProposeRules: Encodable, Sendable {
     let asks = true
     /// And can ask which town you live in, for the weather (#297).
     let weather = true
+    /// And can ask how you get around, for how long it takes to get there (#305).
+    let travel = true
     /// And can ask which week your winter holiday is in (#298).
     let school = true
     /// And knows rules that free time your calendar blocks (#299).
@@ -832,7 +839,7 @@ extension EdgeFunctions {
         let _: Ignored = try await call("account", body: RuleTimesSet(times: times), errorMessage: errorMessage)
     }
 
-    /// The town you picked for the weather in your rules (#297), and the ones to pick from.
+    /// The town you picked for your rules (#297, #305), how you get around, and the towns to pick from.
     public func weatherTown(errorMessage: String? = nil) async throws -> WeatherTown {
         try await call("account", body: Action(action: "town"), errorMessage: errorMessage)
     }
@@ -849,6 +856,11 @@ extension EdgeFunctions {
     /// Another town, or none.
     public func setWeatherTown(_ id: String?, errorMessage: String? = nil) async throws {
         let _: Ignored = try await call("account", body: TownSet(town: id), errorMessage: errorMessage)
+    }
+
+    /// How you get around: "car", "transit" or "bike" (#305).
+    public func setTravelBy(_ by: String, errorMessage: String? = nil) async throws {
+        let _: Ignored = try await call("account", body: TravelBySet(by: by), errorMessage: errorMessage)
     }
 
     /// Your periods (#293), in words.

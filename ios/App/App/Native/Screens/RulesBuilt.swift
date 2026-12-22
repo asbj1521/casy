@@ -25,7 +25,10 @@ func builtDetail(_ said: SaidRule) -> String {
     if said.depends == "event" { return CasyStrings.rulesBuilt("event") }
     if said.depends == "answer" { return CasyStrings.rulesBuilt("answer") }
     if said.depends == "weather" { return CasyStrings.rulesWeather("weather") }
-    if said.depends == "town" { return CasyStrings.rulesWeather("missing") }
+    if said.depends == "town" {
+        return said.rule.asksTravel ? CasyStrings.rulesTravel("town.missing") : CasyStrings.rulesWeather("missing")
+    }
+    if said.depends == "travelBy" { return CasyStrings.rulesTravel("way.missing") }
     if said.depends == "winterWeek" { return CasyStrings.rulesSchool("missing") }
     guard !said.next.isEmpty else { return CasyStrings.rulesBuilt("none") }
     return CasyStrings.rulesBuilt(said.only ? "left" : "next") + ": " + said.next.map(shortDate).joined(separator: ", ")
@@ -59,6 +62,12 @@ extension BuiltRule {
     var asksWeather: Bool {
         (any + except).joined().contains { ["sky", "temperature", "wind"].contains($0.fact) }
     }
+
+    /// Whether it asks how long it takes to get there (#305), so we must know from which town.
+    var asksTravel: Bool { (any + except).joined().contains { $0.fact == "travel" } }
+
+    /// Whether it needs to know how you get around, as it doesn't say so itself.
+    var asksWay: Bool { (any + except).joined().contains { $0.fact == "travel" && $0["by"] == nil } }
 
     /// Whether it asks about this period.
     func asks(about state: String) -> Bool {
@@ -180,7 +189,7 @@ struct TestEditor: View {
         // Someone you know is only ever "only if": its opposite would be against people.
         choosesPlan
             || [
-                "weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing", "length", "temperature",
+                "weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing", "length", "travel", "temperature",
                 "wind", "starts", "lasts", "where", "unmet",
             ].contains(test.fact)
     }
@@ -204,6 +213,7 @@ struct TestEditor: View {
         case "temperature": test[number: "min"] ?? -50 > -50 || test[number: "max"] ?? 50 < 50
         case "wind": test[number: "min"] ?? 0 > 0 || test[number: "max"] ?? 60 < 60
         case "length": test[number: "min"] ?? 0 > 0 || test[number: "max"] ?? 0 < PlanLength.most
+        case "travel": test[number: "min"] ?? 0 > 0 || test[number: "max"] ?? 0 < TravelWays.most
         case "near": (test[number: "before"] ?? 0) + (test[number: "after"] ?? 0) > 0
         // All of them is no test.
         case "comingCount": test[number: "min"] ?? 0 > least || test[number: "max"] ?? 0 < most
@@ -444,6 +454,15 @@ struct TestEditor: View {
                 label: CasyStrings.rulesBuilt("place.where"), example: CasyStrings.rulesBuilt("place.example"), most: 3,
                 words: $test[strings: "places"])
         case "length": PlanLength(test: $test)
+        case "travel":
+            PlanLength(test: $test, most: TravelWays.most, steps: TravelWays.steps, every: 5)
+            CardList(CasyStrings.rulesTravel("way"), footnote: CasyStrings.rulesTravel("editor.footnote")) {
+                PickRow(CasyStrings.rulesTravel("by.usual"), picked: test["by"] == nil) { test["by"] = nil }
+                ForEach(TravelWays.all, id: \.self) { by in
+                    PickRow(CasyStrings.rulesTravel("by.\(by)"), picked: test["by"] == by) { test["by"] = by }
+                        .accessibilityIdentifier("rules.test.by.\(by)")
+                }
+            }
         case "sky":
             CardList(footnote: CasyStrings.rulesWeather("sky.footnote"), spaced: false) {
                 ForEach(["sunny", "cloudy", "rain", "snow", "thunder"], id: \.self) {
@@ -683,25 +702,27 @@ private struct PlanLength: View {
     /// As in `_shared/eventAsks.ts`: thirty days, which is no limit.
     static let most = 43_200
     @Binding var test: RuleTest
-
-    private static let steps = Array(stride(from: 30, through: 1440, by: 30))
+    /// What is no limit at all, what the wheel holds, and what counts as whole ("over 40" is from 41).
+    var most = Self.most
+    var steps = Array(stride(from: 30, through: 1440, by: 30))
+    var every = 60
 
     private func words(_ minutes: Int) -> String {
-        if minutes % 60 == 1 { return CasyStrings.rulesBuilt("length.over", CasyStrings.planLength(minutes - 1)) }
-        if minutes % 60 == 59 { return CasyStrings.rulesBuilt("length.under", CasyStrings.planLength(minutes + 1)) }
+        if minutes % every == 1 { return CasyStrings.rulesBuilt("length.over", CasyStrings.planLength(minutes - 1)) }
+        if minutes % every == every - 1 { return CasyStrings.rulesBuilt("length.under", CasyStrings.planLength(minutes + 1)) }
         return CasyStrings.planLength(minutes)
     }
 
     var body: some View {
         CardList(CasyStrings.rulesBuilt("min"), spaced: false) { wheel("min", none: 0) }
-        CardList(CasyStrings.rulesBuilt("max")) { wheel("max", none: Self.most) }
+        CardList(CasyStrings.rulesBuilt("max")) { wheel("max", none: most) }
     }
 
     private func wheel(_ key: String, none: Int) -> some View {
         let value = test[number: key] ?? none
-        let other = test[number: key == "min" ? "max" : "min"] ?? (key == "min" ? Self.most : 0)
+        let other = test[number: key == "min" ? "max" : "min"] ?? (key == "min" ? most : 0)
         // The rule's own, when it isn't a whole half hour ("over 3 timer").
-        let steps = (Self.steps + (value == none || Self.steps.contains(value) ? [] : [value])).sorted()
+        let steps = (steps + (value == none || steps.contains(value) ? [] : [value])).sorted()
             .filter { key == "min" ? $0 <= other : $0 >= other }
         return Picker("", selection: Binding(get: { value }, set: { test[number: key] = $0 })) {
             Text(CasyStrings.rulesBuilt("length.any")).tag(none)
@@ -711,6 +732,14 @@ private struct PlanLength: View {
         .frame(height: 120)
         .accessibilityIdentifier("rules.test.\(key)")
     }
+}
+
+/// How long it takes to get there (#305), as in `_shared/travel.ts`.
+enum TravelWays {
+    static let all = ["car", "transit", "bike"]
+    /// A day, which is no limit.
+    static let most = 1440
+    static let steps = Array(stride(from: 5, to: 60, by: 5)) + Array(stride(from: 60, through: 300, by: 15))
 }
 
 /// Degrees or metres a second (#297): at least, at most, or between two.
