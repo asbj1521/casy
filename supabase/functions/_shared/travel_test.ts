@@ -186,6 +186,23 @@ Deno.test("the shortest and the longest of every place it can be", async () => {
   assertEquals(asked[0][1].searchLocation, "56.16,10.2");
 });
 
+Deno.test("a way the map doesn't answer about takes none of the others with it", async () => {
+  const { map } = fakeMap({ Bornholm: [1] }, { "Automobile 1": 224 });
+  const slow: AskMap = (path, query) =>
+    query.transportType === "Cycling" ? Promise.reject(new Error("slow")) : map(path, query);
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const place = [{ name: "Bornholm", country: "DK" }];
+    assertEquals(
+      [...(await minutesTo(place, TOWN, ["car", "bike"], slow, now))],
+      [["car", { min: 224, max: 224 }]],
+    );
+  } finally {
+    console.error = quiet;
+  }
+});
+
 Deno.test("no place, one that isn't found, and one a flight away", async () => {
   const { map } = fakeMap({ "ARoS, Aarhus": [2] }, { "Automobile 2": 16 });
   const away = (places: { name: string; country: string }[]) =>

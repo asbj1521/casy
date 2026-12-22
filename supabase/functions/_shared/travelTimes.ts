@@ -189,7 +189,8 @@ async function pointsOf(place: MapPlace, near: string, map: AskMap): Promise<str
 /**
  * How long it takes to these places from one town, by each way: the shortest
  * and the longest of them. Null for a way when any of them can't be found or
- * reached that way, as it may be the one they mean.
+ * reached that way, as it may be the one they mean; a way the map didn't
+ * answer about is left out.
  */
 export async function minutesTo(
   places: readonly MapPlace[],
@@ -211,12 +212,14 @@ export async function minutesTo(
     ways.map(async (by) => {
       let times: (number | null)[] = [];
       if (to.length > 0) {
-        const { etas } = (await map("etas", {
+        const answer = await map("etas", {
           origin: point(town),
           destinations: to.join("|"),
           transportType: TRANSPORT[by],
           departureDate: setOut(now),
-        })) as { etas?: { expectedTravelTimeSeconds?: number }[] };
+        }).catch((err) => console.error(`travel: no time by ${by}`, err));
+        if (!answer) return;
+        const { etas } = answer as { etas?: { expectedTravelTimeSeconds?: number }[] };
         times = to.map((_, i) => {
           const seconds = etas?.[i]?.expectedTravelTimeSeconds;
           return typeof seconds === "number" && seconds >= 0 ? Math.round(seconds / 60) : null;
@@ -298,16 +301,15 @@ export async function travelTo(
       const town = townOf(id);
       if (!town) return [];
       const by = mine.map((w) => w.by);
-      let read = now;
       const minutes = await minutesTo(places, town, by, map, now).catch((err) => {
         console.error("travel: the map couldn't be asked", err);
-        read = now - KEPT_MS + AGAIN_MS;
         return new Map<TravelBy, null>();
       });
       return mine.map((w) => {
         const time = minutes.get(w.by) ?? null;
         const [shortest, longest] = [time?.min ?? null, time?.max ?? null];
         put(w, shortest, longest);
+        const read = minutes.has(w.by) ? now : now - KEPT_MS + AGAIN_MS;
         const read_at = new Date(read).toISOString();
         return { id: hashes[ways.indexOf(w)], shortest, longest, read_at };
       });
