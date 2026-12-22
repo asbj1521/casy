@@ -682,6 +682,9 @@ public enum CasyStrings {
     public static var planReset: String { text("plan.reset") }
     public static var planGroup: String { text("plan.group") }
     public static var planName: String { text("plan.name") }
+    /// Filled in from one of your own rules (#299).
+    public static var planFromRule: String { text("plan.fromRule") }
+    public static var planUndoRule: String { text("plan.undoRule") }
     public static var planNamePlaceholder: String { text("plan.namePlaceholder") }
     public static var planKind: String { text("plan.kind") }
     public static var planMeeting: String { text("plan.meeting") }

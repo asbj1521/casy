@@ -28,6 +28,7 @@ import type { Lang } from "./i18n.ts";
 import type { Kind } from "./labelAi.ts";
 import { type NamedTest, waitsForPhone } from "./namedTime.ts";
 import { type RuleState, statesById } from "./ruleStates.ts";
+import type { SetPart } from "./setups.ts";
 import { DEFAULT_ZONE } from "./timezones.ts";
 import type { SchoolHoliday, SchoolTest, WinterWeek } from "./schoolHolidays.ts";
 import { asksWeather, COLDEST, HOTTEST, MAX_WIND, type Sky, type WeatherTest } from "./weather.ts";
@@ -864,8 +865,43 @@ const ABOUT = {
 /** "Only ...": it always holds, but for its exceptions. */
 const isAlways = (rule: BuiltRule) => rule.any.length === 1 && rule.any[0].length === 0;
 
+/** What a rule fills in (#299), a part at a time: "2 timer", "kl. 19:00". */
+function setWords(part: SetPart, lang: Lang): string {
+  switch (part.fact) {
+    case "weekday":
+      return weekdays(part.days, lang);
+    case "starts":
+      return `${lang === "da" ? "kl." : "at"} ${String(part.hour).padStart(2, "0")}:00`;
+    case "lasts":
+      return lengthWords(part.minutes, lang);
+    case "where":
+      return part.place;
+  }
+}
+
+/** Which plans it fills in: the group, or the word in the plan's name. */
+const planWords = (test: Test, names: Names, lang: Lang): string =>
+  test.fact === "event"
+    ? list(
+        test.words.map((w) => `"${w}"`),
+        lang,
+        true,
+      )
+    : testWords(test, names, lang);
+
+/** "Når du planlægger med Fodbold: 2 timer, Banen". */
+function saySetup(rule: BuiltRule, names: Names, lang: Lang): string {
+  const da = lang === "da";
+  const which = rule.any
+    .map((all) => all.map((t) => planWords(t, names, lang)).join(" "))
+    .join(da ? " eller " : " or ");
+  const what = (rule.set ?? []).map((p) => setWords(p, lang)).join(", ");
+  return `${da ? "Når du planlægger" : "When you plan"} ${which}: ${what}`;
+}
+
 /** The whole rule in one sentence, without a full stop. */
 export function sayRule(rule: BuiltRule, names: Names, lang: Lang): string {
+  if (rule.effect === "set") return saySetup(rule, names, lang);
   const da = lang === "da";
   const outer = rule.any.length === 1 ? rule.any[0].find((t) => t.fact === "weekday") : undefined;
   const either = (lists: All[], day?: Test) =>
@@ -928,8 +964,8 @@ const WAKING_TO = 18 * 60 * 60_000;
 
 export interface SaidTest {
   text: string;
-  /** Where it stands in the rule: rule[in][all][test]. */
-  in: "any" | "except";
+  /** Where it stands in the rule: rule[in][all][test], and for "set" rule.set[test]. */
+  in: "any" | "except" | "set";
   all: number;
   test: number;
 }
@@ -980,6 +1016,34 @@ export function said(
   lang: Lang,
   days = daysAhead(now),
 ): SaidRule {
+  // About no days at all (#299): only which plans, and what they get.
+  if (rule.effect === "set") {
+    return {
+      rule,
+      say: sayRule(rule, names, lang),
+      tests: [
+        ...rule.any.flatMap((all, a) =>
+          all.map((t, i): SaidTest => ({
+            text: planWords(t, names, lang),
+            in: "any",
+            all: a,
+            test: i,
+          })),
+        ),
+        ...(rule.set ?? []).map((p, i): SaidTest => ({
+          text: setWords(p, lang),
+          in: "set",
+          all: 0,
+          test: i,
+        })),
+      ],
+      next: [],
+      only: false,
+      marks: { from: days.all[0]?.iso ?? "", days: "" },
+      leavesNothing: false,
+      depends: null,
+    };
+  }
   const truths = contexts.map((c) => holds(rule, days.range, (t) => days.truth(t, c)));
   const held = truths.map((t) => t.yes);
   const dayless = statesAsked(rule).some((id) => !contexts[0]?.states?.get(id)?.length);

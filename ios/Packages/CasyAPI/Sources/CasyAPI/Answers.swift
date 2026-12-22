@@ -1018,6 +1018,15 @@ public struct BuiltRule: Codable, Sendable, Equatable, Hashable, Identifiable {
 
     private enum CodingKeys: String, CodingKey { case id, effect, any, except }
 
+    /// What a rule fills in when such a plan is begun (#299), a part each; none on any other.
+    public var set: [RuleTest] {
+        get {
+            guard case .array(let list)? = fields["set"] else { return [] }
+            return list.compactMap { if case .object(let part) = $0 { RuleTest(part) } else { nil } }
+        }
+        set { fields["set"] = .array(newValue.map { .object($0.fields) }) }
+    }
+
     public init(from decoder: Decoder) throws {
         fields = try decoder.singleValueContainer().decode([String: JSONValue].self)
         for key in ["id", "effect", "any", "except"] { fields[key] = nil }
@@ -1041,7 +1050,7 @@ public struct BuiltRule: Codable, Sendable, Equatable, Hashable, Identifiable {
     /// and a list with none left; the only list of `any` is then always.
     public subscript(_ place: SaidRule.Test) -> RuleTest? {
         get {
-            let lists = place.in == "except" ? except : any
+            let lists = place.in == "except" ? except : place.in == "set" ? [set] : any
             guard lists.indices.contains(place.all), lists[place.all].indices.contains(place.test) else { return nil }
             return lists[place.all][place.test]
         }
@@ -1055,7 +1064,15 @@ public struct BuiltRule: Codable, Sendable, Equatable, Hashable, Identifiable {
                     if lists[place.all].isEmpty { lists.remove(at: place.all) }
                 }
             }
-            if place.in == "except" { put(&except) } else { put(&any) }
+            if place.in == "set" {
+                var lists = [set]
+                put(&lists)
+                set = lists.first ?? []
+            } else if place.in == "except" {
+                put(&except)
+            } else {
+                put(&any)
+            }
         }
     }
 
@@ -1072,7 +1089,7 @@ public struct BuiltRule: Codable, Sendable, Equatable, Hashable, Identifiable {
 public struct SaidRule: Codable, Sendable, Equatable, Hashable, Identifiable {
     public struct Test: Codable, Sendable, Equatable, Hashable {
         public var text: String
-        /// Where it is in the rule: "any" or "except", which of its lists, which of that list.
+        /// Where it is in the rule: "any", "except" or "set" (what it fills in, #299), which of its lists, which of that list.
         public var `in`: String
         public var all: Int
         public var test: Int

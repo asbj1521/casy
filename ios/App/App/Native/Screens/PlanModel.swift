@@ -25,7 +25,13 @@ final class PlanModel {
 
     // MARK: What is planned
 
-    var name = "" { didSet { if name != oldValue { planChanged() } } }
+    var name = "" {
+        didSet {
+            guard name != oldValue else { return }
+            planChanged()
+            if !composing { fitSetup() }
+        }
+    }
     var extras = EventExtras.defaults { didSet { if extras != oldValue { planChanged() } } }
     var settings: SchedulerSettings = PlanModel.randomSettings()
     /// Who each group's event is for, per group: members differ (#89).
@@ -90,6 +96,8 @@ final class PlanModel {
         peopleChoices = [:]
         steps = .restart()
         selectedGroupId = nil
+        setups = nil
+        filling = PlanFilling()
         groups = nil
         groupsFailed = false
         busy = nil
@@ -114,12 +122,15 @@ final class PlanModel {
         name = ""
         extras = .defaults
         settings = primeDatePlan(prime, zone, onto: Self.randomSettings())
+        // The starred day is when; how long and where a rule may still say.
+        filling = PlanFilling(yours: [.days, .starts])
         peopleChoices = [:]
         extraTimes = []
         steps = .restart()
         selectedGroupId = prime.groupId
         self.prime = prime
         closedAt = nil
+        fitSetup()
     }
 
     /// Opened from the pill: no starred day said, the plan as it was left
@@ -144,6 +155,7 @@ final class PlanModel {
             event.settings, invited: everyone, group: group.members.map(\.profileId), onto: Self.randomSettings())
         name = event.title
         settings = plan.sched
+        filling = .off
         extras = .defaults
         extras.place = event.place ?? ""
         extras.note = event.note ?? ""
@@ -188,6 +200,8 @@ final class PlanModel {
         settings = Self.randomSettings()
         peopleChoices = [:]
         extraTimes = []
+        filling = PlanFilling()
+        fitSetup()
         restart()
     }
 
@@ -197,11 +211,13 @@ final class PlanModel {
             name = ""
             extras = .defaults
             settings = Self.randomSettings()
+            filling = PlanFilling()
             peopleChoices = [:]
             steps = .restart()
             selectedGroupId = nil
         }
         closedAt = nil
+        Task { await readSetups() }
         await loadGroups()
     }
 
@@ -212,6 +228,7 @@ final class PlanModel {
         // sheet is whole from the first frame; the server's answer follows.
         if groups == nil, let kept = PhoneKept.read("groups", as: [CasyAPI.Group].self) { groups = kept }
         if friends == nil, let kept = PhoneKept.read("friends", as: [Friend].self) { friends = kept }
+        fitSetup()
         guard let api = await Native.api() else { return }
         async let friendsRead = try? api.friends()
         do {
@@ -219,6 +236,7 @@ final class PlanModel {
             groups = read
             groupsFailed = false
             PhoneKept.write("groups", read)
+            fitSetup()
         } catch {
             if groups == nil { groupsFailed = true }
         }
@@ -268,6 +286,7 @@ final class PlanModel {
     func select(_ group: CasyAPI.Group) {
         selectedGroupId = group.id
         UserDefaults.standard.set(group.id, forKey: Self.lastGroupKey)
+        fitSetup()
         restart()
         Task { await loadBusy() }
     }
@@ -323,7 +342,13 @@ final class PlanModel {
     var repeatAtLeast: Int?
 
     /// "Hvad skal I" is being written in the bar on the keyboard (PlanComposer).
-    var composing = false { didSet { if !composing, oldValue { planChanged() } } }
+    var composing = false {
+        didSet {
+            guard !composing, oldValue else { return }
+            planChanged()
+            fitSetup()
+        }
+    }
 
     /// The week's "too few" line as it stands: what was picked, else the
     /// vote's own count, never more than those coming.
@@ -356,10 +381,68 @@ final class PlanModel {
     /// A setting changed, by hand or by the AI: back to the first date. A
     /// genvej's other times go once the time is changed by hand.
     func update(_ change: (inout SchedulerSettings) -> Void) {
-        let before = timeOf(settings)
+        let before = settings
         change(&settings)
-        if timeOf(settings) != before { extraTimes = [] }
+        if timeOf(settings) != timeOf(before) { extraTimes = [] }
+        filling.take(PlanFilling.changed(before, settings))
+        // A trip has no hours to fill in, a meeting has.
+        if settings.multiDay != before.multiDay { fitSetup() }
         restart()
+    }
+
+    // MARK: What your rules fill in (#299)
+
+    /// Your rules that fill in a plan; nil until read.
+    private var setups: [SetupRule]?
+    /// What a rule has filled in, what is yours, and what you took back.
+    private(set) var filling = PlanFilling()
+    /// The rows it has just filled in, lit a moment.
+    private(set) var justFilled: Set<PlanPart> = []
+
+    /// Read as Planlæg opens: the ones kept on the phone at once, then as they are.
+    private func readSetups() async {
+        if setups == nil, let kept = PhoneKept.read("setups", as: [BuiltRule].self) { setupsRead(kept) }
+        guard let said = try? await Native.api()?.builtRules() else { return }
+        setupsRead(said.map(\.rule))
+    }
+
+    func setupsRead(_ rules: [BuiltRule]) {
+        let mine = rules.filter { $0.effect == "set" }
+        PhoneKept.write("setups", mine)
+        let read = mine.compactMap(SetupRule.init)
+        guard read != setups else { return }
+        setups = read
+        fitSetup()
+    }
+
+    /// The plan as your rules have it, where you haven't set it yourself.
+    private func fitSetup() {
+        var (new, place, now) = (settings, extras.place, filling)
+        let found = planSetup(setups ?? [], group: activeGroup?.id, name: name)
+        now.fit(found, &new, place: &place)
+        take(now, new, place)
+    }
+
+    /// Fortryd: the plan as it was before the rule.
+    func undoSetup() {
+        var (new, place, now) = (settings, extras.place, filling)
+        now.undo(&new, place: &place)
+        take(now, new, place)
+    }
+
+    private func take(_ now: PlanFilling, _ new: SchedulerSettings, _ place: String) {
+        let fresh = now.filled.subtracting(filling.filled)
+        if now != filling { filling = now }
+        if place != extras.place { extras.place = place }
+        guard new != settings else { return }
+        settings = new
+        restart()
+        guard !fresh.isEmpty, fill == nil else { return }
+        justFilled = fresh
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            justFilled = []
+        }
     }
 
     // MARK: Genveje (#175)
@@ -388,6 +471,7 @@ final class PlanModel {
             multiDay: s.multiDay, startHour: s.startHour, durationMinutes: s.durationMinutes, dows: s.dows,
             anyTime: s.anyTime, startWindow: s.startWindow, days: s.days, startDow: s.startDow, period: nil)
         extras = shortcut.plan.extras
+        filling = .off
         extraTimes = Array(shortcut.plan.times.dropFirst())
         restart()
     }
@@ -407,15 +491,21 @@ final class PlanModel {
         let settings: SchedulerSettings
         let extras: EventExtras
         let extraTimes: [ShortcutTime]
+        let filling: PlanFilling
     }
 
-    var snapshot: Snapshot { Snapshot(name: name, settings: settings, extras: extras, extraTimes: extraTimes) }
+    var snapshot: Snapshot { 
+        Snapshot(name: name, settings: settings, extras: extras, extraTimes: extraTimes, filling: filling)
+    }
 
     func restore(_ s: Snapshot) {
+        // As it was, whatever its name would fill in now.
+        filling = .off
         name = s.name
         settings = s.settings
         extras = s.extras
         extraTimes = s.extraTimes
+        filling = s.filling
         restart()
     }
 
@@ -649,8 +739,10 @@ final class PlanModel {
                     text: trimmed, earlier: [], current: nil, errorMessage: CasyStrings.planAiFailed)
                 let plan = answer.plan
                 settings = applyPlan(aiBaseSettings, plan.settings, zone)
-                name = String((plan.title ?? "").prefix(Self.maxName))
                 extras = .defaults
+                filling = PlanFilling(yours: partsSaid(plan.settings, assumed: plan.assumed))
+                name = String((plan.title ?? "").prefix(Self.maxName))
+                fitSetup()
                 if let id = activeGroup?.id {
                     peopleChoices[id] = applyPeople(PeopleChoice(), plan, resolved: [:])
                 }
@@ -669,7 +761,9 @@ final class PlanModel {
         guard questions.indices.contains(question),
             questions[question].question.options.indices.contains(option)
         else { return }
-        settings = applyPlan(settings, questions[question].question.options[option].patch, zone)
+        let patch = questions[question].question.options[option].patch
+        settings = applyPlan(settings, patch, zone)
+        filling.take(partsSaid(patch))
         questions[question].picked = option
         restart()
     }
@@ -687,7 +781,7 @@ final class PlanModel {
     var fillSheet: FillSheet? { fill?.frame?.sheet }
     var fillPress: FillPress? { fill?.frame?.press }
     /// Nothing to press while the AI answers or fills the sheet in.
-    var filling: Bool { fill != nil || aiPending }
+    var isFilling: Bool { fill != nil || aiPending }
 
     /// The sheet as it was while the AI's questions are open.
     func holdFill(from: PlanState) {
@@ -739,6 +833,37 @@ final class PlanModel {
         return SchedulerSettings(
             multiDay: false, startHour: preset.0, durationMinutes: preset.1, dows: allDows, anyTime: false,
             startWindow: nil, days: 3, startDow: 5, period: nil)
+    }
+}
+
+extension SetupRule {
+    /// As the server keeps it (`_shared/setups.ts`); nil when it asks what this app doesn't know.
+    init?(_ rule: BuiltRule) {
+        var known = true
+        let any = rule.any.map { all in
+            all.compactMap { test -> Test? in
+                switch test.fact {
+                case "group" where !test.not: return .groups(test[strings: "groups"])
+                case "event" where !test.not && test[strings: "is"].isEmpty: return .words(test[strings: "words"])
+                default:
+                    known = false
+                    return nil
+                }
+            }
+        }
+        guard known else { return nil }
+        var setup = PlanSetup()
+        for part in rule.set {
+            switch part.fact {
+            // 7 is Sunday there, 0 here.
+            case "weekday": setup.days = part[numbers: "days"].map { $0 % 7 }
+            case "starts": setup.hour = part[number: "hour"]
+            case "lasts": setup.minutes = part[number: "minutes"]
+            case "where": setup.place = part["place"]
+            default: break
+            }
+        }
+        self.init(any: any, setup: setup)
     }
 }
 

@@ -18,6 +18,7 @@ private func shortDate(_ day: String) -> String {
 
 /// The line under a rule's sentence: the next days it is about.
 func builtDetail(_ said: SaidRule) -> String {
+    if said.rule.effect == "set" { return CasyStrings.rulesBuilt("set.detail") }
     if said.depends == "people" { return CasyStrings.rulesBuilt("people") }
     if said.depends == "days" { return CasyStrings.rulesBuilt("days") }
     if said.depends == "calendar" { return CasyStrings.rulesBuilt("calendar") }
@@ -152,6 +153,8 @@ struct TestEditor: View {
     let isNew: Bool
     /// The periods to pick from.
     let states: [SaidState]
+    /// It says which plans a rule fills in (#299): a group or a word in the name, never its opposite.
+    let choosesPlan: Bool
     /// Leaves it out of its rule, when it can be.
     let drop: (() -> Void)?
     let done: (RuleTest) -> Void
@@ -159,13 +162,15 @@ struct TestEditor: View {
     @State private var test: RuleTest
 
     init(
-        start: RuleTest, isNew: Bool = false, states: [SaidState] = [], drop: (() -> Void)? = nil,
+        start: RuleTest, isNew: Bool = false, states: [SaidState] = [], choosesPlan: Bool = false,
+        drop: (() -> Void)? = nil,
         done: @escaping (RuleTest) -> Void
     ) {
         self.drop = drop
         self.start = start
         self.isNew = isNew
         self.states = states
+        self.choosesPlan = choosesPlan
         self.done = done
         _test = State(initialValue: start)
     }
@@ -173,8 +178,11 @@ struct TestEditor: View {
     /// The kinds whose opposite is another pick ("not on Mondays" is the other days).
     private var turnsByPicking: Bool {
         // Someone you know is only ever "only if": its opposite would be against people.
-        ["weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing", "length", "temperature", "wind"]
-            .contains(test.fact)
+        choosesPlan
+            || [
+                "weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing", "length", "temperature",
+                "wind", "starts", "lasts", "where",
+            ].contains(test.fact)
     }
 
     private var valid: Bool {
@@ -191,6 +199,7 @@ struct TestEditor: View {
         case "place": !test[strings: "places"].isEmpty
         case "by": !test[strings: "people"].isEmpty
         case "answer": (test["question"] ?? "").contains { $0.isLetter || $0.isNumber }
+        case "where": !(test["place"] ?? "").trimmingCharacters(in: .whitespaces).isEmpty
         case "sky": (1..<5).contains(test[strings: "is"].count)
         case "temperature": test[number: "min"] ?? -50 > -50 || test[number: "max"] ?? 50 < 50
         case "wind": test[number: "min"] ?? 0 > 0 || test[number: "max"] ?? 60 < 60
@@ -412,7 +421,22 @@ struct TestEditor: View {
                 }
             }
         case "named": NamedThing(test: $test)
+        case "event" where choosesPlan:
+            WordsField(
+                label: CasyStrings.rulesBuilt("set.words"), example: CasyStrings.rulesBuilt("set.words.example"), most: 3,
+                words: $test[strings: "words"])
         case "event": PlanIs(test: $test)
+        case "starts":
+            wheel("hour", Array(0...23)) { formatClockMinutes($0 * 60) }
+        case "lasts":
+            wheel("minutes", Array(stride(from: 30, through: 720, by: 30))) { CasyStrings.planLength($0) }
+        case "where":
+            CasyField(
+                CasyStrings.rulesBuilt("place.where"),
+                text: Binding(get: { test["place"] ?? "" }, set: { test["place"] = String($0.prefix(60)) }),
+                placeholder: CasyStrings.rulesBuilt("place.example")
+            )
+            .accessibilityIdentifier("rules.test.place")
         case "place":
             WordsField(
                 label: CasyStrings.rulesBuilt("place.where"), example: CasyStrings.rulesBuilt("place.example"), most: 3,
@@ -449,6 +473,17 @@ struct TestEditor: View {
             ForEach(["anything", "work", "plan"], id: \.self) { what in
                 PickRow(CasyStrings.rulesBuilt("own.what.\(what)"), picked: test["what"] == what) { test["what"] = what }
             }
+        }
+    }
+
+    private func wheel(_ key: String, _ values: [Int], _ words: @escaping (Int) -> String) -> some View {
+        CardList(spaced: false) {
+            Picker("", selection: Binding(get: { test[number: key] ?? values[0] }, set: { test[number: key] = $0 })) {
+                ForEach(values, id: \.self) { Text(words($0)).tag($0) }
+            }
+            .pickerStyle(.wheel)
+            .frame(height: 160)
+            .accessibilityIdentifier("rules.test.\(key)")
         }
     }
 

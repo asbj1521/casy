@@ -28,6 +28,8 @@ enum RuleFacts {
         ("event", "utensils"), ("place", "map-pin"), ("length", "timer"),
         ("repeats", "refresh-cw"), ("answer", "circle-question-mark"), ("sky", "cloud-sun"),
         ("temperature", "thermometer"), ("wind", "wind"),
+        // What a plan is filled in with (#299).
+        ("starts", "alarm-clock"), ("lasts", "clock-fading"), ("where", "house"),
     ]
 
     private static let icons = Dictionary(uniqueKeysWithValues: all.map { ($0.fact, $0.icon) })

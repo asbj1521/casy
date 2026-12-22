@@ -946,6 +946,8 @@ interface BuiltCase {
   message?: boolean;
   habits?: string[];
   windows?: number;
+  /** What it fills in (#299): which plan, and only what was said; `place` is a pattern. */
+  setups?: { who: string; days?: number[]; start?: number; minutes?: number; place?: string }[];
 }
 
 /** The app as it is now. */
@@ -956,6 +958,7 @@ const KNOWS = {
   knowsWeather: true,
   knowsSchool: true,
   knowsCan: true,
+  knowsSet: true,
 };
 
 async function rulesBuilt(): Promise<Result[]> {
@@ -1111,6 +1114,41 @@ async function rulesBuilt(): Promise<Result[]> {
     });
     const habits = [...reading.rules.map((r) => r.kind), ...fixed].sort();
     if (String(habits) !== String([...(c.habits ?? [])].sort())) failures.push(`habits: ${habits}`);
+    const setups = reading.built
+      .filter((r) => r.effect === "set")
+      .map((r) => ({
+        who: r.any
+          .flat()
+          .flatMap((t) =>
+            t.fact === "group"
+              ? t.groups.map((id) => world.groups.find((g) => g.id === id)!.name)
+              : t.fact === "event"
+                ? t.words
+                : [],
+          )
+          .join(", "),
+        ...Object.assign(
+          {},
+          ...(r.set ?? []).map((p) =>
+            p.fact === "weekday"
+              ? { days: p.days }
+              : p.fact === "starts"
+                ? { start: p.hour }
+                : p.fact === "lasts"
+                  ? { minutes: p.minutes }
+                  : { place: p.place },
+          ),
+        ),
+      }));
+    const wanted = c.setups ?? [];
+    const same = (got: Record<string, unknown>, want: NonNullable<typeof c.setups>[number]) =>
+      new RegExp(want.who, "i").test(String(got.who)) &&
+      (["days", "start", "minutes"] as const).every(
+        (k) => JSON.stringify(got[k]) === JSON.stringify(want[k]),
+      ) &&
+      (want.place ? new RegExp(want.place, "i").test(String(got.place)) : !got.place);
+    if (setups.length !== wanted.length || !wanted.every((w) => setups.some((s) => same(s, w))))
+      failures.push(`setups: ${JSON.stringify(setups)}`);
     if (reading.windows.length !== (c.windows ?? 0))
       failures.push(`windows: ${reading.windows.length}`);
     if (c.states !== undefined && reading.states.length !== c.states)

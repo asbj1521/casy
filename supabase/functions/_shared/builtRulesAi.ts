@@ -18,6 +18,7 @@
 import { questionKey, questionsOf } from "./askMe.ts";
 import { type AvailableWindow, storedWindows } from "./availableWindows.ts";
 import {
+  aboutTime,
   type All,
   asFixedKind,
   type BuiltRule,
@@ -57,6 +58,7 @@ import { cleanState, type RuleState, statesById, storedStates } from "./ruleStat
 import { contextsIn, type RuleWorld } from "./ruleWorld.ts";
 import { cleanProposal, MAX_PER_ANSWER, readRulesRequest, type RulesRequest } from "./rulesAi.ts";
 import { SCHOOL_HOLIDAYS } from "./schoolHolidays.ts";
+import { MAX_SET_MINUTES, type SetPart } from "./setups.ts";
 import { cleanText } from "./text.ts";
 import { DEFAULT_ZONE, wallClockToUtc } from "./timezones.ts";
 import {
@@ -148,7 +150,7 @@ export const BUILT_SCHEMA = closed({
     // A state (#293) is an entry of its own effect: a list of its own, with the
     // tests' shape once more, is more than the API will compile.
     items: closed({
-      effect: { type: "string", enum: [...EFFECTS, "state"] },
+      effect: { type: "string", enum: [...EFFECTS.filter((e) => e !== "set"), "state"] },
       name: text,
       any: LISTS,
       except: LISTS,
@@ -174,6 +176,16 @@ export const BUILT_SCHEMA = closed({
       start: text,
       end: text,
       includeNever: { type: "boolean" },
+    }),
+  },
+  setups: {
+    type: "array",
+    items: closed({
+      who: strings,
+      days: { type: "array", items: { type: "integer" } },
+      start: text,
+      minutes: { type: "integer" },
+      place: text,
     }),
   },
   cannot: strings,
@@ -256,6 +268,11 @@ habits: keep the ones the proposal so far has, unchanged, and make no new ones: 
 
 Windows are times they CAN meet although their calendar says they are busy ("I can do Fridays in November from 17, even though work is booked"), between two dates they give, with no group and nothing named. Any other is the effect can, never both. Only when they say so. from and to: dates, a year at most. days: the weekdays, 1 to 7. start and end: hours on the same day, both "" for whole days; "from 17" is "17:00" to "23:00". includeNever: true only when it goes even for what they never skip.
 
+Setups are what a certain plan is, so it is filled in for them when they start one: "football is always two hours at the pitch", "padel er tirsdag kl. 19", "bogklubben mødes hos Mette", "dinners usually last three hours". Said as how it is or usually is, about one group or activity. It keeps no date away and is never a rule as well.
+- who: the group or the activity, as they call it: "#1", "padel", "middag". More than one only when all of it goes for each.
+- days: the weekdays it is on, 1 (Monday) to 7, [] when not said. start: the clock it begins, "HH:MM", "" when not said. minutes: how long it lasts, 0 when not said; "from 19 to 21" is start "19:00" and minutes 120. place: where, as it would stand in an invitation ("Banen", "Hos Mette"), "" when not said.
+Never fill in what they didn't say. What they can, can't, want, would rather or only do is a rule and no setup: "football only on Tuesdays" and "padel højst to timer" are never, "helst padel om tirsdagen" is prefer. So is anything about a day with no group or activity: "I'm always free on Fridays" is no setup, and neither is a thing in their own calendar that takes their time: "I have choir every Thursday" is never. With no start, days, minutes or place that they said, there is no setup.
+
 States are periods of their life that no calendar holds and that they tell once: the children are with them, exams, being on call, a bad knee, a dry month, visitors, a friend being home. Use a state when the rule hangs on such a period: "only when I don't have the children", "nothing active until my knee is well", "only lunch while I'm revising". Each state is also told once as an entry in rules with effect state:
 - name: what is going on, short, in their own words and language, so it can be said to apply or not: "Børnene er her", "Eksamen", "Dårligt knæ", "On call". Always name the period itself, never its opposite: "child-free" is the state "The children are here" with not: true. One state for each thing, with the same name wherever it is used.
 - any: the days it is, with only the calendar tests: "the children are here in even weeks" is weeks even. [] when they don't say. except is empty. A state that comes once, like exams all of May, is dates and not month; a rule's own "in May" is still month. Never make days up, and never ask for them in question: we ask ourselves.
@@ -281,6 +298,7 @@ Examples:
 "Ask me before anything past nine in the evening": ask, all: clock 21:00 to 05:00.
 "Kun hvis min søster kan passe børnene": never, any: always, except: ask "Kan din søster passe børnene?".
 "Ignore the gym if it's the old gang": can, all: group the old gang; named who "gym", from "during".
+"Fodbold er altid to timer på banen": setups, who fodbold, minutes 120, place "Banen"; no rule.
 "Glem yoga, når det er drengene": can, all: group drengene; named who "yoga", from "during".
 "Not with my colleagues if it rains": never, all: group my colleagues; sky rain.
 "Not with my colleagues if it takes over an hour to get there": no rule, cannot: "over an hour to get there".`;
@@ -304,6 +322,8 @@ export interface BuiltRequest extends RulesRequest {
   knowsSchool: boolean;
   /** Whether it can show a rule that frees time (#299), and find what is a thing's alone. */
   knowsCan: boolean;
+  /** Whether it fills in a plan from a rule (#299). */
+  knowsSet: boolean;
   /** What we asked them last, which `text` answers; none from an older app. */
   asked: string | null;
 }
@@ -323,6 +343,7 @@ export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | 
       knowsWeather: body.weather === true,
       knowsSchool: body.school === true,
       knowsCan: body.can === true,
+      knowsSet: body.set === true,
       asked: cleanText(body.asked, 400),
     }
   );
@@ -587,7 +608,7 @@ export function buildBuiltMessage(
     const fixed = (current?.rules ?? []).map((r) => ({ rule: r, tests: testsOf(r) }));
     const proposal = {
       rules: [
-        ...built,
+        ...aboutTime(built),
         ...fixed.flatMap(({ rule, tests }) =>
           tests ? [{ effect: rule.strength, any: [tests], except: [] }] : [],
         ),
@@ -603,6 +624,7 @@ export function buildBuiltMessage(
         ),
       habits: fixed.flatMap(({ rule, tests }) => (tests ? [] : [{ ...rule, id: undefined }])),
       windows: (current?.windows ?? []).map((w) => ({ ...w, id: undefined })),
+      setups: built.filter((r) => r.effect === "set").map((r) => setupToWire(r, ids)),
     };
     lines.push(`The proposal so far: ${JSON.stringify(proposal)}`);
   }
@@ -948,6 +970,7 @@ export function readReading(
     knowsWeather,
     knowsSchool,
     knowsCan,
+    knowsSet,
     text: said = "",
     earlier = [],
   }: Pick<
@@ -959,6 +982,7 @@ export function readReading(
     | "knowsWeather"
     | "knowsSchool"
     | "knowsCan"
+    | "knowsSet"
   > &
     Partial<Pick<BuiltRequest, "text" | "earlier">> = {
     states: [],
@@ -968,6 +992,7 @@ export function readReading(
     knowsWeather: true,
     knowsSchool: true,
     knowsCan: true,
+    knowsSet: true,
   },
 ): Reading | null {
   if (stopReason !== "end_turn" || !answer) return null;
@@ -980,6 +1005,7 @@ export function readReading(
     }[];
     habits: unknown[];
     windows: unknown[];
+    setups?: WireSetup[];
     cannot: string[];
     question: string;
     once: boolean;
@@ -1155,6 +1181,25 @@ export function readReading(
       against = told ? "told" : "left";
     } else if (!clean && cannot.length === 0) cannot.push("");
   }
+  for (const s of (Array.isArray(r.setups) ? r.setups : []).slice(0, MAX_PER_ANSWER)) {
+    const asked = unclear.length;
+    const who = s.who.filter((w) => w.trim() !== "");
+    // A name of no group is what the plan is called.
+    const groups = who.filter(isGroup).flatMap((w) => find(w, "group"));
+    const words = who.filter((w) => !isGroup(w)).map(plain);
+    if (unclear.length > asked) continue;
+    const any = [
+      ...(groups.length > 0 ? [[{ fact: "group", groups }]] : []),
+      ...(words.length > 0 ? [[{ fact: "event", is: [], words }]] : []),
+    ];
+    const { set, off } = partsOf(s);
+    const clean =
+      knowsSet && off.length === 0
+        ? cleanBuilt({ id: crypto.randomUUID(), effect: "set", any, except: [], set })
+        : null;
+    if (clean) built.push(clean);
+    else cannot.push(knowsSet ? off.join(", ") : "");
+  }
   // The habits and windows through the checks of the older skill.
   const habits = (Array.isArray(r.habits) ? r.habits : []).filter(
     (h) => !["notBefore", "notAfter", "dayFree", "quiet"].includes((h as { kind: string }).kind),
@@ -1171,6 +1216,58 @@ export function readReading(
     cannot,
     question: question === null ? null : withoutDashes(question),
     once: r.once === true,
+  };
+}
+
+/** What a plan is, as the model wrote it (#299). */
+interface WireSetup {
+  who: string[];
+  days: number[];
+  start: string;
+  minutes: number;
+  place: string;
+}
+
+/** What it fills in, and what Planlæg has no step for: it starts on the hour and lasts whole half hours. */
+function partsOf(s: WireSetup): { set: SetPart[]; off: string[] } {
+  const start = time(s.start);
+  const onTheHour = start.endsWith(":00");
+  const fits = s.minutes % 30 === 0 && s.minutes >= 30 && s.minutes <= MAX_SET_MINUTES;
+  return {
+    set: [
+      // Every day is no day in particular.
+      ...(s.days.length > 0 && new Set(s.days).size < 7
+        ? [{ fact: "weekday" as const, days: s.days }]
+        : []),
+      ...(onTheHour ? [{ fact: "starts" as const, hour: Number(start.slice(0, 2)) }] : []),
+      ...(fits ? [{ fact: "lasts" as const, minutes: s.minutes }] : []),
+      ...(s.place.trim() ? [{ fact: "where" as const, place: s.place }] : []),
+    ],
+    off: [
+      ...(s.start.trim() !== "" && !onTheHour ? [cleanText(s.start, 20) ?? ""] : []),
+      ...(s.minutes > 0 && !fits ? [`${s.minutes} min.`] : []),
+    ],
+  };
+}
+
+function setupToWire(rule: BuiltRule, ids: string[]): WireSetup {
+  const part = <F extends SetPart["fact"]>(fact: F) =>
+    rule.set?.find((p): p is Extract<SetPart, { fact: F }> => p.fact === fact);
+  const hour = part("starts")?.hour;
+  return {
+    who: rule.any
+      .flat()
+      .flatMap((t) =>
+        t.fact === "group"
+          ? t.groups.map((id) => `#${ids.indexOf(id) + 1}`)
+          : t.fact === "event"
+            ? t.words
+            : [],
+      ),
+    days: part("weekday")?.days ?? [],
+    start: hour === undefined ? "" : `${String(hour).padStart(2, "0")}:00`,
+    minutes: part("lasts")?.minutes ?? 0,
+    place: part("where")?.place ?? "",
   };
 }
 
@@ -1199,7 +1296,8 @@ export function statesWith(world: RuleWorld, reading: Reading): RuleState[] {
  * tried both true and false. When a rule asks who is coming, each of them with
  * everybody there, with one of the named ones missing, and with only so many.
  */
-function trials(world: RuleWorld, readings: readonly Reading[], now: number): Context[] {
+function trials(world: RuleWorld, all: readonly Reading[], now: number): Context[] {
+  const readings = all.map((r) => ({ ...r, built: aboutTime(r.built) }));
   const rules = readings.flatMap((r) => r.built);
   const weather = rules.some(asksWeather) ? madeUpWeather(now) : undefined;
   const plans = whoTrials(world, rules, now).map((c) => ({ ...c, weather }));
@@ -1412,7 +1510,7 @@ function inStates(contexts: readonly Context[], world: RuleWorld, reading: Readi
 }
 
 function taken(reading: Reading, days: Days, context: Context): Record<Effect, Moments> {
-  const rules = inNumbers(reading.built);
+  const rules = inNumbers(aboutTime(reading.built));
   const held = (effect: Effect) => whenHeld(rules, effect, days, context);
   return {
     never: held("never"),
@@ -1421,6 +1519,7 @@ function taken(reading: Reading, days: Days, context: Context): Record<Effect, M
     ask: held("ask"),
     tell: held("tell"),
     can: held("can"),
+    set: [],
   };
 }
 
@@ -1504,6 +1603,19 @@ export function compare(all: readonly Reading[], kept: RuleWorld, now: number): 
         ),
         bare(rules),
         bare(reading.windows),
+        // What a plan gets (#299); how its place is put is no doubt to ask about.
+        bare(
+          reading.built.flatMap((r) =>
+            r.effect === "set"
+              ? [
+                  {
+                    ...r,
+                    set: r.set?.map((p) => (p.fact === "where" ? { ...p, place: "" } : p)),
+                  },
+                ]
+              : [],
+          ),
+        ),
         // Asking about a name, or saying nothing at all, is not the same as a rule.
         String(reading.unclear.map((u) => u.said.toLowerCase()).sort()),
       ].join("|");
@@ -1541,9 +1653,12 @@ function firstDoubt(
   now: number,
 ): Doubt | null {
   const waking: Moments = days.all.map((d) => [d.start + 4 * 3_600_000, d.start + 17 * 3_600_000]);
-  const rules = [...a.built, ...b.built];
+  const rules = aboutTime([...a.built, ...b.built]);
   const answers = madeUpAnswers([a, b]);
-  const contexts = madeUpEvents([...inNumbers(a.built), ...inNumbers(b.built)])
+  const contexts = madeUpEvents([
+    ...inNumbers(aboutTime(a.built)),
+    ...inNumbers(aboutTime(b.built)),
+  ])
     .flatMap((event) =>
       withOwn(contextsIn(world, now), world, now, rules).map((c) => ({ ...c, event })),
     )

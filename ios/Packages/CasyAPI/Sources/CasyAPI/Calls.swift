@@ -661,6 +661,8 @@ private struct ProposeRules: Encodable, Sendable {
     let school = true
     /// And knows rules that free time your calendar blocks (#299).
     let can = true
+    /// And fills in a plan from them (#299).
+    let set = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {

@@ -163,6 +163,50 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(kept.label.contains("Fitness"), kept.label)
     }
 
+    /// "Always two hours at the pitch" (#299): kept as a rule without days, a part of it
+    /// changed, and Planlæg filled in from it, taken back, and never over what you set.
+    func testARuleThatFillsInThePlan() {
+        var app = openTell()
+        write(app, "fredagsbar er altid to timer på Café Viggo")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        shot("rules-set")
+        text(app, "Når du planlægger med Fredagsbar").tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        shot("rules-set-open")
+        change(app)
+        XCTAssertFalse(app.buttons["rules.built.effect.never"].exists, "no type to change to")
+        shot("rules-set-editor")
+        rows(app, "Varer").firstMatch.tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        shot("rules-set-lasts")
+        wheel.adjust(toPickerWheelValue: "3 t")
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "3 timer").waitForExistence(timeout: 10))
+        save(app)
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
+        shot("rules-set-kept")
+        app.terminate()
+
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyOpenScreen", "plan", "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let line = app.staticTexts["plan.fromRule"]
+        XCTAssertTrue(line.waitForExistence(timeout: 20))
+        XCTAssertTrue(line.label.contains("19:00 · 3 t · Café Viggo"), line.label)
+        let time = app.buttons["plan.row.time"]
+        XCTAssertTrue(time.label.contains("19:00 - 22:00"), time.label)
+        shot("plan-from-rule")
+        app.buttons["plan.undoRule"].tap()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(time.label.contains("17:00 - 19:00"), time.label)
+    }
+
     /// What the plan is (#295): said, shown, and its test opened.
     func testARuleAboutWhatThePlanIs() {
         let app = openTell()

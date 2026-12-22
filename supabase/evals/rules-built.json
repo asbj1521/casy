@@ -540,7 +540,7 @@
           "Fodbold",
           [],
           {
-            "fits": "swim",
+            "fits": "swim|svøm",
             "weather": [["sunny"], 17, 3]
           }
         ],
@@ -550,7 +550,7 @@
           "Fodbold",
           [],
           {
-            "fits": "swim",
+            "fits": "swim|svøm",
             "weather": [["sunny"], 23, 3]
           }
         ],
@@ -2458,6 +2458,105 @@
         ["2027-05-05 18:00-20:00", "block", "Brætspil"],
         ["2027-05-05 18:00-20:00", "ok", "Fodbold"]
       ]
+    },
+    {
+      "lang": "da",
+      "say": "Fodbold er altid to timer på banen",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
+      "setups": [{ "who": "Fodbold", "minutes": 120, "place": "banen" }]
+    },
+    {
+      "lang": "en",
+      "say": "Fodbold is always two hours at the pitch",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
+      "setups": [{ "who": "Fodbold", "minutes": 120, "place": "pitch" }]
+    },
+    {
+      "lang": "da",
+      "say": "Padel er tirsdag kl. 19",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "setups": [{ "who": "padel", "days": [2], "start": 19 }]
+    },
+    {
+      "lang": "da",
+      "say": "Når vi spiller brætspil, er det altid hjemme hos mig fra 18 til 22",
+      "when": [["2027-04-07 08:00-10:00", "ok", "Brætspil"]],
+      "setups": [{ "who": "Brætspil", "start": 18, "minutes": 240, "place": "mig|hjemme" }]
+    },
+    {
+      "lang": "en",
+      "say": "Dinners usually last three hours",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "setups": [{ "who": "dinner|middag", "minutes": 180 }]
+    },
+    {
+      "lang": "da",
+      "say": "Vi ses altid i Fælledparken med kollegerne",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
+      "setups": [{ "who": "Kollegerne", "place": "Fælledparken" }]
+    },
+    {
+      "lang": "da",
+      "say": "En løbetur tager en time, og den er helst om morgenen",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "setups": [{ "who": "løb", "minutes": 60 }]
+    },
+    {
+      "lang": "en",
+      "say": "Lunch with Familien is on Sundays at 12",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Familien"]],
+      "setups": [{ "who": "Familien", "days": [7], "start": 12 }]
+    },
+    {
+      "lang": "da",
+      "say": "Fodbold plejer at vare halvanden time og starter kl. 17",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
+      "setups": [{ "who": "Fodbold", "minutes": 90, "start": 17 }]
+    },
+    {
+      "lang": "da",
+      "say": "Bowling er altid i City Bowling, onsdag eller torsdag",
+      "when": [["2027-04-05 18:00-20:00", "ok"]],
+      "setups": [{ "who": "bowling", "days": [3, 4], "place": "City Bowling" }]
+    },
+    {
+      "lang": "da",
+      "say": "Fodbold kun om tirsdagen",
+      "when": [
+        ["2027-04-07 18:00-20:00", "block", "Fodbold"],
+        ["2027-04-06 18:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Helst fodbold om tirsdagen",
+      "when": [
+        ["2027-04-06 18:00-20:00", "like", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Fodbold at most two hours",
+      "when": [
+        ["2027-04-07 18:00-21:00", "block", "Fodbold", [], { "minutes": 180 }],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold", [], { "minutes": 120 }]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Fodbold er to timer på banen, og aldrig om fredagen",
+      "when": [
+        ["2027-04-09 18:00-20:00", "block", "Fodbold"],
+        ["2027-04-07 18:00-20:00", "ok", "Fodbold"]
+      ],
+      "setups": [{ "who": "Fodbold", "minutes": 120, "place": "banen" }]
+    },
+    {
+      "lang": "en",
+      "say": "Set Fodbold nights to two hours and start them at eight in the evening",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
+      "setups": [{ "who": "Fodbold|football", "minutes": 120, "start": 20 }]
     }
   ]
 }

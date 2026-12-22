@@ -94,13 +94,16 @@ struct PlanScreen: View {
                             .padding(.top, 6)
                     }
                     PlanNameField(onAsk: askAi).padding(.top, 16)
+                    if !model.filling.filled.isEmpty, !model.isFilling {
+                        FromYourRule().transition(.opacity)
+                    }
                 }
                 Group {
                     PlanTimeRows()
                     PlanMonths()
                     PlanHowMany()
                 }
-                .allowsHitTesting(!model.filling)
+                .allowsHitTesting(!model.isFilling)
                 if viewerElsewhere {
                     HStack(spacing: 6) {
                         LucideIcon("globe", size: 16)
@@ -209,6 +212,50 @@ struct PlanScreen: View {
     private var viewerElsewhere: Bool {
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         return !sameClock(TimeZone.current.identifier, appTimeZone, year)
+    }
+}
+
+/// What one of your own rules filled in (#299), and Fortryd. The place stands only
+/// here, as the sheet has no row for it.
+private struct FromYourRule: View {
+    private let model = PlanModel.shared
+
+    private var words: String {
+        let (filled, setup) = (model.filling.filled, model.filling.setup)
+        var words: [String] = []
+        if filled.contains(.days), let days = setup?.days {
+            words.append(planDays(allDows.filter(days.contains)))
+        }
+        if filled.contains(.starts), let hour = setup?.hour { words.append(formatClockMinutes(hour * 60)) }
+        if filled.contains(.lasts), let minutes = setup?.minutes { words.append(CasyStrings.planLength(minutes)) }
+        if filled.contains(.place), let place = setup?.place { words.append(place) }
+        return words.joined(separator: " · ")
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            LucideIcon("wand-sparkles", size: 14)
+                .foregroundStyle(RuleLook.color("set"))
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                .accessibilityHidden(true)
+            Text("\(CasyStrings.planFromRule): \(Text(words).foregroundStyle(Theme.foreground.color))")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.mutedForeground.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("plan.fromRule")
+            Button { withAnimation(.smooth(duration: 0.25)) { model.undoSetup() } } label: {
+                Text(CasyStrings.planUndoRule)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.primary.color)
+                    .frame(minHeight: 28)
+                    .contentShape(Rectangle().inset(by: -8))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("plan.undoRule")
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 8)
     }
 }
 
@@ -413,7 +460,7 @@ struct PlanTimeRows: View {
     private func pickerRow(_ label: String, icon: String, id: Open, value: String) -> some View {
         Button { open = id } label: {
             CardRow(label, icon: icon, value: value, chevron: true)
-                .litRow(litKey(id).map { model.lit == $0 } ?? false)
+                .litRow(litKey(id).map { model.lit == $0 } ?? false || justFilled(id))
         }
         .buttonStyle(.cardRow)
         .accessibilityIdentifier("plan.row.\(id)")
@@ -443,6 +490,15 @@ struct PlanTimeRows: View {
                 }
             }
             .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    /// One of your rules has just filled it in (#299).
+    private func justFilled(_ id: Open) -> Bool {
+        switch id {
+        case .time: !model.justFilled.isDisjoint(with: [.starts, .lasts])
+        case .days: model.justFilled.contains(.days)
+        default: false
         }
     }
 
@@ -500,15 +556,17 @@ struct PlanTimeRows: View {
     /// Those who must come, as the people choice has it: the most a week can need.
     private var coming: Int { requiredCount(model.members, model.peopleChoice) }
 
-    private var daysLabel: String {
-        let days = describeDays(settings.dows)
-        switch days {
-        case .list(let dows):
-            return dows == [5, 6] ? CasyStrings.planFriSat : dows.map { CasyStrings.planWeekdayShort($0) }.joined(separator: ", ")
-        case .all: return capitalized(CasyStrings.planDayList("all"))
-        case .weekdays: return capitalized(CasyStrings.planDayList("weekdays"))
-        case .weekends: return capitalized(CasyStrings.planDayList("weekends"))
-        }
+    private var daysLabel: String { planDays(settings.dows) }
+}
+
+/// The days a meeting may be on, as its row says them.
+private func planDays(_ dows: [Int]) -> String {
+    switch describeDays(dows) {
+    case .list(let dows):
+        dows == [5, 6] ? CasyStrings.planFriSat : dows.map { CasyStrings.planWeekdayShort($0) }.joined(separator: ", ")
+    case .all: capitalized(CasyStrings.planDayList("all"))
+    case .weekdays: capitalized(CasyStrings.planDayList("weekdays"))
+    case .weekends: capitalized(CasyStrings.planDayList("weekends"))
     }
 }
 
@@ -1118,7 +1176,7 @@ private struct PlanNameField: View {
                 .submitLabel(model.aiOn ? .go : .done)
                 // Nothing written: return just puts the keyboard away.
                 .onSubmit { if model.aiOn && written { ask() } else { focused = false } }
-                .disabled(model.filling)
+                .disabled(model.isFilling)
                 .accessibilityLabel(CasyStrings.planName)
                 .accessibilityIdentifier("plan.name")
                 // While the bar is out, its own icon is the one seen (this one's
@@ -1148,7 +1206,7 @@ private struct PlanNameField: View {
             // Written in the bar on the keyboard (PlanComposer): this field itself
             // goes down onto the keyboard and back, so the sheet stays still.
             .opacity(model.composing ? 0 : 1)
-            .onTapGesture { if !model.filling { PlanComposer.shared.open(
+            .onTapGesture { if !model.isFilling { PlanComposer.shared.open(
                         from: fieldFrame, scale: fieldWidth > 0 ? fieldFrame.width / fieldWidth : 1, ask: ask) } }
             if let failure = speech.failure {
                 Text(failure).font(.system(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)

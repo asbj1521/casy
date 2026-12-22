@@ -17,7 +17,9 @@ final class RulesModel {
     /// Nil until read, and while a function too old to keep them answers.
     private(set) var windows: [AvailableWindow]?
     /// In the server's words; nil until read, and while a function too old to know them answers.
-    private(set) var built: [SaidRule]?
+    private(set) var built: [SaidRule]? {
+        didSet { if let built, built != oldValue { PlanModel.shared.setupsRead(built.map(\.rule)) } }
+    }
     /// The periods rules can ask about (#293), the same way.
     private(set) var states: [SaidState]?
     /// The town the weather in the rules is for (#297); nil until read.

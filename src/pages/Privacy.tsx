@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 21. december 2026",
+  updated: "Senest opdateret 22. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -145,9 +145,11 @@ const da: LegalCopy = {
               du &quot;helst&quot;, tæller det med i rækkefølgen af datoerne, uden at nogen kan se,
               hvis ønske det er. Det samme gælder de tider, du har sagt, du kan trods din kalender,
               som &quot;fredage i november fra kl. 17&quot;: i dem tæller din kalender ikke med i
-              dine gruppers søgninger. De gemmes, til du ændrer eller sletter dem. Spørger en regel
-              til, hvem der kommer, holder vi den op mod svarene på de aftaler, du er inviteret til,
-              og siger det kun til dig, hvis den ikke passer længere.
+              dine gruppers søgninger. En regel kan også udfylde en aftale for dig, når du
+              planlægger, som &quot;fodbold er altid to timer på banen&quot;: det sker på din
+              telefon, og ingen kan se, at det var en regel. De gemmes, til du ændrer eller sletter
+              dem. Spørger en regel til, hvem der kommer, holder vi den op mod svarene på de
+              aftaler, du er inviteret til, og siger det kun til dig, hvis den ikke passer længere.
             </li>
             <li>
               <Term>Perioder i dine regler:</Term> noget, der ikke står i en kalender, og som dine
@@ -640,7 +642,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 21 December 2026",
+  updated: "Last updated 22 December 2026",
   sections: [
     {
       title: "In short",
@@ -760,9 +762,11 @@ const en: LegalCopy = {
               a &quot;prefer&quot; counts in the order of the dates without anyone seeing whose wish
               it is. The same goes for the times you said you can do despite your calendar, like
               &quot;Fridays in November from 17:00&quot;: in them, your calendar doesn&apos;t count
-              in your groups&apos; searches. They are kept until you change or delete them. If a
-              rule asks who is coming, we check it against the answers to the events you are invited
-              to, and tell only you if it no longer fits.
+              in your groups&apos; searches. A rule can also fill in a plan for you as you make it,
+              like &quot;football is always two hours at the pitch&quot;: that happens on your
+              phone, and nobody can see that it was a rule. They are kept until you change or delete
+              them. If a rule asks who is coming, we check it against the answers to the events you
+              are invited to, and tell only you if it no longer fits.
             </li>
             <li>
               <Term>Periods in your rules:</Term> things no calendar holds that your rules can ask

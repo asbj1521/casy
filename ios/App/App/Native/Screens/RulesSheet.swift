@@ -22,6 +22,8 @@ enum RuleLook {
         // A time you can is no type, but is shown beside them.
         case "prefer", "can": Theme.emerald600.color
         case "tell": Theme.sky700.color
+        // What it fills in is no type to change to either.
+        case "set": Theme.violet700.color
         default: Theme.primary.color
         }
     }
@@ -53,6 +55,7 @@ enum RuleLook {
         "Du bliver spurgt først", "Du får besked", "Helst ikke", "Helst kun", "Aldrig", "Helst", "Kun",
         "You are asked first", "You are told", "Preferably only", "Preferably not", "Rather not", "Preferably",
         "Never", "Only", "Du kan godt", "Du kan", "You can",
+        "Når du planlægger", "When you plan",
     ]
 
     static func sentence(_ text: String, _ effect: String) -> Text {
@@ -67,7 +70,8 @@ extension EnvironmentValues {
     @Entry var ruleMarkDraws = false
 }
 
-/// A cross, a line, a star, a question mark or a bell; a tick for a time you can.
+/// A cross, a line, a star, a question mark or a bell; a tick for a time you can, a wand for
+/// what fills in a plan.
 struct RuleMark: View {
     let effect: String
     let size: CGFloat
@@ -82,6 +86,7 @@ struct RuleMark: View {
         case "prefer": Image(systemName: "star.fill").font(.system(size: size))
         case "can": Image(systemName: "checkmark").font(.system(size: size, weight: .bold))
         case "tell": LucideIcon("bell", size: size * 1.2)
+        case "set": LucideIcon("wand-sparkles", size: size * 1.3)
         default: Text(verbatim: "?").font(.system(size: size * 1.3, weight: .bold))
         }
     }
@@ -501,7 +506,11 @@ struct BuiltEditor: View {
                 },
             edit: { editing = true }
         ) {
-            RuleCard(effect: said.rule.effect, text: said.say, days: RuleDays(said))
+            // One that fills in a plan (#299) is felt on no days.
+            RuleCard(
+                effect: said.rule.effect, text: said.say,
+                detail: said.rule.effect == "set" ? builtDetail(said) : nil,
+                days: said.rule.effect == "set" ? nil : RuleDays(said))
             if said.leavesNothing {
                 Notice(CasyStrings.rulesBuilt("leavesNothing"), tone: .warning, bare: true).padding(.top, 12)
             }
@@ -616,7 +625,7 @@ private struct BuiltChange: View {
         .navigationDestination(item: $editing) { place in
             if let test = rule[place] {
                 TestEditor(
-                    start: test, states: states,
+                    start: test, states: states, choosesPlan: rule.effect == "set" && place.in == "any",
                     drop: rule.canDrop(place)
                         ? {
                             editing = nil
@@ -688,6 +697,7 @@ private struct BuiltChange: View {
 extension BuiltRule {
     /// A rule must ask for something: its last test is changed, or the rule deleted.
     fileprivate func canDrop(_ place: SaidRule.Test) -> Bool {
+        if place.in == "set" { return set.count > 1 }
         let always = any.allSatisfy(\.isEmpty)
         return place.in == "except"
             ? !always || except.count > 1 || (except.first?.count ?? 0) > 1
@@ -763,7 +773,7 @@ struct RuleParts<More: View>: View {
             if let i = out.firstIndex(where: { $0.id == id }) {
                 out[i].tests.append((index, place))
             } else {
-                let title = place.in == "except" ? "except" : place.all == 0 ? nil : "orWhen"
+                let title = place.in == "set" ? "set.fills" : place.in == "except" ? "except" : place.all == 0 ? nil : "orWhen"
                 out.append(Section(id: id, title: title.map { CasyStrings.rulesBuilt($0) }, tests: [(index, place)]))
             }
         }
@@ -772,7 +782,7 @@ struct RuleParts<More: View>: View {
 
     var body: some View {
         RuleCard(effect: said.rule.effect, text: said.say, busy: busy)
-        RuleTypes(picked: rule.effect, set: setEffect)
+        if rule.effect != "set" { RuleTypes(picked: rule.effect, set: setEffect) }
         ForEach(sections) { section in
             parts(section)
         }

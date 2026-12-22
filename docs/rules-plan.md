@@ -1,6 +1,6 @@
 # Rules that cover everything: the plan
 
-Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293), 3 (#294, #301), 4 (#295), 5 (#296), 6 (#297) and the school holidays of 7 (#298) are now, and of 8 "I can, whatever my calendar says" (E9, #299). It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
+Written 2026-12-20, before any of it was built; steps 1 (#292), 2 (#293), 3 (#294, #301), 4 (#295), 5 (#296), 6 (#297) and the school holidays of 7 (#298) are now, and of 8 "I can, whatever my calendar says" (E9) and "Set the plan up" (E8, #299). It follows Dine regler (#66), which has eight fixed kinds of rule. Read this before starting a step, and change it here first when a decision changes. All names are made up.
 
 ## The idea
 
@@ -264,7 +264,7 @@ Each can be released by itself. "Sayable" is how many of the 280 sentences could
 | 5 | **Ask me and tell me.** A1 to A5, E4, E5, P8 (built, #296; the pushes go under the switch for changed events) | 75% | the check that runs as dates come closer; two new kinds of push |
 | 6 | **Weather.** O1 to O4 (built, #297; asks nobody until `WEATHER_CONTACT` is set, which is when MET's terms are accepted) | 82% | a forecast source, a store of forecasts, a home town |
 | 7 | **The rest of the world.** W15 (built, #298). V9, O5 to O9 (#302) | 93% | one small job per source, each by itself |
-| 8 | **Rules that act.** E9 (built, #299), then E8, E6 and, last, E7 (#299) | 100% | most care: something happens without you pressing |
+| 8 | **Rules that act.** E9 and E8 (built, #299), then E6 and, last, E7 (#299) | 100% | most care: something happens without you pressing |
 | Own jobs | Rain dates; changing a rule by talking; E10 and E11 | | |
 
 - **Your Anders sentence** works in full after steps 1, 2 and 6. Weather in the search needs only step 1, and the daily check from step 5, so it can be moved up without harm.

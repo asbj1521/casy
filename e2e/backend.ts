@@ -668,6 +668,20 @@ export class FakeBackend {
       };
       return ok({ ...said(null, rule), ...one });
     }
+    if (body.text === "fredagsbar er altid to timer på Café Viggo") {
+      const rule: BuiltRule = {
+        id: "ai-set",
+        effect: "set",
+        any: [[{ fact: "group", groups: ["g-friday"] }]],
+        except: [],
+        set: [
+          { fact: "starts", hour: 19 },
+          { fact: "lasts", minutes: 120 },
+          { fact: "where", place: "Café Viggo" },
+        ],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
     if (body.text === "kun hvis jeg har fået løn") {
       const rule: BuiltRule = {
         id: "ai-paid",
