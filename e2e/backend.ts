@@ -682,6 +682,20 @@ export class FakeBackend {
       };
       return ok({ ...said(null, rule), ...one });
     }
+    if (body.text === "find en lørdag, hvis jeg ikke har set fredagsbaren i seks uger") {
+      const rule: BuiltRule = {
+        id: "ai-nudge",
+        effect: "nudge",
+        any: [[{ fact: "group", groups: ["g-friday"] }]],
+        except: [],
+        set: [
+          { fact: "unmet", days: 42 },
+          { fact: "weekday", days: [6] },
+          { fact: "starts", hour: 19 },
+        ],
+      };
+      return ok({ ...said(null, rule), ...one });
+    }
     if (body.text === "kun hvis jeg har fået løn") {
       const rule: BuiltRule = {
         id: "ai-paid",

@@ -1363,6 +1363,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     en: "We look past what your calendar says when the rule fits",
   },
   "plan.fromRule": { da: "Fra din regel", en: "From your rule" },
+  "plan.foundDay": { da: "Vi fandt en dag", en: "We found a day" },
   "plan.undoRule": { da: "Fortryd", en: "Undo" },
   "rules.built.set": { da: "Udfyld planen", en: "Fill in the plan" },
   "rules.built.set.detail": {
@@ -1372,6 +1373,17 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.built.set.fills": { da: "Så udfylder vi", en: "Then we fill in" },
   "rules.built.set.words": { da: "Ord i planens navn", en: "A word in the plan's name" },
   "rules.built.set.words.example": { da: "Fx Padel", en: "E.g. Padel" },
+  "rules.built.nudge": { da: "Find en dag", en: "Find a day" },
+  "rules.built.nudge.detail": {
+    da: "Kun du får besked, og intet sendes til de andre",
+    en: "Only you are told, and nothing is sent to the others",
+  },
+  "rules.built.nudge.fills": { da: "Så finder vi en dag", en: "Then we find a day" },
+  "rules.built.nudge.push": {
+    da: "Reglen siger til med en notifikation",
+    en: "The rule tells you with a notification",
+  },
+  "rules.built.fact.unmet": { da: "Uden aftale i", en: "Without plans for" },
   "rules.built.fact.starts": { da: "Starter", en: "Starts" },
   "rules.built.fact.lasts": { da: "Varer", en: "Lasts" },
   "rules.built.fact.where": { da: "Hvor", en: "Where" },
@@ -1624,6 +1636,10 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.built.short.tell": { da: "Sig det", en: "Tell me" },
   "myData.ruleTimes": { da: "Tider til dine regler", en: "Times for your rules" },
   // Who is coming, and periods told once (#293).
+  "myData.ruleNudges": {
+    da: "Grupper, en regel har mindet dig om",
+    en: "Groups a rule has reminded you of",
+  },
   "myData.ruleAnswers": { da: "Svar til dine regler", en: "Answers to your rules" },
   "myData.weatherTown": { da: "Din by til vejret", en: "Your town for the weather" },
   "myData.winterWeek": { da: "Din vinterferie", en: "Your winter holiday" },

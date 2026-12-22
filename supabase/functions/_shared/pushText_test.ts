@@ -86,6 +86,7 @@ Deno.test("every notification, in both languages, has no emoji and no long dash"
     "deadline",
     "new_dates",
     "reminder",
+    "rule_nudge",
   ];
   for (const topic of topics) {
     for (const lang of ["da", "en"] as const) {
@@ -127,4 +128,23 @@ Deno.test("a weekly event's week (#94): who can't, or that it is off, with its d
     "Lør. 14. nov. kl. 19:00 er aflyst. For få kan komme.",
   );
   assertEquals(composePush(facts("week_cancelled", week), "en").url, "/events/e1");
+});
+
+Deno.test("a rule that finds a day names the group and the day, never the rule (#299)", () => {
+  const nudge = (weekAt: number | null) =>
+    facts("rule_nudge", { proposalId: null, chosenAt: null, groupId: "g1", weekAt });
+  // Midnight in Denmark: still the evening before in UTC.
+  const midnight = Date.parse("2026-11-13T23:00:00Z");
+  assertEquals(composePush(nudge(midnight), "da"), {
+    title: "Fredagsholdet",
+    body: "Det er noget tid siden sidst. Lørdag den 14. november ser ledig ud.",
+    url: "/plan/g1/2026-11-14",
+    thread: "nudge-g1",
+  });
+  assertEquals(
+    composePush(nudge(midnight), "en").body,
+    "It has been a while. Saturday 14 November looks free.",
+  );
+  assertEquals(composePush(nudge(null), "da").url, "/plan/g1");
+  assertEquals(composePush(nudge(null), "en").body, "It has been a while. Shall we find a day?");
 });

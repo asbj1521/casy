@@ -120,6 +120,8 @@ export interface MyData {
   winterWeek: number | null;
   /** What you answered to your rules' own questions (#296): how many answers. Missing from an older function. */
   ruleAnswers: { count: number };
+  /** Groups a rule of yours has told you it has been a while since (#299): how many. Missing from an older function. */
+  ruleNudges: { count: number };
   /** Why you couldn't make a date (#66), told to whoever suggested it. Missing from an older function. */
   declineReasons: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
@@ -153,6 +155,11 @@ interface AnswerRow {
   event_proposal_dates: { starts_at: string } | null;
 }
 
+interface NudgeRow {
+  told_at: string;
+  group_members: { friend_groups: { name: string } };
+}
+
 /** The full copy: everything above, and every stored busy time. */
 export interface MyDataExport extends MyData {
   exportedAt: string;
@@ -171,6 +178,8 @@ export interface MyDataExport extends MyData {
   ruleTimesSaved: { asked: string; start: string; end: string }[];
   /** What you answered to your rules' own questions (#296), and for which date. */
   ruleAnswersSaved: { question: string; yes: boolean; date: string; answeredAt: string }[];
+  /** When a rule of yours last told you it has been a while since a group met (#299). */
+  ruleNudgesSaved: { group: string; toldAt: string }[];
   /** Your available windows (#66), as the app keeps them. */
   availableWindowsSaved: AvailableWindow[];
   /** Why you couldn't make a date (#66): for which event, and what you said. */
@@ -366,6 +375,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     rulesRow,
     reasonsCount,
     ruleAnswers,
+    ruleNudges,
     blockedCount,
     reportsCount,
     friendsCount,
@@ -450,6 +460,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       .maybeSingle(),
     count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
     count(db.from("event_rule_answers").select("question", head).eq("profile_id", me)),
+    count(db.from("rule_nudges").select("group_id", head).eq("profile_id", me)),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
     count(db.from("friends").select("friend_id", head).eq("profile_id", me)),
@@ -528,6 +539,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     weatherTown: townOf(rulesRow.data?.town)?.name ?? null,
     winterWeek: winterWeekOf(rulesRow.data?.winter_week),
     ruleAnswers: { count: ruleAnswers },
+    ruleNudges: { count: ruleNudges },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
     ai: {
@@ -673,6 +685,11 @@ export async function exportMyData(
     .select("question, yes, answered_at, event_proposal_dates(starts_at)")
     .eq("profile_id", caller.id);
   if (answersError) throw answersError;
+  const { data: nudges, error: nudgesError } = await db
+    .from("rule_nudges")
+    .select("told_at, group_members!inner(friend_groups!inner(name))")
+    .eq("profile_id", caller.id);
+  if (nudgesError) throw nudgesError;
   return {
     ...data,
     exportedAt: now.toISOString(),
@@ -688,6 +705,10 @@ export async function exportMyData(
       yes: a.yes,
       date: a.event_proposal_dates?.starts_at ?? "",
       answeredAt: a.answered_at,
+    })),
+    ruleNudgesSaved: (nudges as unknown as NudgeRow[]).map((n) => ({
+      group: n.group_members.friend_groups.name,
+      toldAt: n.told_at,
     })),
     availableWindowsSaved: saved.windows,
     declineReasonsSaved: (reasons as unknown as ReasonRow[]).map((r) => ({

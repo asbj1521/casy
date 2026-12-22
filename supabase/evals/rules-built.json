@@ -2557,6 +2557,48 @@
       "say": "Set Fodbold nights to two hours and start them at eight in the evening",
       "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
       "setups": [{ "who": "Fodbold|football", "minutes": 120, "start": 20 }]
+    },
+    {
+      "lang": "da",
+      "say": "Hvis jeg ikke har set Fodbold i en måned, så find en dag",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
+      "setups": [{ "who": "Fodbold", "unmet": 30 }]
+    },
+    {
+      "lang": "en",
+      "say": "If Fodbold haven't met for six weeks, find a Saturday",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
+      "setups": [{ "who": "Fodbold", "unmet": 42, "days": [6] }]
+    },
+    {
+      "lang": "da",
+      "say": "Mind mig om at finde en aften med Kollegerne, hvis der er gået mere end tre uger",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Kollegerne"]],
+      "setups": [{ "who": "Kollegerne", "unmet": 21 }]
+    },
+    {
+      "lang": "da",
+      "say": "Sørg for at jeg får set Familien mindst hver anden måned, gerne en søndag kl. 12",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Familien"]],
+      "setups": [{ "who": "Familien", "unmet": 60, "days": [7], "start": 12 }]
+    },
+    {
+      "lang": "en",
+      "say": "If we haven't met for a month, find a date",
+      "when": [["2027-04-07 18:00-20:00", "ok"]],
+      "none": true,
+      "message": true
+    },
+    {
+      "lang": "en",
+      "say": "Fodbold at most once a month",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Brætspil"]]
+    },
+    {
+      "lang": "da",
+      "say": "Når det er to måneder siden, vi spillede Brætspil, så find en fredag hjemme hos mig",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Brætspil"]],
+      "setups": [{ "who": "Brætspil", "unmet": 60, "days": [5], "place": "mig|hjemme" }]
     }
   ]
 }

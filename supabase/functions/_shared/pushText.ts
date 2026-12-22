@@ -28,7 +28,8 @@ export type PushTopic =
   | "rule_ask"
   | "rule_tell"
   | "rule_turned"
-  | "rule_weather";
+  | "rule_weather"
+  | "rule_nudge";
 
 type Lang = "da" | "en";
 
@@ -44,7 +45,7 @@ export interface PushFacts {
   groupId?: string | null;
   /** The date a vote chose (a decided or moved event), as a time. */
   chosenAt: number | null;
-  /** A weekly event's week (#94) that someone can't make, or that is off. */
+  /** A weekly event's week (#94) that someone can't make, or that is off; the day a rule found (#299). */
   weekAt?: number | null;
 }
 
@@ -69,6 +70,25 @@ export function dateText(at: number, lang: Lang): string {
   }).format(at);
   return lang === "da" ? `${date} kl. ${time}` : `${date} at ${time}`;
 }
+
+/** "Lørdag den 14. november" or "Saturday 14 November". */
+function dayText(at: number, lang: Lang): string {
+  const parts = new Intl.DateTimeFormat(lang === "da" ? "da-DK" : "en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: TIME_ZONE,
+  }).formatToParts(at);
+  const of = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const weekday = `${of("weekday").charAt(0).toUpperCase()}${of("weekday").slice(1)}`;
+  return lang === "da"
+    ? `${weekday} den ${of("day")}. ${of("month")}`
+    : `${weekday} ${of("day")} ${of("month")}`;
+}
+
+/** The day as an address holds it: "2026-11-14", Danish time. */
+const isoDay = (at: number) =>
+  new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: TIME_ZONE }).format(at);
 
 const NAMES = {
   da: { someone: "Én", event: "Aftale" },
@@ -225,6 +245,20 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
         url: facts.chosenAt === null ? dates : details,
         thread,
       };
+    // It has been a while (#299): a day that looks free, or none found. Only to the
+    // rule's owner; what the rule says is never on the lock screen.
+    case "rule_nudge": {
+      const day = facts.weekAt == null ? null : dayText(facts.weekAt, lang);
+      const plan = `/plan/${facts.groupId ?? ""}`;
+      return {
+        title: group,
+        body: da
+          ? `Det er noget tid siden sidst. ${day ? `${day} ser ledig ud.` : "Skal vi finde en dag?"}`
+          : `It has been a while. ${day ? `${day} looks free.` : "Shall we find a day?"}`,
+        url: facts.weekAt == null ? plan : `${plan}/${isoDay(facts.weekAt)}`,
+        thread: `nudge-${facts.groupId ?? ""}`,
+      };
+    }
     case "group_invitation":
       return {
         title: da ? "Ny invitation" : "New invitation",

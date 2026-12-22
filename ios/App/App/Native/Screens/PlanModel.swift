@@ -97,6 +97,8 @@ final class PlanModel {
         steps = .restart()
         selectedGroupId = nil
         setups = nil
+        nudges = []
+        nudged = nil
         filling = PlanFilling()
         groups = nil
         groupsFailed = false
@@ -129,6 +131,32 @@ final class PlanModel {
         steps = .restart()
         selectedGroupId = prime.groupId
         self.prime = prime
+        nudged = nil
+        closedAt = nil
+        fitSetup()
+    }
+
+    /// Begun from the notification of a rule that finds a day (#299): its group and
+    /// that day, with what else the rule says of the plan filled in. A day that has
+    /// been is no day, so then the whole search is open.
+    func begin(nudge group: String, day: String?) {
+        endAgain()
+        fillTask?.cancel()
+        fill = nil
+        questions = []
+        aiFailure = nil
+        name = ""
+        extras = .defaults
+        selectedGroupId = group
+        let base = Self.randomSettings()
+        let onDay = day.flatMap { nudgeDayPlan($0, now: Native.now, zone, onto: base) }
+        settings = onDay ?? base
+        filling = PlanFilling(yours: onDay == nil ? [] : [.days])
+        peopleChoices = [:]
+        extraTimes = []
+        steps = .restart()
+        prime = nil
+        nudged = group
         closedAt = nil
         fitSetup()
     }
@@ -189,6 +217,14 @@ final class PlanModel {
         return prime
     }
 
+    /// The day a rule found (#299), while it is the day being planned.
+    var foundDay: Int64? {
+        guard nudged != nil, nudged == activeGroup?.id, let period = settings.period, period.days == true,
+            period.from == period.to
+        else { return nil }
+        return parseInstant(period.from)
+    }
+
     /// "Nulstil planen": a fresh plan for the same group (the web's reset, #189).
     func startOver() {
         fillTask?.cancel()
@@ -201,6 +237,7 @@ final class PlanModel {
         peopleChoices = [:]
         extraTimes = []
         filling = PlanFilling()
+        nudged = nil
         fitSetup()
         restart()
     }
@@ -212,6 +249,7 @@ final class PlanModel {
             extras = .defaults
             settings = Self.randomSettings()
             filling = PlanFilling()
+            nudged = nil
             peopleChoices = [:]
             steps = .restart()
             selectedGroupId = nil
@@ -394,6 +432,10 @@ final class PlanModel {
 
     /// Your rules that fill in a plan; nil until read.
     private var setups: [SetupRule]?
+    /// Those that find a day; what else they say goes only for the plan their notification began.
+    private var nudges: [SetupRule] = []
+    /// The group of that plan.
+    private var nudged: String?
     /// What a rule has filled in, what is yours, and what you took back.
     private(set) var filling = PlanFilling()
     /// The rows it has just filled in, lit a moment.
@@ -407,18 +449,22 @@ final class PlanModel {
     }
 
     func setupsRead(_ rules: [BuiltRule]) {
-        let mine = rules.filter { $0.effect == "set" }
+        let mine = rules.filter(\.isAboutPlans)
         PhoneKept.write("setups", mine)
-        let read = mine.compactMap(SetupRule.init)
-        guard read != setups else { return }
+        let read = mine.filter { $0.effect == "set" }.compactMap(SetupRule.init)
+        let days = mine.filter { $0.effect == "nudge" }.compactMap(SetupRule.init)
+        guard read != setups || days != nudges else { return }
         setups = read
+        nudges = days
         fitSetup()
     }
 
     /// The plan as your rules have it, where you haven't set it yourself.
     private func fitSetup() {
         var (new, place, now) = (settings, extras.place, filling)
-        let found = planSetup(setups ?? [], group: activeGroup?.id, name: name)
+        let group = activeGroup?.id
+        let first = group != nil && group == nudged ? nudges : []
+        let found = planSetup(first + (setups ?? []), group: group, name: name)
         now.fit(found, &new, place: &place)
         take(now, new, place)
     }

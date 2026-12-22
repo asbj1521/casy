@@ -186,6 +186,10 @@ final class RulesModel {
         built = try await api.saveBuiltRules(all, errorMessage: CasyStrings.rulesSaveFailed)
         changed()
         if all.contains(where: \.asksPhone) { Task { await look(again: true) } }
+        // One that finds a day says so with a notification: iOS asks, if it never has.
+        if all.contains(where: { $0.effect == "nudge" }), PushWork.on, await PushWork.shared.permission() == "prompt" {
+            Task { _ = await PushWork.shared.enable() }
+        }
     }
 
     /// Another town for the weather (#297); the rules are said again, as they may have waited for it.

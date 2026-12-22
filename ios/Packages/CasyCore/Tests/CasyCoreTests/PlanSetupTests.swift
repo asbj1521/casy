@@ -71,3 +71,14 @@ private let padel = SetupRule(any: [[.words(["padel"])]], setup: PlanSetup(days:
     let read = PlanSettings(startHour: 19, durationMinutes: 180, weekdays: [5])
     #expect(partsSaid(read, assumed: ["durationMinutes"]) == [.starts, .days])
 }
+
+@Test func aDayARuleFoundIsPlannedUntilItIsHere() {
+    let zone = "Europe/Copenhagen"
+    let now = parseInstant("2026-10-07T08:00:00.000Z")!
+    let plan = nudgeDayPlan("2026-10-10", now: now, zone, onto: fresh)
+    #expect(plan?.period == Period(from: "2026-10-09T22:00:00.000Z", to: "2026-10-09T22:00:00.000Z", days: true))
+    #expect(plan?.anyTime == true && plan?.startHour == 17)
+    #expect(nudgeDayPlan("2026-10-07", now: now, zone, onto: fresh) == nil)
+    #expect(nudgeDayPlan("2026-10", now: now, zone, onto: fresh) == nil)
+    #expect(nudgeDayPlan("nogetandet", now: now, zone, onto: fresh) == nil)
+}

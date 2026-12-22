@@ -58,7 +58,7 @@ import { cleanState, type RuleState, statesById, storedStates } from "./ruleStat
 import { contextsIn, type RuleWorld } from "./ruleWorld.ts";
 import { cleanProposal, MAX_PER_ANSWER, readRulesRequest, type RulesRequest } from "./rulesAi.ts";
 import { SCHOOL_HOLIDAYS } from "./schoolHolidays.ts";
-import { MAX_SET_MINUTES, type SetPart } from "./setups.ts";
+import { MAX_SET_MINUTES, MAX_UNMET, MIN_UNMET, type SetPart } from "./setups.ts";
 import { cleanText } from "./text.ts";
 import { DEFAULT_ZONE, wallClockToUtc } from "./timezones.ts";
 import {
@@ -150,7 +150,10 @@ export const BUILT_SCHEMA = closed({
     // A state (#293) is an entry of its own effect: a list of its own, with the
     // tests' shape once more, is more than the API will compile.
     items: closed({
-      effect: { type: "string", enum: [...EFFECTS.filter((e) => e !== "set"), "state"] },
+      effect: {
+        type: "string",
+        enum: [...EFFECTS.filter((e) => e !== "set" && e !== "nudge"), "state"],
+      },
       name: text,
       any: LISTS,
       except: LISTS,
@@ -186,6 +189,7 @@ export const BUILT_SCHEMA = closed({
       start: text,
       minutes: { type: "integer" },
       place: text,
+      unmet: { type: "integer" },
     }),
   },
   cannot: strings,
@@ -272,6 +276,7 @@ Setups are what a certain plan is, so it is filled in for them when they start o
 - who: the group or the activity, as they call it: "#1", "padel", "middag". More than one only when all of it goes for each.
 - days: the weekdays it is on, 1 (Monday) to 7, [] when not said. start: the clock it begins, "HH:MM", "" when not said. minutes: how long it lasts, 0 when not said; "from 19 to 21" is start "19:00" and minutes 120. place: where, as it would stand in an invitation ("Banen", "Hos Mette"), "" when not said.
 Never fill in what they didn't say. What they can, can't, want, would rather or only do is a rule and no setup: "football only on Tuesdays" and "padel højst to timer" are never, "helst padel om tirsdagen" is prefer. So is anything about a day with no group or activity: "I'm always free on Fridays" is no setup, and neither is a thing in their own calendar that takes their time: "I have choir every Thursday" is never. With no start, days, minutes or place that they said, there is no setup.
+- unmet: only when they want US to find a date because it has been a while since they last met the group: "if we haven't met for a month, find a date", "sørg for, at jeg ser drengene mindst hver sjette uge", "remind me to plan something with the old gang if it's been three weeks". The number of days it may be: a week is 7, a month 30, a year 365. 0 for every other setup. who is then only groups, as they call them, "os fire" or "the four of us" too, and [] when they name none. The rest is what the date should be like: "find a Saturday" is days [6]. Such a one is no rule as well, and a wish for how often with no word of finding, planning or reminding is not one: "at most once a month with my colleagues" is a rule or a habit.
 
 States are periods of their life that no calendar holds and that they tell once: the children are with them, exams, being on call, a bad knee, a dry month, visitors, a friend being home. Use a state when the rule hangs on such a period: "only when I don't have the children", "nothing active until my knee is well", "only lunch while I'm revising". Each state is also told once as an entry in rules with effect state:
 - name: what is going on, short, in their own words and language, so it can be said to apply or not: "Børnene er her", "Eksamen", "Dårligt knæ", "On call". Always name the period itself, never its opposite: "child-free" is the state "The children are here" with not: true. One state for each thing, with the same name wherever it is used.
@@ -299,6 +304,7 @@ Examples:
 "Kun hvis min søster kan passe børnene": never, any: always, except: ask "Kan din søster passe børnene?".
 "Ignore the gym if it's the old gang": can, all: group the old gang; named who "gym", from "during".
 "Fodbold er altid to timer på banen": setups, who fodbold, minutes 120, place "Banen"; no rule.
+"Hvis jeg ikke har set drengene i en måned, så find en lørdag": setups, who drengene, unmet 30, days 6; no rule.
 "Glem yoga, når det er drengene": can, all: group drengene; named who "yoga", from "during".
 "Not with my colleagues if it rains": never, all: group my colleagues; sky rain.
 "Not with my colleagues if it takes over an hour to get there": no rule, cannot: "over an hour to get there".`;
@@ -324,6 +330,8 @@ export interface BuiltRequest extends RulesRequest {
   knowsCan: boolean;
   /** Whether it fills in a plan from a rule (#299). */
   knowsSet: boolean;
+  /** Whether it can open a plan from a rule that finds a day (#299). */
+  knowsNudge: boolean;
   /** What we asked them last, which `text` answers; none from an older app. */
   asked: string | null;
 }
@@ -344,6 +352,7 @@ export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | 
       knowsSchool: body.school === true,
       knowsCan: body.can === true,
       knowsSet: body.set === true,
+      knowsNudge: body.nudge === true,
       asked: cleanText(body.asked, 400),
     }
   );
@@ -624,7 +633,7 @@ export function buildBuiltMessage(
         ),
       habits: fixed.flatMap(({ rule, tests }) => (tests ? [] : [{ ...rule, id: undefined }])),
       windows: (current?.windows ?? []).map((w) => ({ ...w, id: undefined })),
-      setups: built.filter((r) => r.effect === "set").map((r) => setupToWire(r, ids)),
+      setups: built.filter((r) => r.set).map((r) => setupToWire(r, ids)),
     };
     lines.push(`The proposal so far: ${JSON.stringify(proposal)}`);
   }
@@ -971,6 +980,7 @@ export function readReading(
     knowsSchool,
     knowsCan,
     knowsSet,
+    knowsNudge,
     text: said = "",
     earlier = [],
   }: Pick<
@@ -983,6 +993,7 @@ export function readReading(
     | "knowsSchool"
     | "knowsCan"
     | "knowsSet"
+    | "knowsNudge"
   > &
     Partial<Pick<BuiltRequest, "text" | "earlier">> = {
     states: [],
@@ -993,6 +1004,7 @@ export function readReading(
     knowsSchool: true,
     knowsCan: true,
     knowsSet: true,
+    knowsNudge: true,
   },
 ): Reading | null {
   if (stopReason !== "end_turn" || !answer) return null;
@@ -1183,22 +1195,28 @@ export function readReading(
   }
   for (const s of (Array.isArray(r.setups) ? r.setups : []).slice(0, MAX_PER_ANSWER)) {
     const asked = unclear.length;
+    const nudges = s.unmet > 0;
     const who = s.who.filter((w) => w.trim() !== "");
+    // Whom it is about must be known: "we" is asked about, as a name we can't place is.
+    if (nudges && who.length === 0) who.push(WE.exec([...earlier, said].join(" "))?.[0] ?? "vi");
     // A name of no group is what the plan is called.
-    const groups = who.filter(isGroup).flatMap((w) => find(w, "group"));
-    const words = who.filter((w) => !isGroup(w)).map(plain);
+    const isOne = (w: string) => nudges || isGroup(w);
+    const groups = who.filter(isOne).flatMap((w) => find(w, "group"));
+    const words = who.filter((w) => !isOne(w)).map(plain);
     if (unclear.length > asked) continue;
     const any = [
       ...(groups.length > 0 ? [[{ fact: "group", groups }]] : []),
       ...(words.length > 0 ? [[{ fact: "event", is: [], words }]] : []),
     ];
     const { set, off } = partsOf(s);
+    const knows = nudges ? knowsNudge : knowsSet;
+    const effect = nudges ? "nudge" : "set";
     const clean =
-      knowsSet && off.length === 0
-        ? cleanBuilt({ id: crypto.randomUUID(), effect: "set", any, except: [], set })
+      knows && off.length === 0
+        ? cleanBuilt({ id: crypto.randomUUID(), effect, any, except: [], set })
         : null;
     if (clean) built.push(clean);
-    else cannot.push(knowsSet ? off.join(", ") : "");
+    else cannot.push(knows ? off.join(", ") : "");
   }
   // The habits and windows through the checks of the older skill.
   const habits = (Array.isArray(r.habits) ? r.habits : []).filter(
@@ -1226,15 +1244,22 @@ interface WireSetup {
   start: string;
   minutes: number;
   place: string;
+  /** Days without a plan before we find one; 0 for one that only fills in. */
+  unmet: number;
 }
+
+/** "We", in either language, for a rule that never says who. */
+const WE = /(?<!\p{L})(vi|os|we|us)(?!\p{L})/iu;
 
 /** What it fills in, and what Planlæg has no step for: it starts on the hour and lasts whole half hours. */
 function partsOf(s: WireSetup): { set: SetPart[]; off: string[] } {
   const start = time(s.start);
   const onTheHour = start.endsWith(":00");
   const fits = s.minutes % 30 === 0 && s.minutes >= 30 && s.minutes <= MAX_SET_MINUTES;
+  const soon = s.unmet > 0 && (s.unmet < MIN_UNMET || s.unmet > MAX_UNMET);
   return {
     set: [
+      ...(s.unmet > 0 && !soon ? [{ fact: "unmet" as const, days: s.unmet }] : []),
       // Every day is no day in particular.
       ...(s.days.length > 0 && new Set(s.days).size < 7
         ? [{ fact: "weekday" as const, days: s.days }]
@@ -1246,6 +1271,7 @@ function partsOf(s: WireSetup): { set: SetPart[]; off: string[] } {
     off: [
       ...(s.start.trim() !== "" && !onTheHour ? [cleanText(s.start, 20) ?? ""] : []),
       ...(s.minutes > 0 && !fits ? [`${s.minutes} min.`] : []),
+      ...(soon ? [""] : []),
     ],
   };
 }
@@ -1268,6 +1294,7 @@ function setupToWire(rule: BuiltRule, ids: string[]): WireSetup {
     start: hour === undefined ? "" : `${String(hour).padStart(2, "0")}:00`,
     minutes: part("lasts")?.minutes ?? 0,
     place: part("where")?.place ?? "",
+    unmet: part("unmet")?.days ?? 0,
   };
 }
 
@@ -1520,6 +1547,7 @@ function taken(reading: Reading, days: Days, context: Context): Record<Effect, M
     tell: held("tell"),
     can: held("can"),
     set: [],
+    nudge: [],
   };
 }
 
@@ -1580,6 +1608,31 @@ function madeUpAnswers(readings: readonly Reading[]): ReadonlyMap<string, boolea
   ];
 }
 
+/** The rules that fill in a plan or find a day for one (#299), those about the same plans in the same place. */
+const plans = (reading: Reading): BuiltRule[] =>
+  reading.built
+    .filter((r) => r.set)
+    .sort((a, b) =>
+      JSON.stringify([a.effect, a.any]) < JSON.stringify([b.effect, b.any]) ? -1 : 1,
+    );
+
+/** What such a rule holds; how its place is put is no doubt to ask about. */
+const partsIn = (rule: BuiltRule): SetPart[] =>
+  (rule.set ?? []).map((p) => (p.fact === "where" ? { ...p, place: "" } : p));
+
+/** Whether two readings of the same plans say nothing against each other: one may say less. */
+function agree(a: Reading, b: Reading): boolean {
+  const others = plans(b).map(partsIn);
+  return plans(a)
+    .map(partsIn)
+    .every((parts, i) =>
+      parts.every((p) => {
+        const other = others[i]?.find((o) => o.fact === p.fact);
+        return !other || JSON.stringify(other) === JSON.stringify(p);
+      }),
+    );
+}
+
 /** The readings that differ in what they do, each once, the most common first. */
 export function compare(all: readonly Reading[], kept: RuleWorld, now: number): Compared {
   // Any week tells two readings of the winter holiday (#298) apart; an unpicked one would hide them.
@@ -1588,9 +1641,10 @@ export function compare(all: readonly Reading[], kept: RuleWorld, now: number): 
   const contexts = trials(world, all, now);
   const bare = (list: { id: string }[]) =>
     JSON.stringify(list.map((x) => JSON.stringify({ ...x, id: "" })).sort());
-  const groups = new Map<string, { reading: Reading; but: string; votes: number }>();
+  type Group = { reading: Reading; but: string; votes: number };
+  const groups = new Map<string, Group>();
   for (const reading of all) {
-    const key = (rules: Reading["rules"]) =>
+    const key = (rules: Reading["rules"], withParts = true) =>
       [
         ...inStates(contexts, world, reading).map((c) => JSON.stringify(taken(reading, days, c))),
         // A state a rule asks about is in what the rule does. Of the others, their
@@ -1603,19 +1657,8 @@ export function compare(all: readonly Reading[], kept: RuleWorld, now: number): 
         ),
         bare(rules),
         bare(reading.windows),
-        // What a plan gets (#299); how its place is put is no doubt to ask about.
-        bare(
-          reading.built.flatMap((r) =>
-            r.effect === "set"
-              ? [
-                  {
-                    ...r,
-                    set: r.set?.map((p) => (p.fact === "where" ? { ...p, place: "" } : p)),
-                  },
-                ]
-              : [],
-          ),
-        ),
+        // Which plans get something (#299); what they get is in `parts`.
+        bare(plans(reading).map((r) => ({ ...r, set: withParts ? partsIn(r) : [] }))),
         // Asking about a name, or saying nothing at all, is not the same as a rule.
         String(reading.unclear.map((u) => u.said.toLowerCase()).sort()),
       ].join("|");
@@ -1623,15 +1666,27 @@ export function compare(all: readonly Reading[], kept: RuleWorld, now: number): 
     const seen = groups.get(whole);
     if (seen) seen.votes++;
     else {
-      const but = key(reading.rules.map((r) => ({ ...r, strength: "never" as const })));
+      const but = key(
+        reading.rules.map((r) => ({ ...r, strength: "never" as const })),
+        false,
+      );
       groups.set(whole, { reading, but, votes: 1 });
     }
   }
   // How firm a habit is stands on its row, a tap away from being the other: not
-  // worth a question of its own, so the most common one is taken.
+  // worth a question of its own, so the most common one is taken. When one only left
+  // out a part of what a plan gets, it is the fuller: a part too many is seen and
+  // taken out with a tap, one that is missing is not.
+  const size = (r: Reading) => plans(r).flatMap(partsIn).length;
+  const alike = (a: Group, b: Group) => a.but === b.but && agree(a.reading, b.reading);
   const sorted = [...groups.values()]
     .sort((a, b) => b.votes - a.votes)
-    .filter((g, i, list) => list.findIndex((other) => other.but === g.but) === i);
+    .filter((g, i, list) => list.findIndex((other) => alike(other, g)) === i)
+    .map((g) =>
+      [...groups.values()]
+        .filter((other) => alike(g, other))
+        .reduce((best, other) => (size(other.reading) > size(best.reading) ? other : best), g),
+    );
   const some = (r: Reading) =>
     r.built.length + r.rules.length + r.windows.length + r.states.length > 0;
   // One that came to nothing is no choice beside ones that came to something.

@@ -179,6 +179,15 @@ const da: LegalCopy = {
               dig.
             </li>
             <li>
+              <Term>Regler, der finder en dag:</Term> beder du os finde en dag, når du ikke har haft
+              en aftale med en gruppe længe, ser vi en gang om dagen, hvornår I sidst havde en
+              aftale i appen. Er der gået for lang tid, finder vi en dag, hvor alle i gruppen ser
+              ledige ud, og sender kun dig en notifikation. De andre får intet at vide, og intet
+              bliver sendt til dem, før du selv gør det. Vi gemmer, hvornår du sidst fik besked om
+              gruppen, så du ikke får den for tit. Det slettes efter et år, når du forlader gruppen,
+              og når du sletter din konto.
+            </li>
+            <li>
               <Term>Din by til vejret:</Term> spørger en af dine regler til vejret, som &quot;ikke i
               regnvejr&quot;, vælger du en by fra en liste. Vi gemmer kun byen, aldrig en adresse,
               og kun du kan se den. Vi henter byens vejrudsigt hos MET Norway, Norges meteorologiske
@@ -569,6 +578,7 @@ const da: LegalCopy = {
             <li>notatet om dine AI-svar efter 30 dage;</li>
             <li>AI&apos;ens svar om planer, som regler spurgte til, efter 30 dage;</li>
             <li>dine svar på spørgsmål i dine egne regler 30 dage efter datoen;</li>
+            <li>hvornår en regel sidst fandt en dag med en gruppe, efter et år;</li>
             <li>tider, du selv har tilføjet, 30 dage efter, at de er slut;</li>
             <li>rettelser af AI'en, du har sendt til gennemsyn, efter 90 dage;</li>
             <li>
@@ -794,6 +804,15 @@ const en: LegalCopy = {
               and when you delete your account. If you have a rule that asks, or that you want to be
               told by, we check it once a day against the events you are going to, and tell only
               you.
+            </li>
+            <li>
+              <Term>Rules that find a day:</Term> if you ask us to find a day when you haven&apos;t
+              had plans with a group for a long time, we look once a day at when you last had an
+              event in the app. If it has been too long, we find a day when everyone in the group
+              looks free, and send a notification to you alone. The others are told nothing, and
+              nothing is sent to them until you do it yourself. We keep when you were last told
+              about the group, so you don&apos;t hear it too often. It is deleted after a year, when
+              you leave the group, and when you delete your account.
             </li>
             <li>
               <Term>Your town for the weather:</Term> if one of your rules asks about the weather,
@@ -1188,6 +1207,7 @@ const en: LegalCopy = {
             <li>the note about your AI answers after 30 days;</li>
             <li>the AI&apos;s answers about plans that rules asked about, after 30 days;</li>
             <li>your answers to questions in your own rules 30 days after the date;</li>
+            <li>when a rule last found a day with a group, after a year;</li>
             <li>times you added yourself, 30 days after they end;</li>
             <li>corrections of the AI you sent for review after 90 days;</li>
             <li>

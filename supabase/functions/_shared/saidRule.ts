@@ -865,9 +865,26 @@ const ABOUT = {
 /** "Only ...": it always holds, but for its exceptions. */
 const isAlways = (rule: BuiltRule) => rule.any.length === 1 && rule.any[0].length === 0;
 
+/** How long it may be: "en måned", "6 uger", "10 dage". */
+function spanWords(days: number, lang: Lang): string {
+  const da = lang === "da";
+  if (days === 365) return da ? "et år" : "a year";
+  if (days % 30 === 0) {
+    const n = days / 30;
+    return n === 1 ? (da ? "en måned" : "a month") : `${n} ${da ? "måneder" : "months"}`;
+  }
+  if (days % 7 === 0) {
+    const n = days / 7;
+    return n === 1 ? (da ? "en uge" : "a week") : `${n} ${da ? "uger" : "weeks"}`;
+  }
+  return `${days} ${da ? "dage" : "days"}`;
+}
+
 /** What a rule fills in (#299), a part at a time: "2 timer", "kl. 19:00". */
 function setWords(part: SetPart, lang: Lang): string {
   switch (part.fact) {
+    case "unmet":
+      return spanWords(part.days, lang);
     case "weekday":
       return weekdays(part.days, lang);
     case "starts":
@@ -899,9 +916,25 @@ function saySetup(rule: BuiltRule, names: Names, lang: Lang): string {
   return `${da ? "Når du planlægger" : "When you plan"} ${which}: ${what}`;
 }
 
+/** "Når der er gået en måned uden en aftale med Fodbold, finder vi en dag: på lørdage". */
+function sayNudge(rule: BuiltRule, names: Names, lang: Lang): string {
+  const da = lang === "da";
+  const which = rule.any
+    .map((all) => all.map((t) => planWords(t, names, lang)).join(" "))
+    .join(da ? " eller " : " or ");
+  const part = (rule.set ?? []).find((p) => p.fact === "unmet");
+  const span = part ? setWords(part, lang) : "";
+  const rest = (rule.set ?? []).filter((p) => p !== part).map((p) => setWords(p, lang));
+  const like = rest.length > 0 ? `: ${rest.join(", ")}` : "";
+  return da
+    ? `Når der er gået ${span} uden en aftale ${which}, finder vi en dag${like}`
+    : `After ${span} without plans ${which}, we find you a day${like}`;
+}
+
 /** The whole rule in one sentence, without a full stop. */
 export function sayRule(rule: BuiltRule, names: Names, lang: Lang): string {
   if (rule.effect === "set") return saySetup(rule, names, lang);
+  if (rule.effect === "nudge") return sayNudge(rule, names, lang);
   const da = lang === "da";
   const outer = rule.any.length === 1 ? rule.any[0].find((t) => t.fact === "weekday") : undefined;
   const either = (lists: All[], day?: Test) =>
@@ -1017,7 +1050,7 @@ export function said(
   days = daysAhead(now),
 ): SaidRule {
   // About no days at all (#299): only which plans, and what they get.
-  if (rule.effect === "set") {
+  if (rule.set) {
     return {
       rule,
       say: sayRule(rule, names, lang),

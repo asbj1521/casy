@@ -81,3 +81,44 @@ Deno.test("it is no rule about time, and is said without days", () => {
     'When you plan "padel": 1 hour and 30 minutes',
   );
 });
+
+Deno.test("one that finds a day is about groups, and says how long it may be (#299)", () => {
+  const set = [
+    { fact: "weekday", days: [6] },
+    { fact: "unmet", days: 42 },
+  ];
+  const nudge = cleanBuilt({ ...football, effect: "nudge", set })!;
+  assertEquals(nudge.set?.[0], { fact: "unmet", days: 42 });
+  assertEquals(aboutTime([nudge]), []);
+  for (const wrong of [
+    { set: football.set },
+    { set: [{ fact: "unmet", days: 6 }] },
+    { set: [{ fact: "unmet", days: 366 }] },
+    { set, any: [[{ fact: "event", is: [], words: ["padel"] }]] },
+    { set, any: [[]] },
+    // And one that only fills in waits for nothing.
+    { set, effect: "set" },
+  ])
+    assertEquals(cleanBuilt({ ...football, effect: "nudge", ...wrong }), null);
+
+  const names = { groups: new Map([["g1", "Fodbold"]]), people: new Map(), states: new Map() };
+  const now = Date.parse("2027-04-05T10:00:00Z");
+  const da = said(nudge, names, [], now, "da");
+  assertEquals(
+    da.say,
+    "Når der er gået 6 uger uden en aftale med Fodbold, finder vi en dag: på lørdage",
+  );
+  assertEquals(
+    da.tests.map((t) => [t.in, t.text]),
+    [
+      ["any", "med Fodbold"],
+      ["set", "6 uger"],
+      ["set", "på lørdage"],
+    ],
+  );
+  const month = { ...nudge, set: [{ fact: "unmet" as const, days: 30 }] };
+  assertEquals(
+    said(month, names, [], now, "en").say,
+    "After a month without plans with Fodbold, we find you a day",
+  );
+});

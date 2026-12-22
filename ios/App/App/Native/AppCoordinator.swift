@@ -402,6 +402,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             ? AnyView(
                 Self.planSheet(
                     Self.decode(PrimeDate.self, state["prime"]) ?? Self.testPrime, keep: state["keep"] as? Bool == true,
+                    nudge: (state["nudge"] as? String).map { ($0, state["day"] as? String) },
                     onDone: { [weak self] in
                         // A vote searched again goes back to the vote (#240).
                         if PlanModel.shared.again != nil { self?.backToVote() } else { onDone() }
@@ -527,11 +528,14 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     /// Planlæg, begun from a starred day when the page sends one (#171),
     /// else the plan as it was left.
     /// `keep`: back from the pile (Ret planen), the plan as it was there.
+    /// `nudge`: from a rule's notification (#299), its group and the day it found.
     @MainActor private static func planSheet(
-        _ prime: PrimeDate?, keep: Bool, onDone: @escaping () -> Void, leave: @escaping (LeavingProfile) -> Void,
+        _ prime: PrimeDate?, keep: Bool, nudge: (group: String, day: String?)?, onDone: @escaping () -> Void, leave: @escaping (LeavingProfile) -> Void,
         onFind: @escaping () -> Void
     ) -> PlanSheet {
         if keep {
+        } else if let nudge {
+            PlanModel.shared.begin(nudge: nudge.group, day: nudge.day)
         } else if let prime {
             PlanModel.shared.begin(prime: prime)
         } else {
@@ -847,6 +851,8 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             return sheet("friend", ["token": token, "signedIn": true])
         case .profile(let start):
             return sheet("profile", ["start": start])
+        case .plan(let group, let day):
+            return sheet("plan", ["nudge": group, "day": day].compactMapValues { $0 })
         case .settings:
             return sheet("settings", [:])
         case .emailLink(let hash, let type):

@@ -663,6 +663,8 @@ private struct ProposeRules: Encodable, Sendable {
     let can = true
     /// And fills in a plan from them (#299).
     let set = true
+    /// And opens one on a day they found (#299).
+    let nudge = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {

@@ -372,6 +372,7 @@ Deno.test("who is coming is found here, and a rule against someone is said so", 
       knowsSchool: false,
       knowsCan: true,
       knowsSet: true,
+      knowsNudge: true,
     },
   )!;
   assertEquals([old.built, old.against], [[], "left"]);
@@ -421,6 +422,7 @@ Deno.test("an app from before states gets none of them", () => {
       knowsSchool: false,
       knowsCan: true,
       knowsSet: true,
+      knowsNudge: true,
     },
   )!;
   assertEquals([old.states, old.built, old.cannot], [[], [], ["Børnene er her"]]);
@@ -523,6 +525,7 @@ Deno.test("more dates for a kept state are added, and others take their place", 
         knowsSchool: true,
         knowsCan: true,
         knowsSet: true,
+        knowsNudge: true,
       },
     )!.states.map((s) => s.when);
   assertEquals(told(june.from, june.to), [[[april], [june]]]);
@@ -554,6 +557,7 @@ Deno.test(
       knowsSchool: false,
       knowsCan: true,
       knowsSet: true,
+      knowsNudge: true,
     })!;
     assertEquals([old.built.length, old.cannot.length], [0, 1]);
   },
@@ -650,6 +654,7 @@ Deno.test("the weather is read, told apart, and left out for an app without a to
     knowsSchool: false,
     knowsCan: true,
     knowsSet: true,
+    knowsNudge: true,
   })!;
   assertEquals([old.built, old.cannot], [[], [""]]);
 });
@@ -679,6 +684,7 @@ Deno.test("school holidays are read, told apart, and left out for an app without
     knowsSchool: false,
     knowsCan: true,
     knowsSet: true,
+    knowsNudge: true,
   })!;
   assertEquals([old.built, old.cannot], [[], [""]]);
 });
@@ -705,6 +711,7 @@ Deno.test("the AI's small slips are read for what they say, and never guessed at
     knowsSchool: true,
     knowsCan: true,
     knowsSet: true,
+    knowsNudge: true,
   };
   const only = { states: [], ...flags, text: "Kun efter ni" };
   const turned = readReading("end_turn", answer(never([[nine]], [[]])), world, [], now, only)!;
@@ -818,7 +825,12 @@ Deno.test("a rule that frees time is only for an app that can show it (#299)", (
     knowsSchool: true,
   };
   const read = (knowsCan: boolean) =>
-    readReading("end_turn", answer(rule), world, [], now, { ...knows, knowsCan, knowsSet: true })!;
+    readReading("end_turn", answer(rule), world, [], now, {
+      ...knows,
+      knowsCan,
+      knowsSet: true,
+      knowsNudge: true,
+    })!;
   assertEquals(
     read(true).built.map((r) => r.effect),
     ["can"],
@@ -829,7 +841,7 @@ Deno.test("a rule that frees time is only for an app that can show it (#299)", (
 Deno.test("what a plan usually is becomes a rule that fills it in (#299)", () => {
   const setup = (more: Record<string, unknown>) => ({
     rules: [],
-    setups: [{ who: ["Fodbold"], days: [], start: "", minutes: 0, place: "", ...more }],
+    setups: [{ who: ["Fodbold"], days: [], start: "", minutes: 0, place: "", unmet: 0, ...more }],
   });
   const knows = {
     states: [],
@@ -839,9 +851,15 @@ Deno.test("what a plan usually is becomes a rule that fills it in (#299)", () =>
     knowsWeather: true,
     knowsSchool: true,
     knowsCan: true,
+    knowsSet: true,
+    knowsNudge: true,
   };
   const read = (more: Record<string, unknown>, knowsSet = true) =>
-    readReading("end_turn", answer(setup(more)), world, [], now, { ...knows, knowsSet })!;
+    readReading("end_turn", answer(setup(more)), world, [], now, {
+      ...knows,
+      knowsSet,
+      knowsNudge: true,
+    })!;
   const football = read({ minutes: 120, place: "Banen", start: "18:00", days: [2] }).built[0];
   assertEquals(football.effect, "set");
   assertEquals(football.any[0][0].fact, "group");
@@ -871,7 +889,7 @@ Deno.test("two readings that only name the place differently are one (#299)", ()
       "end_turn",
       answer({
         rules: [],
-        setups: [{ who: ["Fodbold"], days: [], start: "", minutes, place }],
+        setups: [{ who: ["Fodbold"], days: [], start: "", minutes, place, unmet: 0 }],
       }),
       world,
       [],
@@ -879,4 +897,56 @@ Deno.test("two readings that only name the place differently are one (#299)", ()
     )!;
   assertEquals(compare([read("Banen"), read("På banen")], world, now).readings.length, 1);
   assertEquals(compare([read("Banen"), read("Banen", 90)], world, now).readings.length, 2);
+  // One that only left something out is no question either: the fuller, as a part too many can be taken out.
+  const place = (list: Reading[]) =>
+    compare(list, world, now).readings.map((r) => r.built[0].set?.length);
+  assertEquals(place([read(""), read("Banen")]), [2]);
+  assertEquals(place([read(""), read("Banen"), read("")]), [2]);
+});
+
+Deno.test("a wish for a day when it has been long is a rule that finds one (#299)", () => {
+  const read = (more: Record<string, unknown>, knowsNudge = true, text = "") =>
+    readReading(
+      "end_turn",
+      answer({
+        rules: [],
+        setups: [
+          { who: ["Fodbold"], days: [], start: "", minutes: 0, place: "", unmet: 30, ...more },
+        ],
+      }),
+      world,
+      [],
+      now,
+      {
+        states: [],
+        knowsStates: true,
+        knowsNamed: true,
+        knowsAsks: true,
+        knowsWeather: true,
+        knowsSchool: true,
+        knowsCan: true,
+        knowsSet: true,
+        knowsNudge,
+        text,
+      },
+    )!;
+  const saturday = read({ days: [6] }).built[0];
+  assertEquals(saturday.effect, "nudge");
+  assertEquals(saturday.any[0][0].fact, "group");
+  assertEquals(saturday.set, [
+    { fact: "unmet", days: 30 },
+    { fact: "weekday", days: [6] },
+  ]);
+  // Nobody named, or somebody we can't place: asked about, never a word in a name.
+  const nobody = read({ who: [] }, true, "If we haven't met for a month, find a date");
+  assertEquals([nobody.built, nobody.unclear.map((u) => u.said)], [[], ["we"]]);
+  assertEquals(
+    read({ who: ["os fire"] }).unclear.map((u) => u.said),
+    ["os fire"],
+  );
+  assertEquals([read({ unmet: 3 }).built, read({ unmet: 3 }).cannot.length], [[], 1]);
+  assertEquals([read({}, false).built, read({}, false).cannot], [[], [""]]);
+  // How long it may be is worth asking about, when it is read in two ways.
+  assertEquals(compare([read({}), read({ unmet: 60 })], world, now).readings.length, 2);
+  assertEquals(compare([read({}), read({})], world, now).readings.length, 1);
 });

@@ -7,10 +7,15 @@
  *
  * The parts are Planlæg's own settings with its own steps: half hours, a
  * start on the hour.
+ *
+ * A `nudge` rule ("if we haven't met for a month, find a Saturday") holds the
+ * same parts, and first of all how long it may be: nudges.ts finds the day.
  */
 import { cleanText } from "./text.ts";
 
 export type SetPart =
+  /** Days without a plan with the group before we find one; on a `nudge` rule, always. */
+  | { fact: "unmet"; days: number }
   | { fact: "lasts"; minutes: number }
   /** The hour it starts, 0 to 23. */
   | { fact: "starts"; hour: number }
@@ -18,9 +23,11 @@ export type SetPart =
   /** 1 is Monday, as in a rule's own test. */
   | { fact: "weekday"; days: number[] };
 
-export const SET_FACTS = ["weekday", "starts", "lasts", "where"] as const;
+export const SET_FACTS = ["unmet", "weekday", "starts", "lasts", "where"] as const;
 export const MAX_SET_MINUTES = 720;
 export const MAX_SET_PLACE = 60;
+export const MIN_UNMET = 7;
+export const MAX_UNMET = 365;
 
 const whole = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
@@ -29,6 +36,8 @@ function cleanPart(value: unknown): SetPart | null {
   if (typeof value !== "object" || value === null) return null;
   const p = value as Record<string, unknown>;
   switch (p.fact) {
+    case "unmet":
+      return whole(p.days, MIN_UNMET, MAX_UNMET) ? { fact: "unmet", days: p.days } : null;
     case "lasts":
       return whole(p.minutes, 30, MAX_SET_MINUTES) && p.minutes % 30 === 0
         ? { fact: "lasts", minutes: p.minutes }

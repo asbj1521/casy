@@ -15,6 +15,8 @@ import Testing
     #expect(appRoute("/invited/g-1") == .profile("invitation:g-1"))
     #expect(appRoute("/profile/friends") == .profile("friends"))
     #expect(appRoute("/profile/password?password=new") == .profile("newPassword"))
+    #expect(appRoute("/plan/g-1") == .plan(group: "g-1", day: nil))
+    #expect(appRoute("/plan/g-1/2026-11-14") == .plan(group: "g-1", day: "2026-11-14"))
     // Still the page's.
     #expect(appRoute("/privacy") == nil)
     #expect(appRoute("events") == nil)

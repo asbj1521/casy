@@ -18,7 +18,7 @@ private func shortDate(_ day: String) -> String {
 
 /// The line under a rule's sentence: the next days it is about.
 func builtDetail(_ said: SaidRule) -> String {
-    if said.rule.effect == "set" { return CasyStrings.rulesBuilt("set.detail") }
+    if said.rule.isAboutPlans { return CasyStrings.rulesBuilt("\(said.rule.effect).detail") }
     if said.depends == "people" { return CasyStrings.rulesBuilt("people") }
     if said.depends == "days" { return CasyStrings.rulesBuilt("days") }
     if said.depends == "calendar" { return CasyStrings.rulesBuilt("calendar") }
@@ -181,7 +181,7 @@ struct TestEditor: View {
         choosesPlan
             || [
                 "weekday", "month", "clock", "parity", "groupSize", "comingCount", "knownComing", "length", "temperature",
-                "wind", "starts", "lasts", "where",
+                "wind", "starts", "lasts", "where", "unmet",
             ].contains(test.fact)
     }
 
@@ -426,6 +426,8 @@ struct TestEditor: View {
                 label: CasyStrings.rulesBuilt("set.words"), example: CasyStrings.rulesBuilt("set.words.example"), most: 3,
                 words: $test[strings: "words"])
         case "event": PlanIs(test: $test)
+        case "unmet":
+            wheel("days", Self.spans(with: start[number: "days"])) { spanWords($0) }
         case "starts":
             wheel("hour", Array(0...23)) { formatClockMinutes($0 * 60) }
         case "lasts":
@@ -474,6 +476,29 @@ struct TestEditor: View {
                 PickRow(CasyStrings.rulesBuilt("own.what.\(what)"), picked: test["what"] == what) { test["what"] = what }
             }
         }
+    }
+
+    /// How long it may be since a group met, the one it has among them.
+    private static func spans(with own: Int?) -> [Int] {
+        Set([7, 14, 21, 30, 42, 60, 90, 120, 180, 365] + (own.map { [$0] } ?? [])).sorted()
+    }
+
+    /// "6 uger", "1 måned", counted as the server says them (`spanWords`).
+    private func spanWords(_ days: Int) -> String {
+        let format = DateComponentsFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: CasyStrings.language == "en" ? "en_GB" : "da_DK")
+        format.calendar = calendar
+        format.unitsStyle = .full
+        let (unit, span): (NSCalendar.Unit, DateComponents) =
+            days == 365
+            ? (.year, DateComponents(year: 1))
+            : days % 30 == 0
+                ? (.month, DateComponents(month: days / 30))
+                : days % 7 == 0
+                    ? (.weekOfMonth, DateComponents(weekOfMonth: days / 7)) : (.day, DateComponents(day: days))
+        format.allowedUnits = unit
+        return format.string(from: span) ?? "\(days)"
     }
 
     private func wheel(_ key: String, _ values: [Int], _ words: @escaping (Int) -> String) -> some View {

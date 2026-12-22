@@ -207,6 +207,64 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(time.label.contains("17:00 - 19:00"), time.label)
     }
 
+    /// "If we haven't met for six weeks" (#299): kept as a rule without days, how long
+    /// changed, and its notification opening Planlæg on the day it found.
+    func testARuleThatFindsADay() {
+        var app = openTell()
+        write(app, "find en lørdag, hvis jeg ikke har set fredagsbaren i seks uger")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        shot("rules-nudge")
+        text(app, "Når der er gået 6 uger").tap()
+        change(app)
+        XCTAssertFalse(app.buttons["rules.built.effect.never"].exists, "no type to change to")
+        shot("rules-nudge-editor")
+        rows(app, "Uden aftale i").firstMatch.tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        shot("rules-nudge-unmet")
+        wheel.adjust(toPickerWheelValue: "2 måneder")
+        app.buttons["rules.test.save"].tap()
+        XCTAssertTrue(text(app, "Når der er gået 2 måneder").waitForExistence(timeout: 10))
+        save(app)
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        let kept = app.buttons["rules.built.0"]
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
+        shot("rules-nudge-kept")
+        app.terminate()
+
+        // Without notifications the rule says what it needs.
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyOpenScreen", "profile", "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z", "-casyPushPermission", "prompt",
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["profile.rules"].waitForExistence(timeout: 20))
+        app.buttons["profile.rules"].tap()
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
+        kept.tap()
+        XCTAssertTrue(app.buttons["rules.nudge.push"].waitForExistence(timeout: 10))
+        shot("rules-nudge-push")
+        app.terminate()
+
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyLang", "da", "-casyNow", "2026-10-07T08:00:00.000Z",
+            "-casyNativeHome", "YES", "-casyPush", "YES", "-casyPushPermission", "granted", "-casyPushTap", "/plan/g-friday/2026-10-17",
+        ]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Planlæg"].waitForExistence(timeout: 20))
+        let line = app.staticTexts["plan.fromRule"]
+        XCTAssertTrue(line.waitForExistence(timeout: 20))
+        XCTAssertTrue(line.label.contains("19:00"), line.label)
+        XCTAssertFalse(line.label.contains("lør"), "the day itself is picked")
+        XCTAssertTrue(text(app, "Fredagsbar").exists)
+        let day = app.descendants(matching: .any)["plan.foundDay"].firstMatch
+        XCTAssertTrue(day.label.contains("Lør") && day.label.contains("17. okt"), day.label)
+        shot("plan-from-nudge")
+    }
+
     /// What the plan is (#295): said, shown, and its test opened.
     func testARuleAboutWhatThePlanIs() {
         let app = openTell()

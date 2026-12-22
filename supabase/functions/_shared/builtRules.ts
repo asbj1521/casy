@@ -9,7 +9,8 @@
  * own in every group search (groups/busy.ts), so the engine, the web and older
  * apps need nothing; `prefer` counts in how dates are ranked (rankDates.ts);
  * `can` goes the other way, and frees time the calendar blocks (freeing.ts).
- * `set` is about no time at all: it fills in the person's own plan (setups.ts).
+ * `set` is about no time at all: it fills in the person's own plan (setups.ts),
+ * and neither is `nudge`, which finds a day when it has been long (nudges.ts).
  * Only times and a score cross over: nobody sees which rule it was.
  *
  * Every test is worked out as moments, the stretches of time it is true in,
@@ -72,7 +73,7 @@ import {
  * `ask` and `tell` (#296) take no time away: the date stays possible, and the
  * person alone is asked, or told, when there is one that the rule is about.
  */
-export const EFFECTS = ["never", "rather", "prefer", "ask", "tell", "can", "set"] as const;
+export const EFFECTS = ["never", "rather", "prefer", "ask", "tell", "can", "set", "nudge"] as const;
 export type Effect = (typeof EFFECTS)[number];
 
 export type Test = { not?: true } & (
@@ -133,7 +134,7 @@ export interface BuiltRule {
   any: All[];
   /** Unless one of these does. */
   except: All[];
-  /** What a `set` rule fills in when such a plan is begun (#299); on no other. */
+  /** What a `set` rule fills in when such a plan is begun, or a `nudge` rule finds a day for (#299); on no other. */
   set?: SetPart[];
 }
 
@@ -439,7 +440,7 @@ export function cleanBuilt(value: unknown): BuiltRule | null {
   if (typeof r.id !== "string" || !ID.test(r.id)) return null;
   if (!EFFECTS.includes(r.effect as Effect)) return null;
   const effect = r.effect as Effect;
-  if (effect === "set") return cleanSetup(r.id, r);
+  if (effect === "set" || effect === "nudge") return cleanSetup(r.id, effect, r);
   let any = cleanAny(r.any);
   let except = cleanAny(r.except ?? []);
   if (!any || !except || any.length === 0) return null;
@@ -465,21 +466,28 @@ export function cleanBuilt(value: unknown): BuiltRule | null {
 
 /**
  * A rule that fills in a plan (#299): it asks only what the plan is before
- * anything is looked up, which group it is with and the words in its name.
+ * anything is looked up, which group it is with and the words in its name. One
+ * that nudges is about groups alone, and says how long it may be.
  */
-function cleanSetup(id: string, r: Record<string, unknown>): BuiltRule | null {
+function cleanSetup(
+  id: string,
+  effect: "set" | "nudge",
+  r: Record<string, unknown>,
+): BuiltRule | null {
   const any = cleanAny(r.any);
   const set = cleanSet(r.set);
   if (!any || !set || any.length === 0 || any.some((all) => all.length === 0)) return null;
   if (r.except !== undefined && !(Array.isArray(r.except) && r.except.length === 0)) return null;
+  const nudges = effect === "nudge";
+  if (set.some((p) => p.fact === "unmet") !== nudges) return null;
   const known = (t: Test) =>
-    !t.not && (t.fact === "group" || (t.fact === "event" && t.is.length === 0));
-  return any.flat().every(known) ? { id, effect: "set", any, except: [], set } : null;
+    !t.not && (t.fact === "group" || (!nudges && t.fact === "event" && t.is.length === 0));
+  return any.flat().every(known) ? { id, effect, any, except: [], set } : null;
 }
 
-/** The rules that say something about time: all but those that fill in a plan (#299). */
+/** The rules that say something about time: all but those that fill in a plan or find a day for one (#299). */
 export const aboutTime = (rules: readonly BuiltRule[]): BuiltRule[] =>
-  rules.filter((r) => r.effect !== "set");
+  rules.filter((r) => r.effect !== "set" && r.effect !== "nudge");
 
 /**
  * Whether a rule may free time (#299): never all of it, and never by asking

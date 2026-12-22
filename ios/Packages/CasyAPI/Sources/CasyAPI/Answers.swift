@@ -557,6 +557,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var ruleTimes: Count?
     /// Answers to your rules' own questions (#296); missing from an older function.
     public var ruleAnswers: Count?
+    /// Groups a rule of yours told you it has been a while since (#299); missing from an older function.
+    public var ruleNudges: Count?
     /// The town you picked for the weather in your rules (#297), by name.
     public var weatherTown: String?
     /// The week you picked for the winter holiday in your rules (#298).
@@ -1018,7 +1020,10 @@ public struct BuiltRule: Codable, Sendable, Equatable, Hashable, Identifiable {
 
     private enum CodingKeys: String, CodingKey { case id, effect, any, except }
 
-    /// What a rule fills in when such a plan is begun (#299), a part each; none on any other.
+    /// It fills in a plan, or finds a day for one (#299): about no time, so it has no days and no type to change.
+    public var isAboutPlans: Bool { effect == "set" || effect == "nudge" }
+
+    /// What a rule fills in when such a plan is begun (#299), or finds a day for, a part each; none on any other.
     public var set: [RuleTest] {
         get {
             guard case .array(let list)? = fields["set"] else { return [] }

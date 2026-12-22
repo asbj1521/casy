@@ -23,7 +23,7 @@ interface QueueRow {
   proposal_id: string | null;
   group_id: string | null;
   actor_name: string | null;
-  /** A weekly event's week (#94), for its two topics. */
+  /** A weekly event's week (#94), for its two topics; the day a rule found (#299). */
   week_at?: string | null;
   attempts: number;
 }

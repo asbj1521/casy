@@ -76,6 +76,20 @@ struct PlanScreen: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("plan.prime")
                 }
+                // The day one of your rules found (#299), as its notification said it.
+                if let day = model.foundDay {
+                    HStack(spacing: 8) {
+                        LucideIcon("calendar-heart", size: 16).foregroundStyle(RuleLook.color("nudge"))
+                        (Text(CasyStrings.planFoundDay).fontWeight(.semibold)
+                            + Text(verbatim: " · \(capitalized(dayLabel(day, lang)))"))
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.foreground.color)
+                    }
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 12)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("plan.foundDay")
+                }
                 if model.again != nil {
                     // A vote searched again (#264): its group and name are the
                     // vote's, so only what may find an earlier date is here.

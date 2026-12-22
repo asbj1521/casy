@@ -70,6 +70,21 @@ public func primeDatePlan(_ prime: PrimeDate, _ timeZone: String, onto base: Sch
     return s
 }
 
+/// Planlæg begun from a day one of your rules found (#299, "2026-11-14"): that day
+/// only, like a starred one. Nil when it is no day, or not one to come.
+public func nudgeDayPlan(
+    _ day: String, now: Int64, _ timeZone: String, onto base: SchedulerSettings
+) -> SchedulerSettings? {
+    let parts = day.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+    let midnight = wallTime(parts[0], parts[1] - 1, parts[2], 0, timeZone)
+    guard midnight > now else { return nil }
+    let evening = PrimeDate(
+        groupId: "", kind: "hours", day: midnight, start: atHour(midnight, 17, timeZone),
+        end: atHour(midnight, anyTimeLatestHour, timeZone), value: 0)
+    return primeDatePlan(evening, timeZone, onto: base)
+}
+
 /// How far ahead it looks, from tomorrow: soon enough to be spontaneous.
 public let primeLookAheadDays = 21
 /// The shortest stretch worth a star.

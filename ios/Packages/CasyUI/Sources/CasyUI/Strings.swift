@@ -303,6 +303,7 @@ public enum CasyStrings {
     public static var myDataWeatherTown: String { text("myData.weatherTown") }
     public static var myDataWinterWeek: String { text("myData.winterWeek") }
     public static var myDataRuleAnswers: String { text("myData.ruleAnswers") }
+    public static var myDataRuleNudges: String { text("myData.ruleNudges") }
     public static var myDataShortcutPictures: String { text("myData.shortcutPictures") }
     public static var myDataGroupPictures: String { text("myData.groupPictures") }
     public static var myDataReportsSent: String { text("myData.reportsSent") }
@@ -685,6 +686,8 @@ public enum CasyStrings {
     /// Filled in from one of your own rules (#299).
     public static var planFromRule: String { text("plan.fromRule") }
     public static var planUndoRule: String { text("plan.undoRule") }
+    /// The day a rule of yours found.
+    public static var planFoundDay: String { text("plan.foundDay") }
     public static var planNamePlaceholder: String { text("plan.namePlaceholder") }
     public static var planKind: String { text("plan.kind") }
     public static var planMeeting: String { text("plan.meeting") }

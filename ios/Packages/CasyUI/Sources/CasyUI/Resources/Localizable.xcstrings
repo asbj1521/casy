@@ -29036,6 +29036,125 @@
           }
         }
       }
+    },
+    "rules.built.nudge": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find en dag"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find a day"
+          }
+        }
+      }
+    },
+    "rules.built.nudge.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun du får besked, og intet sendes til de andre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you are told, and nothing is sent to the others"
+          }
+        }
+      }
+    },
+    "rules.built.nudge.fills": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Så finder vi en dag"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Then we find a day"
+          }
+        }
+      }
+    },
+    "rules.built.nudge.push": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reglen siger til med en notifikation"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rule tells you with a notification"
+          }
+        }
+      }
+    },
+    "rules.built.fact.unmet": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uden aftale i"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without plans for"
+          }
+        }
+      }
+    },
+    "myData.ruleNudges": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grupper, en regel har mindet dig om"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groups a rule has reminded you of"
+          }
+        }
+      }
+    },
+    "plan.foundDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi fandt en dag"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We found a day"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
