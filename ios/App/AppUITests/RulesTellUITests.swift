@@ -68,6 +68,40 @@ final class RulesTellUITests: XCTestCase {
         save.tap()
     }
 
+    /// The parts are found one by one after the wait, however Dine regler was come back to (#300).
+    func testTheMakingPlaysAfterTheWait() {
+        makes("straight away") { _ in }
+    }
+
+    func testTheMakingPlaysAfterAnotherPage() {
+        makes("after another page") { app in
+            app.buttons["rules.add"].tap()
+            XCTAssertTrue(app.navigationBars["Ny regel"].waitForExistence(timeout: 10))
+            app.navigationBars["Ny regel"].buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        }
+    }
+
+    func testTheMakingPlaysAfterASwipeTakenBack() {
+        makes("after a swipe back that was let go") { app in
+            let edge = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.6))
+            let near = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6))
+            edge.press(forDuration: 0.05, thenDragTo: near, withVelocity: .slow, thenHoldForDuration: 0.3)
+            XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        }
+    }
+
+    private func makes(_ when: String, _ before: (XCUIApplication) -> Void) {
+        let app = openTell()
+        XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
+        before(app)
+        write(app, "ikke fredagsbar uden Freja")
+        let found = expectation(
+            for: NSPredicate(format: "value == '5'"), evaluatedWith: app.descendants(matching: .any)["rules.fill"])
+        XCTAssertEqual(XCTWaiter.wait(for: [found], timeout: 30), .completed, "all five are found " + when)
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 20))
+    }
+
     /// A named thing in the calendar (#301): said, shown, changed to a word in the title, and kept.
     func testARuleAboutANamedThingInTheCalendar() {
         let app = openTell()

@@ -38,8 +38,6 @@ struct RulesScreen: View {
     /// The filling in, while it plays.
     @State private var fill: RuleFrame?
     @State private var fillTask: Task<Void, Never>?
-    /// Where the light has just been.
-    @State private var seen: [String] = []
     /// The words it is made of, shown over it.
     @State private var filling = ""
     /// Not left for Profil, so there is someone to play it for.
@@ -358,7 +356,6 @@ struct RulesScreen: View {
         choices = []
         doubt = nil
         filling = texts.last ?? ""
-        seen = []
         take(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message)
     }
 
@@ -387,33 +384,24 @@ struct RulesScreen: View {
         made += states.filter { new in
             !before.states.contains { $0.state == new.state } && !newBuilt.contains { $0.rule.asks(about: new.id) }
         }.map { RuleBuild($0) }
-        play(ruleFillScript(made, seen: seen.suffix(4)))
+        play(ruleFillScript(made))
     }
 
     /// No filling in under reduced motion, or read aloud by VoiceOver: the answer is simply there.
     private var still: Bool { UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning }
 
-    /// It begins as the words are sent, before the answer is here: a light jumps
-    /// about among the parts a rule can be made of until we know which.
-    /// Done once it has looked long enough to be seen.
+    /// It begins as the words are sent, before the answer is here: your words over the
+    /// parts, thinking. Done once that has been seen.
     private func open(_ text: String) -> Task<Void, Never>? {
         guard !still else { return nil }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         fillTask?.cancel()
         filling = text
-        seen = []
+        // Just pressed, so it is seen, whatever the screen's coming and going said last.
+        onScreen = true
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.smooth(duration: 0.3)) { fill = RuleFrame() }
-        fillTask = Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            while !Task.isCancelled {
-                let next = RuleFacts.anywhere(but: seen)
-                seen = seen.suffix(9) + [next]
-                fill = RuleFrame(looking: next)
-                try? await Task.sleep(for: .milliseconds(RuleTiming.look))
-            }
-        }
-        return Task { try? await Task.sleep(for: .milliseconds(RuleTiming.looked)) }
+        return Task { try? await Task.sleep(for: .milliseconds(RuleTiming.think)) }
     }
 
     /// The answer played, from the parts to the rules.
@@ -423,10 +411,14 @@ struct RulesScreen: View {
         // Shown at once, so the result isn't seen before it is made.
         fill = first
         fillTask = Task {
+            // By the clock, so the many short moments don't add up to a long wait.
+            var next = ContinuousClock.now
             for frame in frames {
-                withAnimation(.smooth(duration: frame.lined ? 0.4 : 0.2)) { fill = frame }
+                // The parts have their own pace while they are looked through.
+                withAnimation(frame.lined ? .smooth(duration: 0.4) : nil) { fill = frame }
                 if frame.tap { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                try? await Task.sleep(for: .milliseconds(frame.ms))
+                next += .milliseconds(frame.ms)
+                try? await Task.sleep(until: next)
                 guard !Task.isCancelled else { return }
             }
             endFill()

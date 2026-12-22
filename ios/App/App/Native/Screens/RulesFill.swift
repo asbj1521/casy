@@ -4,9 +4,9 @@ import CasyUI
 import SwiftUI
 
 // What plays while the AI makes a rule (#300), all on one screen: your words over
-// every part a rule can be made of. A light jumps about among the parts while we
-// wait; when the answer is here it closes in on those it uses:
-// what it looks at and doesn't use goes away.
+// every part a rule can be made of. When the answer is here a few lights look
+// through them all, each asking of one after another "is it this?": a no closes
+// it, until each has found the one it is after.
 // They line up, are set one by one, and join into the rule, where your words stood. Only the
 // answer decides what is picked, so what you see made is what you get.
 
@@ -35,13 +35,8 @@ enum RuleFacts {
     /// One a newer server made up has the icon of no kind in particular.
     static func icon(_ fact: String) -> String { icons[fact] ?? "list-checks" }
 
-    /// How many stand in a row while the light is among them.
+    /// How many stand in a row.
     static let columns = 7
-
-    /// Where the light jumps next while we wait: anywhere it hasn't just been.
-    static func anywhere(but recent: [String]) -> String {
-        all.map(\.fact).filter { !recent.contains($0) }.randomElement() ?? all[0].fact
-    }
 
     /// How far each part stands from the nearest of these, in steps.
     static func distances(to needed: Set<String>) -> [String: Double] {
@@ -208,9 +203,11 @@ struct RuleBuild: Equatable, Identifiable {
 
 /// One moment of it, and for how long.
 struct RuleFrame: Equatable {
-    /// The part under the light.
-    var looking: String?
-    /// The parts that turned out not to be used.
+    /// The parts asked about right now, one for each light still looking.
+    var looking: Set<String> = []
+    /// The name over them: the longest looking light's, or what was just found.
+    var name: String?
+    /// The parts that were not the one.
     var gone: Set<String> = []
     /// The parts taken so far.
     var picked: Set<String> = []
@@ -226,32 +223,93 @@ struct RuleFrame: Equatable {
     var tap = false
     var ms = 0
 
-    var needed: Set<String> { Set(builds.flatMap(\.pieces).map(\.fact)) }
+    /// No answer yet.
+    var waiting: Bool { builds.isEmpty }
 }
 
 enum RuleTiming {
-    /// The light's stop at each part while we wait, and the least it looks before an answer is shown.
-    static let look = 150
-    static let looked = 1500
-    /// Its last stops as it closes in, slower and slower, and at one that is picked.
-    static let closing = [140, 140, 140, 140, 150, 160, 170, 190, 210, 240, 280]
-    static let pick = 400
+    /// The least we are seen thinking before an answer is shown.
+    static let think = 700
+    /// All the looking, and the longest a light stops at one part.
+    static let search = 3800
+    static let stop = 460
+    /// A found one's name stays this long.
+    static let found = 420
     static let line = 650
     static let tap = 230
     static let roll = 45
     static let set = 260
     static let join = 700
     static let done = 500
-    /// The most the whole playback takes from the answer, however many rules there are.
-    static let longest = 7000
+    /// The most the rest takes once they are found, however many rules there are.
+    static let longest = 5000
 }
 
-/// The answer as frames: the light closing in on the parts it takes, those lined up, set and
+/// The lights' way through the parts: each has its own share of those not used,
+/// from the far ones in, and at last the one it is after. The shares differ, so some
+/// find theirs while others still look, and together they look at every part.
+private func search(for needed: [String]) -> [RuleFrame] {
+    let lights = max(3, needed.count)
+    var unused = RuleFacts.all.map(\.fact).filter { !needed.contains($0) }.shuffled()
+    // A light with nothing to find (there are always a few of them) has the least to do.
+    let goals = Array(repeating: nil, count: lights - needed.count) + needed.shuffled().map(Optional.some)
+    let weights = goals.indices.map { 0.65 + 0.7 * Double($0) / Double(lights - 1) }
+    let share = Double(unused.count) / weights.reduce(0, +)
+    let paths = goals.enumerated().map { k, goal -> [String] in
+        let count = k == lights - 1 ? unused.count : min(unused.count, Int((weights[k] * share).rounded()))
+        let mine = unused.prefix(count)
+        unused.removeFirst(count)
+        guard let goal else { return Array(mine) }
+        let far = RuleFacts.distances(to: [goal]).mapValues { $0 + .random(in: 0..<2) }
+        return mine.sorted { far[$0]! > far[$1]! } + [goal]
+    }
+    let longest = paths.indices.max { paths[$0].count < paths[$1].count }!
+    let stop = min(RuleTiming.stop, RuleTiming.search / (paths[longest].count + 1))
+    // Each moves at its own moment, never all at once; the last move is off the last part.
+    let moves = paths.indices.flatMap { k in
+        (0...paths[k].count).map { (at: $0 * stop + k * stop / lights, light: k, step: $0) }
+    }.sorted { $0.at < $1.at }
+
+    var now = RuleFrame()
+    var nameFrom = 0
+    return moves.enumerated().map { i, move in
+        let path = paths[move.light]
+        now.tap = false
+        if move.step > 0 {
+            let was = path[move.step - 1]
+            now.looking.remove(was)
+            if was == goals[move.light] {
+                now.picked.insert(was)
+                now.name = was
+                now.tap = true
+                nameFrom = move.at + RuleTiming.found
+            } else {
+                now.gone.insert(was)
+            }
+        }
+        if move.step < path.count {
+            now.looking.insert(path[move.step])
+            if move.light == longest, move.at >= nameFrom { now.name = path[move.step] }
+        }
+        now.ms = i + 1 < moves.count ? moves[i + 1].at - move.at : RuleTiming.found
+        return now
+    }
+}
+
+/// The answer as frames: the parts it takes found among them all, lined up, set and
 /// joined, a rule at a time. What was there before and stayed as it was isn't shown.
-/// `seen` is where the light has just been.
-func ruleFillScript(_ builds: [RuleBuild], seen: [String]) -> [RuleFrame] {
+func ruleFillScript(_ builds: [RuleBuild]) -> [RuleFrame] {
     guard !builds.isEmpty else { return [] }
-    var now = RuleFrame(builds: builds)
+    // One this app doesn't know yet isn't up there to be found.
+    let known = Set(RuleFacts.all.map(\.fact))
+    var taken: Set<String> = []
+    let needed = builds.flatMap(\.pieces).map(\.fact).filter { known.contains($0) && taken.insert($0).inserted }
+    let found = search(for: needed).map { frame in
+        var frame = frame
+        frame.builds = builds
+        return frame
+    }
+    var now = found.last ?? RuleFrame(builds: builds)
     var frames: [RuleFrame] = []
     func push(_ ms: Int, tap: Bool = false, _ change: (inout RuleFrame) -> Void) {
         change(&now)
@@ -259,36 +317,7 @@ func ruleFillScript(_ builds: [RuleBuild], seen: [String]) -> [RuleFrame] {
         now.tap = tap
         frames.append(now)
     }
-    let needed = now.needed
-    // What the light has just been at and isn't used goes away as it leaves, and
-    // takes the unused ones beside it along: many at first, far out, then fewer and
-    // nearer, at last one by one next to those that stay.
-    let far = RuleFacts.distances(to: needed).mapValues { $0 + .random(in: 0..<1.2) }
-    var left = RuleFacts.all.map(\.fact).filter { !needed.contains($0) }.sorted { far[$0]! > far[$1]! }
-    var going = Set(seen).subtracting(needed)
-    for (i, ms) in RuleTiming.closing.enumerated() {
-        left.removeAll(where: going.contains)
-        guard let light = left.prefix(max(1, left.count / 3)).randomElement() else { break }
-        push(ms) {
-            $0.looking = light
-            $0.gone.formUnion(going)
-        }
-        let stops = RuleTiming.closing.count - i
-        let near = RuleFacts.distances(to: [light])
-        going = Set(left.sorted { near[$0]! < near[$1]! }.prefix((left.count * 2 + stops) / (stops + 1)))
-        going.insert(light)
-    }
-    var taken: Set<String> = []
-    // One this app doesn't know yet isn't up there to be picked.
-    for piece in builds.flatMap(\.pieces) where far[piece.fact] != nil && taken.insert(piece.fact).inserted {
-        push(RuleTiming.pick, tap: true) {
-            $0.looking = piece.fact
-            $0.picked.insert(piece.fact)
-            $0.gone = Set(RuleFacts.all.map(\.fact)).subtracting(needed)
-        }
-    }
     push(RuleTiming.line) {
-        $0.looking = nil
         $0.lined = true
     }
     for b in builds.indices {
@@ -313,8 +342,8 @@ func ruleFillScript(_ builds: [RuleBuild], seen: [String]) -> [RuleFrame] {
 
     // Many rules go by faster, so nobody waits long for them.
     let total = frames.reduce(0) { $0 + $1.ms }
-    guard total > RuleTiming.longest else { return frames }
-    return frames.map { frame in
+    guard total > RuleTiming.longest else { return found + frames }
+    return found + frames.map { frame in
         var quick = frame
         quick.ms = frame.ms * RuleTiming.longest / total
         return quick
@@ -376,6 +405,8 @@ struct RuleFillStage: View {
                 .onTapGesture(perform: skip)
                 .accessibilityElement()
                 .accessibilityLabel(CasyStrings.tellThinking)
+                // Never read aloud (it isn't played for VoiceOver); the tests see how many are found.
+                .accessibilityValue(frame.waiting ? "" : String(frame.picked.count))
                 .accessibilityIdentifier("rules.fill")
         }
         .task { if GroupsModel.shared.groups == nil { await GroupsModel.shared.load() } }
@@ -395,15 +426,17 @@ struct RuleFillStage: View {
 
     private var parts: some View {
         VStack(spacing: 12) {
-            Text(frame.looking.map(RuleFacts.name) ?? " ")
+            Text(frame.waiting ? CasyStrings.tellThinking : frame.name.map(RuleFacts.name) ?? " ")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(frame.picked.contains(frame.looking ?? "") ? Theme.primary.color : Theme.mutedForeground.color)
+                .foregroundStyle(frame.picked.contains(frame.name ?? "") ? Theme.primary.color : Theme.mutedForeground.color)
                 .lineLimit(1)
                 .transaction { $0.animation = nil }
                 .padding(.top, 6)
             ForEach(Array(stride(from: 0, to: RuleFacts.all.count, by: RuleFacts.columns)), id: \.self) { start in
                 HStack(spacing: 10) {
-                    ForEach(start..<min(start + RuleFacts.columns, RuleFacts.all.count), id: \.self) { part($0) }
+                    ForEach(start..<min(start + RuleFacts.columns, RuleFacts.all.count), id: \.self) { i in
+                        part(i).modifier(Thinking(on: frame.waiting, place: i / RuleFacts.columns + i % RuleFacts.columns))
+                    }
                 }
             }
         }
@@ -415,14 +448,15 @@ struct RuleFillStage: View {
         let (fact, icon) = RuleFacts.all[i]
         let picked = frame.picked.contains(fact)
         let gone = frame.gone.contains(fact)
-        let lit = frame.looking == fact && !gone
+        let lit = frame.looking.contains(fact)
         return PartMark(icon: icon, look: picked ? .picked : lit ? .looked : .waiting, size: 40)
             .matchedGeometryEffect(id: fact, in: space)
-            .scaleEffect(gone ? 0.12 : lit ? 1.18 : 1)
+            .scaleEffect(gone ? 0.1 : lit ? 1.18 : 1)
             .opacity(gone ? 0.35 : 1)
-            // On at once and off slowly, so the light leaves a trail.
-            .animation(.easeOut(duration: lit ? 0.08 : 0.4), value: lit)
-            .animation(.smooth(duration: 0.3), value: gone)
+            // Asked about for a moment; a no closes it at once.
+            .animation(.easeOut(duration: 0.12), value: lit)
+            .animation(.easeIn(duration: 0.22), value: gone)
+            .animation(.spring(duration: 0.35, bounce: 0.4), value: picked)
             .zIndex(lit ? 1 : 0)
     }
 
@@ -462,6 +496,21 @@ struct RuleFillStage: View {
     }
 
     private var line: some View { Rectangle().fill(Theme.border.color).frame(height: 1) }
+}
+
+/// A soft wave over the parts while we wait. Nothing is lit before the answer is here:
+/// until then no part can be told yes or no.
+private struct Thinking: ViewModifier {
+    let on: Bool
+    /// How far down the wave's way it stands.
+    let place: Int
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !on)) { time in
+            let wave = sin(time.date.timeIntervalSinceReferenceDate * 3.2 - Double(place) * 0.55)
+            content.opacity(on ? 0.7 + 0.3 * wave : 1)
+        }
+    }
 }
 
 /// A part as its icon in a round field: waiting, under the light, or taken.
