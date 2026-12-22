@@ -1,35 +1,11 @@
 name: iPhone app
 
-# The app's Swift, built on a Mac (#198): CI's other jobs run on Linux and
-# never compile it. Only when something the app is built from changes, so a
-# commit to the website alone doesn't wait for a macOS runner.
-on:
-  push:
-    paths:
-      - "ios/**"
-      - "capacitor.config.ts"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/ios.yml"
-      - "scripts/native/**"
-      - "e2e/backend.ts"
-      - "e2e/world.ts"
-  pull_request:
-    branches: [main]
-    paths:
-      - "ios/**"
-      - "capacitor.config.ts"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/ios.yml"
-      - "scripts/native/**"
-      - "e2e/backend.ts"
-      - "e2e/world.ts"
-
-# As in ci.yml: a new push to a branch cancels its runs still going, never on main.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+# The app's Swift, built on a Mac of GitHub's: a clean machine, for when this
+# is in doubt. Only by hand (Actions > iPhone app > Run workflow, #307): the
+# merge does the same and every UI test on the developer's Mac
+# (scripts/native/ci-here.sh), as GitHub rarely had one free, and gave the run
+# up after 15 minutes with a red cross though nothing was wrong.
+on: workflow_dispatch
 
 jobs:
   build:
@@ -40,12 +16,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      # For the UI tests' fake backend (Node).
-      - run: npm ci
       # The app has no page (#202): it is built from Swift alone, plus the
       # project's address, here empty (no .env.local on CI; nothing talks to it).
       - run: bash scripts/native/project-endpoint.sh
@@ -70,14 +40,3 @@ jobs:
         run: >
           xcodebuild -project App.xcodeproj -scheme App -configuration Release
           -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO build
-      # The native screens, signed in against the fake backend (#198). On main
-      # only, after the merge: they take about 9 minutes on GitHub's Mac, and
-      # are run on this Mac before every commit. The native screens are Debug
-      # only until the rewrite ships, so a failure here never reaches anyone.
-      - name: UI tests
-        if: github.ref == 'refs/heads/main'
-        run: |
-          device=$(xcrun simctl list devices available | grep -E "^ +iPhone" | tail -1 \
-            | sed -E 's/^ +(.*) \([0-9A-F-]{36}\).*/\1/')
-          echo "On $device"
-          UI_TEST_DEVICE="$device" scripts/native/ui-tests.sh

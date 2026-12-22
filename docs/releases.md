@@ -21,8 +21,8 @@ out there.
 
 ## The order
 
-1. **The backend first.** Apply migrations (`supabase db push`), then deploy the
-   functions the new app needs (`supabase functions deploy`). An app that calls
+1. **The backend first:** `npm run deploy`, which applies the migrations and then
+   deploys the functions. An app that calls
    an action the server doesn't have yet fails for everyone who updates.
 2. **Older apps keep working.** A function change must still answer every build
    at or above `MIN_APP_VERSION`: add fields and actions rather than change or

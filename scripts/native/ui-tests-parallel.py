@@ -5,7 +5,8 @@ The whole suite one test after another took about 35 minutes on an M2 Pro; nearl
 of it is each test starting the app afresh. Here the tests are dealt out one by one over
 `workers` simulators by how long each usually takes (the middle of its last three runs,
 kept as "Class/test" in ~/Library/Caches/casy-ui-test-times.json), each simulator with its own fake backend
-(port 4318 + n, handed to its runner as CASY_BACKEND), the app built once. The
+(port 4318 + n, handed to its runner as CASY_BACKEND), the app built once. They are the
+tests' own, "Casy Test 1" and up, made when missing and shut down afterwards. The
 person's own simulator (iPhone 17) is shut down for the run and started again after,
 to leave its memory to the test simulators.
 
@@ -13,8 +14,8 @@ Now and then the app never tells the test runner its animations are done, and XC
 then waits 60 s before every step: one test once took 17 minutes, and still passed.
 A watch on each runner's log closes the app when that happens twice in one test, so the
 test fails at once; every failed test is then run once more, alone, and one that passes
-the second time is reported as flaky rather than failed. Before a merge, UI_TESTS_STRICT=1
-runs nothing twice: any failure fails the run, as one after another always did.
+the second time is reported as flaky rather than failed. UI_TESTS_STRICT=1 runs nothing
+twice: any failure fails the run, as one after another always did.
 
 The simulators are started one at a time, each fully up before the next, and on a Mac with
 less than 32 GB only once the app is built: right after a restart, four cold starts at once
@@ -31,7 +32,7 @@ out the same way, so one long class is spread over the simulators too.
 
   scripts/native/ui-tests.sh                       # every test, UI_TEST_WORKERS simulators (default 6)
   UI_TESTS=AppUITests/HomeUITests scripts/native/ui-tests.sh  # one class, its tests over the simulators
-  UI_TESTS_STRICT=1 scripts/native/ui-tests.sh    # before a merge: no second tries
+  UI_TESTS_STRICT=1 scripts/native/ui-tests.sh    # no second tries
   UI_TEST_WORKERS=1 scripts/native/ui-tests.sh     # one after another, as before
 """
 import json
@@ -48,7 +49,8 @@ from pathlib import Path
 ROOT = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
 TESTS = ROOT / "ios/App/AppUITests"
 TIMES = Path.home() / "Library/Caches/casy-ui-test-times.json"
-BASE = "iPhone 17e"
+# 390 x 844 points, the size every screen is drawn for.
+MODEL = "iPhone 17e"
 PERSONAL = "iPhone 17"
 FIRST_PORT = 4318
 # Memory enough to start the simulators while the app builds.
@@ -68,27 +70,25 @@ def devices():
 
 
 def find(name):
-    for runtime, list_ in devices().items():
+    for list_ in devices().values():
         for d in list_:
             if d["name"] == name:
-                return runtime, d
-    return None, None
+                return d
+    return None
 
 
 def simulators(count):
-    """The test simulators: iPhone 17e, then "Casy Test 2"… made once like it."""
-    runtime, base = find(BASE)
-    if not base:
-        sys.exit(f"ui-tests: no {BASE} simulator")
-    found = [base["udid"]]
-    for n in range(2, count + 1):
+    """The test simulators, "Casy Test 1"…: the tests' own, each made once on the newest iOS,
+    so no simulator a person uses or deletes is needed (iPhone 17e was gone, 21 Dec 2026)."""
+    found = []
+    for n in range(1, count + 1):
         name = f"Casy Test {n}"
-        _, d = find(name)
-        if not d:
-            print(f"ui-tests: making the simulator {name} (once)")
-            udid = run("xcrun", "simctl", "create", name, base["deviceTypeIdentifier"], runtime).strip()
-        else:
+        d = find(name)
+        if d:
             udid = d["udid"]
+        else:
+            print(f"ui-tests: making the simulator {name} (once)")
+            udid = run("xcrun", "simctl", "create", name, MODEL).strip()
         found.append(udid)
     return found
 
@@ -239,7 +239,7 @@ def main():
     groups = deal(todo, workers)
     sims = simulators(len(groups))
 
-    _, personal = find(PERSONAL)
+    personal = find(PERSONAL)
     personal_was_on = bool(personal) and personal["state"] == "Booted"
     if personal_was_on:
         print(f"ui-tests: shutting down {PERSONAL} for the run")
@@ -308,9 +308,10 @@ def main():
             if p.poll() is None:
                 p.terminate()
         if stopped:
-            print("ui-tests: stopped; shutting the test simulators down")
-            for udid in sims:
-                subprocess.run(["xcrun", "simctl", "shutdown", udid], capture_output=True)
+            print("ui-tests: stopped")
+        # Never left on: a person seeing six phones run wonders what is going on.
+        for udid in sims:
+            subprocess.run(["xcrun", "simctl", "shutdown", udid], capture_output=True)
         if personal_was_on:
             print(f"ui-tests: starting {PERSONAL} again")
             subprocess.run(["xcrun", "simctl", "boot", personal["udid"]], capture_output=True)

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Finishes the feature branch you are on (npm run finish): pushes it, waits
 # for every GitHub Actions run on it (CI, and the screenshot workflow on a
-# [screenshots] commit), takes the screenshot bot's commit if it made one, and
+# [screenshots] commit), checks the iPhone app on this Mac when the branch
+# touched it (native/ci-here.sh: its build and every UI test, about 10
+# minutes), takes the screenshot bot's commit if it made one, and
 # fast-forwards main to it, which deploys casy.app. Stops before touching main
 # at the first thing that isn't right, so a failure leaves main as it was.
 #
@@ -67,52 +69,17 @@ fi
 [ "$(echo "$runs" | grep -c .)" -ge 2 ] || die "GitHub hasn't started the checks for ${check:0:7} after a minute; see https://github.com/$REPO/actions"
 
 say "waiting for the checks on ${check:0:7}"
-# GitHub often has no Mac free, and gives up after 15 minutes without having
-# started. A macOS run still in the queue after three minutes, or given up on,
-# is done on this Mac instead: the same builds and tests, on this same commit.
-# One that has started counts as it ends, and a failure is never tried here.
-here=""
-no_mac_for() {
-  local id=$1 state=""
-  for _ in $(seq 1 18); do
-    state=$(gh run view "$id" -R "$REPO" --json status -q .status 2>/dev/null || true)
-    case "$state" in
-      in_progress) return 1 ;;
-      completed)
-        gh run view "$id" -R "$REPO" 2>/dev/null | grep -q "not acquired by Runner"
-        return
-        ;;
-    esac
-    sleep 10
-  done
-  # No answer from GitHub is not the same as still waiting.
-  [ -n "$state" ]
-}
-mac_runs() {
-  local id name
-  [ "$(uname)" = Darwin ] && [ "$(git rev-parse HEAD)" = "$check" ] || return 0
-  for id in $runs; do
-    name=$(gh run view "$id" -R "$REPO" --json workflowName -q .workflowName 2>/dev/null || true)
-    case "$name" in "iPhone app" | "Native packages") ;; *) continue ;; esac
-    no_mac_for "$id" || continue
-    say "GitHub has no Mac free for $name; running it on this one"
-    bash scripts/native/ci-here.sh "$name" || die "$name failed on this Mac; main is untouched"
-    # Started after all while we were at it: then its own result counts.
-    if [ "$(gh run view "$id" -R "$REPO" --json status -q .status 2>/dev/null || true)" = in_progress ]; then
-      say "GitHub found a Mac for $name after all; waiting for it"
-      continue
-    fi
-    here="$here $id "
-    gh run cancel "$id" -R "$REPO" >/dev/null 2>&1 || true
-  done
-}
 watch_runs() {
-  mac_runs
   for id in $runs; do
-    case "$here" in *" $id "*) continue ;; esac
     gh run watch "$id" -R "$REPO" --interval 5 >/dev/null || true
   done
 }
+# The iPhone app's own checks are this Mac's (#307), while GitHub does the rest.
+if [ "$(uname)" = Darwin ]; then
+  bash scripts/native/ci-here.sh || die "the iPhone app's checks failed on this Mac; main is untouched"
+elif git diff --name-only origin/main...HEAD | grep -E '^(ios/|src/lib/)' >/dev/null; then
+  die "the iPhone app may have changed, and only a Mac can check it; main is untouched"
+fi
 watch_runs
 # A run's result, asked again when GitHub answers with a server error (a 502
 # during an outage once read as a failed check): empty only after a minute.
@@ -131,12 +98,6 @@ judge_runs() {
   failed=0 broken=0 stalled=""
   for id in $runs; do
     read -r name conclusion < <(result_of "$id")
-    case "$here" in
-      *" $id "*)
-        say "  ${name//_/ }: passed on this Mac"
-        continue
-        ;;
-    esac
     say "  ${name//_/ }: ${conclusion:-no answer from GitHub}"
     case "$conclusion" in
       success | skipped) ;;

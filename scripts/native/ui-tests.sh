@@ -17,14 +17,16 @@ if [ "$ONE_TEST" = 0 ] && [ -z "${UI_TEST_DEVICE:-}" ] && [ "${UI_TEST_WORKERS:-
   exec python3 -u -I scripts/native/ui-tests-parallel.py
 fi
 
-# iPhone 17e by default, the parity shots' simulator: never the one a person
+# The first of the tests' own simulators by default, made when missing (an
+# iPhone 17e, the parity shots' size): never the one a person
 # uses with the real app (iPhone 17 here), where the page is signed in for real
 # and draws its own home page under the native sheets (a trip test found two
 # "lørdag 17. oktober", 18 Nov 2026), and where the run replaces their app.
-DEVICE="${UI_TEST_DEVICE:-iPhone 17e}"
+DEVICE="${UI_TEST_DEVICE:-Casy Test 1}"
 # The phone's calendars allowed for the app, as after a yes (the labels test, #282):
 # only a started simulator takes it, so it is started first (-b boots and waits).
 UDID="$(xcrun simctl list devices available | grep -m1 -F "    $DEVICE (" | grep -oE '[0-9A-F-]{36}' || true)"
+[ -n "$UDID" ] || [ -n "${UI_TEST_DEVICE:-}" ] || UDID="$(xcrun simctl create "$DEVICE" "iPhone 17e")"
 if [ -n "$UDID" ]; then
   xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
   xcrun simctl privacy "$UDID" grant calendar app.casy 2>/dev/null || true

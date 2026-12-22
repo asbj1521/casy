@@ -1,25 +1,9 @@
 name: Native packages
 
-# The Swift packages (#197), tested on a Mac: CI's other jobs run on Linux.
-# Only when they or the TypeScript they mirror change, so a commit to the
-# website alone doesn't wait for a macOS runner.
-on:
-  push:
-    paths:
-      - "ios/Packages/**"
-      - "src/lib/**"
-      - ".github/workflows/native.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "ios/Packages/**"
-      - "src/lib/**"
-      - ".github/workflows/native.yml"
-
-# As in ci.yml: a new push to a branch cancels its runs still going, never on main.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+# The Swift packages (#197), tested on a Mac of GitHub's. Only by hand, as
+# ios.yml is (#307): the merge runs them on the developer's Mac
+# (scripts/native/ci-here.sh).
+on: workflow_dispatch
 
 jobs:
   packages:
