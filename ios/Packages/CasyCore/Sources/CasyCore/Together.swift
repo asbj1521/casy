@@ -1,0 +1,192 @@
+// Everyone's calendars on top of yours (#288): the month where each day is a
+// small timeline, its hours taken by whoever is busy and what is left free for
+// everyone. Only the app has it, so there is no TypeScript beside it.
+//
+// Hours are the clock's in the zone given (8 to 23), as numbers: 17.5 is half
+// past five. No clock changes between 8 and 23, so an hour is always an hour.
+
+import Foundation
+
+/// The hours a day shows: from breakfast to late in the evening.
+public let togetherFrom = 8.0
+public let togetherTo = 23.0
+/// The shortest time together worth showing.
+public let togetherLeast = 2.0
+/// How long one that only one person misses must be, and how many there must be of you.
+public let togetherNearLeast = 3.0
+public let togetherNearPeople = 4
+/// What is offered to plan by itself: time enough for an ordinary get-together.
+public let togetherOffered = 3.0
+
+/// Hours of a day somebody is busy, cut to the ones shown.
+public struct TogetherBlock: Sendable, Equatable, Hashable {
+    public var from: Double
+    public var to: Double
+
+    public init(from: Double, to: Double) {
+        self.from = from
+        self.to = to
+    }
+}
+
+/// A stretch of a day everyone is free, or everyone but `missing`.
+public struct TogetherFree: Sendable, Equatable, Hashable {
+    public var from: Double
+    public var to: Double
+    public var missing: String?
+
+    public init(from: Double, to: Double, missing: String? = nil) {
+        self.from = from
+        self.to = to
+        self.missing = missing
+    }
+
+    public var hours: Double { to - from }
+}
+
+/// One person's busy hours, by the local midnight of each day they are busy on:
+/// overlapping ones as one, days they are free on left out.
+public func togetherBlocks(
+    _ busy: [(start: Int64, end: Int64)], from first: Int64, days: Int, _ timeZone: String
+) -> [Int64: [TogetherBlock]] {
+    guard days > 0 else { return [:] }
+    let spans = busy.filter { $0.end > $0.start }.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+    var out: [Int64: [TogetherBlock]] = [:]
+    // A long block (a trip, a rule's quiet week) reaches days ahead, so the first one that
+    // may still matter is kept rather than each day's search starting over.
+    var open: [(start: Int64, end: Int64)] = []
+    var next = 0
+    for n in 0..<days {
+        let day = addDays(first, n, timeZone)
+        let opens = atHour(day, togetherFrom, timeZone)
+        let closes = atHour(day, togetherTo, timeZone)
+        while next < spans.count, spans[next].start < closes {
+            open.append(spans[next])
+            next += 1
+        }
+        open.removeAll { $0.end <= opens }
+        var blocks: [TogetherBlock] = []
+        for s in open {
+            let from = togetherFrom + Double(max(s.start, opens) - opens) / 3_600_000
+            let to = togetherFrom + Double(min(s.end, closes) - opens) / 3_600_000
+            guard to > from else { continue }
+            if let last = blocks.last, from <= last.to {
+                blocks[blocks.count - 1].to = max(last.to, to)
+            } else {
+                blocks.append(TogetherBlock(from: from, to: to))
+            }
+        }
+        if !blocks.isEmpty { out[day] = blocks }
+    }
+    return out
+}
+
+/// The stretches of a day nobody is busy, two hours or more. They start and end on a
+/// half hour, as a plan would: free from 16:10 is free from 16:30. `earliest` is the hour
+/// it is now, on the day that is today.
+public func togetherFree(_ blocks: [[TogetherBlock]], earliest: Double = togetherFrom) -> [TogetherFree] {
+    func up(_ h: Double) -> Double { (h * 2 - 0.000_1).rounded(.up) / 2 }
+    func down(_ h: Double) -> Double { (h * 2 + 0.000_1).rounded(.down) / 2 }
+    var out: [TogetherFree] = []
+    var at = max(togetherFrom, earliest)
+    func close(_ end: Double) {
+        let from = up(at)
+        let to = down(end)
+        if to - from >= togetherLeast { out.append(TogetherFree(from: from, to: to)) }
+    }
+    for b in blocks.flatMap({ $0 }).sorted(by: { ($0.from, $0.to) < ($1.from, $1.to) }) {
+        if b.from > at { close(b.from) }
+        at = max(at, b.to)
+    }
+    if at < togetherTo { close(togetherTo) }
+    return out
+}
+
+/// A day for these people (yours first, `you` never the one missing): when everyone is free,
+/// or, with four of you or more and no such time, the longest stretch only one of the others misses.
+public func togetherDay(
+    _ people: [(id: String, blocks: [TogetherBlock])], you: String?, earliest: Double = togetherFrom
+) -> [TogetherFree] {
+    let all = togetherFree(people.map(\.blocks), earliest: earliest)
+    if !all.isEmpty || people.count < togetherNearPeople { return all }
+    var best: TogetherFree?
+    for one in people where one.id != you {
+        let rest = people.filter { $0.id != one.id }.map(\.blocks)
+        for free in togetherFree(rest, earliest: earliest)
+        where free.hours >= togetherNearLeast && free.hours > (best?.hours ?? 0) {
+            best = TogetherFree(from: free.from, to: free.to, missing: one.id)
+        }
+    }
+    return best.map { [$0] } ?? []
+}
+
+/// The hour it is now on a day: nothing before it can be planned. The day's end for a day gone.
+public func togetherEarliest(_ day: Int64, now: Int64, _ timeZone: String) -> Double {
+    let opens = atHour(day, togetherFrom, timeZone)
+    if now <= opens { return togetherFrom }
+    return min(togetherTo, togetherFrom + Double(now - opens) / 3_600_000)
+}
+
+/// The time to suggest by itself: the first one everyone can with room for an ordinary
+/// get-together, else the first one at all.
+public func togetherNext(_ days: [Int64: [TogetherFree]]) -> (day: Int64, free: TogetherFree)? {
+    var short: (Int64, TogetherFree)?
+    for day in days.keys.sorted() {
+        for free in days[day] ?? [] where free.missing == nil {
+            if free.hours >= togetherOffered { return (day, free) }
+            if short == nil { short = (day, free) }
+        }
+    }
+    return short
+}
+
+/// How far down a day in the month an hour is, 0 to 1. The evening gets the room, as it is
+/// when friends meet: 8 to 16 is the top third, 16 to 23 the rest.
+public func togetherMonthScale(_ hour: Double) -> Double {
+    let h = min(togetherTo, max(togetherFrom, hour))
+    return h < 16 ? (h - togetherFrom) / 8 * 0.34 : 0.34 + (h - 16) / 7 * 0.66
+}
+
+/// How far down one day up close an hour is, 0 to 1: every hour as tall as the next.
+public func togetherDayScale(_ hour: Double) -> Double {
+    (min(togetherTo, max(togetherFrom, hour)) - togetherFrom) / (togetherTo - togetherFrom)
+}
+
+/// How a stretch is said: the whole day, from an hour on, until one, or between two.
+public enum TogetherShape: Sendable, Equatable { case allDay, from, until, between }
+
+public func togetherShape(_ free: TogetherFree) -> TogetherShape {
+    switch (free.from <= togetherFrom, free.to >= togetherTo) {
+    case (true, true): .allDay
+    case (false, true): .from
+    case (true, false): .until
+    case (false, false): .between
+    }
+}
+
+/// An hour as short as it can be said in a small day: "17", "17:30".
+public func togetherHour(_ hour: Double) -> String {
+    let minutes = Int((hour * 60).rounded())
+    return minutes % 60 == 0 ? "\(minutes / 60)" : "\(minutes / 60):" + (minutes % 60 < 10 ? "0" : "") + "\(minutes % 60)"
+}
+
+/// Planlæg begun from a stretch: that day, at the hour it starts, three hours or as long as
+/// there is. A whole day starts at 17 on a weekday and 12 at the weekend. Laid over `base`.
+public func togetherPlan(
+    _ day: Int64, _ free: TogetherFree, _ timeZone: String, onto base: SchedulerSettings
+) -> SchedulerSettings {
+    let dow = dayOfWeek(day, timeZone)
+    let usual = dow == 0 || dow == 6 ? 12.0 : 17.0
+    let hours = min(togetherOffered, free.hours)
+    let start = free.from <= togetherFrom && free.to >= usual + hours ? usual : free.from
+    var s = base
+    let iso = isoString(day)
+    s.multiDay = false
+    s.anyTime = false
+    s.startWindow = nil
+    s.startHour = start
+    s.durationMinutes = Int((hours * 60).rounded())
+    s.dows = [1, 2, 3, 4, 5, 6, 0]
+    s.period = Period(from: iso, to: iso, days: true)
+    return s
+}
