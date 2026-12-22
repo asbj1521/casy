@@ -190,3 +190,41 @@ public func togetherPlan(
     s.period = Period(from: iso, to: iso, days: true)
     return s
 }
+
+/// How somebody is named on the page: in their circle, in a sentence, and by one letter.
+public struct TogetherName: Equatable, Sendable {
+    /// What a circle has room for: a short name whole, else its first four letters.
+    public var circle: String
+    /// "Jonas", or "Jonas Holm" when there is another Jonas.
+    public var said: String
+    public var letter: String
+
+    public init(circle: String, said: String, letter: String) {
+        self.circle = circle
+        self.said = said
+        self.letter = letter
+    }
+}
+
+/// The names of everyone who can be on the page, each told from the others: by first name,
+/// and where two share it, by last name. In the order given.
+public func togetherNames(_ names: [String]) -> [TogetherName] {
+    let words = names.map { name in name.split { " ._-".contains($0) }.map(String.init) }
+    let firsts = words.map { fold($0.first ?? "") }
+    let shared = Set(firsts.filter { first in firsts.filter { $0 == first }.count > 1 })
+    return zip(names, zip(words, firsts)).map { name, parts in
+        let (words, first) = parts
+        guard let own = words.first else { return TogetherName(circle: name, said: name, letter: "") }
+        let last = words.count > 1 && shared.contains(first) ? words.last : nil
+        let word = last ?? own
+        let cut = word.count <= 5 ? word : String(word.prefix(4))
+        return TogetherName(
+            circle: cut.prefix(1).uppercased() + cut.dropFirst(),
+            said: last.map { "\(own) \($0)" } ?? String(name.split(separator: " ").first ?? Substring(name)),
+            letter: word.prefix(1).uppercased())
+    }
+}
+
+private func fold(_ word: String) -> String {
+    word.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+}

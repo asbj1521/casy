@@ -1138,7 +1138,7 @@ struct RangeCalendar: View {
             HStack {
                 arrow(-1)
                 Spacer()
-                Text(monthYear(month, lang).capitalized).font(.headline)
+                Text(monthTitle(month, now: Native.now, lang)).font(.headline)
                 Spacer()
                 arrow(1)
             }

@@ -229,7 +229,7 @@ struct DaySpan: View {
         let lastDay = localDate(days[days.count - 1], appTimeZone)
         let sep = lang == .da ? "." : ""
         let title =
-            "\(firstDay.day)\(sep) \(monthShortName(days[0], lang)) – \(lastDay.day)\(sep) \(monthShortName(days[days.count - 1], lang)) \(lastDay.year)"
+            "\(firstDay.day)\(sep) \(monthShortName(days[0], lang)) – \(lastDay.day)\(sep) \(monthShortName(days[days.count - 1], lang))\(otherYear(days[days.count - 1], now: Native.now))"
         return Button {
             onOpen(days[0])
         } label: {

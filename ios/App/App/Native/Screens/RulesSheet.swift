@@ -346,7 +346,7 @@ private struct RuleMonth: View {
             HStack {
                 arrow(-1)
                 Spacer()
-                Text(monthYear(month, lang).capitalized)
+                Text(monthTitle(month, now: Native.now, lang))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                 Spacer()

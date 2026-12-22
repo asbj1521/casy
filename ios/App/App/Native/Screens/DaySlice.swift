@@ -117,7 +117,7 @@ struct DaySlice: View {
                     .frame(width: Self.gutter)
                 Text(
                     verbatim:
-                        "\(weekdayName(midnight, lang)) \(local.day)\(sep) \(monthShortName(midnight, lang)) \(local.year)"
+                        "\(weekdayName(midnight, lang)) \(local.day)\(sep) \(monthShortName(midnight, lang))\(otherYear(midnight, now: Native.now))"
                 )
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.primary.color)

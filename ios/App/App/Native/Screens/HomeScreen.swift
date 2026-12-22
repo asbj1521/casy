@@ -67,6 +67,8 @@ struct HomeScreen: View {
     private let together = TogetherModel.shared
     @State private var spreadDay: Int64?
     @State private var spread = false
+    /// All the way out, the days beside it there to swipe to.
+    @State private var grown = false
     @State private var spreadCell: CGRect?
     @State private var planBar: CGFloat = 48
 
@@ -80,14 +82,12 @@ struct HomeScreen: View {
 
     var body: some View {
         GeometryReader { box in
-            // The month makes room for the people dropped down along the right (#288).
-            let side = together.dropped ? TogetherPeople.takes : 0
-            let column = (box.size.width - side) / 7
+            let column = box.size.width / 7
             let paper = box.frame(in: .global).minY + TogetherLook.paperTop
             ZStack(alignment: .top) {
                 // The month as paper on a table while calendars lie on it (#288).
                 TogetherTable(dark: scheme == .dark).opacity(together.laid ? 1 : 0).allowsHitTesting(false)
-                months(column, side: side, bottomSafe: box.safeAreaInsets.bottom)
+                months(column, bottomSafe: box.safeAreaInsets.bottom)
                     .background((together.laid ? Theme.card.color : Theme.background.color).ignoresSafeArea())
                     .clipShape(TogetherPaper(open: together.laid ? 1 : 0))
                     // The taller day must never participate in sizing the month or its bar.
@@ -112,9 +112,9 @@ struct HomeScreen: View {
                 if let spreadDay {
                     let top = headerBottom - box.frame(in: .global).minY
                     TogetherDayView(
-                        day: Binding(get: { spreadDay }, set: { self.spreadDay = $0 }), spread: spread,
+                        day: Binding(get: { spreadDay }, set: { self.spreadDay = $0 }), spread: spread, grown: grown,
                         cell: spreadCell?.offsetBy(dx: -box.frame(in: .global).minX, dy: -headerBottom),
-                        bottom: planBar + 14 + max(0, 12 - box.safeAreaInsets.bottom), side: side
+                        bottom: planBar + 14 + max(0, 12 - box.safeAreaInsets.bottom)
                     )
                     .padding(.top, top)
                 }
@@ -130,14 +130,8 @@ struct HomeScreen: View {
                     .zIndex(1)
                 }
                 if together.laid {
-                    VStack(spacing: 10) {
+                    VStack {
                         Spacer()
-                        if together.dropped {
-                            TogetherNote()
-                                .padding(.leading, 16)
-                                .padding(.trailing, side)
-                                .transition(.opacity)
-                        }
                         TogetherPlanBar()
                             // Any larger, it would cover the day it is about.
                             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -217,7 +211,7 @@ struct HomeScreen: View {
         .onChange(of: voteClear) { _, clear in model.voting?.clear = clear }
         .onChange(of: together.isOpen) { _, open in
             // Closed from outside (Planlæg's own pile, signing out): no day of it left open.
-            if !open { (spreadDay, spread) = (nil, false) }
+            if !open { (spreadDay, spread, grown) = (nil, false, false) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { awaySince = Date() }
@@ -252,7 +246,7 @@ struct HomeScreen: View {
             preferences.theme == "light" ? .light : preferences.theme == "dark" ? .dark : nil)
     }
 
-    private func months(_ column: CGFloat, side: CGFloat, bottomSafe: CGFloat) -> some View {
+    private func months(_ column: CGFloat, bottomSafe: CGFloat) -> some View {
             ScrollView {
                 // Its own view, drawn again only when what it shows changes: never
                 // as an open day moves (every day changed redrew a year of months
@@ -302,7 +296,8 @@ struct HomeScreen: View {
                 if HomeStars.on { HomeStars.shared.refresh(force: true) }
             }
             .accessibilityIdentifier("home.months")
-            .casyTopBar { header(side: side) }
+            .modifier(TapBesideTheList())
+            .casyTopBar { header }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottom(safe: bottomSafe) }
             .accessibilityHidden(shownDay != nil)
             // Under an open day nothing reaches it: no tap, no swipe, no pull to refresh.
@@ -316,7 +311,8 @@ struct HomeScreen: View {
     private func pick(_ day: Int64, _ from: CGRect?) {
         // Everyone's calendars on it (#288): the day spread out side by side.
         if together.isOpen {
-            if together.laid { spreadOut(day, from: from) }
+            // Beside the list, a tap closes it, whatever it lands on.
+            if together.dropped { together.drop(false) } else if together.laid { spreadOut(day, from: from) }
             return
         }
         // While a vote is answered, a day opens in the day view, the vote still on.
@@ -370,6 +366,7 @@ struct HomeScreen: View {
         guard together.isOpen else { return }
         spreadDay = nil
         spread = false
+        grown = false
         withAnimation(Self.morph) { together.close() }
     }
 
@@ -377,30 +374,39 @@ struct HomeScreen: View {
     private func spreadOut(_ day: Int64, from: CGRect?) {
         spreadCell = from
         spread = false
+        grown = false
         spreadDay = day
         Task { @MainActor in
             withAnimation(TogetherLook.spread) {
                 spread = true
                 together.show(day)
             }
+            // Out: from here it can be swiped. By the clock, as the animation's own word that it
+            // has ended doesn't always come.
+            try? await Task.sleep(for: .milliseconds(480))
+            if spread, spreadDay == day { grown = true }
         }
     }
 
     /// Back on the pile, into the cell of the day it is on now.
     private func gather() {
         guard let day = together.day ?? spreadDay else { return }
+        // The one day again, before it moves.
+        spreadDay = day
+        grown = false
         let back = {
-            spreadDay = day
             withAnimation(TogetherLook.spread) {
                 spread = false
                 together.show(nil)
-            } completion: {
-                if together.day == nil { spreadDay = nil }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(480))
+                if !spread, spreadDay == day { spreadDay = nil }
             }
         }
         spreadCell = HomeFrames.shared.cell(of: day)
         if spreadCell != nil {
-            back()
+            Task { @MainActor in back() }
             return
         }
         position = startOfMonth(day, appTimeZone)
@@ -834,7 +840,7 @@ struct HomeScreen: View {
     /// 8 points under the safe area (APP_TOP_GAP), 40 tall, 4 under it, 16 at the
     /// sides; the title 30 bold, tight (-0.75), its line 37.5, 4 above and under,
     /// 12 at the sides; the weekdays 24 tall in 12 medium; 6 under the block.
-    private func header(side: CGFloat) -> some View {
+    private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The toolbar's row: the toolbar itself floats over it (`toolbar`).
             Color.clear
@@ -846,8 +852,13 @@ struct HomeScreen: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 let day = together.isOpen && spread ? together.day : nil
-                Text(verbatim: day.map { capitalize(dayLabel($0, lang)) } ?? monthTitle(titleMonth))
-                    .font(.system(size: day == nil ? 30 : 24, weight: .bold))
+                Group {
+                    if let day {
+                        TogetherDayTitle(day: day)
+                    } else {
+                        Text(verbatim: monthTitle(titleMonth)).font(.system(size: 30, weight: .bold))
+                    }
+                }
                     .tracking(-0.75)
                     .lineLimit(1)
                     .foregroundStyle(Theme.foreground.color)
@@ -861,6 +872,9 @@ struct HomeScreen: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .contentTransition(.opacity)
+                        // The list lies over it, and says as much.
+                        .opacity(together.dropped ? 0 : 1)
+                        .animation(.easeOut(duration: 0.2), value: together.dropped)
                         .transition(.opacity)
                         .accessibilityIdentifier("together.title")
                 }
@@ -868,7 +882,6 @@ struct HomeScreen: View {
             .frame(height: 37.5)
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
-            .padding(.trailing, side)
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { c in
                     // Monday first; 5 January 2026 was a Monday.
@@ -881,7 +894,6 @@ struct HomeScreen: View {
             .font(.system(size: 12, weight: .medium))
             .frame(height: 24)
             .padding(.bottom, 6)
-            .padding(.trailing, side)
             .accessibilityHidden(true)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { headerBottom = $0 }
@@ -895,9 +907,7 @@ struct HomeScreen: View {
     }
 
     private func monthTitle(_ month: Int64) -> String {
-        let name = capitalize(monthName(month, lang))
-        let year = localDate(month, appTimeZone).year
-        return year == localDate(Native.now, appTimeZone).year ? name : "\(name) \(year)"
+        CasyCore.monthTitle(month, now: Native.now, lang)
     }
 
     private func goToday() {
@@ -1098,8 +1108,6 @@ private struct MonthBlock: View, Equatable {
                     dark: dark, color: color, pick: pick)
             }
         }
-        .frame(width: column * 7, alignment: .leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .id(month.id)
     }
 }

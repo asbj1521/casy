@@ -147,11 +147,27 @@ private struct MovingWeek<Numbers: View>: View {
     }
 }
 
-private struct WeekStrip: View {
+/// What the week row is of, where it isn't your own day view: everyone's calendars (#288)
+/// have the weekdays' letters over them already, a dot under the days that are good, and
+/// words of their own for each.
+struct WeekLook {
+    var letters = true
+    var inset: CGFloat = 4
+    var name = "week"
+    /// Your votes' dates in orange.
+    var votes = true
+    var dot: Color?
+    var dotted: (Int64) -> Bool = { _ in false }
+    var said: (Int64) -> String? = { _ in nil }
+    var reach: (Int64) -> Bool = { _ in true }
+}
+
+struct WeekStrip: View {
     @Binding var day: Int64
     let span: Int
 
     let pager: DayPager
+    let look: WeekLook
 
     /// Which way the week last turned, for its slide.
     @State private var turn: CGFloat = 0
@@ -168,8 +184,9 @@ private struct WeekStrip: View {
     /// way there (so the new date's circle never shows before it arrives).
     @State private var settled: Int64
 
-    init(day: Binding<Int64>, span: Int, pager: DayPager) {
+    init(day: Binding<Int64>, span: Int, pager: DayPager, look: WeekLook = WeekLook()) {
         self.pager = pager
+        self.look = look
         _day = day
         self.span = span
         _settled = State(initialValue: day.wrappedValue)
@@ -186,18 +203,20 @@ private struct WeekStrip: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            HStack(spacing: 0) {
-                ForEach(0..<7, id: \.self) { c in
-                    // Monday first; 5 January 2026 was a Monday.
-                    let d = wallTime(2026, 0, 5 + c, 12, appTimeZone)
-                    Text(verbatim: String(weekdayShortName(d, lang).prefix(1)).uppercased())
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 18)
+            if look.letters {
+                HStack(spacing: 0) {
+                    ForEach(0..<7, id: \.self) { c in
+                        // Monday first; 5 January 2026 was a Monday.
+                        let d = wallTime(2026, 0, 5 + c, 12, appTimeZone)
+                        Text(verbatim: String(weekdayShortName(d, lang).prefix(1)).uppercased())
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 18)
+                    }
                 }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
             GeometryReader { box in
                 if pager.tracking {
                     let start = Int(column(day))
@@ -227,7 +246,7 @@ private struct WeekStrip: View {
                     if abs(dx) > 40, abs(dx) > abs(value.translation.height) { turnWeek(dx < 0 ? 1 : -1) }
                 })
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, look.inset)
         .padding(.bottom, 8)
         .onChange(of: monday) { old, new in turn = new > old ? 1 : -1 }
         .onChange(of: day) { old, new in
@@ -278,8 +297,10 @@ private struct WeekStrip: View {
     }
 
     private func turnWeek(_ direction: Int) {
+        let next = addDays(day, 7 * direction, appTimeZone)
+        guard look.reach(next) else { return }
         turn = CGFloat(direction)
-        withAnimation(Self.slide) { day = addDays(day, 7 * direction, appTimeZone) }
+        withAnimation(Self.slide) { day = next }
     }
 
     private func week(_ monday: Int64, column: CGFloat) -> some View {
@@ -325,9 +346,10 @@ private struct WeekStrip: View {
         let center = !moving && d == (pager.swipedTo ?? settled) && !lensOn
         let isToday = d == today
         // A vote's date on it (the web's `marked`): bold and orange.
-        let marked = HomeModel.shared.votesOn(d)
+        let marked = look.votes && HomeModel.shared.votesOn(d)
+        let there = look.reach(d)
         return Button {
-            withAnimation(Self.slide) { day = d }
+            if there { withAnimation(Self.slide) { day = d } }
         } label: {
             Text(verbatim: "\(localDate(d, appTimeZone).day)")
                 .font(.system(size: 19, weight: center || isToday ? .semibold : marked ? .bold : .regular))
@@ -346,13 +368,19 @@ private struct WeekStrip: View {
                         .animation(nil, value: day)
                         .animation(.easeOut(duration: lensOn ? 0.12 : 0.2), value: lensOn)
                 }
+                .overlay(alignment: .bottom) {
+                    if let dot = look.dot {
+                        Circle().fill(dot).frame(width: 5, height: 5).offset(y: 7).opacity(look.dotted(d) ? 1 : 0)
+                    }
+                }
+                .opacity(there ? 1 : 0.35)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(dayLabel(d, lang))
+        .accessibilityLabel([dayLabel(d, lang), look.said(d)].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(d == day ? .isSelected : [])
-        .accessibilityIdentifier("week.\(dayKey(d, appTimeZone))")
+        .accessibilityIdentifier("\(look.name).\(dayKey(d, appTimeZone))")
     }
 }
 
@@ -360,7 +388,7 @@ private struct WeekStrip: View {
 
 /// The days' names, 44 tall with a line under them, the week number in the
 /// corner (15, muted, centred in the 52 gutter) as Apple has it: alone
-/// "torsdag 8. okt. 2026", side by side "tors. 8. okt."; 15 semibold, orange
+/// "torsdag 8. okt." (its year only when it is another), side by side "tors. 8. okt."; 15 semibold, orange
 /// for today beside another day or for a vote's date, else the text's colour.
 private struct DayNames: View {
     let pager: DayPager
@@ -405,7 +433,7 @@ private struct DayNames: View {
         let local = localDate(midnight, appTimeZone)
         let sep = lang == .da ? "." : ""
         let month = monthShortName(midnight, lang)
-        if span == 1 { return "\(weekdayName(midnight, lang)) \(local.day)\(sep) \(month) \(local.year)" }
+        if span == 1 { return "\(weekdayName(midnight, lang)) \(local.day)\(sep) \(month)\(otherYear(midnight, now: Native.now))" }
         return "\(weekdayShortName(midnight, lang)) \(local.day)\(sep) \(month)"
     }
 }

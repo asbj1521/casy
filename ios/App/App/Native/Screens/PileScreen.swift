@@ -1631,6 +1631,8 @@ struct ThrownLayer<Content: View>: View {
     let name: String
     let color: String
     let width: CGFloat
+    /// How quickly it straightens once pressed.
+    var pressing = 0.45
     @ViewBuilder let content: () -> Content
 
     /// The throw, 0 to 1 over the fall and the hit; and pressed straight, 0 to 1.
@@ -1687,7 +1689,7 @@ struct ThrownLayer<Content: View>: View {
                 withAnimation(.linear(duration: land.duration + PileTiming.impact).delay(land.at)) { flight = 1 }
             }
             .onChange(of: pressed) { _, now in
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { press = now ? 1 : 0 }
+                withAnimation(.spring(response: pressing, dampingFraction: 0.85)) { press = now ? 1 : 0 }
             }
     }
 

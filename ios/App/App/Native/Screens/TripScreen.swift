@@ -336,7 +336,7 @@ private struct DayPicker: View {
                     month = startOfMonth(shown, appTimeZone, -1)
                 }
                 Spacer()
-                Text(verbatim: "\(capitalize(monthName(shown, lang))) \(localDate(shown, appTimeZone).year)")
+                Text(verbatim: monthTitle(shown, now: Native.now, lang))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                 Spacer()

@@ -124,3 +124,28 @@ private func free(_ from: Double, _ to: Double, _ missing: String? = nil) -> Tog
     #expect(togetherPlan(addDays(wednesday, 3, zone), free(8, 23), zone, onto: base).startHour == 12)
     #expect(togetherPlan(wednesday, free(8, 12), zone, onto: base).startHour == 8)
 }
+
+@Test func twoWithTheSameFirstNameGoByTheirLast() {
+    let names = togetherNames(["Jonas Holm", "Sara Lund", "Jonas Kjeldsen", "Emil"])
+    #expect(names.map(\.circle) == ["Holm", "Sara", "Kjel", "Emil"])
+    #expect(names.map(\.said) == ["Jonas Holm", "Sara", "Jonas Kjeldsen", "Emil"])
+    #expect(names.map(\.letter) == ["H", "S", "K", "E"])
+    // However they are written, and with a middle name.
+    #expect(togetherNames(["jonas bech holm", "JONAS Lund"]).map(\.circle) == ["Holm", "Lund"])
+    // Nothing to tell them apart by: as they are.
+    #expect(togetherNames(["Jonas", "Jonas Lund"]).map(\.circle) == ["Jonas", "Lund"])
+}
+
+@Test func aCircleHasRoomForAShortName() {
+    #expect(togetherNames(["Christoffer Bang", "frederik.moe", "Anne-Mette Skov", "Benny"]).map(\.circle) == ["Chri", "Fred", "Anne", "Benny"])
+    #expect(togetherNames(["Anne-Mette Skov"]).map(\.said) == ["Anne-Mette"])
+}
+
+@Test func aTitleNamesOnlyAnotherYear() {
+    let december = wallTime(2026, 11, 31, 23, zone)
+    let january = wallTime(2027, 0, 1, 0, zone)
+    #expect(monthTitle(january, now: december, .da) == "Januar 2027")
+    #expect(monthTitle(january, now: january, .da) == "Januar")
+    #expect(monthTitle(december, now: december, .en) == "December")
+    #expect(monthTitle(december, now: january, .en) == "December 2026")
+}

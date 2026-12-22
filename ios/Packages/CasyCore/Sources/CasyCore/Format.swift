@@ -74,6 +74,18 @@ public func monthShortName(_ ms: Int64, _ lang: Lang) -> String {
     names(lang).monthsShort[localDate(ms, appTimeZone).month]
 }
 
+/// "Oktober", and "Januar 2027" while it is still 2026: a calendar's title names the year only
+/// when it isn't the one we are in.
+public func monthTitle(_ ms: Int64, now: Int64, _ lang: Lang) -> String {
+    capitalize(monthName(ms, lang)) + otherYear(ms, now: now)
+}
+
+/// " 2027" for a day of another year than now, else nothing: what a date in a title ends with.
+public func otherYear(_ ms: Int64, now: Int64) -> String {
+    let year = localDate(ms, appTimeZone).year
+    return year == localDate(now, appTimeZone).year ? "" : " \(year)"
+}
+
 /// "sep. 2026" / "Sep 2026": how long a group has existed (`formatMonthYear`).
 public func monthYear(_ ms: Int64, _ lang: Lang) -> String {
     let d = localDate(ms, appTimeZone)
