@@ -339,9 +339,11 @@ struct RulesScreen: View {
                 if choices.isEmpty {
                     take(answer.rules, answer.windows, answer.built ?? [], answer.states ?? [], answer.message)
                 } else {
-                    // Which one is asked before anything is made of it.
+                    // The parts of every way to read it are found; which one was meant is asked before it is made.
                     message = nil
-                    endFill()
+                    play(ruleSearchScript(choices.flatMap {
+                        made($0.rules, $0.windows, $0.built, $0.states ?? [])
+                    }))
                 }
             } catch {
                 await opening?.value
@@ -356,35 +358,41 @@ struct RulesScreen: View {
         choices = []
         doubt = nil
         filling = texts.last ?? ""
-        take(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message)
+        take(reading.rules, reading.windows, reading.built, reading.states ?? [], reading.message, searched: true)
     }
 
-    /// The proposal as it stands now, played in from what it was.
+    /// The proposal as it stands now, played in from what it was; its parts are found already when it was
+    /// one of several ways to read what was said.
     private func take(
         _ newRules: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [SaidRule],
-        _ newStates: [SaidState], _ newMessage: String?
+        _ newStates: [SaidState], _ newMessage: String?, searched: Bool = false
     ) {
-        let before = (rules: rules, windows: windows, built: built, states: states)
+        let made = made(newRules, newWindows, newBuilt, newStates)
         rules = newRules
         windows = newWindows
         built = newBuilt
         states = newStates
         message = newMessage
-        // Only what is new or changed; a period that comes with a rule asking about it is a part of that.
-        let newBuilt = built.filter { new in !before.built.contains { $0.rule.says(new.rule) } }
-        var made = newBuilt.map { new in
-            RuleBuild(new).over(before.built.first { $0.id == new.id }.map { RuleBuild($0) })
+        play((searched ? [] : ruleSearchScript(made)) + ruleMakeScript(made))
+    }
+
+    /// What is new or changed against the proposal as it stands; a period that comes with a rule
+    /// asking about it is a part of that.
+    private func made(
+        _ newRules: [PersonalRule], _ newWindows: [AvailableWindow], _ newBuilt: [SaidRule], _ newStates: [SaidState]
+    ) -> [RuleBuild] {
+        let fresh = newBuilt.filter { new in !built.contains { $0.rule.says(new.rule) } }
+        var made = fresh.map { new in RuleBuild(new).over(built.first { $0.id == new.id }.map { RuleBuild($0) }) }
+        made += newRules.filter { new in !rules.contains { $0.says(new) } }.map { new in
+            RuleBuild(new).over(rules.first { $0.id == new.id }.map { RuleBuild($0) })
         }
-        made += rules.filter { new in !before.rules.contains { $0.says(new) } }.map { new in
-            RuleBuild(new).over(before.rules.first { $0.id == new.id }.map { RuleBuild($0) })
+        made += newWindows.filter { new in !windows.contains { $0.says(new) } }.map { new in
+            RuleBuild(new).over(windows.first { $0.id == new.id }.map { RuleBuild($0) })
         }
-        made += windows.filter { new in !before.windows.contains { $0.says(new) } }.map { new in
-            RuleBuild(new).over(before.windows.first { $0.id == new.id }.map { RuleBuild($0) })
-        }
-        made += states.filter { new in
-            !before.states.contains { $0.state == new.state } && !newBuilt.contains { $0.rule.asks(about: new.id) }
+        made += newStates.filter { new in
+            !states.contains { $0.state == new.state } && !fresh.contains { $0.rule.asks(about: new.id) }
         }.map { RuleBuild($0) }
-        play(ruleFillScript(made))
+        return made
     }
 
     /// No filling in under reduced motion, or read aloud by VoiceOver: the answer is simply there.
@@ -408,8 +416,8 @@ struct RulesScreen: View {
     private func play(_ frames: [RuleFrame]) {
         fillTask?.cancel()
         guard let first = frames.first, !still, onScreen else { return endFill() }
-        // Shown at once, so the result isn't seen before it is made.
-        fill = first
+        // Shown at once, so the result isn't seen before it is made; softly when nothing was playing.
+        withAnimation(fill == nil ? .smooth(duration: 0.3) : nil) { fill = first }
         fillTask = Task {
             // By the clock, so the many short moments don't add up to a long wait.
             var next = ContinuousClock.now

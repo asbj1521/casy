@@ -296,20 +296,25 @@ private func search(for needed: [String]) -> [RuleFrame] {
     }
 }
 
-/// The answer as frames: the parts it takes found among them all, lined up, set and
-/// joined, a rule at a time. What was there before and stayed as it was isn't shown.
-func ruleFillScript(_ builds: [RuleBuild]) -> [RuleFrame] {
+/// The parts the answer takes, found among them all.
+func ruleSearchScript(_ builds: [RuleBuild]) -> [RuleFrame] {
     guard !builds.isEmpty else { return [] }
     // One this app doesn't know yet isn't up there to be found.
     let known = Set(RuleFacts.all.map(\.fact))
     var taken: Set<String> = []
     let needed = builds.flatMap(\.pieces).map(\.fact).filter { known.contains($0) && taken.insert($0).inserted }
-    let found = search(for: needed).map { frame in
+    return search(for: needed).map { frame in
         var frame = frame
         frame.builds = builds
         return frame
     }
-    var now = found.last ?? RuleFrame(builds: builds)
+}
+
+/// Those parts lined up, set and joined, a rule at a time. What was there before
+/// and stayed as it was isn't shown.
+func ruleMakeScript(_ builds: [RuleBuild]) -> [RuleFrame] {
+    guard !builds.isEmpty else { return [] }
+    var now = RuleFrame(picked: Set(builds.flatMap(\.pieces).map(\.fact)), builds: builds)
     var frames: [RuleFrame] = []
     func push(_ ms: Int, tap: Bool = false, _ change: (inout RuleFrame) -> Void) {
         change(&now)
@@ -342,8 +347,8 @@ func ruleFillScript(_ builds: [RuleBuild]) -> [RuleFrame] {
 
     // Many rules go by faster, so nobody waits long for them.
     let total = frames.reduce(0) { $0 + $1.ms }
-    guard total > RuleTiming.longest else { return found + frames }
-    return found + frames.map { frame in
+    guard total > RuleTiming.longest else { return frames }
+    return frames.map { frame in
         var quick = frame
         quick.ms = frame.ms * RuleTiming.longest / total
         return quick

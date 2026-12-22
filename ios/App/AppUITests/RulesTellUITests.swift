@@ -96,10 +96,15 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rules.add"].waitForExistence(timeout: 10))
         before(app)
         write(app, "ikke fredagsbar uden Freja")
-        let found = expectation(
-            for: NSPredicate(format: "value == '5'"), evaluatedWith: app.descendants(matching: .any)["rules.fill"])
-        XCTAssertEqual(XCTWaiter.wait(for: [found], timeout: 30), .completed, "all five are found " + when)
+        finds(5, app, when)
         XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 20))
+    }
+
+    private func finds(_ parts: Int, _ app: XCUIApplication, _ when: String) {
+        let found = expectation(
+            for: NSPredicate(format: "value == %@", String(parts)),
+            evaluatedWith: app.descendants(matching: .any)["rules.fill"])
+        XCTAssertEqual(XCTWaiter.wait(for: [found], timeout: 30), .completed, "all \(parts) are found " + when)
     }
 
     /// A named thing in the calendar (#301): said, shown, changed to a word in the title, and kept.
@@ -586,6 +591,8 @@ final class RulesTellUITests: XCTestCase {
     func testTwoWaysToReadItAreAskedAbout() {
         let app = openTell()
         write(app, "ikke løb tidligt")
+        // The parts of both ways are found before it is asked (#300).
+        finds(3, app, "with two ways to read it")
         let second = app.buttons["rules.choice.1"]
         XCTAssertTrue(second.waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["rules.choice.0"].label.contains("Aldrig med Løbeklubben før kl. 10:00"))
