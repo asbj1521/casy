@@ -31,14 +31,59 @@ public protocol HTTPTransport: Sendable {
 
 public struct URLSessionTransport: HTTPTransport {
     private let session: URLSession
+    private static let connection = FreshConnection()
 
     public init(session: URLSession = .shared) {
         self.session = session
     }
 
     public func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        try await session.data(for: request)
+        await Self.connection.prepare(session)
+        do {
+            let answer = try await session.data(for: request)
+            await Self.connection.used()
+            return answer
+        } catch {
+            await Self.connection.stale()
+            throw error
+        }
     }
+}
+
+/// A connection left alone for a while may be closed at the other end without
+/// the phone knowing, and the next call on it then fails as if there were no
+/// internet. So the first call after a pause opens a new one. Never by sending
+/// a failed call again: it may have arrived, and a suggestion would go out twice.
+actor FreshConnection {
+    private let pause: Duration
+    private let renew: @Sendable (URLSession) async -> Void
+    /// When it was last known to work; nil once a call has failed.
+    private var last: ContinuousClock.Instant? = .now
+    private var renewing: Task<Void, Never>?
+
+    init(
+        pause: Duration = .seconds(20),
+        renew: @escaping @Sendable (URLSession) async -> Void = { await $0.flush() }
+    ) {
+        self.pause = pause
+        self.renew = renew
+    }
+
+    /// Calls made side by side wait for the same new connection.
+    func prepare(_ session: URLSession) async {
+        if let renewing { return await renewing.value }
+        if let last, .now - last < pause { return }
+        let task = Task { [renew] in await renew(session) }
+        renewing = task
+        await task.value
+        renewing = nil
+        last = .now
+    }
+
+    func used() { last = .now }
+
+    /// One failed: the next starts over on a new one.
+    func stale() { last = nil }
 }
 
 /// A call that failed, with what to show the person.

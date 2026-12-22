@@ -13,7 +13,8 @@
  * app too old, so the page asks it to update (#281), and `{ phoneCalendar:
  * { externalId, name } }` with that calendar on this phone (the app's labels, #282),
  * and `{ ruleNotes: true }` with dates that no longer fit Mia's rules about who comes (#293),
- * `{ ruleYes: true }` with a yes ready to send (#299),
+ * `{ ruleYes: true }` with a yes ready to send (#299), `"five"` for five dates of
+ * Brætspilsaften, `"outdated"` for none as a calendar is out of date,
  * and `{ ruleAsks: true }` with a question of hers and something she wanted to know (#296),
  * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
@@ -140,7 +141,7 @@ createServer((request, response) => {
         reasons?: boolean;
         ruleNotes?: boolean;
         ruleAsks?: boolean;
-        ruleYes?: boolean;
+        ruleYes?: boolean | "five" | "outdated";
       };
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
@@ -180,7 +181,23 @@ createServer((request, response) => {
       if (seed.ruleYes) {
         for (const event of backend.world.events) {
           const ids = event.candidates.map((c) => c.id).slice(0, -1);
-          if (event.status === "pending" && ids.length > 0) event.ruleYes = ids;
+          if (event.status !== "pending" || ids.length === 0) continue;
+          if (seed.ruleYes === "outdated") event.ruleYesOff = "outdated";
+          else event.ruleYes = ids;
+        }
+        const games = backend.world.events.find((e) => e.id === "ev-boardgames");
+        if (seed.ruleYes === "five" && games) {
+          const last = games.candidates[games.candidates.length - 1];
+          for (const day of ["22", "24"]) {
+            games.candidates.push({
+              ...last,
+              id: `d-bg-oct-${day}`,
+              start: `2026-10-${day}T17:00:00.000Z`,
+              end: `2026-10-${day}T20:00:00.000Z`,
+              answers: {},
+            });
+          }
+          games.ruleYes = games.candidates.map((c) => c.id);
         }
       }
       // The app's own labels test (#282, TestPhone.swift): a calendar it made on the

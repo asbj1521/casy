@@ -148,6 +148,12 @@ final class VoteDeck {
         return dates.filter { ids.contains($0.id) && answerOf($0) == nil && clashes($0).isEmpty }
     }
 
+    /// Why your rule's yes isn't ready, until something is answered here.
+    var readyOff: String? {
+        guard given.isEmpty, event.status == .pending else { return nil }
+        return event.ruleYesOff.flatMap(CasyStrings.voteReadyOff)
+    }
+
     func answerMyself() { readyDone = true }
 
     /// The yes sent to these, as if each was answered; what is left is answered as
@@ -361,6 +367,12 @@ struct HomeVotePanel: View {
             } else if deck.done || deck.current == nil {
                 thanks.frame(height: cardHeight)
             } else if let current = deck.current {
+                if let off = deck.readyOff {
+                    Notice(off, tone: .info)
+                        .padding(.top, 12)
+                        .collapsed(isFolded)
+                        .accessibilityIdentifier("vote.ready.off")
+                }
                 cards(current)
                     .frame(height: cardHeight)
                     .padding(.top, isFolded ? 0 : short ? 8 : 12)
@@ -493,7 +505,11 @@ struct HomeVotePanel: View {
             .accessibilityAddTraits(.isHeader)
             .padding(.top, 14)
             .padding(.bottom, 6)
-            ForEach(dates, id: \.id) { date in readyRow(date, on: !leftOut.contains(date.id)) }
+            // With large text there may be more of them than the screen has room for.
+            ViewThatFits(in: .vertical) {
+                readyRows(dates)
+                ScrollView { readyRows(dates) }
+            }
             VStack(spacing: 8) {
                 FlowButton(busy: deck.isSending) {
                     Task { await deck.sendReady(chosen) }
@@ -512,6 +528,12 @@ struct HomeVotePanel: View {
         .disabled(deck.isSending)
     }
 
+    private func readyRows(_ dates: [CandidateDate]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(dates, id: \.id) { date in readyRow(date, on: !leftOut.contains(date.id)) }
+        }
+    }
+
     private func readyRow(_ date: CandidateDate, on: Bool) -> some View {
         let headline = formatHeadline(
             deck.event.settings.kind, vacationDays: deck.event.settings.days ?? 0, start: date.start, end: date.end, lang,
@@ -528,6 +550,8 @@ struct HomeVotePanel: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.mutedForeground.color)
                 }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 LucideIcon("check", size: 20, stroke: 2.5)
                     .foregroundStyle(Theme.emerald600.color)

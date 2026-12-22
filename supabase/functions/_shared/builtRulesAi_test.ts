@@ -987,6 +987,35 @@ Deno.test(
       assertStringIncludes(remark(all, "da")!, "Hvem skal det gælde?");
       assertStringIncludes(remark(all, "en")!, "Who is it for?");
     }
+    // A maybe is never made a yes, or being told, without a word (#299).
+    const saying = (text: string, effect: string) =>
+      readReading(
+        "end_turn",
+        answer({ rules: [{ effect, any: [{ all: [football] }], except: [] }] }),
+        world,
+        [],
+        now,
+        {
+          states: [],
+          knowsStates: true,
+          knowsNamed: true,
+          knowsAsks: true,
+          knowsWeather: true,
+          knowsSchool: true,
+          knowsCan: true,
+          knowsSet: true,
+          knowsNudge: true,
+          knowsYes: true,
+          text,
+        },
+      )!;
+    for (const text of ["Sig måske til fodbold", "svar altid måske", "answer with a maybe"]) {
+      for (const effect of ["yes", "tell"]) {
+        assertEquals(saying(text, effect).built, [], text);
+        assertStringIncludes(remark(saying(text, effect), "da")!, "ikke et måske");
+      }
+    }
+    assertEquals(saying("Sig til, måske, hvis det er fodbold", "tell").built.length, 1);
     const by = read(yes([[wire("by", { who: ["Mikkel"] })]]));
     assertEquals(by.built[0].any, [[{ fact: "by", people: ["p-mikkel"] }]]);
     assertEquals(by.against, null);

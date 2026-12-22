@@ -88,10 +88,10 @@ const event = {
   event_proposal_dates: dates,
   event_invitees: [{ profile_id: "me" }, { profile_id: "ida" }],
 };
-const calendar = (synced = new Date().toISOString()) => ({
+const calendar = (synced = new Date().toISOString(), priority = "normal") => ({
   id: "s1",
   purpose: null,
-  priority: "normal",
+  priority,
   event_priorities: [],
   calendar_connections: {
     profile_id: "me",
@@ -129,8 +129,11 @@ async function ready(
     new Map(Object.entries(answers)),
     now,
   );
-  return found.get("e1") ?? [];
+  offs = found.get("e1")?.off;
+  return found.get("e1")?.dates ?? [];
 }
+/** Why the last one had none ready, when it said. */
+let offs: string | undefined;
 
 const always = rule("yes", [[football]]);
 
@@ -179,9 +182,72 @@ Deno.test("only where they are free, by a calendar that is there and up to date"
     end_at: "2027-04-09T20:00:00Z",
   };
   assertEquals(await ready([always], { tables: { calendar_busy_cache: [busy] } }), ["tue", "sun"]);
+  assertEquals(offs, undefined);
   assertEquals(await ready([always], { tables: { calendar_sources: [] } }), []);
+  assertEquals(offs, "noCalendar");
   const old = calendar(new Date(Date.now() - 5 * 86_400_000).toISOString());
   assertEquals(await ready([always], { tables: { calendar_sources: [old] } }), []);
+  assertEquals(offs, "outdated");
+  // Not said when no date would have been ready anyway.
+  const all = { ...busy, start_at: "2027-04-05T00:00:00Z", end_at: "2027-04-12T00:00:00Z" };
+  const both = { calendar_sources: [old], calendar_busy_cache: [all] };
+  assertEquals(await ready([always], { tables: both }), []);
+  assertEquals(offs, undefined);
+  assertEquals(await ready([rule("never", [[friday]])], { tables: both }), []);
+  assertEquals(offs, undefined);
+});
+
+Deno.test("what they would skip gives way, their own rather-nots don't", async () => {
+  const busy = {
+    source_id: "s1",
+    start_at: "2027-04-09T16:30:00Z",
+    end_at: "2027-04-09T20:00:00Z",
+  };
+  const tables = {
+    calendar_sources: [calendar(undefined, "skip")],
+    calendar_busy_cache: [busy],
+  };
+  assertEquals(await ready([always], { tables }), ["tue", "fri", "sun"]);
+  assertEquals(await ready([always, rule("rather", [[friday]])], { tables }), ["tue", "sun"]);
+  const never = { ...tables, calendar_sources: [calendar(undefined, "never")] };
+  assertEquals(await ready([always], { tables: never }), ["tue", "sun"]);
+  // One of the fixed kinds makes blocks that look the same.
+  const kept = (strength: string) => ({
+    ...tables,
+    personal_rules: [
+      {
+        profile_id: "me",
+        built: [{ ...always!, id: "r-0" }],
+        states: [],
+        named: null,
+        rules: [{ id: "x", kind: "dayFree", days: [5], strength }],
+      },
+    ],
+  });
+  assertEquals(await ready([always], { tables: kept("rather") }), ["tue", "sun"]);
+  assertEquals(await ready([always], { tables: kept("never") }), ["tue", "sun"]);
+});
+
+Deno.test("near something important of theirs they look for themselves", async () => {
+  const exam = {
+    profile_id: "me",
+    // The morning after the Friday.
+    starts_at: "2027-04-10T07:00:00Z",
+    level: "critical",
+    avoid: ["lateNight", "alcohol"],
+    prep_days: 1,
+  };
+  const tables = { ai_day_facts: [exam] };
+  const party = { effects: ["alcohol"], strain: "moderate", recoveryDays: 0, runsLate: true };
+  assertEquals(await ready([always], { tables, change: { impact: party } as object }), [
+    "tue",
+    "sun",
+  ]);
+  assertEquals(await ready([always], { change: { impact: party } as object }), [
+    "tue",
+    "fri",
+    "sun",
+  ]);
 });
 
 Deno.test(

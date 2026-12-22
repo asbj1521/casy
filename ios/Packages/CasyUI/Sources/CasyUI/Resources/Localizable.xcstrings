@@ -23461,6 +23461,23 @@
         }
       }
     },
+    "rules.deleteAsk.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reglen slettes."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rule is deleted."
+          }
+        }
+      }
+    },
     "rules.deleteConfirm": {
       "extractionState": "manual",
       "localizations": {
@@ -29118,6 +29135,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your yes is only sent when you press Send"
+          }
+        }
+      }
+    },
+    "vote.ready.off.outdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit ja er ikke klar, for en af dine kalendere er ikke opdateret."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your yes isn't ready, as one of your calendars is out of date."
+          }
+        }
+      }
+    },
+    "vote.ready.off.noCalendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit ja er først klar, når du har en kalender med."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your yes is only ready once you have added a calendar."
           }
         }
       }

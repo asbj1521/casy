@@ -94,7 +94,13 @@ struct HomeScreen: View {
                             .background(Theme.background.color.ignoresSafeArea().opacity(dayOpen ? 1 : 0))
                         }
                     }
-                toolbar.zIndex(2)
+                // A vote as tall as the screen (large text) lies over it: its glass would still take the touches.
+                let covered = deck != nil && voteClear > box.size.height + box.safeAreaInsets.bottom - Self.toolbarRoom
+                toolbar
+                    .opacity(covered ? 0 : 1)
+                    .allowsHitTesting(!covered)
+                    .accessibilityHidden(covered)
+                    .zIndex(2)
                 if let agreed {
                     AgreedCard(event: agreed) { from in flyIn(agreed, from: from) }
                         .transition(.opacity)

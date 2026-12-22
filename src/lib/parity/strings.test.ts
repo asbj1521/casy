@@ -1391,6 +1391,14 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "vote.ready.title": { da: "Dit ja er klar", en: "Your yes is ready" },
   "vote.ready.send.one": { da: "Send ja til 1 dato", en: "Send yes to 1 date" },
   "vote.ready.send.many": { da: "Send ja til %d datoer", en: "Send yes to %d dates" },
+  "vote.ready.off.outdated": {
+    da: "Dit ja er ikke klar, for en af dine kalendere er ikke opdateret.",
+    en: "Your yes isn't ready, as one of your calendars is out of date.",
+  },
+  "vote.ready.off.noCalendar": {
+    da: "Dit ja er først klar, når du har en kalender med.",
+    en: "Your yes is only ready once you have added a calendar.",
+  },
   "vote.ready.self": { da: "Svar selv", en: "Answer myself" },
   "rules.built.fact.unmet": { da: "Uden aftale i", en: "Without plans for" },
   "rules.built.fact.starts": { da: "Starter", en: "Starts" },
@@ -1951,6 +1959,10 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.deleteAsk": {
     da: "Reglen slettes, og dine grupper kan igen få datoer, den holdt fri.",
     en: "The rule is deleted, and your groups can get the dates it kept free again.",
+  },
+  "rules.deleteAsk.other": {
+    da: "Reglen slettes.",
+    en: "The rule is deleted.",
   },
   "rules.deleteConfirm": { da: "Slet", en: "Delete" },
   "rules.windows": { da: "Tider du kan", en: "Times you can" },

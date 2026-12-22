@@ -131,16 +131,45 @@ final class HomeUITests: XCTestCase {
         XCTAssertFalse(card.label.contains("Du svarede"), card.label)
     }
 
-    @MainActor private func openReadyVote(_ more: [String] = []) async throws -> XCUIApplication {
+    /// Five dates at the largest text: the dates scroll, and every button can be reached.
+    @MainActor func testAReadyYesFitsTheLargestText() async throws {
+        let app = try await openReadyVote(
+            ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], yes: #""five""#)
+        shot("vote-ready-largest")
+        for id in ["vote.done", "vote.ready.send", "vote.ready.self"] {
+            XCTAssertTrue(app.buttons[id].isHittable, id)
+        }
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'vote.ready.d'"))
+        XCTAssertGreaterThanOrEqual(rows.element(boundBy: 1).frame.minY, rows.element(boundBy: 0).frame.maxY - 1)
+        let dates = app.descendants(matching: .any)["vote.panel"].scrollViews.firstMatch
+        for _ in 0..<4 { dates.swipeUp() }
+        XCTAssertTrue(rows.element(boundBy: rows.count - 1).isHittable, "the last date can be scrolled to")
+        shot("vote-ready-largest-end")
+    }
+
+    /// A rule has a yes, but a calendar is out of date: it says so, and is answered as always.
+    @MainActor func testWhyNoYesIsReadyIsSaid() async throws {
+        let app = try await openReadyVote(yes: #""outdated""#, waitFor: "vote.accepted")
+        let note = text(app, containing: "en af dine kalendere er ikke opdateret")
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["vote.ready.send"].exists)
+        shot("vote-ready-off")
+        app.buttons["vote.accepted"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor private func openReadyVote(
+        _ more: [String] = [], yes: String = "true", waitFor: String = "vote.ready.send"
+    ) async throws -> XCUIApplication {
         var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
         reset.httpMethod = "POST"
-        reset.httpBody = Data(#"{"ruleYes":true}"#.utf8)
+        reset.httpBody = Data(#"{"ruleYes":\#(yes)}"#.utf8)
         _ = try await URLSession.shared.data(for: reset)
         let app = launch(more)
         let pill = app.buttons["home.pill"]
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
         pill.tap()
-        XCTAssertTrue(app.buttons["vote.ready.send"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[waitFor].waitForExistence(timeout: 10))
         return app
     }
 

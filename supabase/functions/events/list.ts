@@ -4,7 +4,7 @@ import { currentDate, type EventMode } from "../_shared/events.ts";
 import { pictureLinks } from "../_shared/pictures.ts";
 import { cleanProfile } from "../_shared/profileAi.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
-import { readyYes } from "./readyYes.ts";
+import { type Ready, readyYes } from "./readyYes.ts";
 import { ruleNotes } from "./ruleNotes.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
 
@@ -207,7 +207,7 @@ export async function listEvents(
     // The dates their yes is ready for (#299). Without it the vote is answered as any other.
     readyYes(db, profileId, proposals, inviteesOf, answerOf).catch((err) => {
       console.error("events: no yes could be made ready", err);
-      return new Map<string, string[]>();
+      return new Map<string, Ready>();
     }),
   ]);
 
@@ -280,7 +280,9 @@ export async function listEvents(
       ),
       ...(notes.get(p.id)?.ruleNotes.length ? { ruleNotes: notes.get(p.id)!.ruleNotes } : {}),
       ...(notes.get(p.id)?.ruleAsks.length ? { ruleAsks: notes.get(p.id)!.ruleAsks } : {}),
-      ...(ready.has(p.id) ? { ruleYes: ready.get(p.id) } : {}),
+      ...(ready.get(p.id)?.dates.length ? { ruleYes: ready.get(p.id)!.dates } : {}),
+      // Their rule has a yes, but nothing tells us whether they are free.
+      ...(ready.get(p.id)?.off ? { ruleYesOff: ready.get(p.id)!.off } : {}),
       // Weekly (#94): the coming weeks someone can't make (named) or that are off.
       ...(weeksOf.has(p.id)
         ? {

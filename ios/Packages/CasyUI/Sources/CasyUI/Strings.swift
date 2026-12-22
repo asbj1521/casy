@@ -961,6 +961,10 @@ public enum CasyStrings {
     public static var voteReadyTitle: String { text("vote.ready.title") }
     public static func voteReadySend(_ n: Int) -> String { count("vote.ready.send", n) }
     public static var voteReadySelf: String { text("vote.ready.self") }
+    /// Why no yes is ready though a rule has one; nil for a reason from a newer function.
+    public static func voteReadyOff(_ why: String) -> String? {
+        ["outdated", "noCalendar"].contains(why) ? text("vote.ready.off.\(why)") : nil
+    }
     public static var voteLater: String { text("swipe.later") }
     public static var voteDone: String { text("swipe.done") }
     public static var voteMoveConfirm: String { text("swipe.moveConfirm") }
@@ -1452,6 +1456,8 @@ public enum CasyStrings {
     public static func rulesMinutes(_ minutes: Int) -> String { String(format: text("rules.minutes"), minutes) }
     public static var rulesDelete: String { text("rules.delete") }
     public static var rulesDeleteAsk: String { text("rules.deleteAsk") }
+    /// For a rule that keeps no date free (#299): a yes that is ready, one that fills in a plan.
+    public static var rulesDeleteAskOther: String { text("rules.deleteAsk.other") }
     public static var rulesDeleteConfirm: String { text("rules.deleteConfirm") }
     public static var rulesSaveFailed: String { text("rules.saveFailed") }
     public static var rulesLoadFailed: String { text("rules.loadFailed") }

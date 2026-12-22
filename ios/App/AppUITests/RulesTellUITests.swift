@@ -182,6 +182,11 @@ final class RulesTellUITests: XCTestCase {
         app.buttons["rules.tell.save"].tap()
         XCTAssertTrue(app.buttons["rules.built.0"].waitForExistence(timeout: 10))
         shot("rules-yes-kept")
+        // It kept no date free, so none is said to come back.
+        app.buttons["rules.built.0"].tap()
+        app.buttons["rules.delete"].tap()
+        XCTAssertTrue(app.staticTexts["Reglen slettes."].waitForExistence(timeout: 5))
+        shot("rules-yes-delete")
     }
 
     /// "Always two hours at the pitch" (#299): kept as a rule without days, a part of it

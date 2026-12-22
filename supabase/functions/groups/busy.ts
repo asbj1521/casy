@@ -393,6 +393,10 @@ export async function groupBusy(
       known: knownBy.get(id) ?? new Set(),
     };
   };
+  // For a yes that is ready (#299): what they would skip gives way, as it may when we
+  // look for dates, but never a rule of their own.
+  const mine = ownOf ? (busyByMember.get(ownOf) ?? []) : [];
+  const beforeRules = mine.length;
   if (rules) {
     // Those that ask who is coming (#293) wait until everyone's time is known.
     const asking: Asking[] = [];
@@ -406,10 +410,10 @@ export async function groupBusy(
       own.push(...ruleBlocks(theirs, inputs, context.get(row.profile_id) ?? [], from, to));
       if (built.length === 0) continue;
       days ??= new Days(from.getTime(), to.getTime());
-      const mine = built.some(dependsOnOwn) ? ownTime(row.profile_id) : undefined;
+      const time = built.some(dependsOnOwn) ? ownTime(row.profile_id) : undefined;
       const waiting = built.filter(dependsOnPeople);
       const now = built.filter((r) => !waiting.includes(r));
-      const told = { ...toldBy(row), own: mine };
+      const told = { ...toldBy(row), own: time };
       own.push(...builtBlocks(now, { ...plan, ...told }, from, to, days));
       if (waiting.length > 0) asking.push({ id: row.profile_id, rules: waiting, ...told });
     }
@@ -450,6 +454,12 @@ export async function groupBusy(
     truncated,
     ...(aboutPlan ? { aboutPlan } : {}),
     // Whether their time is known at all: a rule alone says nothing of what is in a calendar.
-    ...(ownOf ? { own: ownTime(ownOf), ownKnown: hasTimes.has(ownOf) } : {}),
+    ...(ownOf
+      ? {
+          own: ownTime(ownOf),
+          ownKnown: hasTimes.has(ownOf),
+          ownTaken: mine.filter((b, i) => i >= beforeRules || b.priority !== "skip"),
+        }
+      : {}),
   };
 }

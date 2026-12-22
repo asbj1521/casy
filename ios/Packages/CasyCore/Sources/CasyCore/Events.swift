@@ -297,6 +297,8 @@ public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var ruleAsks: [RuleHint]?
     /// The dates your own yes is ready for (#299), by id; none from an older function.
     public var ruleYes: [String]?
+    /// Why none is ready though a rule has a yes (#299): "outdated" or "noCalendar".
+    public var ruleYesOff: String?
 
     public init(
         id: String,

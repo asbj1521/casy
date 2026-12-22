@@ -75,6 +75,8 @@ export interface Event {
   place: string | null;
   note: string | null;
   settings: unknown;
+  /** What it is likely to cause (#113), as stored. */
+  impact?: unknown;
   event_proposal_dates: EventDate[];
 }
 
@@ -91,7 +93,7 @@ export interface RulesRow {
 export const RULES = "profile_id, built, states, named, town, winter_week";
 
 export const EVENT =
-  "id, group_id, status, mode, created_by, title, place, note, settings, event_proposal_dates(id, starts_at, ends_at, chosen_at), event_invitees(profile_id)";
+  "id, group_id, status, mode, created_by, title, place, note, settings, impact, event_proposal_dates(id, starts_at, ends_at, chosen_at), event_invitees(profile_id)";
 export type EventRow = Event & { event_invitees: { profile_id: string }[] };
 
 const checkedRules = (row: Pick<RulesRow, "built">): BuiltRule[] =>

@@ -111,6 +111,8 @@ export interface SuggestedEvent {
   }[];
   /** The dates a rule of your own has a yes ready for (#299); the app sends it. */
   ruleYes?: string[];
+  /** Why none is, though a rule has one: nothing tells whether you are free. */
+  ruleYesOff?: "outdated" | "noCalendar";
 }
 
 /**

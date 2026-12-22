@@ -211,7 +211,7 @@ Effects:
 - ask: the date is fine, but they want to be asked before they are down for it: "ask me first", "check with me before anything after nine", "spørg mig først".
 - tell: the date is fine, but they want to know: "let me know if it's the night before an exam", "sig til, hvis det er en søndag". Only for being told or asked in so many words; a plain wish not to is never or rather.
 - can: they can be met then although their calendar says they are busy, every time and not only between two dates: "ignore the gym if it's the old gang", "I can always move swimming for the family", "familien må gerne lægge noget oven i mit arbejde". Always with what it is for, or which days: a group, a weekday, what is planned. The thing in their calendar that gives way is named, "during": one certain activity goes in who as they say it ("fitness", "svømning", "gym"), never as sport, which would free every other sport too; "work", "shift" and "lecture" go in list. To ignore, drop, forget, skip or move something of their own when it is a certain group ("glem yoga, når det er drengene") is always this: it is the yoga that gives way, not the group. When they name nothing that gives way ("I always have time for the family"), it is can with the group alone. Only when they say that something they have on gives way, or that they always can: "the family comes first" is prefer, and "best with the family" too.
-- yes: they want their yes to be given for them when dates are suggested: "always say yes to football", "sig altid ja til brætspil", "if Mette asks, I'm in", "svar ja for mig, når drengene foreslår noget om fredagen". Only for saying yes, answering or being in. Always with whom it is for: a group, or by, the one who suggests it. The days, the clock and the like that they say it for go in the same all, and what it doesn't go for in except. That they have time, can or would like to ("I always have time for the family") is can or prefer, never yes. Never for a no or a maybe: "always say no to Mondays" is never.
+- yes: they want their yes to be given for them when dates are suggested: "always say yes to football", "sig altid ja til brætspil", "if Mette asks, I'm in", "svar ja for mig, når drengene foreslår noget om fredagen". Only for saying yes, answering or being in. Always with whom it is for: a group, or by, the one who suggests it. The days, the clock and the like that they say it for go in the same all, and what it doesn't go for in except. That they have time, can or would like to ("I always have time for the family") is can or prefer, never yes. Whether they are free then is looked up for every yes, so "when I'm free", "if I can", "if I have time", "når jeg er fri", "hvis jeg kan" are said by no test: no emptyDay, dayOff, workDay or near, and nothing in except. Only "har fri", off work, is dayOff. Never for a no: "always say no to Mondays" is never. A maybe given for them ("say maybe to football", "svar måske til drengene") is no rule at all, and neither tell nor ask.
 - state: no rule at all, but a period of their life they tell about. See States. name is only for this one, "" for the others.
 
 The circumstances are "any": a list of alternatives, and the rule holds when one of them does. Each alternative is "all": tests that must all be true at the same time. Nearly always there is one alternative. Use two only for a real "or" between different kinds of test; a choice within one test (Monday or Tuesday) goes in that test's list. An empty "all" means always, and only ever stands in "any": for "only", it is any that is always, and what is fine goes in except, never the other way round.
@@ -307,6 +307,7 @@ Examples:
 "Ignore the gym if it's the old gang": can, all: group the old gang; named who "gym", from "during".
 "Sig altid ja til drengene, bare ikke om søndagen": yes, all: group drengene; except: weekday 7.
 "Say yes to everything": yes, any: always; we ask whom it is for.
+"Sig ja til kollegerne, når jeg er fri": yes, all: group kollegerne; except: [].
 "Fodbold er altid to timer på banen": setups, who fodbold, minutes 120, place "Banen"; no rule.
 "Hvis jeg ikke har set drengene i en måned, så find en lørdag": setups, who drengene, unmet 30, days 6; no rule.
 "Glem yoga, når det er drengene": can, all: group drengene; named who "yoga", from "during".
@@ -694,6 +695,8 @@ export interface Reading {
   against: "left" | "told" | null;
   /** A yes to whatever anyone suggests was left out: it must say whom it is for (#299). */
   toAll?: boolean;
+  /** They wanted a maybe given for them, and only a yes can be ready (#299). */
+  maybe?: boolean;
   /** Names that are no group or person we know, or more than one. */
   unclear: { said: string; what: "group" | "person"; options: string[]; found: boolean }[];
   /** What no test says, in the person's words. */
@@ -1080,6 +1083,7 @@ export function readReading(
   const built: BuiltRule[] = [];
   let against: Reading["against"] = null;
   let toAll = false;
+  const maybe = MAYBE.test(said);
 
   // States first, so a rule finds the one it is about: by its name, among
   // those just told, those on screen and those kept.
@@ -1167,6 +1171,8 @@ export function readReading(
       cannot.push("");
       continue;
     }
+    // Never turned into being told, or a yes, without a word.
+    if (maybe && ["yes", "tell", "ask"].includes(rule.effect)) continue;
     if ((!knowsCan && rule.effect === "can") || (!knowsYes && rule.effect === "yes")) {
       cannot.push("");
       continue;
@@ -1259,6 +1265,7 @@ export function readReading(
     states,
     against,
     ...(toAll ? { toAll } : {}),
+    ...(maybe ? { maybe } : {}),
     unclear,
     cannot,
     question: question === null ? null : withoutDashes(question),
@@ -1329,6 +1336,10 @@ function setupToWire(rule: BuiltRule, ids: string[]): WireSetup {
 
 /** Words that turn a rule round: what is fine is said, and the rest is out. */
 const ONLY = /(^|[^\p{L}])(kun|bare|udelukkende|only|just|solely)([^\p{L}]|$)/iu;
+
+/** An answer of maybe wanted: "sig altid måske til drengene", "answer with a maybe". Not "sig til, måske". */
+const MAYBE =
+  /(?<!\p{L})(sig|svar|stem|say|answer|reply|vote)(\s+(bare|altid|gerne|bare altid|just|always|with|with a|a|med|et|med et))?\s+(måske|maybe)(?!\p{L})/iu;
 
 /** A rule only about dates that have passed. */
 const gone = (rule: BuiltRule, today: string) =>
@@ -1826,6 +1837,11 @@ export function remark(reading: Reading, lang: Lang): string | null {
     return da
       ? "Et ja kan kun være klar til en gruppe, eller når en bestemt person foreslår noget. Hvem skal det gælde?"
       : "A yes can only be ready for a group, or for when a certain person suggests something. Who is it for?";
+  }
+  if (reading.maybe) {
+    return da
+      ? "Kun et ja kan være klar på forhånd, ikke et måske. Skriv det som et ja, hvis du hellere vil det."
+      : "Only a yes can be ready ahead of time, not a maybe. Write it as a yes if you'd like that instead.";
   }
   if (reading.question) return reading.question;
   const dayless = reading.states.find((s) => s.when.length === 0);

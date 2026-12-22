@@ -502,7 +502,12 @@ struct BuiltEditor: View {
             isKept: change == nil,
             removal: isNew
                 ? nil
-                : .init(label: CasyStrings.rulesDelete, ask: CasyStrings.rulesDeleteAsk, id: "rules.delete") {
+                : .init(
+                    label: CasyStrings.rulesDelete,
+                    ask: ["never", "rather"].contains(start.rule.effect)
+                        ? CasyStrings.rulesDeleteAsk : CasyStrings.rulesDeleteAskOther,
+                    id: "rules.delete"
+                ) {
                     try await model.removeBuilt(start.id)
                     finished()
                 },

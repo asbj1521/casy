@@ -2660,6 +2660,44 @@
     },
     {
       "lang": "da",
+      "say": "Sig ja til Fodbold, når jeg er fri",
+      "when": [
+        ["2027-04-07 11:00-13:00", "yes", "Fodbold"],
+        ["2027-04-10 18:00-20:00", "yes", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "sig ja til familien hvis jeg kan",
+      "when": [
+        ["2027-04-07 11:00-13:00", "yes", "Familien"],
+        ["2027-04-10 18:00-20:00", "yes", "Familien"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Say yes to Brætspil whenever I'm free",
+      "when": [
+        ["2027-04-07 11:00-13:00", "yes", "Brætspil"],
+        ["2027-04-10 18:00-20:00", "yes", "Brætspil"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Sig måske til Fodbold",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Fodbold"]],
+      "none": true,
+      "message": true
+    },
+    {
+      "lang": "en",
+      "say": "Always answer maybe to Brætspil",
+      "when": [["2027-04-07 18:00-20:00", "ok", "Brætspil"]],
+      "none": true,
+      "message": true
+    },
+    {
+      "lang": "da",
       "say": "Sig ja til alt",
       "when": [["2027-04-07 18:00-20:00", "ok"]],
       "none": true,
