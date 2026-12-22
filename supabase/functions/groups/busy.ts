@@ -15,6 +15,7 @@ import {
   dependsOnPeople,
   storedBuilt,
 } from "../_shared/builtRules.ts";
+import { freeByRules } from "../_shared/freeing.ts";
 import { needsPlan } from "../_shared/eventAsks.ts";
 import { eventInfo, ownersAsking, type Plan } from "../_shared/eventReads.ts";
 import { runSkill } from "../_shared/ai.ts";
@@ -104,7 +105,7 @@ export async function groupBusy(
   const { data: sources, error: sourcesErr } = await db
     .from("calendar_sources")
     .select(
-      "id, purpose, priority, event_priorities(start_at,end_at,priority), calendar_connections!inner(profile_id, status, last_synced_at)",
+      "id, purpose, priority, event_priorities(start_at,end_at,priority), calendar_connections!inner(profile_id, provider, status, last_synced_at)",
     )
     .in("calendar_connections.profile_id", memberIds)
     .eq("calendar_connections.status", "connected")
@@ -117,7 +118,7 @@ export async function groupBusy(
     purpose: string | null;
     priority: string;
     event_priorities: EventPriority[];
-    calendar_connections: { profile_id: string; last_synced_at: string | null };
+    calendar_connections: { profile_id: string; provider: string; last_synced_at: string | null };
   };
   // What each block carries besides its times, from its calendar. Work and
   // school are the "soft" kinds the multi-day rules treat as time you could
@@ -131,6 +132,7 @@ export async function groupBusy(
       s.id,
       {
         owner: s.calendar_connections.profile_id,
+        phone: s.calendar_connections.provider === "device",
         choices: overrides(s.event_priorities ?? []),
         priority: s.priority,
         tags: {
@@ -143,6 +145,8 @@ export async function groupBusy(
   const busyByMember = new Map<string, SentBlock[]>(memberIds.map((id) => [id, []]));
   // Away entries: never freed by an available window (#66), however it is set.
   const away = new WeakSet<SentBlock>();
+  // From the phone's own calendars, the only ones it can tell a thing's times in (#299).
+  const onPhone = new WeakSet<SentBlock>();
   // A shift tomorrow can protect tonight. Keep lookahead private to the engine.
   const lookahead = new Map<string, SentBlock[]>();
   const wide = rules || ownOf !== undefined;
@@ -196,12 +200,14 @@ export async function groupBusy(
           priorityFor(r.source_id, r.start_at, r.end_at, source.choices, repeated) ??
           source.priority;
         if (level === "free") continue;
-        collect(source.owner, {
+        const block: SentBlock = {
           ...(level === "skip" || level === "never" ? { priority: level } : {}),
           start: r.start_at,
           end: r.end_at,
           ...source.tags,
-        });
+        };
+        if (source.phone) onPhone.add(block);
+        collect(source.owner, block);
       }
     }
   }
@@ -256,6 +262,55 @@ export async function groupBusy(
     if (ahead) lookahead.set(row.profile_id, freeByWindows(ahead, windows, pinned));
   }
 
+  // Rules built from tests (#292) ask about the plan itself: which group, how many.
+  const about = ownersAsking(
+    (rules ? (ruleRows ?? []) : []).map((row) => ({
+      id: row.profile_id as string,
+      // What someone likes is asked when the dates are ranked (rankDates.ts).
+      rules: storedBuilt(row.built).filter((r) => r.effect !== "prefer"),
+    })),
+  );
+  const aboutPlan = about.some((o) => o.rules.some(needsPlan));
+  const event =
+    by && about.length > 0
+      ? await eventInfo(db, by, made ?? null, about, encryptionKeyFromEnv, runSkill)
+      : undefined;
+  const plan = { groupId, memberIds, now: Date.now(), event };
+  // Each member's own town's weather (#297), for those whose rules ask.
+  const forecasts = await forecastsNear(
+    db,
+    (ruleRows ?? []).map((row) => ({
+      rules: storedBuilt(row.built).filter((r) => rules || r.effect === "can"),
+      town: row.town,
+    })),
+    from.getTime(),
+  );
+  // One calendar for everyone's rules: they ask the same few things of the same days.
+  let days: Days | undefined;
+  const toldBy = (row: NonNullable<typeof ruleRows>[number]) => ({
+    states: statesById(storedStates(row.states)),
+    named: storedTimes(row.named),
+    weather: forecasts.get(row.town),
+    winterWeek: winterWeekOf(row.winter_week),
+  });
+
+  // Rules that say "I can, whatever my calendar says" (#299), where the windows are for
+  // the same reasons, and for the repeat watcher too.
+  for (const row of ruleRows ?? []) {
+    const own = busyByMember.get(row.profile_id);
+    const can = storedBuilt(row.built).filter((r) => r.effect === "can");
+    if (!own || can.length === 0) continue;
+    days ??= new Days(from.getTime(), to.getTime());
+    const context = { ...plan, ...toldBy(row) };
+    busyByMember.set(
+      row.profile_id,
+      freeByRules(own, can, context, days, {
+        pinned: (b) => away.has(b),
+        phone: (b) => onPhone.has(b),
+      }),
+    );
+  }
+
   // Each member's calendars and entries as they are now, before plans and
   // rules are added: what rules about their own time look at (#294).
   const calendarTime = new Map(
@@ -303,7 +358,6 @@ export async function groupBusy(
   // the rest of their time (a buffer goes around it, an early start comes from
   // it, plans agreed are counted). Last, so it sees everything above.
   const ruleOwners = new Set<string>();
-  let aboutPlan = false;
   const hasTimes = new Set([...[...sourceById.values()].map((s) => s.owner), ...entryOwners]);
   // Include the complete weeks (and months) at both boundaries and the previous night.
   const context: ReturnType<typeof agreedBusy> = agreedBusy(
@@ -339,27 +393,6 @@ export async function groupBusy(
     };
   };
   if (rules) {
-    // Rules built from tests (#292) ask about the plan itself: which group, how many.
-    const about = ownersAsking(
-      (ruleRows ?? []).map((row) => ({
-        id: row.profile_id as string,
-        // What someone likes is asked when the dates are ranked (rankDates.ts).
-        rules: storedBuilt(row.built).filter((r) => r.effect !== "prefer"),
-      })),
-    );
-    aboutPlan = about.some((o) => o.rules.some(needsPlan));
-    const event =
-      by && about.length > 0
-        ? await eventInfo(db, by, made ?? null, about, encryptionKeyFromEnv, runSkill)
-        : undefined;
-    const plan = { groupId, memberIds, now: Date.now(), event };
-    // Each member's own town's weather (#297), for those whose rules ask.
-    const forecasts = await forecastsNear(
-      db,
-      (ruleRows ?? []).map((row) => ({ rules: storedBuilt(row.built), town: row.town })),
-      from.getTime(),
-    );
-    let days: Days | undefined;
     // Those that ask who is coming (#293) wait until everyone's time is known.
     const asking: Asking[] = [];
     for (const row of ruleRows ?? []) {
@@ -371,16 +404,11 @@ export async function groupBusy(
       const inputs = [...own, ...(lookahead.get(row.profile_id) ?? [])];
       own.push(...ruleBlocks(theirs, inputs, context.get(row.profile_id) ?? [], from, to));
       if (built.length === 0) continue;
-      // One calendar for everyone's rules: they ask the same few things of the same days.
       days ??= new Days(from.getTime(), to.getTime());
-      const states = statesById(storedStates(row.states));
-      const named = storedTimes(row.named);
-      const weather = forecasts.get(row.town);
-      const winterWeek = winterWeekOf(row.winter_week);
       const mine = built.some(dependsOnOwn) ? ownTime(row.profile_id) : undefined;
       const waiting = built.filter(dependsOnPeople);
       const now = built.filter((r) => !waiting.includes(r));
-      const told = { states, own: mine, named, weather, winterWeek };
+      const told = { ...toldBy(row), own: mine };
       own.push(...builtBlocks(now, { ...plan, ...told }, from, to, days));
       if (waiting.length > 0) asking.push({ id: row.profile_id, rules: waiting, ...told });
     }

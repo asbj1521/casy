@@ -1357,6 +1357,11 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Datoen er mulig, og du får det at vide, når du svarer",
     en: "The date stays possible, and you are reminded as you answer",
   },
+  "rules.built.can": { da: "Kan godt", en: "I can anyway" },
+  "rules.built.can.detail": {
+    da: "Vi ser bort fra det, din kalender siger, når reglen passer",
+    en: "We look past what your calendar says when the rule fits",
+  },
   "rules.built.tell": { da: "Sig det til mig", en: "Tell me" },
   "rules.built.tell.detail": {
     da: "Datoen er mulig, og kun du får besked",
@@ -1602,7 +1607,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.built.everyDay": { da: "Hver dag", en: "Every day" },
   "rules.built.pick": { da: "Vælg", en: "Pick" },
   "rules.built.remove": { da: "Fjern fra reglen", en: "Remove from the rule" },
-  "rules.built.short.ask": { da: "Spørg mig", en: "Ask me" },
+  "rules.built.short.ask": { da: "Spørg", en: "Ask" },
   "rules.built.short.tell": { da: "Sig det", en: "Tell me" },
   "myData.ruleTimes": { da: "Tider til dine regler", en: "Times for your rules" },
   // Who is coming, and periods told once (#293).

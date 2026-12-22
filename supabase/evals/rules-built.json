@@ -2347,6 +2347,117 @@
         ["2027-05-15 12:00-14:00", "ok", "Ikke Almene Ha'ere"],
         ["2027-05-12 18:00-20:00", "ok", "Fodbold"]
       ]
+    },
+    {
+      "lang": "da",
+      "say": "Drop svømning, hvis det er familien",
+      "when": [
+        ["2027-06-08 17:00-18:00", "can", "Familien"],
+        ["2027-06-08 17:00-18:00", "ok", "Fodbold"],
+        ["2027-06-09 17:00-18:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Ignore swimming if it's Brætspil",
+      "when": [
+        ["2027-06-09 07:00-08:00", "can", "Brætspil"],
+        ["2027-06-09 07:00-08:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Familien må gerne lægge noget oven i mine vagter",
+      "when": [
+        ["2027-05-04 10:00-12:00", "can", "Familien"],
+        ["2027-05-04 10:00-12:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Jeg kan altid med familien, uanset hvad der står i min kalender",
+      "when": [
+        ["2027-04-07 11:00-13:00", "can", "Familien"],
+        ["2027-04-07 11:00-13:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "I can always make time for Familien on Sundays, even if I'm booked",
+      "when": [
+        ["2027-04-11 12:00-14:00", "can", "Familien"],
+        ["2027-04-12 12:00-14:00", "ok", "Familien"],
+        ["2027-04-11 12:00-14:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Mit kor kan godt vige for fodbold, men ikke for andre",
+      "when": [
+        ["2027-06-02 19:00-20:00", "can", "Fodbold"],
+        ["2027-06-02 19:00-20:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Svømning kan jeg godt springe over for familien, undtagen i juni",
+      "when": [["2027-06-08 17:00-18:00", "ok", "Familien"]]
+    },
+    {
+      "lang": "da",
+      "say": "Helst lørdag med familien",
+      "when": [
+        ["2027-04-10 12:00-14:00", "like", "Familien"],
+        ["2027-04-07 12:00-14:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "Familien comes first at weekends",
+      "when": [
+        ["2027-04-10 12:00-14:00", "like", "Familien"],
+        ["2027-04-07 12:00-14:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Ikke mens jeg har svømning",
+      "when": [
+        ["2027-06-08 17:00-18:00", "block"],
+        ["2027-06-07 17:00-18:00", "ok"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Hvis Brætspil vil mødes, skal I bare se bort fra min svømning",
+      "when": [
+        ["2027-06-08 17:00-18:00", "can", "Brætspil"],
+        ["2027-06-08 17:00-18:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "en",
+      "say": "I'd happily skip swimming for Fodbold",
+      "when": [
+        ["2027-06-09 07:00-08:00", "can", "Fodbold"],
+        ["2027-06-09 07:00-08:00", "ok", "Familien"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Mit kor kan vige, når kollegerne vil ses",
+      "when": [
+        ["2027-06-02 19:00-20:00", "can", "Kollegerne"],
+        ["2027-06-02 19:00-20:00", "ok", "Fodbold"]
+      ]
+    },
+    {
+      "lang": "da",
+      "say": "Drop brætspil i maj",
+      "when": [
+        ["2027-05-05 18:00-20:00", "block", "Brætspil"],
+        ["2027-05-05 18:00-20:00", "ok", "Fodbold"]
+      ]
     }
   ]
 }

@@ -13,7 +13,7 @@ private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 // MARK: - A type's mark
 
 enum RuleLook {
-    static let effects = ["never", "rather", "prefer", "ask", "tell"]
+    static let effects = ["never", "rather", "prefer", "can", "ask", "tell"]
 
     static func color(_ effect: String) -> Color {
         switch effect {
@@ -30,7 +30,6 @@ enum RuleLook {
         switch effect {
         case "never": CasyStrings.rulesNever
         case "rather": CasyStrings.rulesRather
-        case "can": CasyStrings.rulesWindowsTitle
         default: CasyStrings.rulesBuilt(effect)
         }
     }
@@ -53,7 +52,7 @@ enum RuleLook {
     private static let leads = [
         "Du bliver spurgt først", "Du får besked", "Helst ikke", "Helst kun", "Aldrig", "Helst", "Kun",
         "You are asked first", "You are told", "Preferably only", "Preferably not", "Rather not", "Preferably",
-        "Never", "Only", "Du kan", "You can",
+        "Never", "Only", "Du kan godt", "Du kan", "You can",
     ]
 
     static func sentence(_ text: String, _ effect: String) -> Text {

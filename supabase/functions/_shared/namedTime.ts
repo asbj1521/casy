@@ -32,6 +32,12 @@ export interface NamedAsk {
   words: string[];
   /** Only those that last through the night. */
   night: boolean;
+  /**
+   * Only the time that is this thing's alone, with whatever else is on at the
+   * same time cut away (#299): what a rule that frees it may free. Told by the
+   * rule's effect (`cleanBuilt`), never by whoever sent it.
+   */
+  alone?: true;
 }
 
 export type NamedTest = NamedAsk & {
@@ -77,8 +83,8 @@ export function cleanNamed(t: Record<string, unknown>): NamedTest | null {
 }
 
 /** What its times are kept under: the same for every test about the same things. */
-export const namedKey = ({ kinds, words, night }: NamedAsk): string =>
-  JSON.stringify([kinds, words, night]);
+export const namedKey = ({ kinds, words, night, alone }: NamedAsk): string =>
+  JSON.stringify([kinds, words, night, ...(alone ? ["alone"] : [])]);
 
 const testsIn = (rules: readonly Pick<BuiltRule, "any" | "except">[]): NamedTest[] =>
   rules.flatMap((r) =>
@@ -89,7 +95,12 @@ const testsIn = (rules: readonly Pick<BuiltRule, "any" | "except">[]): NamedTest
 export function asksOf(
   rules: readonly Pick<BuiltRule, "any" | "except">[],
 ): (NamedAsk & { key: string })[] {
-  const asks = testsIn(rules).map(({ kinds, words, night }) => ({ kinds, words, night }));
+  const asks = testsIn(rules).map(({ kinds, words, night, alone }) => ({
+    kinds,
+    words,
+    night,
+    ...(alone ? { alone } : {}),
+  }));
   return [...new Map(asks.map((a) => [namedKey(a), { key: namedKey(a), ...a }])).values()];
 }
 

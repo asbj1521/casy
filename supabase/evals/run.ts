@@ -929,10 +929,16 @@ interface BuiltCase {
   earlier?: string[];
   asked?: string;
   /**
-   * "2027-04-07 18:00-20:00", block, ok, like, ask or tell (#296), the group (the first when not
+   * "2027-04-07 18:00-20:00", block, ok, like, ask or tell (#296), can (#299), the group (the first when not
    * said), and who of it can't come (everyone can when not said, #293).
    */
-  when: [string, "block" | "ok" | "like" | "ask" | "tell", string?, string[]?, CaseEvent?][];
+  when: [
+    string,
+    "block" | "ok" | "like" | "ask" | "tell" | "can",
+    string?,
+    string[]?,
+    CaseEvent?,
+  ][];
   /** How many states it tells of; not looked at when not said. */
   states?: number;
   /** No rule at all, or a remark. */
@@ -949,6 +955,7 @@ const KNOWS = {
   knowsAsks: true,
   knowsWeather: true,
   knowsSchool: true,
+  knowsCan: true,
 };
 
 async function rulesBuilt(): Promise<Result[]> {
@@ -1082,7 +1089,7 @@ async function rulesBuilt(): Promise<Result[]> {
     const blocked = builtBlocks(reading.built, context, new Date(span.start), new Date(span.end));
     if (blocked.length > 0) return "block";
     const days = new Days(span.start, span.end);
-    for (const effect of ["ask", "tell"] as const) {
+    for (const effect of ["ask", "tell", "can"] as const) {
       const held = whenHeld(reading.built, effect, days, context);
       if (held.some(([s, e]) => s < span.end && e > span.start)) return effect;
     }

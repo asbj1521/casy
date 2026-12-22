@@ -370,6 +370,7 @@ Deno.test("who is coming is found here, and a rule against someone is said so", 
       knowsAsks: false,
       knowsWeather: false,
       knowsSchool: false,
+      knowsCan: true,
     },
   )!;
   assertEquals([old.built, old.against], [[], "left"]);
@@ -417,6 +418,7 @@ Deno.test("an app from before states gets none of them", () => {
       knowsAsks: false,
       knowsWeather: false,
       knowsSchool: false,
+      knowsCan: true,
     },
   )!;
   assertEquals([old.states, old.built, old.cannot], [[], [], ["Børnene er her"]]);
@@ -517,6 +519,7 @@ Deno.test("more dates for a kept state are added, and others take their place", 
         knowsAsks: true,
         knowsWeather: true,
         knowsSchool: true,
+        knowsCan: true,
       },
     )!.states.map((s) => s.when);
   assertEquals(told(june.from, june.to), [[[april], [june]]]);
@@ -546,6 +549,7 @@ Deno.test(
       knowsAsks: false,
       knowsWeather: false,
       knowsSchool: false,
+      knowsCan: true,
     })!;
     assertEquals([old.built.length, old.cannot.length], [0, 1]);
   },
@@ -640,6 +644,7 @@ Deno.test("the weather is read, told apart, and left out for an app without a to
     knowsAsks: true,
     knowsWeather: false,
     knowsSchool: false,
+    knowsCan: true,
   })!;
   assertEquals([old.built, old.cannot], [[], [""]]);
 });
@@ -667,6 +672,7 @@ Deno.test("school holidays are read, told apart, and left out for an app without
     knowsAsks: true,
     knowsWeather: true,
     knowsSchool: false,
+    knowsCan: true,
   })!;
   assertEquals([old.built, old.cannot], [[], [""]]);
 });
@@ -691,6 +697,7 @@ Deno.test("the AI's small slips are read for what they say, and never guessed at
     knowsAsks: true,
     knowsWeather: true,
     knowsSchool: true,
+    knowsCan: true,
   };
   const only = { states: [], ...flags, text: "Kun efter ni" };
   const turned = readReading("end_turn", answer(never([[nine]], [[]])), world, [], now, only)!;
@@ -771,4 +778,43 @@ Deno.test("a group's number is never a person, nor a person's a group", () => {
   assertEquals(reading("group", "#1")!.built[0].any, [[{ fact: "group", groups: ["g-football"] }]]);
   assertEquals(reading("coming", "#1")!.built, []);
   assertEquals(reading("group", "#2")!.built, []);
+});
+
+Deno.test("a question says who, never the number a group went to the AI as", () => {
+  const asked = readReading(
+    "end_turn",
+    answer({ rules: [], question: "Hvad mener du med, at koret viger for #1?" }),
+    world,
+    ["g-family"],
+    now,
+  )!;
+  assertEquals(remark(asked, "da"), "Hvad mener du med, at koret viger for Familien?");
+});
+
+Deno.test("a rule that frees time is only for an app that can show it (#299)", () => {
+  const gym = wire("named", { who: ["Gym"], from: "during" });
+  const rule = {
+    rules: [
+      {
+        effect: "can",
+        any: lists([wire("group", { who: ["Fodbold"] }), gym]),
+        except: [],
+      },
+    ],
+  };
+  const knows = {
+    states: [],
+    knowsStates: true,
+    knowsNamed: true,
+    knowsAsks: true,
+    knowsWeather: true,
+    knowsSchool: true,
+  };
+  const read = (knowsCan: boolean) =>
+    readReading("end_turn", answer(rule), world, [], now, { ...knows, knowsCan })!;
+  assertEquals(
+    read(true).built.map((r) => r.effect),
+    ["can"],
+  );
+  assertEquals([read(false).built, read(false).cannot], [[], [""]]);
 });

@@ -878,7 +878,11 @@ export function sayRule(rule: BuiltRule, names: Names, lang: Lang): string {
     const only = { never: da ? "Kun" : "Only", rather: da ? "Helst kun" : "Preferably only" };
     // "I like every day but Mondays" says no more than that.
     const start =
-      rule.effect === "prefer" ? (da ? "Helst ikke" : "Preferably not") : only[rule.effect];
+      rule.effect === "never" || rule.effect === "rather"
+        ? only[rule.effect]
+        : da
+          ? "Helst ikke"
+          : "Preferably not";
     return `${start} ${either(rule.except)}`;
   }
   const start = {
@@ -887,10 +891,19 @@ export function sayRule(rule: BuiltRule, names: Names, lang: Lang): string {
     prefer: da ? "Helst" : "Preferably",
     ask: `${ABOUT[lang].ask} ${da ? "datoer" : "dates"}`,
     tell: `${ABOUT[lang].tell} ${da ? "datoer" : "dates"}`,
+    can: da ? "Du kan godt mødes" : "You can meet",
   }[rule.effect];
+  // A named thing says itself what gives way; without one it is the whole calendar.
+  const whatever = (all: All) =>
+    rule.effect === "can" && !all.some((t) => t.fact === "named" && t.when === "during" && !t.not);
+  const despite = rule.any.some(whatever)
+    ? da
+      ? ", selvom din kalender er optaget"
+      : ", even when your calendar is busy"
+    : "";
   const except =
     rule.except.length > 0 ? `, ${da ? "undtagen" : "except"} ${either(rule.except, outer)}` : "";
-  return `${start} ${either(rule.any)}${except}`;
+  return `${start} ${either(rule.any)}${despite}${except}`;
 }
 
 /** When a rule holds, without what it does: "dagen før en eksamen", for a note on a date (#296). */

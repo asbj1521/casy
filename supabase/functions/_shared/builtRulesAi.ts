@@ -193,6 +193,7 @@ Effects:
 - prefer: they like these dates better than others ("helst om fredagen", "gerne", "best if").
 - ask: the date is fine, but they want to be asked before they are down for it: "ask me first", "check with me before anything after nine", "spørg mig først".
 - tell: the date is fine, but they want to know: "let me know if it's the night before an exam", "sig til, hvis det er en søndag". Only for being told or asked in so many words; a plain wish not to is never or rather.
+- can: they can be met then although their calendar says they are busy, every time and not only between two dates: "ignore the gym if it's the old gang", "I can always move swimming for the family", "familien må gerne lægge noget oven i mit arbejde". Always with what it is for, or which days: a group, a weekday, what is planned. The thing in their calendar that gives way is named, "during": one certain activity goes in who as they say it ("fitness", "svømning", "gym"), never as sport, which would free every other sport too; "work", "shift" and "lecture" go in list. To ignore, drop, forget, skip or move something of their own when it is a certain group ("glem yoga, når det er drengene") is always this: it is the yoga that gives way, not the group. When they name nothing that gives way ("I always have time for the family"), it is can with the group alone. Only when they say that something they have on gives way, or that they always can: "the family comes first" is prefer, and "best with the family" too.
 - state: no rule at all, but a period of their life they tell about. See States. name is only for this one, "" for the others.
 
 The circumstances are "any": a list of alternatives, and the rule holds when one of them does. Each alternative is "all": tests that must all be true at the same time. Nearly always there is one alternative. Use two only for a real "or" between different kinds of test; a choice within one test (Monday or Tuesday) goes in that test's list. An empty "all" means always, and only ever stands in "any": for "only", it is any that is always, and what is fine goes in except, never the other way round.
@@ -253,7 +254,7 @@ Today's date is in the message. A day or month without a year is the next one th
 
 habits: keep the ones the proposal so far has, unchanged, and make no new ones: their own time is said with the tests above.
 
-Windows are times they CAN meet although their calendar says they are busy ("I can do Fridays in November from 17, even though work is booked"). Only when they say so. from and to: dates, a year at most. days: the weekdays, 1 to 7. start and end: hours on the same day, both "" for whole days; "from 17" is "17:00" to "23:00". includeNever: true only when it goes even for what they never skip.
+Windows are times they CAN meet although their calendar says they are busy ("I can do Fridays in November from 17, even though work is booked"), between two dates they give, with no group and nothing named. Any other is the effect can, never both. Only when they say so. from and to: dates, a year at most. days: the weekdays, 1 to 7. start and end: hours on the same day, both "" for whole days; "from 17" is "17:00" to "23:00". includeNever: true only when it goes even for what they never skip.
 
 States are periods of their life that no calendar holds and that they tell once: the children are with them, exams, being on call, a bad knee, a dry month, visitors, a friend being home. Use a state when the rule hangs on such a period: "only when I don't have the children", "nothing active until my knee is well", "only lunch while I'm revising". Each state is also told once as an entry in rules with effect state:
 - name: what is going on, short, in their own words and language, so it can be said to apply or not: "Børnene er her", "Eksamen", "Dårligt knæ", "On call". Always name the period itself, never its opposite: "child-free" is the state "The children are here" with not: true. One state for each thing, with the same name wherever it is used.
@@ -279,6 +280,8 @@ Examples:
 "Never just me and Jonas": never, all: coming Jonas; comingCount to 2.
 "Ask me before anything past nine in the evening": ask, all: clock 21:00 to 05:00.
 "Kun hvis min søster kan passe børnene": never, any: always, except: ask "Kan din søster passe børnene?".
+"Ignore the gym if it's the old gang": can, all: group the old gang; named who "gym", from "during".
+"Glem yoga, når det er drengene": can, all: group drengene; named who "yoga", from "during".
 "Not with my colleagues if it rains": never, all: group my colleagues; sky rain.
 "Not with my colleagues if it takes over an hour to get there": no rule, cannot: "over an hour to get there".`;
 
@@ -299,6 +302,8 @@ export interface BuiltRequest extends RulesRequest {
   knowsWeather: boolean;
   /** Whether it can ask which week the winter holiday is in; one from before #298 can't. */
   knowsSchool: boolean;
+  /** Whether it can show a rule that frees time (#299), and find what is a thing's alone. */
+  knowsCan: boolean;
   /** What we asked them last, which `text` answers; none from an older app. */
   asked: string | null;
 }
@@ -317,6 +322,7 @@ export function readBuiltRequest(body: Record<string, unknown>): BuiltRequest | 
       knowsAsks: body.asks === true,
       knowsWeather: body.weather === true,
       knowsSchool: body.school === true,
+      knowsCan: body.can === true,
       asked: cleanText(body.asked, 400),
     }
   );
@@ -941,11 +947,18 @@ export function readReading(
     knowsAsks,
     knowsWeather,
     knowsSchool,
+    knowsCan,
     text: said = "",
     earlier = [],
   }: Pick<
     BuiltRequest,
-    "states" | "knowsStates" | "knowsNamed" | "knowsAsks" | "knowsWeather" | "knowsSchool"
+    | "states"
+    | "knowsStates"
+    | "knowsNamed"
+    | "knowsAsks"
+    | "knowsWeather"
+    | "knowsSchool"
+    | "knowsCan"
   > &
     Partial<Pick<BuiltRequest, "text" | "earlier">> = {
     states: [],
@@ -954,6 +967,7 @@ export function readReading(
     knowsAsks: true,
     knowsWeather: true,
     knowsSchool: true,
+    knowsCan: true,
   },
 ): Reading | null {
   if (stopReason !== "end_turn" || !answer) return null;
@@ -977,7 +991,14 @@ export function readReading(
   }
   if (!r || !Array.isArray(r.rules)) return null;
   const unclear: Reading["unclear"] = [];
-  const cannot = (Array.isArray(r.cannot) ? r.cannot : []).flatMap((c) => cleanText(c, 80) ?? []);
+  // What the person reads says who, not the number they went to the AI as.
+  const nameOf = (id: string | undefined) =>
+    [...world.groups, ...world.people].find((x) => x.id === id)?.name;
+  const inNames = (text: string) =>
+    text.replace(/#(\d+)/g, (number, n) => nameOf(ids[Number(n) - 1]) ?? number);
+  const cannot = (Array.isArray(r.cannot) ? r.cannot : []).flatMap(
+    (c) => cleanText(typeof c === "string" ? inNames(c) : c, 80) ?? [],
+  );
   const find = (said: string, what: "group" | "person"): string[] => {
     const number = /^#(\d+)$/.exec(said.trim());
     if (number) {
@@ -1094,8 +1115,21 @@ export function readReading(
       cannot.push("");
       continue;
     }
+    if (!knowsCan && rule.effect === "can") {
+      cannot.push("");
+      continue;
+    }
     const lists = (all: { all: WireTest[] }[]) =>
-      all.map((a) => a.all.map((t) => testFromWire(t, find, stateOf, isGroup)));
+      all.map((a) =>
+        a.all.map((t) =>
+          testFromWire(
+            t.fact === "ask" ? { ...t, who: t.who.map(inNames) } : t,
+            find,
+            stateOf,
+            isGroup,
+          ),
+        ),
+      );
     let any: unknown[][];
     let except: unknown[][];
     try {
@@ -1126,7 +1160,7 @@ export function readReading(
     (h) => !["notBefore", "notAfter", "dayFree", "quiet"].includes((h as { kind: string }).kind),
   );
   const rest = cleanProposal({ rules: habits, windows: r.windows, message: "" }, nowMs);
-  const question = cleanText(r.question, 200);
+  const question = cleanText(typeof r.question === "string" ? inNames(r.question) : null, 200);
   return {
     built,
     rules: rest.rules,
@@ -1386,6 +1420,7 @@ function taken(reading: Reading, days: Days, context: Context): Record<Effect, M
     prefer: held("prefer"),
     ask: held("ask"),
     tell: held("tell"),
+    can: held("can"),
   };
 }
 

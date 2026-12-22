@@ -69,3 +69,19 @@ private func starts(_ ask: RuleAsk, _ events: [PhoneEventWithDetails], _ book: L
     #expect(!lastsTheNight(span, allDay: true, title: "Vagt"))
     #expect(!lastsTheNight(span, allDay: true, title: "Senatet"))
 }
+
+@Test func whatMayBeFreedIsTheThingsOwnTimeAlone() {
+    let events = [
+        event("Fitness", "2027-04-07T15:00:00.000Z", "2027-04-07T17:00:00.000Z"),
+        event("Tandlæge", "2027-04-07T15:30:00.000Z", "2027-04-07T16:00:00.000Z"),
+        // Marked as free, or in a calendar that doesn't count, it blocks nothing.
+        event("Husk mælk", "2027-04-07T16:30:00.000Z", "2027-04-07T16:45:00.000Z", free: true),
+        event("Fitness", "2027-04-08T15:00:00.000Z", "2027-04-08T16:00:00.000Z"),
+        event("Møde", "2027-04-08T14:00:00.000Z", "2027-04-08T17:00:00.000Z"),
+    ]
+    let whole = RuleAsk(key: "k", kinds: [], words: ["fitness"], night: false)
+    var alone = whole
+    alone.alone = true
+    #expect(starts(whole, events) == ["2027-04-07T15:00:00.000Z", "2027-04-08T15:00:00.000Z"])
+    #expect(starts(alone, events) == ["2027-04-07T15:00:00.000Z", "2027-04-07T16:00:00.000Z"])
+}

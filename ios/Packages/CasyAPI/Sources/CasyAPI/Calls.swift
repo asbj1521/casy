@@ -54,6 +54,12 @@ private struct RuleAsks: Decodable, Sendable {
     let asks: [RuleAsk]
 }
 
+private struct RuleAsksCall: Encodable, Sendable {
+    let action = "rule-asks"
+    /// This app can tell which time is a thing's alone (#299).
+    let alone = true
+}
+
 private struct RuleTimesSet: Encodable, Sendable {
     let action = "rule-times"
     let times: [RuleTimes]
@@ -653,6 +659,8 @@ private struct ProposeRules: Encodable, Sendable {
     let weather = true
     /// And can ask which week your winter holiday is in (#298).
     let school = true
+    /// And knows rules that free time your calendar blocks (#299).
+    let can = true
 }
 
 private struct ProposeEntries: Encodable, Sendable {
@@ -809,7 +817,7 @@ extension EdgeFunctions {
 
     /// What your rules want this phone to find in its calendar (#301).
     public func ruleAsks(errorMessage: String? = nil) async throws -> [RuleAsk] {
-        let answer: RuleAsks = try await call("account", body: Action(action: "rule-asks"), errorMessage: errorMessage)
+        let answer: RuleAsks = try await call("account", body: RuleAsksCall(), errorMessage: errorMessage)
         return answer.asks
     }
 

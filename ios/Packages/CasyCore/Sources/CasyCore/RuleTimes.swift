@@ -15,12 +15,15 @@ public struct RuleAsk: Codable, Sendable, Equatable {
     public var words: [String]
     /// Only what lasts through the night.
     public var night: Bool
+    /// Only the time that is this thing's alone (#299): what a rule may free.
+    public var alone: Bool?
 
-    public init(key: String, kinds: [String], words: [String], night: Bool) {
+    public init(key: String, kinds: [String], words: [String], night: Bool, alone: Bool? = nil) {
         self.key = key
         self.kinds = kinds
         self.words = words
         self.night = night
+        self.alone = alone
     }
 }
 
@@ -65,6 +68,18 @@ func lastsTheNight(_ span: InstantSpan, allDay: Bool, title: String) -> Bool {
     return (toThree == 0 ? 1440 : toThree) < minutes && minutes < 20 * 60
 }
 
+/// What is left of `span` when everything in `others` is cut away.
+private func without(_ others: [InstantSpan], _ span: InstantSpan) -> [InstantSpan] {
+    var left: [InstantSpan] = []
+    var cursor = span.start
+    for other in others.filter({ $0.end > span.start && $0.start < span.end }).sorted(by: { $0.start < $1.start }) {
+        if other.start > cursor { left.append(InstantSpan(start: cursor, end: other.start)) }
+        cursor = max(cursor, other.end)
+    }
+    if cursor < span.end { left.append(InstantSpan(start: cursor, end: span.end)) }
+    return left
+}
+
 /// The times of what is asked for, among this phone's events in the counted
 /// calendars (`calendars`, their ids). Something asked for by label alone is
 /// left out while nothing is labelled: that we don't know, which is not none.
@@ -76,8 +91,13 @@ public func ruleTimes(
         let kind: String?
         let span: InstantSpan
         let night: Bool
+        let index: Int
     }
-    let things: [Thing] = events.compactMap { e in
+    // Everything that blocks, named or not, trips of ours too: what a thing's time is told apart from.
+    let blocking = events.enumerated().compactMap { i, e in
+        calendars.contains(e.calendarId) ? busySpan(e.event).map { (index: i, span: $0) } : nil
+    }
+    let things: [Thing] = events.enumerated().compactMap { i, e in
         guard calendars.contains(e.calendarId), !isCasyTripEntry(e),
             let title = e.title?.trimmingCharacters(in: jsWhitespace), !title.isEmpty
         else { return nil }
@@ -87,7 +107,7 @@ public func ruleTimes(
         guard let span = busySpan(event), span.end >= now - ruleTimesLookBackMs else { return nil }
         return Thing(
             title: title, kind: book[labelKey(e.calendarId, title)]?.label.kind, span: span,
-            night: lastsTheNight(span, allDay: event.allDay, title: title))
+            night: lastsTheNight(span, allDay: event.allDay, title: title), index: i)
     }
     return asks.compactMap { ask in
         if ask.words.isEmpty && book.isEmpty { return nil }
@@ -98,7 +118,13 @@ public func ruleTimes(
                 && (thing.kind.map(kinds.contains) == true || ask.words.contains { hasWord($0, in: thing.title) })
         }
         var seen: Set<String> = []
-        let spans = found.map(\.span)
+        var times = found.map(\.span)
+        if ask.alone == true {
+            let these = Set(found.map(\.index))
+            let others = blocking.filter { !these.contains($0.index) }.map(\.span)
+            times = times.flatMap { without(others, $0) }
+        }
+        let spans = times
             .sorted { ($0.start, $0.end) < ($1.start, $1.end) }
             .filter { seen.insert("\($0.start)-\($0.end)").inserted }
             .prefix(maxRuleTimes)

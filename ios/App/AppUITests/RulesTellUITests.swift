@@ -137,6 +137,32 @@ final class RulesTellUITests: XCTestCase {
         XCTAssertTrue(kept.label.contains("eksamen"), kept.label)
     }
 
+    /// A rule that frees time your calendar blocks (#299): said, its type changed and back, and kept.
+    func testARuleThatSaysYouCanAnyway() {
+        let app = openTell()
+        write(app, "drop fitness for fredagsbaren")
+        XCTAssertTrue(app.buttons["rules.tell.save"].waitForExistence(timeout: 30))
+        shot("rules-can")
+        text(app, "Du kan godt mødes med Fredagsbar").tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        shot("rules-can-open")
+        change(app)
+        shot("rules-can-editor")
+        app.buttons["rules.built.effect.never"].tap()
+        XCTAssertTrue(text(app, "Aldrig med Fredagsbar").waitForExistence(timeout: 10))
+        app.buttons["rules.built.effect.can"].tap()
+        XCTAssertTrue(text(app, "Du kan godt mødes med Fredagsbar").waitForExistence(timeout: 10))
+        // As it was, so there is nothing to update: back, and kept.
+        app.navigationBars["Ret regel"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Din regel"].waitForExistence(timeout: 10))
+        app.navigationBars["Din regel"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Dine regler"].waitForExistence(timeout: 10))
+        app.buttons["rules.tell.save"].tap()
+        let kept = app.buttons["rules.built.0"]
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
+        XCTAssertTrue(kept.label.contains("Fitness"), kept.label)
+    }
+
     /// What the plan is (#295): said, shown, and its test opened.
     func testARuleAboutWhatThePlanIs() {
         let app = openTell()

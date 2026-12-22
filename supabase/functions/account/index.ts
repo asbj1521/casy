@@ -203,7 +203,10 @@ serve("account", async (req, body) => {
         .maybeSingle();
       if (error) throw error;
       const asks = asksOf(storedBuilt(data?.built));
-      if (body.action === "rule-asks") return { asks };
+      if (body.action === "rule-asks") {
+        // An app from before #299 can't tell which time is a thing's alone.
+        return { asks: asks.filter((a) => !a.alone || body.alone === true) };
+      }
       const named = cleanTimes(body.times, new Set(asks.map((a) => a.key)));
       if (!named)
         throw new HttpError(400, "times must be a list of what was asked, each with its spans");

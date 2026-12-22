@@ -24974,6 +24974,40 @@
         }
       }
     },
+    "rules.built.can": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan godt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can anyway"
+          }
+        }
+      }
+    },
+    "rules.built.can.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi ser bort fra det, din kalender siger, når reglen passer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We look past what your calendar says when the rule fits"
+          }
+        }
+      }
+    },
     "rules.built.tell": {
       "extractionState": "manual",
       "localizations": {
@@ -28788,13 +28822,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spørg mig"
+            "value": "Spørg"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask me"
+            "value": "Ask"
           }
         }
       }
