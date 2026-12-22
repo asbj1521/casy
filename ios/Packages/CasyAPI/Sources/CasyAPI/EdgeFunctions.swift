@@ -30,60 +30,63 @@ public protocol HTTPTransport: Sendable {
 }
 
 public struct URLSessionTransport: HTTPTransport {
-    private let session: URLSession
     private static let connection = FreshConnection()
 
-    public init(session: URLSession = .shared) {
-        self.session = session
-    }
+    public init() {}
 
     public func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        await Self.connection.prepare(session)
+        let session = await Self.connection.session()
         do {
             let answer = try await session.data(for: request)
-            await Self.connection.used()
+            await Self.connection.worked(session)
             return answer
         } catch {
-            await Self.connection.stale()
+            await Self.connection.failed(session)
             throw error
         }
     }
 }
 
-/// A connection left alone for a while may be closed at the other end without
-/// the phone knowing, and the next call on it then fails as if there were no
-/// internet. So the first call after a pause opens a new one. Never by sending
-/// a failed call again: it may have arrived, and a suggestion would go out twice.
+/// A connection left alone for a while may be gone at the other end, or on the
+/// way there, without the phone knowing, and the next call on it then fails as
+/// if there were no internet. So the first call after a pause gets a session of
+/// its own, and with it a new connection: `flush()` leaves an HTTP/3 one in use.
+/// Never by sending a failed call again: it may have arrived, and a suggestion
+/// would go out twice.
 actor FreshConnection {
     private let pause: Duration
-    private let renew: @Sendable (URLSession) async -> Void
-    /// When it was last known to work; nil once a call has failed.
-    private var last: ContinuousClock.Instant? = .now
-    private var renewing: Task<Void, Never>?
+    private var current = URLSession(configuration: .default)
+    /// When it was last known to work, or began.
+    private var last = ContinuousClock.now
 
-    init(
-        pause: Duration = .seconds(20),
-        renew: @escaping @Sendable (URLSession) async -> Void = { await $0.flush() }
-    ) {
+    init(pause: Duration = .seconds(20)) {
         self.pause = pause
-        self.renew = renew
     }
 
-    /// Calls made side by side wait for the same new connection.
-    func prepare(_ session: URLSession) async {
-        if let renewing { return await renewing.value }
-        if let last, .now - last < pause { return }
-        let task = Task { [renew] in await renew(session) }
-        renewing = task
-        await task.value
-        renewing = nil
+    func session() -> URLSession {
+        if .now - last >= pause { renew() }
+        return current
+    }
+
+    func worked(_ session: URLSession) {
+        if session === current { last = .now }
+    }
+
+    /// The next call starts over on a new one, also when others failed beside this.
+    func failed(_ session: URLSession) {
+        if session === current { renew() }
+    }
+
+    private func renew() {
+        // Closed only well after: a call just handed it may not have begun, and to
+        // begin one on a closed session is a crash.
+        Task { [old = current] in
+            try? await Task.sleep(for: .seconds(120))
+            old.finishTasksAndInvalidate()
+        }
+        current = URLSession(configuration: .default)
         last = .now
     }
-
-    func used() { last = .now }
-
-    /// One failed: the next starts over on a new one.
-    func stale() { last = nil }
 }
 
 /// A call that failed, with what to show the person.

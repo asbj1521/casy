@@ -130,31 +130,22 @@ private func failure(_ work: () async throws -> Void) async -> APIError? {
     #expect(error == .offline("Vi kan ikke finde internettet. Tjek din forbindelse, og prøv igen."))
 }
 
-private actor Renewals {
-    var count = 0
-    func add() async {
-        count += 1
-        try? await Task.sleep(for: .milliseconds(20))
-    }
-}
-
 @Test func theFirstCallAfterAPauseOpensANewConnection() async throws {
-    let renewals = Renewals()
-    let connection = FreshConnection(pause: .milliseconds(200)) { _ in await renewals.add() }
-    await connection.prepare(.shared)
-    #expect(await renewals.count == 0)
+    let connection = FreshConnection(pause: .milliseconds(200))
+    let first = await connection.session()
+    #expect(await connection.session() === first)
     try await Task.sleep(for: .milliseconds(250))
     // Side by side they share it.
-    async let one: Void = connection.prepare(.shared)
-    async let two: Void = connection.prepare(.shared)
-    _ = await (one, two)
-    #expect(await renewals.count == 1)
-    await connection.prepare(.shared)
-    #expect(await renewals.count == 1)
-    // After one that failed, the next starts over.
-    await connection.stale()
-    await connection.prepare(.shared)
-    #expect(await renewals.count == 2)
+    async let one = connection.session()
+    async let two = connection.session()
+    let (a, b) = await (one, two)
+    #expect(a !== first)
+    #expect(a === b)
+    // After one that failed the next starts over, but not for one long gone.
+    await connection.failed(first)
+    #expect(await connection.session() === a)
+    await connection.failed(a)
+    #expect(await connection.session() !== a)
 }
 
 @Test func aCallThatHangsGivesUp() async throws {
