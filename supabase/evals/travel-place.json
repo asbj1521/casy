@@ -127,6 +127,51 @@
       "place": "Malmø",
       "expect": ["Malm"],
       "country": "SE"
+    },
+    {
+      "title": "Ses i Aarhus",
+      "place": "",
+      "expect": ["^Aarhus"]
+    },
+    {
+      "title": "Middag i Aarhus",
+      "place": "",
+      "expect": ["^Aarhus"]
+    },
+    {
+      "title": "Brunch i Roskilde",
+      "place": "",
+      "expect": ["^Roskilde"]
+    },
+    {
+      "title": "Vi ses i Aalborg",
+      "place": "",
+      "expect": ["^Aalborg"]
+    },
+    {
+      "title": "Bio i Odense",
+      "place": "",
+      "expect": ["^Odense"]
+    },
+    {
+      "title": "Middag",
+      "place": "Hos Jonas i Vejle",
+      "expect": ["^Vejle"]
+    },
+    {
+      "title": "Julefrokost",
+      "place": "Aarhus",
+      "expect": ["^Aarhus"]
+    },
+    {
+      "title": "Øl med drengene",
+      "place": "",
+      "expect": []
+    },
+    {
+      "title": "Middag med Jonas",
+      "place": "",
+      "expect": []
     }
   ]
 }

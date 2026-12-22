@@ -45,10 +45,11 @@ export const PLACE_SYSTEM_PROMPT = `You read where a plan is, made by friends in
 Answer with the place as it would be written in full on a map: its whole name and the town it is in, and the two-letter code of its country.
 - "Louisiana" is "Louisiana Museum of Modern Art, Humlebæk", DK. "ARoS" is "ARoS Aarhus Kunstmuseum, Aarhus", DK. "Rom" is "Roma", IT. An address stays as it is typed, and so does a town.
 - When the place is empty, use the one the name says the plan is at, or goes to: "Legoland med drengene" is "Legoland, Billund".
+- A town is a place, also when they don't say where in it: "Middag i Aarhus", "Ses i Aarhus", "Brunch på en café i Aarhus" and "Hos Jonas i Aarhus" are all "Aarhus". How far it is to the town is what counts.
 - When it could well be more than one place, give each, the likeliest first, at most ${MAX_PLACES}: "Tivoli" is "Tivoli, København" and "Tivoli Friheden, Aarhus". One famous place, or one with its town typed, is one.
 - A place you don't know, but that is clearly a certain one with a name of its own ("Café Viggo"), is as it is typed, with DK.
 
-Answer with no places when there is nothing to find on a map: somebody's home ("Hos Jonas", "hjemme hos mig", "min mors"), online, a chain or a kind of place that is in every town ("Netto", "biografen", "parken", "en café"), "the summer house", "byen", or no place at all. Never write the name of a person who is only someone they know, and never guess at a place they didn't say.`;
+Answer with no places when there is nothing to find on a map: somebody's home ("Hos Jonas", "hjemme hos mig", "min mors"), online, a chain or a kind of place that is in every town, with no town said ("Netto", "biografen", "parken", "en café"), "the summer house", "byen", or no place at all. Never write the name of a person who is only someone they know, and never guess at a place they didn't say.`;
 
 export const PLACE_SCHEMA = {
   type: "object",
@@ -243,8 +244,9 @@ const KEPT_MS = 7 * 86_400_000;
 /** The map couldn't be asked: nothing is known for an hour, so a slow one isn't waited for in every search. */
 const AGAIN_MS = 3_600_000;
 
+/** The number goes up when places are read another way, so what was kept before isn't used. */
 const asked = (plan: Named, town: string, by: TravelBy) =>
-  "travel 1 " + JSON.stringify([plan.title.toLowerCase(), plan.place.toLowerCase(), town, by]);
+  "travel 2 " + JSON.stringify([plan.title.toLowerCase(), plan.place.toLowerCase(), town, by]);
 
 /**
  * How long it takes to a plan, by `wayKey`; one that isn't known is left out.
