@@ -601,6 +601,8 @@ final class HomeModel {
             PhoneKept.forgetAll()
         }
         tourSeen = userId.flatMap { UserDefaults.standard.stringArray(forKey: Self.tourKey($0)) }.map(Set.init) ?? []
+        // The faces beside Kalendere are there from the first moment (#288).
+        if userId != nil { TogetherModel.shared.remembered() }
     }
 
     /// The tour's calendars seen, from the page or the app's own tour: kept, and counted again.

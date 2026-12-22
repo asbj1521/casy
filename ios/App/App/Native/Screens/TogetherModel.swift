@@ -14,6 +14,13 @@ struct TogetherPerson: Identifiable, Equatable {
     var letter: String?
 
     var first: String { String(name.split(separator: " ").first ?? Substring(name)) }
+
+    /// What their circle has room for: a short name whole, else its first four letters.
+    var short: String {
+        let word = String(name.split(whereSeparator: { " ._-".contains($0) }).first ?? Substring(name))
+        let cut = word.count <= 5 ? word : String(word.prefix(4))
+        return cut.prefix(1).uppercased() + cut.dropFirst()
+    }
 }
 
 /// A stretch of a day that is free, the same one while it only grows or shrinks, so it is
@@ -37,6 +44,9 @@ struct TogetherFlight: Identifiable, Equatable {
     let k: Int
     var land = PileLand(at: 0, duration: PileTiming.firstLand)
     var away = false
+    /// One of the first ones: it stays lying until the last has landed, over your own
+    /// calendar, which gives way under them.
+    var held = false
 }
 
 /// Your friends' calendars on top of yours (#288): the paper pile from Planlæg, kept on the
@@ -49,8 +59,12 @@ struct TogetherFlight: Identifiable, Equatable {
 final class TogetherModel {
     static let shared = TogetherModel()
 
-    /// The pile is on the month.
+    /// The page is open: the faces in the corner, the calendars on their way.
     private(set) var isOpen = false
+    /// The pile is on the month: your own calendar gave way under the last sheet to land.
+    private(set) var laid = false
+    /// The faces dropped down along the right, each to tap.
+    private(set) var dropped = false
     /// Your groups with somebody else in them.
     private(set) var groups: [CasyAPI.Group] = []
     /// Everyone in them but you, by name.
@@ -66,7 +80,7 @@ final class TogetherModel {
     /// Just landed: still in their own colour, before it soaks into the grey.
     private(set) var wet: Set<String> = []
     private(set) var flights: [TogetherFlight] = []
-    /// How often a sheet has landed: each lands with a knock.
+    /// How many of the first sheets have landed: each knocks the ones under it.
     private(set) var knocks = 0
 
     /// When each person is busy, a day at a time; nobody here has not been read.
@@ -81,10 +95,11 @@ final class TogetherModel {
     /// The day spread out side by side.
     private(set) var day: Int64?
 
-    private(set) var reading = false
     private(set) var failure: String?
-    /// Whose missing calendar was asked about: said at the top for a moment.
+    /// Something about the one just tapped (no calendar, an old one), said at the top for a moment.
     private(set) var about: String?
+    /// Members without a calendar who were tapped off all the same: not to be asked.
+    private(set) var out: Set<String> = []
 
     @ObservationIgnored private var you: String?
     @ObservationIgnored private var waiting: [String] = []
@@ -93,6 +108,7 @@ final class TogetherModel {
     @ObservationIgnored private var throwing: Task<Void, Never>?
     @ObservationIgnored private var told: Task<Void, Never>?
     @ObservationIgnored private var workedAt: Date = .distantPast
+    @ObservationIgnored private var readAt: Date = .distantPast
 
     /// The row as it was left, kept on this phone for the one signed in.
     private static let kept = "together"
@@ -119,9 +135,21 @@ final class TogetherModel {
     /// The faces of the small capsule on the home page: the ones it opens with.
     var faces: [TogetherPerson] { row.compactMap(person) }
 
+    /// As last known on this phone, before anything is drawn: the faces are there from the
+    /// first moment, as the rest of the toolbar is.
+    func remembered() {
+        if groups.isEmpty, let kept = PhoneKept.read("groups", as: [CasyAPI.Group].self) { take(kept) }
+    }
+
+    /// Everyone's times read before they are asked for, so the first sheet flies at once.
+    func warm() async {
+        await loadPeople()
+        if offered, !isOpen, Date().timeIntervalSince(readAt) > 600 { await read() }
+    }
+
     /// The groups' members, from the server; as last read meanwhile.
     func loadPeople() async {
-        if groups.isEmpty, let kept = PhoneKept.read("groups", as: [CasyAPI.Group].self) { take(kept) }
+        remembered()
         guard let api = await Native.api(), let read = try? await api.groups() else { return }
         PhoneKept.write("groups", read)
         take(read)
@@ -185,7 +213,19 @@ final class TogetherModel {
     private func remember() { PhoneKept.write(Self.kept, row) }
 
     /// Everyone it is about: those on the pile, and those in the row who have no calendar to lay there.
-    var everyone: [String] { row.filter { pile.contains($0) || unknown.contains($0) } }
+    var everyone: [String] { row.filter { pile.contains($0) || (unknown.contains($0) && !out.contains($0)) } }
+
+    /// In it: on the pile, on the way there, or a member we know nothing of.
+    func isIn(_ id: String) -> Bool {
+        if unknown.contains(id) { return !out.contains(id) }
+        return !laid || pile.contains(id) || flights.contains { $0.person.id == id && !$0.away }
+    }
+
+    /// Friends not in the row: the rest of the list.
+    var others: [TogetherPerson] { friends.filter { !row.contains($0.id) } }
+
+    /// Waiting for their calendars before anything can fly.
+    var waitingToOpen: Bool { isOpen && !laid && flights.isEmpty }
 
     /// The group whose members are exactly those it is about, or those in `ids`.
     func group(of ids: [String]? = nil) -> CasyAPI.Group? {
@@ -196,11 +236,14 @@ final class TogetherModel {
     /// Who is on the pile, as the line beside the month says it: "Brætspil", "Brætspil uden
     /// Ida", "Dig, Jonas og Sara"; a missing calendar for a moment when it is asked about.
     var title: String {
-        if let about, let one = person(about) { return CasyStrings.togetherNoCalendar(one.first) }
+        if let about { return about }
         if let failure { return failure }
         let names = shown.compactMap(person).map(\.first)
         if names.isEmpty { return CasyStrings.togetherJustYou }
-        guard let group = group() else { return Self.list([CasyStrings.groupsYou] + names, lang) }
+        guard let group = group() else {
+            // More names than the line has room for: how many, their faces are over it.
+            return names.count > 3 ? CasyStrings.togetherAndOthers(names.count) : Self.list([CasyStrings.groupsYou] + names, lang)
+        }
         // Never the whole group's while somebody's time isn't known.
         let missing = everyone.filter(unknown.contains).compactMap(person).map(\.first)
         return missing.isEmpty ? group.name : CasyStrings.togetherWithout(group.name, Self.list(missing, lang))
@@ -214,26 +257,92 @@ final class TogetherModel {
 
     // MARK: Opening
 
-    /// Laid on the month: everyone in the row thrown on, one after the other, once their
-    /// calendars are read (at once when they were read a moment ago).
+    /// Your own calendar stays as it is while everyone in the row is thrown on it, one after
+    /// the other; it gives way to all your hours together under the last one to land, so the
+    /// change itself is never seen.
     func open() {
         guard !isOpen, offered else { return }
         isOpen = true
         failure = nil
+        knocks = 0
+        out = []
         waiting = row
-        work()
         watching?.cancel()
         watching = Task {
-            await read()
-            land()
-            // Their calendars synced if they haven't been lately, and then read once more.
+            if !ready { await read() }
+            guard !Task.isCancelled else { return }
+            throwAll()
+            // What was read a while ago is read again, and calendars not synced lately are.
+            if Date().timeIntervalSince(readAt) > 5 { await read() }
             if await refresh() { await read() }
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.again)
                 if !Task.isCancelled, UIApplication.shared.applicationState == .active { await read() }
             }
         }
-        if waiting.allSatisfy({ busy[$0] != nil || unknown.contains($0) }) { land() }
+        if ready { throwAll() }
+    }
+
+    /// Everyone's times are here already.
+    private var ready: Bool {
+        guard let you else { return false }
+        return ([you] + row).allSatisfy { busy[$0] != nil || unknown.contains($0) }
+    }
+
+    private func throwAll() {
+        guard isOpen, !laid, flights.isEmpty else { return }
+        let people = waiting.filter { busy[$0] != nil }.compactMap(person)
+        waiting = []
+        guard !people.isEmpty, !UIAccessibility.isReduceMotionEnabled else {
+            withAnimation(Self.settle) {
+                pile = people.map(\.id)
+                laid = true
+                work()
+            }
+            return
+        }
+        let lands = pileTimeline(people.count, start: 0.16).lands
+        for (n, person) in people.enumerated() {
+            ids += 1
+            let flight = TogetherFlight(id: ids, person: person, k: n, land: lands[n], held: true)
+            flights.append(flight)
+            Task {
+                try? await Task.sleep(for: .seconds(flight.land.at + flight.land.duration))
+                guard flights.contains(where: { $0.id == flight.id }) else { return }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                knocks += 1
+                guard n == people.count - 1 else { return }
+                try? await Task.sleep(for: .milliseconds(90))
+                give(way: people)
+            }
+        }
+    }
+
+    /// Under the last sheet: everyone's hours in your calendar's place, each in their own
+    /// colour still, and then the sheets fade away from them.
+    private func give(way people: [TogetherPerson]) {
+        let mine = Set(flights.filter(\.held).map(\.id))
+        guard isOpen, !laid, !mine.isEmpty else { return }
+        withAnimation(.easeOut(duration: 0.3)) {
+            pile = people.map(\.id).filter { row.contains($0) }
+            wet = Set(pile)
+            laid = true
+            work()
+        }
+        for n in flights.indices { flights[n].held = false }
+        Task {
+            try? await Task.sleep(for: .milliseconds(620))
+            withAnimation(.easeInOut(duration: 0.9)) { wet.subtract(people.map(\.id)) }
+            try? await Task.sleep(for: .milliseconds(300))
+            flights.removeAll { mine.contains($0.id) }
+        }
+    }
+
+    /// The faces dropped down, or back in the corner.
+    func drop(_ down: Bool) {
+        guard isOpen, dropped != down else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+        dropped = down
     }
 
     func close() {
@@ -242,6 +351,8 @@ final class TogetherModel {
         throwing?.cancel()
         told?.cancel()
         isOpen = false
+        laid = false
+        dropped = false
         about = nil
         waiting = []
         flights = []
@@ -261,6 +372,8 @@ final class TogetherModel {
         unknown = []
         outdated = [:]
         failure = nil
+        out = []
+        readAt = .distantPast
         you = nil
         me = nil
     }
@@ -294,8 +407,6 @@ final class TogetherModel {
     /// read before stays when it can't be.
     func read() async {
         guard let api = await Native.api() else { return }
-        reading = busy.isEmpty
-        defer { reading = false }
         let now = Native.now
         let window = searchWindow(now: now, appTimeZone)
         let from = startOfMonth(now, appTimeZone)
@@ -341,6 +452,7 @@ final class TogetherModel {
         }
         // Said only while there is nothing to show instead.
         failure = busy.isEmpty ? failed : nil
+        if failed == nil { readAt = Date() }
         if you.map({ unknown.contains($0) }) == true, failure == nil { failure = CasyStrings.togetherYouNoCalendar }
     }
 
@@ -366,7 +478,7 @@ final class TogetherModel {
     /// When everyone on the pile is free, day by day, each stretch kept as itself where it
     /// can be; then which time to offer.
     private func work() {
-        guard isOpen, let you, busy[you] != nil || unknown.contains(you) else {
+        guard laid, let you, busy[you] != nil || unknown.contains(you) else {
             days = [:]
             pick = nil
             return
@@ -437,28 +549,36 @@ final class TogetherModel {
 
     /// A face tapped: its calendar off the pile, or back on it.
     func toggle(_ id: String) {
+        guard laid, let one = person(id) else { return }
         if unknown.contains(id) {
-            say(id)
+            withAnimation(Self.settle) { if out.remove(id) == nil { out.insert(id) } }
+            say(CasyStrings.togetherNoCalendar(one.first))
             return
         }
-        if pile.contains(id) { lift([id]) } else { lay([id]) }
+        if isIn(id) {
+            lift([id])
+        } else {
+            if let since = outdated[id] { say("\(one.first): \(Self.since(since, lang))") }
+            lay([id])
+        }
     }
 
-    /// Somebody added to the row or taken out of it (the list under +).
-    func set(_ id: String, _ wanted: Bool) {
-        if wanted {
-            if !row.contains(id) { withAnimation(Self.settle) { row.append(id) } }
-            spreadColors()
-            lay([id])
-        } else {
-            lift([id])
-            withAnimation(Self.settle) { row.removeAll { $0 == id } }
-        }
+    /// Since when somebody's calendar is as it is: "Kalenderen er fra 17. nov."
+    static func since(_ iso: String, _ lang: Lang) -> String { CasyStrings.togetherSince(formatDayMonth(iso, lang)) }
+
+    /// A friend from outside the row: into it, and on the pile.
+    func add(_ id: String) {
+        guard laid, !row.contains(id) else { return }
+        withAnimation(Self.settle) { row.append(id) }
+        spreadColors()
         remember()
+        lay([id])
     }
 
     /// A whole group: its calendars and nobody else's.
     func set(_ group: CasyAPI.Group) {
+        guard laid else { return }
+        out = []
         let wanted = others(group)
         lift(pile.filter { !wanted.contains($0) })
         withAnimation(Self.settle) { row = row.filter(wanted.contains) + wanted.filter { !row.contains($0) } }
@@ -467,9 +587,9 @@ final class TogetherModel {
         lay(wanted.filter { !pile.contains($0) })
     }
 
-    private func say(_ id: String) {
+    private func say(_ words: String) {
         told?.cancel()
-        withAnimation(.easeOut(duration: 0.2)) { about = id }
+        withAnimation(.easeOut(duration: 0.2)) { about = words }
         told = Task {
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
@@ -491,7 +611,7 @@ final class TogetherModel {
 
     /// Whoever is waiting and read, thrown on: from the left, then the right, faster each time.
     private func land() {
-        guard isOpen else { return }
+        guard laid else { return }
         let ready = waiting.filter { busy[$0] != nil }
         waiting.removeAll { ready.contains($0) || unknown.contains($0) }
         let people = ready.compactMap(person)
@@ -525,7 +645,6 @@ final class TogetherModel {
         guard isOpen, flights.contains(where: { $0.id == flight.id }), !pile.contains(id), row.contains(id) else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         wet.insert(id)
-        knocks += 1
         withAnimation(Self.settle) {
             pile.append(id)
             work()

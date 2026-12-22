@@ -943,6 +943,7 @@ public enum CasyStrings {
     public static var togetherOpen: String { text("together.open") }
     public static var togetherBack: String { text("together.back") }
     public static var togetherJustYou: String { text("together.justYou") }
+    public static func togetherAndOthers(_ n: Int) -> String { format("together.andOthers", n) }
     public static func togetherNoCalendar(_ name: String) -> String { format("together.noCalendar", name) }
     public static func togetherWithout(_ group: String, _ names: String) -> String { format("together.without", group, names) }
     public static var togetherYouNoCalendar: String { text("together.youNoCalendar") }
@@ -956,7 +957,8 @@ public enum CasyStrings {
     public static func togetherPlanAt(_ when: String) -> String { format("together.plan", when) }
     public static var togetherNoDay: String { text("together.noDay") }
     public static var togetherNoTime: String { text("together.noTime") }
-    public static var togetherAdd: String { text("together.add") }
+    public static var togetherWho: String { text("together.who") }
+    public static var togetherWhoDone: String { text("together.whoDone") }
     public static var togetherNote: String { text("together.note") }
     public static var togetherIsOn: String { text("together.on") }
     public static var togetherIsOff: String { text("together.off") }

@@ -29598,6 +29598,23 @@
         }
       }
     },
+    "together.andOthers": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dig og %d andre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You and %d others"
+          }
+        }
+      }
+    },
     "together.noCalendar": {
       "extractionState": "manual",
       "localizations": {
@@ -29802,19 +29819,36 @@
         }
       }
     },
-    "together.add": {
+    "together.who": {
       "extractionState": "manual",
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tilføj eller fjern"
+            "value": "Vælg, hvem der er med"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add or remove people"
+            "value": "Choose who is in it"
+          }
+        }
+      }
+    },
+    "together.whoDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luk listen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close the list"
           }
         }
       }

@@ -63,10 +63,11 @@ struct TogetherWeek<Chips: View>: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            chips().opacity(model.isOpen ? 0 : 1)
-            if model.isOpen { pile.transition(.opacity) }
+            chips().opacity(model.laid ? 0 : 1)
+            if model.laid { pile.transition(.opacity) }
         }
-        .animation(.easeInOut(duration: 0.3), value: model.isOpen)
+        // Given way to at once, under the last sheet; faded back to yours.
+        .animation(model.laid ? nil : .easeInOut(duration: 0.3), value: model.laid)
     }
 
     private var pile: some View {
@@ -113,7 +114,11 @@ struct TogetherWeek<Chips: View>: View {
 /// The days' timelines, as rounded columns.
 private struct DayColumns: Shape {
     let days: [Bool]
-    let column: CGFloat
+    var column: CGFloat
+    nonisolated var animatableData: CGFloat {
+        get { column }
+        set { column = newValue }
+    }
 
     nonisolated func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -129,7 +134,11 @@ private struct DayColumns: Shape {
 /// One person's busy hours over a week.
 private struct Ink: Shape {
     let hours: [[TogetherBlock]]
-    let column: CGFloat
+    var column: CGFloat
+    nonisolated var animatableData: CGFloat {
+        get { column }
+        set { column = newValue }
+    }
 
     nonisolated func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -177,7 +186,7 @@ private struct MonthFree: View {
 /// What a day says aloud while the pile is on it.
 @MainActor func togetherDayWords(_ day: Int64) -> String? {
     let model = TogetherModel.shared
-    guard model.isOpen, let list = model.days[day], !list.isEmpty else { return nil }
+    guard model.laid, let list = model.days[day], !list.isEmpty else { return nil }
     return list.map { s in
         if let missing = s.free.missing {
             return "\(CasyStrings.togetherAllBut(model.person(missing)?.first ?? "")) \(togetherWords(s.free).lowercased())"
@@ -221,248 +230,334 @@ struct TogetherFace: View {
     }
 }
 
-/// The capsule of faces in the toolbar. On your own month: two faces, one press lays their
-/// calendars on yours. On the pile: everyone in the row, each lifting their sheet off or
-/// laying it back, and + for who else.
-struct TogetherFaces: View {
-    /// The most it may take of the toolbar.
+/// Who is on the page, one piece in three places: beside Kalendere on your own month, two
+/// faces to press; in the toolbar's corner while the page is open, in I dag's place, with an
+/// arrow down; and dropped down from there along the right side, a circle each to tap off
+/// and on, then your groups and the friends outside this one. The same faces move all the
+/// way, and the month makes room, so nothing of it is covered.
+struct TogetherPeople: View {
+    /// Its left edge on your own month, and the toolbar's width.
+    let home: CGFloat
+    let width: CGFloat
+    /// The furthest down it may go.
     let room: CGFloat
     let open: () -> Void
 
+    /// What the month gives up for it: the column, and air on both sides.
+    static let takes: CGFloat = 74
+
+    private enum Place { case home, corner, dropped }
     private let model = TogetherModel.shared
-    @State private var picking = false
     @Environment(\.colorScheme) private var scheme
 
-    private static let face: CGFloat = 30
+    private static let small: CGFloat = 30
+    private static let big: CGFloat = 50
+    private static let step: CGFloat = 57
+    private static let rail: CGFloat = 62
+    /// The arrow's part, over the first circle.
+    private static let top: CGFloat = 40
+    private static let fall = Animation.spring(response: 0.42, dampingFraction: 0.8)
 
-    /// How wide it is: what is in it, up to its room.
-    static func width(_ model: TogetherModel, room: CGFloat) -> CGFloat {
-        let n = CGFloat(model.faces.count)
-        if !model.isOpen { return 10 + face + CGFloat(min(n, 2) - 1) * (face - 9) }
-        return min(room, 6 + n * (face + 8) + 40)
+    private var place: Place { !model.isOpen ? .home : model.dropped ? .dropped : .corner }
+
+    /// How many faces show in a capsule: two on your month; four in the corner, or three and how many more.
+    private var shown: Int {
+        let n = model.faces.count
+        return place == .home ? min(n, 2) : n > 4 ? 3 : n
+    }
+
+    private var size: CGSize {
+        let faces = Self.small + CGFloat(max(0, shown - 1)) * 21
+        switch place {
+        case .home: return CGSize(width: 10 + faces, height: 40)
+        case .corner: return CGSize(width: 5 + faces + (model.faces.count > 4 ? 26 : 0) + 30, height: 40)
+        case .dropped: return CGSize(width: Self.rail, height: min(room, tall))
+        }
+    }
+
+    // The dropped column, from the top: the row's circles, the groups, the friends outside it.
+    private var groups: [CasyAPI.Group] {
+        model.groups.count > 1 || model.group(of: model.row) == nil ? model.groups : []
+    }
+    private var groupsTop: CGFloat { Self.top + CGFloat(model.faces.count) * Self.step + 9 }
+    private var othersTop: CGFloat { groupsTop + (groups.isEmpty ? 0 : CGFloat(groups.count) * Self.step + 9) }
+    private var tall: CGFloat {
+        let end = othersTop + CGFloat(model.others.count) * Self.step
+        return model.others.isEmpty ? end - 9 : end
     }
 
     var body: some View {
-        let on = model.isOpen
-        HStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: on ? 8 : -9) {
-                    ForEach(Array(model.faces.enumerated()), id: \.element.id) { n, person in
-                        Button { model.toggle(person.id) } label: { face(person) }
-                            .buttonStyle(.plain)
-                            .opacity(on || n < 2 ? 1 : 0)
-                            .zIndex(Double(-n))
-                            .accessibilityLabel(person.name)
-                            .accessibilityValue(said(person))
-                            .accessibilityAddTraits(model.pile.contains(person.id) ? .isSelected : [])
-                            .accessibilityIdentifier("together.face.\(person.name)")
-                            .transition(.scale(scale: 0.4).combined(with: .opacity))
-                    }
+        let place = place
+        let size = size
+        ScrollView(.vertical, showsIndicators: false) {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(model.faces.enumerated()), id: \.element.id) { n, person in
+                    circle(person, n)
                 }
-                .padding(.leading, on ? 9 : 5)
-                .frame(height: 40)
+                if place == .dropped { rest.transition(.opacity) }
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .scrollDisabled(!on)
-            if on {
-                Button { picking = true } label: {
-                    LucideIcon("plus", size: 22, stroke: 2.25)
-                        .foregroundStyle(Theme.primary.color)
-                        .frame(width: 40, height: 40)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(CasyStrings.togetherAdd)
-                .accessibilityIdentifier("together.add")
-                .popover(isPresented: $picking, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
-                    TogetherPicker().presentationCompactAdaptation(.popover)
-                }
-                .transition(.opacity)
+            .frame(width: size.width, height: place == .dropped ? tall : 40, alignment: .topLeading)
+        }
+        .scrollDisabled(place != .dropped)
+        .scrollBounceBehavior(.basedOnSize)
+        // Nothing scrolls up under the arrow.
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle().frame(height: place == .dropped ? Self.top - 6 : 0).opacity(0)
+                Rectangle()
             }
         }
-        .frame(width: Self.width(model, room: room), height: 40, alignment: .leading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .overlay(alignment: .topTrailing) { arrow }
         .clipShape(Capsule())
         .contentShape(Capsule())
+        // Half over the table and half over the month, the column has a colour of its own: clear
+        // glass showed the one through its top, and lost its edge on the other.
+        .background { Capsule().fill(Theme.card.color).opacity(place == .dropped ? 0.94 : 0) }
         .casyGlass(clear: true)
         .overlay {
-            if !on {
-                Button(action: open) { Color.clear.contentShape(Capsule()) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(CasyStrings.togetherOpen)
-                    .accessibilityIdentifier("home.together")
-            }
+            Capsule().strokeBorder(Theme.border.color, lineWidth: 1)
+                .opacity(place == .dropped ? 1 : 0)
+                .allowsHitTesting(false)
         }
+        .overlay { if place != .dropped { press } }
         .accessibilityElement(children: .contain)
+        // From the corner it hangs a little closer to the edge than the toolbar does.
+        .offset(x: place == .home ? home : width - size.width + (place == .dropped ? 8 : 0))
+        .animation(Self.fall, value: model.dropped)
+        .animation(Self.fall, value: model.row)
     }
 
-    private func face(_ person: TogetherPerson) -> some View {
-        let on = !model.isOpen || model.pile.contains(person.id) || model.flights.contains { $0.person.id == person.id && !$0.away }
-        let missing = model.unknown.contains(person.id)
-        return TogetherFace(person: person, size: Self.face)
-            .grayscale(on ? 0 : 1)
-            .opacity(on ? 1 : scheme == .dark ? 0.6 : 0.4)
-            .scaleEffect(on ? 1 : 0.88)
-            // Ringed in the capsule's own white where they overlap.
-            .background { if !model.isOpen { Circle().fill(Theme.card.color).padding(-2) } }
-            .overlay(alignment: .bottomTrailing) {
-                if model.isOpen, missing || model.outdated[person.id] != nil {
-                    LucideIcon(missing ? "calendar-x" : "clock", size: 10)
-                        .foregroundStyle(Theme.mutedForeground.color)
-                        .frame(width: 16, height: 16)
-                        .background(Theme.card.color, in: Circle())
-                        .offset(x: 3, y: 2)
+    /// All of the capsule is one button, until it is dropped down.
+    private var press: some View {
+        Button {
+            if model.isOpen { model.drop(true) } else { open() }
+        } label: {
+            Color.clear.contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.isOpen ? CasyStrings.togetherWho : CasyStrings.togetherOpen)
+        .accessibilityValue(model.isOpen ? model.title : "")
+        .accessibilityIdentifier(model.isOpen ? "together.who" : "home.together")
+    }
+
+    @ViewBuilder private var arrow: some View {
+        let down = place == .dropped
+        if place != .home {
+            Button { model.drop(false) } label: {
+                ZStack {
+                    if model.waitingToOpen {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        LucideIcon("chevron-down", size: 20)
+                            .foregroundStyle(Theme.primary.color)
+                            .rotationEffect(.degrees(down ? 180 : 0))
+                    }
                 }
+                .frame(width: down ? Self.rail : 32, height: 40)
+                .contentShape(Rectangle())
             }
-            .contentShape(Circle().inset(by: -5))
-            .animation(.spring(response: 0.32, dampingFraction: 0.7), value: on)
+            .buttonStyle(.plain)
+            .allowsHitTesting(down)
+            .accessibilityHidden(!down)
+            .accessibilityLabel(CasyStrings.togetherWhoDone)
+            .accessibilityIdentifier("together.fold")
+            .transition(.opacity)
+        }
+    }
+
+    // MARK: A person
+
+    private func circle(_ person: TogetherPerson, _ n: Int) -> some View {
+        let down = place == .dropped
+        let size = down ? Self.big : Self.small
+        let more = place == .corner && model.faces.count > 4 && n == 3
+        return Button { model.toggle(person.id) } label: {
+            bubble(person, size: size, named: down, on: place == .home || model.isIn(person.id))
+                .opacity(more ? 0 : 1)
+                .overlay {
+                    if more {
+                        Text(verbatim: "+\(model.faces.count - 3)")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.mutedForeground.color)
+                            .transition(.opacity)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .opacity(down || n < shown || more ? 1 : 0)
+        .zIndex(Double(-n))
+        .offset(
+            x: down ? (Self.rail - Self.big) / 2 : 5 + CGFloat(n) * 21 + (more ? 2 : 0),
+            y: down ? Self.top + CGFloat(n) * Self.step : 5)
+        .animation(Self.fall.delay(down ? Double(min(n, 8)) * 0.022 : 0), value: model.dropped)
+        .allowsHitTesting(down)
+        .accessibilityHidden(!down)
+        .accessibilityLabel(person.name)
+        .accessibilityValue(said(person))
+        .accessibilityAddTraits(model.isIn(person.id) ? .isSelected : [])
+        .accessibilityIdentifier("together.face.\(person.name)")
+        .transition(.scale(scale: 0.4).combined(with: .opacity))
+    }
+
+    private func bubble(_ person: TogetherPerson, size: CGFloat, named: Bool, on: Bool) -> some View {
+        let color = Color(rgb: person.color)
+        let missing = model.unknown.contains(person.id)
+        return ZStack {
+            Circle().fill(Color(rgb: CasyCore.tint(person.color, dark: scheme == .dark)))
+            if let url = person.url {
+                RemoteImage(url: url) { Color.clear }
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .overlay(alignment: .bottom) {
+                        // Their name on their picture, as the others have it in their circle.
+                        Text(verbatim: person.short)
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.bottom, 5)
+                            .frame(width: size, height: size * 0.5, alignment: .bottom)
+                            .background(LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom))
+                            .opacity(named ? 1 : 0)
+                    }
+                    .clipShape(Circle())
+            } else {
+                let ink = Color(rgb: CasyCore.shade(person.color, dark: scheme == .dark))
+                Text(verbatim: person.name.prefix(1).uppercased())
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .opacity(named ? 0 : 1)
+                Text(verbatim: person.short)
+                    .font(.system(size: 14, weight: .semibold))
+                    .tracking(-0.2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 4)
+                    .foregroundStyle(ink)
+                    .opacity(named ? 1 : 0)
+            }
+            // Dashed around someone with no calendar: along, but none of their hours are here.
+            Circle()
+                .strokeBorder(color, style: StrokeStyle(lineWidth: named ? 2 : 1.5, dash: named && missing ? [4, 3.5] : []))
+                .opacity(named || person.url != nil ? 1 : 0)
+        }
+        .frame(width: size, height: size)
+        .grayscale(on ? 0 : 1)
+        .opacity(on ? 1 : scheme == .dark ? 0.6 : 0.42)
+        .scaleEffect(on ? 1 : 0.88)
+        // Ringed in the capsule's own white where they overlap.
+        .background { if !named { Circle().fill(Theme.card.color).padding(-2) } }
+        .overlay(alignment: .bottomTrailing) {
+            // Only where there is room to read it; the line under says who is missing.
+            if named, missing || model.outdated[person.id] != nil {
+                LucideIcon(missing ? "calendar-x" : "clock", size: 12)
+                    .foregroundStyle(Theme.mutedForeground.color)
+                    .frame(width: 20, height: 20)
+                    .background(Theme.card.color, in: Circle())
+                    .offset(x: 3, y: 2)
+            }
+        }
+        .contentShape(Circle().inset(by: -5))
+        .animation(.spring(response: 0.32, dampingFraction: 0.7), value: on)
     }
 
     private func said(_ person: TogetherPerson) -> String {
         if model.unknown.contains(person.id) { return CasyStrings.togetherNoneYet }
-        let on = model.pile.contains(person.id) ? CasyStrings.togetherIsOn : CasyStrings.togetherIsOff
-        return model.outdated[person.id].map { "\(on), \(togetherSince($0))" } ?? on
+        let on = model.isIn(person.id) ? CasyStrings.togetherIsOn : CasyStrings.togetherIsOff
+        return model.outdated[person.id].map { "\(on), \(TogetherModel.since($0, CasyStrings.language == "en" ? .en : .da))" } ?? on
     }
-}
 
-@MainActor private func togetherSince(_ iso: String) -> String {
-    CasyStrings.togetherSince(formatDayMonth(iso, CasyStrings.language == "en" ? .en : .da))
-}
+    // MARK: Under them
 
-/// Who to look at, out of the + : a whole group in one press, or one person at a time.
-private struct TogetherPicker: View {
-    private let model = TogetherModel.shared
-    @State private var tall: CGFloat = 0
-    @Environment(\.dynamicTypeSize) private var textSize
-    private var large: Bool { textSize.isAccessibilitySize }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if !model.groups.isEmpty {
-                    heading(CasyStrings.planGroupsTab)
-                    ForEach(Array(model.groups.enumerated()), id: \.element.id) { n, group in
-                        if n > 0 { line }
-                        groupRow(group)
-                    }
+    /// Your groups, square where people are round, and the friends outside this one.
+    private var rest: some View {
+        let x = (Self.rail - Self.big) / 2
+        return ZStack(alignment: .topLeading) {
+            if !groups.isEmpty {
+                line.offset(y: groupsTop - 9)
+                ForEach(Array(groups.enumerated()), id: \.element.id) { n, group in
+                    tile(group).offset(x: x, y: groupsTop + CGFloat(n) * Self.step)
                 }
-                heading(CasyStrings.planFriendsTitle)
-                ForEach(Array(model.friends.enumerated()), id: \.element.id) { n, person in
-                    if n > 0 { line }
-                    personRow(person)
-                }
-                if large { note.padding(.top, 8) }
             }
-            .padding(.bottom, 8)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
+            if !model.others.isEmpty {
+                line.offset(y: othersTop - 9)
+                ForEach(Array(model.others.enumerated()), id: \.element.id) { n, person in
+                    Button { model.add(person.id) } label: {
+                        bubble(person, size: Self.big, named: true, on: false)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(person.name)
+                    .accessibilityValue(CasyStrings.togetherIsOff)
+                    .accessibilityIdentifier("together.friend.\(person.name)")
+                    .offset(x: x, y: othersTop + CGFloat(n) * Self.step)
+                }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(max(tall, 120), 460))
-        // The promise, always in sight however many friends there are.
-        .safeAreaInset(edge: .bottom, spacing: 0) { if !large { note } }
-        .frame(width: large ? 340 : 290)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("together.picker")
-    }
-
-    private var note: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(Theme.border.color).frame(height: 1)
-            Text(CasyStrings.togetherNote)
-                .font(.caption)
-                .foregroundStyle(Theme.mutedForeground.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 14)
-        }
-    }
-
-    private func heading(_ text: String) -> some View {
-        Text(text)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Theme.mutedForeground.color)
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 2)
-            .accessibilityAddTraits(.isHeader)
     }
 
     private var line: some View {
-        Rectangle().fill(Theme.border.color).frame(height: 1).padding(.leading, large ? 16 : 62)
+        Rectangle().fill(Theme.border.color).frame(width: 30, height: 1).offset(x: (Self.rail - 30) / 2, y: 1)
     }
 
-    private func groupRow(_ group: CasyAPI.Group) -> some View {
+    /// A whole group in one press: theirs and nobody else's.
+    private func tile(_ group: CasyAPI.Group) -> some View {
         let picked = model.group(of: model.row)?.id == group.id
-        return row(label: group.name, detail: nil, picked: picked, id: "together.group.\(group.name)") {
-            model.set(group)
-        } leading: {
-            if let url = group.pictureUrl.flatMap(URL.init(string:)) {
-                Avatar(name: group.name, index: 0, size: .medium, url: url)
-            } else {
-                GroupDots(people: group.members.filter { !$0.isYou }.compactMap { model.person($0.profileId) })
-            }
-        }
-    }
-
-    private func personRow(_ person: TogetherPerson) -> some View {
-        let missing = model.unknown.contains(person.id)
-        return row(
-            label: person.name,
-            detail: missing ? CasyStrings.togetherNoneYet : model.outdated[person.id].map(togetherSince),
-            picked: model.row.contains(person.id), id: "together.friend.\(person.name)"
-        ) {
-            model.set(person.id, !model.row.contains(person.id))
-        } leading: {
-            TogetherFace(person: person, size: 32)
-        }
-    }
-
-    private func row<Leading: View>(
-        label: String, detail: String?, picked: Bool, id: String, action: @escaping () -> Void,
-        @ViewBuilder leading: () -> Leading
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                // The words need the room at the largest sizes.
-                if !large { leading().frame(width: 34) }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: label).font(.subheadline).foregroundStyle(Theme.foreground.color).lineLimit(large ? 2 : 1)
-                    if let detail {
-                        Text(verbatim: detail).font(.footnote).foregroundStyle(Theme.mutedForeground.color).lineLimit(large ? 3 : 1)
-                    }
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let url = group.pictureUrl.flatMap(URL.init(string:))
+        return Button { model.set(group) } label: {
+            ZStack {
+                shape.fill(Theme.muted.color)
+                if let url {
+                    RemoteImage(url: url) { Color.clear }
+                        .scaledToFill()
+                        .frame(width: Self.big, height: Self.big)
                 }
-                Spacer(minLength: 0)
-                LucideIcon("check", size: 20)
-                    .foregroundStyle(Theme.primary.color)
-                    .opacity(picked ? 1 : 0)
-                    .accessibilityHidden(true)
+                if url == nil {
+                    LucideIcon("users", size: 18)
+                        .foregroundStyle(picked ? Theme.primary.color : Theme.mutedForeground.color)
+                        .offset(y: -7)
+                }
+                // On one line, cut where it ends: a long name never breaks inside a word.
+                Text(verbatim: group.name)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(-0.2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .foregroundStyle(url == nil ? Theme.foreground.color : .white)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, url == nil ? 7 : 5)
+                    .frame(width: Self.big, height: Self.big, alignment: .bottom)
+                    .background {
+                        if url != nil {
+                            LinearGradient(colors: [.clear, .black.opacity(0.66)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom)
+                        }
+                    }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .frame(minHeight: 50)
-            .contentShape(Rectangle())
+            .frame(width: Self.big, height: Self.big)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(Theme.primary.color, lineWidth: 2).opacity(picked ? 1 : 0) }
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(group.name)
         .accessibilityAddTraits(picked ? .isSelected : [])
-        .accessibilityIdentifier(id)
+        .accessibilityIdentifier("together.group.\(group.name)")
     }
 }
 
-/// A group without a picture, small: up to four of its faces, two and two.
-private struct GroupDots: View {
-    let people: [TogetherPerson]
-
+/// The promise, in sight while people are chosen: what they see of each other, and never more.
+struct TogetherNote: View {
     var body: some View {
-        let shown = Array(people.prefix(4))
-        VStack(spacing: 2) {
-            ForEach(0..<(shown.count > 2 ? 2 : 1), id: \.self) { r in
-                HStack(spacing: 2) {
-                    ForEach(shown.dropFirst(r * 2).prefix(2)) { TogetherFace(person: $0, size: 16) }
-                }
-            }
-        }
-        .accessibilityHidden(true)
+        Text(CasyStrings.togetherNote)
+            .font(.caption)
+            // Any larger, it would lie over half the month it is about.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .foregroundStyle(Theme.mutedForeground.color)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .casyGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityIdentifier("together.note")
     }
 }
 
@@ -517,12 +612,14 @@ struct TogetherTable: View {
 /// the way they came.
 struct TogetherFlights: View {
     let size: CGSize
+    /// The month's title, on each sheet as on yours.
+    let title: String
     private let model = TogetherModel.shared
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(model.flights) { flight in
-                FlyingSheet(flight: flight, size: size, landed: model.knocks)
+                FlyingSheet(flight: flight, size: size, title: title, landed: model.knocks)
                     .transition(.identity)
             }
         }
@@ -535,6 +632,8 @@ struct TogetherFlights: View {
 private struct FlyingSheet: View {
     let flight: TogetherFlight
     let size: CGSize
+    let title: String
+    /// How many of the first ones are down: each knocks those under it.
     let landed: Int
 
     @State private var go = false
@@ -543,16 +642,17 @@ private struct FlyingSheet: View {
     @State private var lying = false
     @State private var faded = false
     @State private var out: CGFloat = 0
-    @State private var began = 0
+    /// One of those the page opens with: it lies there until the last is down.
+    @State private var first = false
 
     var body: some View {
         let side = CGFloat(throwSide(flight.k))
         ThrownLayer(
-            k: flight.k, land: flight.land, placed: flight.away, go: go, landed: flight.k + 1,
-            pressed: pressed, revealed: lying, alpha: 0.9, name: flight.person.first, color: flight.person.color,
+            k: flight.k, land: flight.land, placed: flight.away, go: go, landed: first ? landed : flight.k + 1,
+            pressed: pressed, revealed: lying, alpha: first ? 0.97 : 0.9, name: flight.person.first, color: flight.person.color,
             width: size.width
         ) {
-            SheetPicture(person: flight.person).frame(width: size.width, height: size.height)
+            SheetPicture(person: flight.person, title: title).frame(width: size.width, height: size.height)
         }
         .rotationEffect(.degrees(Double(side * out * 16)), anchor: UnitPoint(x: 0.5, y: 0.7))
         .offset(x: side * out * size.width * 1.25, y: -out * 130)
@@ -562,13 +662,23 @@ private struct FlyingSheet: View {
                 pressed = true
                 go = true
                 withAnimation(.timingCurve(0.45, 0, 0.9, 0.6, duration: flight.land.duration).delay(flight.land.at)) { out = 1 }
+            } else if flight.held {
+                first = true
+                go = true
             } else {
                 go = true
                 withAnimation(.easeInOut(duration: 0.42).delay(flight.land.at + flight.land.duration + 0.18)) { faded = true }
             }
         }
+        .onChange(of: flight.held) { _, held in
+            // The last one is down and your calendar has given way: straightened, and faded off it.
+            guard !held else { return }
+            lying = true
+            pressed = true
+            withAnimation(.easeInOut(duration: 0.5).delay(0.26)) { faded = true }
+        }
         .task {
-            guard !flight.away else { return }
+            guard !flight.away, !flight.held else { return }
             try? await Task.sleep(for: .seconds(flight.land.at + flight.land.duration + 0.04))
             lying = true
             try? await Task.sleep(for: .milliseconds(60))
@@ -577,30 +687,53 @@ private struct FlyingSheet: View {
     }
 }
 
-/// A person's calendar as their sheet has it: the days where they are on the screen now,
-/// and their busy hours in their colour.
+/// A person's calendar as their sheet has it: the same page of the calendar as yours, the
+/// month, the weekdays and the days where they are on the screen now, with their busy hours
+/// in their colour.
 private struct SheetPicture: View {
     let person: TogetherPerson
+    let title: String
     @State private var weeks = HomeFrames.shared.weeks()
+    private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
+
+    /// The header's lines from the paper's own top edge, as HomeScreen's header has them.
+    private static let titleY: CGFloat = 56 + 18.75 - TogetherLook.paperTop
+    private static let lettersY: CGFloat = 56 + 37.5 + 4 + 12 - TogetherLook.paperTop
+    private static let weeksY: CGFloat = 56 + 37.5 + 4 + 24 + 6 - TogetherLook.paperTop
 
     var body: some View {
         // Where it lies once landed, whatever turn it is drawn in: from the paper's own corner.
         let top = HomeFrames.shared.paperTop
         Canvas { context, size in
             let color = Color(rgb: person.color)
+            let column = weeks.first?.column ?? size.width / 7
+            context.draw(
+                Text(verbatim: title).font(.system(size: 30, weight: .bold)).tracking(-0.75)
+                    .foregroundStyle(Theme.foreground.color),
+                at: CGPoint(x: 12, y: Self.titleY), anchor: .leading)
+            for c in 0..<7 {
+                let day = wallTime(2026, 0, 5 + c, 12, appTimeZone)
+                context.draw(
+                    Text(verbatim: String(weekdayShortName(day, lang).prefix(1)).uppercased())
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color),
+                    at: CGPoint(x: column * (CGFloat(c) + 0.5), y: Self.lettersY))
+            }
+            // What is scrolled under the header is not on the page.
+            context.clip(to: Path(CGRect(x: 0, y: Self.weeksY, width: size.width, height: size.height)))
             for week in weeks {
                 let y = week.frame.minY - top
-                guard y + week.frame.height > 60, y < size.height else { continue }
+                guard y + week.frame.height > Self.weeksY, y < size.height else { continue }
+                context.fill(
+                    Path(CGRect(x: 0, y: y, width: week.column * 7, height: 1)), with: .color(Theme.border.color.opacity(0.7)))
                 for c in 0..<7 {
                     let day = addDays(week.id, c, appTimeZone)
                     guard startOfMonth(day, appTimeZone) == week.month else { continue }
                     let x = week.column * CGFloat(c)
-                    if y > 60 {
-                        context.draw(
-                            Text(verbatim: "\(localDate(day, appTimeZone).day)").font(.system(size: 18))
-                                .foregroundStyle(Theme.foreground.color.opacity(0.55)),
-                            at: CGPoint(x: x + week.column / 2, y: y + 21))
-                    }
+                    context.draw(
+                        Text(verbatim: "\(localDate(day, appTimeZone).day)").font(.system(size: 18))
+                            .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color),
+                        at: CGPoint(x: x + week.column / 2, y: y + 21))
                     for b in TogetherModel.shared.blocks(person.id, day) {
                         let from = togetherMonthScale(b.from) * 71
                         let rect = CGRect(
@@ -624,8 +757,9 @@ struct TogetherDayView: View {
     let spread: Bool
     /// The day's cell in the month, in this view's coordinates; nil only fades.
     let cell: CGRect?
-    /// What the button along the bottom takes.
+    /// What the button along the bottom takes, and the people along the right.
     let bottom: CGFloat
+    let side: CGFloat
 
     private let model = TogetherModel.shared
     @Environment(\.colorScheme) private var scheme
@@ -654,13 +788,13 @@ struct TogetherDayView: View {
         GeometryReader { box in
             let top = Self.strip + 1 + Self.faces
             let hours = CGRect(
-                x: Self.gutter, y: top, width: box.size.width - Self.gutter - 6,
+                x: Self.gutter, y: top, width: box.size.width - Self.gutter - 6 - side,
                 height: max(100, box.size.height - top - bottom))
             ZStack(alignment: .topLeading) {
                 Theme.card.color
                     .frame(width: box.size.width, height: box.size.height + 100)
                     .opacity(spread ? 1 : 0)
-                lines(hours, width: box.size.width).opacity(spread ? 1 : 0)
+                lines(hours, width: box.size.width - side).opacity(spread ? 1 : 0)
                 ZStack(alignment: .topLeading) {
                     ForEach(-1...1, id: \.self) { side in
                         let shown = jump.flatMap { $0.side == side ? $0.day : nil } ?? addDays(day, side, appTimeZone)
@@ -780,6 +914,7 @@ struct TogetherDayView: View {
                     .accessibilityIdentifier("together.week.\(dayKey(d, appTimeZone))")
                 }
             }
+            .padding(.trailing, side)
             .id(monday)
             .transition(.opacity)
             Rectangle().fill(Theme.border.color.opacity(0.7)).frame(height: 1)
@@ -916,7 +1051,9 @@ struct TogetherDayView: View {
                         Text(verbatim: shown.label(s))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Color(rgb: CasyCore.shade(TogetherModel.yours, dark: dark)))
-                            .lineLimit(max(1, Int(h / 14)))
+                            // One word is never broken in two: a little smaller instead.
+                            .lineLimit(shown.label(s).contains(" ") ? max(1, Int(h / 14)) : 1)
+                            .minimumScaleFactor(0.8)
                             .padding(.leading, 7)
                             .padding(.trailing, 2)
                             .padding(.top, h >= 20 ? 4 : 0)
