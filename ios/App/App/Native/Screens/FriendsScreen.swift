@@ -83,7 +83,6 @@ struct FriendsScreen: View {
         .sheet(isPresented: $adding) {
             AddFriendSheet()
                 .nativeSheetLook(NativePreferences.shared)
-                .glassHeight()
         }
         .sheet(item: $opened, onDismiss: follow) { friend in
             FriendSheet(face: friend) { next = $0 }
@@ -156,14 +155,17 @@ struct FriendsScreen: View {
 }
 
 extension GroupsModel {
-    /// Everyone in Venner as a face, by name, in the colour their sheet has in the shared calendar.
+    /// Everyone in Venner as a face, by name. The colours go by place in the list, as on the web, so
+    /// two beside each other never share one; the letter is the first name's, with the name under it.
     func faces() -> [TogetherPerson] {
         let people = people()
         let called = togetherNames(people.map(\.name))
         return people.enumerated().map { n, person in
-            TogetherPerson(
+            var called = called[n]
+            called.letter = person.name.prefix(1).uppercased()
+            return TogetherPerson(
                 id: person.profileId, name: person.name, url: person.avatarUrl.flatMap(URL.init(string:)),
-                color: TogetherModel.shared.person(person.profileId)?.color ?? TogetherModel.color(n), called: called[n])
+                color: TogetherModel.color(n), called: called)
         }
     }
 }

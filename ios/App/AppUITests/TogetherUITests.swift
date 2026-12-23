@@ -212,6 +212,33 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Dig og Tilde"].waitForExistence(timeout: 5), app.staticTexts["together.title"].label)
     }
 
+    /// With more people than there is room for, the way to Venner stays in sight at the bottom (#306).
+    @MainActor func testThePlusStaysInSightWithManyPeople() async throws {
+        let names = ["Alma", "Bertil", "Clara", "Ditte", "Elias", "Frida", "Gustav", "Holger", "Iben", "Jonas Lund"]
+        try await seed(
+            names.enumerated().map { #"{"profileId":"p-\#($0)","name":"\#($1)","share":"on"}"# }.joined(separator: ","))
+        let app = open()
+        drop(app)
+        let more = app.buttons["together.more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        let first = app.buttons["together.friend.Alma"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        shot("together-many")
+        let at = more.frame
+        XCTAssertLessThan(at.maxY, app.frame.height - 60, "it is on the screen")
+        let stood = first.frame.minY
+        first.press(forDuration: 0.05, thenDragTo: app.buttons["together.fold"])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThan(first.frame.minY, stood, "the people scroll")
+        XCTAssertEqual(more.frame.minY, at.minY, accuracy: 1, "and it stays")
+        shot("together-many-down")
+        more.tap()
+        XCTAssertTrue(app.navigationBars["Venner"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        shot("friends-many")
+    }
+
     /// Her yes, from the notification: the shared calendar with just the two of you.
     @MainActor func testAFriendsYesOpensYoursTogether() async throws {
         try await seed(#"{"profileId":"p-past","name":"Tilde","share":"on"}"#)

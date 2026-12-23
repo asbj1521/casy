@@ -234,8 +234,9 @@ struct TogetherFace: View {
 /// faces to press; in the toolbar's corner, where I dag was, while it is open, with an arrow
 /// down; and expanded from there over the month, in glass and no wider than the button. Two
 /// columns then: the people, those in it at the top and the rest under them, each flying to
-/// its place as it is tapped, and last a + to Venner, where more come from; and your groups,
-/// each a whole row in one press.
+/// its place as it is tapped, and last a + to Venner, where more come from, which stays in
+/// sight when there are more people than there is room for; and your groups, each a whole row
+/// in one press.
 struct TogetherPeople: View {
     /// Its left edge on your own month, and the toolbar's width.
     let home: CGFloat
@@ -390,7 +391,10 @@ struct TogetherPeople: View {
     // MARK: The people
 
     private func people(_ down: Bool, _ size: CGSize) -> some View {
-        let tall = down ? size.height - note : size.height
+        // The + is after everyone, or at the bottom when they are more than there is room for.
+        let all = Self.pad + under(model.friends.count)
+        let last = min(all, size.height - note - Self.pad - Self.big)
+        let tall = down ? last : size.height
         return ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
                 ForEach(model.friends) { circle($0, down) }
@@ -399,9 +403,8 @@ struct TogetherPeople: View {
                         .offset(x: Self.pad + 10, y: Self.pad + CGFloat(model.row.count) * Self.step)
                         .transition(.opacity)
                 }
-                if down { more.transition(.opacity) }
             }
-            .frame(width: down ? Self.wide / 2 : size.width, height: down ? peopleTall : 40, alignment: .topLeading)
+            .frame(width: down ? Self.wide / 2 : size.width, height: down ? all : 40, alignment: .topLeading)
         }
         .scrollPosition($scroll)
         .scrollDisabled(!down)
@@ -409,7 +412,8 @@ struct TogetherPeople: View {
         // On their way from the button they cross the other column.
         .scrollClipDisabled()
         .frame(width: down ? Self.wide / 2 : size.width, height: tall, alignment: .topLeading)
-        .mask(alignment: .topLeading) { fade(tall, more: down && peopleTall > tall) }
+        .mask(alignment: .topLeading) { fade(tall, more: down && all > tall) }
+        .overlay(alignment: .topLeading) { if down { more.offset(x: Self.pad, y: last).transition(.opacity) } }
     }
 
     /// Somebody who isn't in the list: Venner, where friends are added and asked.
@@ -422,12 +426,11 @@ struct TogetherPeople: View {
                 .contentShape(Circle().inset(by: -3))
         }
         .buttonStyle(.plain)
-        .offset(x: Self.pad, y: Self.pad + under(model.friends.count))
         .accessibilityLabel(CasyStrings.profileFriends)
         .accessibilityIdentifier("together.more")
     }
 
-    /// Cut over the promise at the bottom, softly while there are more to scroll to.
+    /// Cut over the + and the promise at the bottom, softly while there are more to scroll to.
     private func fade(_ tall: CGFloat, more: Bool) -> some View {
         VStack(spacing: 0) {
             Rectangle()

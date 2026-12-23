@@ -258,6 +258,10 @@ final class FriendsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Tilføj en ven"].waitForExistence(timeout: 10))
         XCTAssertFalse(row(app, "Med e-mail").exists)
         XCTAssertFalse(app.staticTexts["Folk fra dine grupper"].exists)
+        Thread.sleep(forTimeInterval: 1)
+        shot("friends-add")
+        // Three rows: a sheet as tall as them, not one that fills the phone.
+        XCTAssertGreaterThan(app.navigationBars["Tilføj en ven"].frame.minY, app.frame.height * 0.45)
         row(app, "Lav et link").tap()
         XCTAssertTrue(row(app, "https://casy.app/friend/test-friend-token").waitForExistence(timeout: 10))
     }
