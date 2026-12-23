@@ -12,8 +12,12 @@ said=$(mktemp)
 trap 'rm -f "$said"' EXIT
 
 look() {
-  # The logs being written now: a run's folder is new each time.
-  find "${TMPDIR:-/tmp}" -maxdepth 2 -path "*casy-ui-tests-*" -name "*.log" -mmin -1 2>/dev/null |
+  # The newest folder only: each run makes its own, and one stopped a moment
+  # ago leaves its failures behind.
+  local run
+  run=$(ls -td "${TMPDIR:-/tmp}"/casy-ui-tests-* 2>/dev/null | head -1)
+  [ -n "$run" ] || return 0
+  find "$run" -maxdepth 1 -name "*.log" -mmin -1 2>/dev/null |
     while IFS= read -r log; do
       awk -v from="$(basename "$log" .log)" '
         function test() { match($0, /[A-Za-z]+ test[A-Za-z0-9_]+/); return substr($0, RSTART, RLENGTH) }
@@ -36,6 +40,8 @@ for _ in $(seq 15); do
   sleep 2
 done
 pgrep -f "$RUNS" >/dev/null || { echo "no run to watch"; exit 1; }
+# And a moment for it to make its folder.
+sleep 3
 
 while pgrep -f "$RUNS" >/dev/null; do
   look

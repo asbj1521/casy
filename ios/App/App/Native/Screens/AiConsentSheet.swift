@@ -54,7 +54,9 @@ private struct AiConsentGate: ViewModifier {
 }
 
 /// The one question before Casy's AI does anything (#120, #147): four short
-/// pages, nothing decided beforehand, Ikke nu as easy as Tillad.
+/// pages, nothing decided beforehand, Ikke nu as easy as Tillad. Somebody who has
+/// said yes before what is newest came (#310) is asked about that alone, on one
+/// page with its picture: what they said yes to goes on whatever they answer.
 struct AiConsentSheet: View {
     let leave: (LeavingProfile) -> Void
     let yes: () -> Void
@@ -65,15 +67,22 @@ struct AiConsentSheet: View {
     @State private var page = 0
     @State private var saving = false
     @State private var failure: String?
+    /// Read once: the yes changes it while the sheet is still on its way down.
+    @State private var onlyNew = ProfileModel.shared.whoAmI?.aiConsent == true
+
+    private var privacyLine: String {
+        "\(CasyStrings.aiConsentReadMore) [\(CasyStrings.aiConsentPrivacyLink)](/privacy#ai)."
+    }
 
     private var pages: [[String]] {
-        [
+        if onlyNew { return [[CasyStrings.aiConsentNewGuess, "\(CasyStrings.aiConsentNewSeen) \(privacyLine)"]] }
+        return [
             [CasyStrings.aiConsentIntro],
             [CasyStrings.aiConsentSent],
             [CasyStrings.aiConsentShared, CasyStrings.aiConsentCorrections],
             [
                 CasyStrings.aiConsentSafe,
-                "\(CasyStrings.aiConsentPrivateNote) \(CasyStrings.aiConsentReadMore) [\(CasyStrings.aiConsentPrivacyLink)](/privacy#ai).",
+                "\(CasyStrings.aiConsentPrivateNote) \(privacyLine)",
             ],
         ]
     }
@@ -89,7 +98,7 @@ struct AiConsentSheet: View {
     /// under that. The sheet as tall as it, in iOS's glass: from Tilføj til
     /// kalender its own detent, on its own (the home page's) `fitSheet`.
     var body: some View {
-        let titles = CasyStrings.aiConsentPages
+        let titles: [String?] = onlyNew ? [nil] : CasyStrings.aiConsentPages
         let last = page == pages.count - 1
         NavigationStack {
             VStack(spacing: 0) {
@@ -113,25 +122,7 @@ struct AiConsentSheet: View {
                     .tabViewStyle(.page(indexDisplayMode: .never))
                 }
                 .padding(.top, 16)
-                HStack(spacing: 8) {
-                    ForEach(pages.indices, id: \.self) { i in
-                        Button {
-                            withAnimation { page = i }
-                        } label: {
-                            Capsule()
-                                .fill(i == page ? Theme.primary.color : Theme.mutedForeground.color.opacity(0.3))
-                                .frame(width: i == page ? 20 : 8, height: 8)
-                                .padding(6)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .padding(-6)
-                        .accessibilityLabel(CasyStrings.aiConsentPageDot(i + 1, of: pages.count))
-                        .accessibilityAddTraits(i == page ? .isSelected : [])
-                    }
-                }
-                .animation(.easeOut(duration: 0.2), value: page)
-                .padding(.top, 16)
+                if !onlyNew { dots.padding(.top, 16) }
                 if let failure {
                     Notice(failure, tone: .error).padding(.top, 16)
                 }
@@ -151,7 +142,7 @@ struct AiConsentSheet: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("aiConsent.screen")
-            .casySheetBar(CasyStrings.aiConsentTitle, close: CasyStrings.aiConsentNotNow, disabled: saving) {
+            .casySheetBar(onlyNew ? CasyStrings.aiConsentNewTitle : CasyStrings.aiConsentTitle, close: CasyStrings.aiConsentNotNow, disabled: saving) {
                 if let close { close() } else { dismiss() }
             }
             .pageLinks(leave: leave)
@@ -161,13 +152,46 @@ struct AiConsentSheet: View {
         .interactiveDismissDisabled(saving)
     }
 
-    /// One page: its heading and its words, the link in them the foreground's.
-    private func pageView(_ title: String, _ paragraphs: [String]) -> some View {
+    /// Which page is up, and a way to each.
+    private var dots: some View {
+        HStack(spacing: 8) {
+            ForEach(pages.indices, id: \.self) { i in
+                Button {
+                    withAnimation { page = i }
+                } label: {
+                    Capsule()
+                        .fill(i == page ? Theme.primary.color : Theme.mutedForeground.color.opacity(0.3))
+                        .frame(width: i == page ? 20 : 8, height: 8)
+                        .padding(6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(-6)
+                .accessibilityLabel(CasyStrings.aiConsentPageDot(i + 1, of: pages.count))
+                .accessibilityAddTraits(i == page ? .isSelected : [])
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: page)
+    }
+
+    /// This week's working days, for the picture of an all-day event with its evenings free.
+    private var weekdays: [Int64] {
+        let today = startOfDay(Native.now, appTimeZone)
+        let monday = addDays(today, -((localDate(today, appTimeZone).dow + 6) % 7), appTimeZone)
+        return (0..<5).map { addDays(monday, $0, appTimeZone) }
+    }
+
+    /// One page: its heading (for what is new, its picture) and its words, the link in them the foreground's.
+    private func pageView(_ title: String?, _ paragraphs: [String]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.foreground.color)
-                .padding(.bottom, 8)
+            if let title {
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.foreground.color)
+                    .padding(.bottom, 8)
+            } else {
+                EventDaysPicture(days: weekdays, level: "day").padding(.bottom, 16)
+            }
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(paragraphs, id: \.self) { paragraph in
                     Text(Self.linked(paragraph))
@@ -199,7 +223,7 @@ struct AiConsentSheet: View {
             defer { saving = false }
             do {
                 guard let api = await Native.api() else { throw APIError.failed(status: 401, message: CasyStrings.aiConsentFailed) }
-                try await api.setAiConsent(true, errorMessage: CasyStrings.aiConsentFailed)
+                try await api.setAiConsent(true, version: Asks.aiWording, errorMessage: CasyStrings.aiConsentFailed)
                 ProfileModel.shared.noteAiConsent(true)
                 // The page follows the yes up as its own switch does.
                 MyDataModel.shared.onAiConsent?(true)

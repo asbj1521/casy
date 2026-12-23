@@ -53,6 +53,7 @@ final class ProfileModel {
     /// A yes or a no to the AI saved elsewhere (Dine data): a no stops sharing too.
     func noteAiConsent(_ on: Bool) {
         whoAmI?.aiConsent = on
+        whoAmI?.aiConsentCurrent = on
         if !on { whoAmI?.aiShare = false }
     }
 

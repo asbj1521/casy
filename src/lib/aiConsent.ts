@@ -10,7 +10,7 @@ import { readStored, writeStored } from "@/lib/storage";
  * do more; a "not now" is remembered per version, so a
  * wider ask is put to everyone again.
  */
-const AI_CONSENT_VERSION = 8;
+export const AI_CONSENT_VERSION = 8;
 
 const key = (userId: string) => `casy-ai-consent-asked:${userId}`;
 

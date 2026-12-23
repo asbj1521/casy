@@ -52,3 +52,15 @@ The iPhone app only; the website keeps showing such events as their first date.
 ## Priorities for individual time slots (#66)
 
 For included calendars, an exact unique time slot's priority wins over the source priority. A free block stays visible but is omitted from scheduling before personal rules are calculated. Independent agreed plans and holiday blocks still apply. The group endpoint resolves levels before returning time blocks. The example search uses eventPriority from the private overview.
+
+### What an all-day event takes (#310)
+
+An all-day event has the levels `free`, `day` (8 to 17 Danish time on each day), `maybe` and `normal`; one with times keeps `free`, `skip`, `normal` and `never`. `levelOf` (`_shared/eventPriority.ts`; `eventLevel` in CasyCore for what the app draws) picks the one that counts:
+
+1. The owner's own choice always wins.
+2. Then the AI's guess, but only in a calendar left at `normal`. In one that can be skipped only `free` is less than what it says already. One that is never skipped is never opened.
+3. Then the calendar's level.
+
+`day` goes out as blocks of category work, so an evening is free and a trip asks for time off. `maybe` goes out as priority `maybe`, and only to a caller that asks with `maybe: true` (the app's planner): it may be suggested on when nothing better comes, as with `skip`, it rules out a trip, and it is said by name ("Jonas kan måske"; `onlyMaybe`). Everyone else, the website, older apps and the shared calendar included, gets it as taken. A yes sent by itself, rule notes, series and reminders read only the owner's own choice (`ownOf`) or treat a guess as taken.
+
+A no to a date inside a `maybe` closes that event (`learn_from_vote`: its owner's level becomes `normal`, marked `learned`); any other answer to the date takes that back. A level the owner chose themself is never touched.

@@ -271,10 +271,15 @@ export interface WhoAmI {
   /** The same, by its name before testers; read when aiTester is missing. */
   eventLabels?: boolean;
   /**
-   * Whether they said yes, under today's wording, to Casy's AI using content
-   * from their calendar (#120). Missing reads as no.
+   * Whether they said yes, under a wording that still counts, to Casy's AI using
+   * content from their calendar (#120). Missing reads as no.
    */
   aiConsent?: boolean;
+  /**
+   * Whether that yes names everything the AI may do now. The app asks about what is
+   * new (#310); the website does nothing that needs it.
+   */
+  aiConsentCurrent?: boolean;
   /**
    * Whether their corrections of the AI are sent to Casy for review (#122):
    * on with the yes, switched off in Your data. Missing reads as no.

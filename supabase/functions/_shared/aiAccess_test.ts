@@ -4,7 +4,9 @@ import {
   aiConsented,
   aiContentAllowed,
   aiSharesCorrections,
+  CONSENT_STILL_GOOD,
   CONSENT_VERSION,
+  GUESS_CONSENT,
   setAiConsent,
   setAiSharing,
 } from "./aiAccess.ts";
@@ -92,13 +94,15 @@ async function asAdmin<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-Deno.test("a yes counts only under today's wording", async () => {
+Deno.test("a yes counts for what it was given for, and for nothing newer", async () => {
+  const said = (version: number) => fakeDb({ consent: { version } }).db;
   assertEquals(await aiConsented(fakeDb({}).db, "u"), false);
-  assertEquals(await aiConsented(fakeDb({ consent: { version: CONSENT_VERSION } }).db, "u"), true);
-  assertEquals(
-    await aiConsented(fakeDb({ consent: { version: CONSENT_VERSION - 1 } }).db, "u"),
-    false,
-  );
+  assertEquals(await aiConsented(said(CONSENT_VERSION), "u"), true);
+  assertEquals(await aiConsented(said(CONSENT_STILL_GOOD), "u"), true);
+  assertEquals(await aiConsented(said(CONSENT_STILL_GOOD - 1), "u"), false);
+  // The guesses about all-day events (#310) came later.
+  assertEquals(await aiConsented(said(CONSENT_STILL_GOOD), "u", GUESS_CONSENT), false);
+  assertEquals(await aiConsented(said(GUESS_CONSENT), "u", GUESS_CONSENT), true);
 });
 
 Deno.test("the AI needs a yes, from anyone (#147)", async () => {
@@ -110,11 +114,15 @@ Deno.test("the AI needs a yes, from anyone (#147)", async () => {
     await aiContentAllowed(fakeDb({ consent: { version: CONSENT_VERSION } }).db, "u"),
     true,
   );
-  // A yes to older wording: asked again, refused meanwhile.
+  // A yes to wording that no longer counts: asked again, refused meanwhile.
   assertEquals(
-    await aiContentAllowed(fakeDb({ consent: { version: CONSENT_VERSION - 1 } }).db, "u"),
+    await aiContentAllowed(fakeDb({ consent: { version: CONSENT_STILL_GOOD - 1 } }).db, "u"),
     false,
   );
+  // One from before the guesses (#310): everything but them.
+  const before = fakeDb({ consent: { version: GUESS_CONSENT - 1 } }).db;
+  assertEquals(await aiContentAllowed(before, "u"), true);
+  assertEquals(await aiContentAllowed(before, "u", GUESS_CONSENT), false);
 });
 
 Deno.test("testers and admins may while it is tested, with or without a yes", async () => {
@@ -124,9 +132,17 @@ Deno.test("testers and admins may while it is tested, with or without a yes", as
 
 Deno.test("saying yes records the wording; taking it back deletes the row", async () => {
   const yes = fakeDb({});
-  await setAiConsent(yes.db, "u", true);
+  await setAiConsent(yes.db, "u", true, CONSENT_VERSION);
   assertEquals(yes.written.upsert?.profile_id, "u");
   assertEquals(yes.written.upsert?.version, CONSENT_VERSION);
+  // An app from before it said which wording it shows never showed the newest.
+  const older = fakeDb({});
+  await setAiConsent(older.db, "u", true);
+  assertEquals(older.written.upsert?.version, CONSENT_STILL_GOOD);
+  // Nor can one be said yes to before there is one.
+  const ahead = fakeDb({});
+  await setAiConsent(ahead.db, "u", true, CONSENT_VERSION + 5);
+  assertEquals(ahead.written.upsert?.version, CONSENT_VERSION);
 
   const no = fakeDb({});
   await setAiConsent(no.db, "u", false);
@@ -148,7 +164,7 @@ Deno.test(
   },
 );
 
-Deno.test("corrections are stored only under today's wording, with sharing on", async () => {
+Deno.test("corrections are stored only under a wording that counts, with sharing on", async () => {
   const current = { version: CONSENT_VERSION };
   assertEquals(await aiSharesCorrections(fakeDb({}).db, "u"), false);
   assertEquals(
@@ -166,7 +182,7 @@ Deno.test("corrections are stored only under today's wording, with sharing on", 
   // A yes to older wording didn't name it.
   assertEquals(
     await aiSharesCorrections(
-      fakeDb({ consent: { version: CONSENT_VERSION - 1, share_corrections: true } }).db,
+      fakeDb({ consent: { version: CONSENT_STILL_GOOD - 1, share_corrections: true } }).db,
       "u",
     ),
     false,

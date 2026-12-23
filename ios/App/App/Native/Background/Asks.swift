@@ -1,11 +1,16 @@
+import CasyAPI
 import Foundation
 import StoreKit
 import UIKit
 import UserNotifications
 
-/// When the app asks for notifications (#139) and for a rating (#256), decided
-/// by the app itself (#202; the web's pushAsk.ts and appReview.ts):
+/// When the app asks for the AI (#120), for notifications (#139) and for a rating
+/// (#256), decided by the app itself (#202; the web's aiConsent.ts, pushAsk.ts and
+/// appReview.ts):
 ///
+/// - the AI: once per wording, when nothing lies over the month and a calendar is
+///   connected. A yes to an older wording goes on for what it named (#310), and only
+///   what is new is asked about (`AiConsentSheet`);
 /// - notifications: iOS's own prompt shows only once ever, so Casy says why
 ///   first, in its sheet, at a moment someone is waiting on others (dates sent,
 ///   a vote answered, a group joined); at most three times, a week apart at
@@ -28,11 +33,23 @@ final class Asks {
 
     /// Every count forgotten: a UI test starts from a phone that was never asked.
     func forget() {
-        for key in [Self.askedKey, Self.lastKey, Self.reviewKey] { store.removeObject(forKey: key) }
+        let ai = store.dictionaryRepresentation().keys.filter { $0.hasPrefix(Self.aiKey) }
+        for key in [Self.askedKey, Self.lastKey, Self.reviewKey] + ai { store.removeObject(forKey: key) }
     }
 
     /// The bridge's: the notifications' sheet for this reason, if nothing is open; true when shown.
     var showPushAsk: (_ reason: String) -> Bool = { _ in false }
+
+    /// The bridge's: the AI's question over the home page, if nothing is open; true when shown.
+    var showAiQuestion: () -> Bool = { false }
+
+    /// The wording of the AI's question, raised with CONSENT_VERSION in `_shared/aiAccess.ts`
+    /// and AI_CONSENT_VERSION in `src/lib/aiConsent.ts` (a test keeps the three equal).
+    static let aiWording = 8
+    private static let aiKey = "casy.aiConsent.asked."
+    /// A clear beat after the month came free, as before the notifications' ask.
+    private static let aiAfter: Duration = .milliseconds(1200)
+    private var askingAi = false
 
     private static let maxPushAsks = 3
     private static let week: TimeInterval = 7 * 86_400
@@ -58,6 +75,35 @@ final class Asks {
             store.set(reviewAsked / 1000, forKey: Self.reviewKey)
         }
     }
+
+    // MARK: The AI
+
+    /// The month is free: the AI's question, if this person hasn't answered this wording.
+    func ai() {
+        guard Self.on, !askingAi, Self.unanswered(ProfileModel.shared.whoAmI) else { return }
+        askingAi = true
+        Task {
+            defer { askingAi = false }
+            guard let userId = await SessionBox.shared.current()?.userId, !aiAsked(userId) else { return }
+            try? await Task.sleep(for: Self.aiAfter)
+            // Asked of the server again: a yes given on another phone counts here too.
+            guard let api = await Native.api(), Self.unanswered(try? await api.whoAmI()), !aiAsked(userId) else { return }
+            _ = showAiQuestion()
+        }
+    }
+
+    /// Yes, not now, or swiped away: answered for this wording, wherever it was asked.
+    /// An AI button still asks (`aiConsentGate`).
+    func aiAnswered() {
+        Task {
+            guard let userId = await SessionBox.shared.current()?.userId else { return }
+            store.set(Self.aiWording, forKey: Self.aiKey + userId)
+        }
+    }
+
+    private func aiAsked(_ userId: String) -> Bool { store.integer(forKey: Self.aiKey + userId) >= Self.aiWording }
+
+    private static func unanswered(_ who: WhoAmI?) -> Bool { who?.aiAllowed == true && who?.aiConsentCurrent == false }
 
     // MARK: Notifications
 

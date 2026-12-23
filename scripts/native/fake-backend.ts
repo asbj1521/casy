@@ -11,7 +11,7 @@
  * `{ admin: true }` with Mia an admin, `{ phones: true }` with phones for her to wake (#309), and `{ reviews: true }` with reports
  * and AI corrections waiting for her (e2e/adminReviews.ts), and
  * `{ calendars: "none" }` with nothing connected and `{ aiConsent: false }`
- * without the yes to the AI (#200), and `{ outdated: true }` with every
+ * without the yes to the AI (#200), or `"old"` with one from before the newest wording (#310), and `{ outdated: true }` with every
  * app too old, so the page asks it to update (#281), and `{ phoneCalendar:
  * { externalId, name } }` with that calendar on this phone (the app's labels, #282),
  * and `{ ruleNotes: true }` with dates that no longer fit Mia's rules about who comes (#293),
@@ -174,6 +174,8 @@ createServer((request, response) => {
         friends?: typeof backend.world.friends;
         /** More in the others' calendars than the world has (#308). */
         busy?: typeof backend.world.moreBusy;
+        /** All-day events in Mia's own calendars, with the AI's guess (#310). */
+        guessed?: typeof backend.world.guessed;
         /** In somebody's calendar once the group is refreshed: a phone woken (#309). */
         comesIn?: typeof backend.world.comesIn;
         /** Three phones in admin mode: two can be woken, one has an app too old for it (#309). */
@@ -181,7 +183,7 @@ createServer((request, response) => {
         admin?: boolean;
         reviews?: boolean;
         calendars?: "none";
-        aiConsent?: boolean;
+        aiConsent?: boolean | "old";
         outdated?: boolean;
         phoneCalendar?: { externalId: string; name: string };
         /** Kept entries (#279): what the person told the app, already there. */
@@ -196,11 +198,13 @@ createServer((request, response) => {
       );
       if (seed.friends) backend.world.friends = seed.friends;
       if (seed.busy) backend.world.moreBusy = seed.busy;
+      if (seed.guessed) backend.world.guessed = seed.guessed;
       if (seed.comesIn) backend.world.comesIn = seed.comesIn;
       if (seed.phones) backend.world.adminConnections = adminPhones();
       if (seed.admin) backend.world.admin = "current";
       if (seed.reviews) addReviews(backend.world);
       if (seed.aiConsent === false) backend.world.aiConsent = false;
+      if (seed.aiConsent === "old") backend.world.aiConsentOld = true;
       if (seed.outdated) backend.world.minAppVersion = "999.0.0";
       if (seed.entries) backend.world.entries = seed.entries;
       const cinema = backend.world.events.find((e) => e.id === "ev-cinema");

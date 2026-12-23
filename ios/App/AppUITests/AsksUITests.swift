@@ -33,6 +33,54 @@ final class AsksUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Slå AI til?"].waitForNonExistence(timeout: 10))
     }
 
+    /// The home page asks it by itself once nothing lies over the month (#310), and an answer is
+    /// final there: a sheet opened and closed again brings no second question.
+    func testTheHomePageAsksForTheAiOnce() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyNativeHome", "YES", "-casyAsks", "YES",
+            "-casyLang", "da", "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let question = app.navigationBars["Slå AI til?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        app.buttons["Ikke nu"].firstMatch.tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 10))
+        app.buttons["home.profile"].tap()
+        let profile = app.navigationBars["Profil"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        profile.buttons["Færdig"].tap()
+        XCTAssertTrue(profile.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(question.waitForExistence(timeout: 4))
+    }
+
+    /// Somebody who had the AI on before the guesses about all-day events came (#310) is asked
+    /// about those alone: one page, and their yes is to the wording they read.
+    func testOnlyWhatIsNewIsAskedOfSomebodyWithTheAiOn() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"aiConsent":"old"}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyNativeHome", "YES", "-casyAsks", "YES",
+            "-casyLang", "da", "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let question = app.navigationBars["Gæt på heldagsaftaler?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        let allow = app.buttons["aiConsent.next"]
+        XCTAssertTrue(allow.label.contains("Tillad"), allow.label)
+        shot("consent-new")
+        allow.tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 10))
+        // The server's word on it, on the next launch: nothing left to ask.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["home.title"].waitForExistence(timeout: 20))
+        XCTAssertFalse(question.waitForExistence(timeout: 5))
+    }
+
     /// Ikke nu closes it too, with nothing changed.
     func testTheAiQuestionNotNow() {
         let app = launch("aiConsent")

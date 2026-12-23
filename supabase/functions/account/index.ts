@@ -4,7 +4,7 @@
  * - data: everything Casy holds about them, for the profile's "Your data"
  *   (_shared/myData.ts). Credentials only by kind, never their values.
  * - export: the same, with every stored busy time, as a file to keep.
- * - ai-consent: says yes (`on: true`) or takes the yes back (`on: false`) to
+ * - ai-consent: says yes (`on: true`, with the wording's `version` they read) or takes the yes back (`on: false`) to
  *   Casy's AI using content from their calendar (#120); see _shared/aiAccess.ts.
  * - ai-share: switches the sending of their corrections of the AI to Casy for
  *   review on or off (#122), without touching the yes.
@@ -82,7 +82,8 @@ serve("account", async (req, body) => {
       return await exportMyData(db, caller);
     case "ai-consent": {
       if (typeof body.on !== "boolean") throw new HttpError(400, "on must be true or false");
-      await setAiConsent(db, profileId, body.on);
+      const shown = Number.isInteger(body.version) ? (body.version as number) : undefined;
+      await setAiConsent(db, profileId, body.on, shown);
       return { outcome: body.on ? "given" : "withdrawn" };
     }
     case "ai-share": {

@@ -90,6 +90,10 @@ final class HomeModel {
 
     /// The bridge's: what a tap asks of the page.
     var onAction: ((_ action: String, _ day: Int64?) -> Void)?
+    /// One of the app's sheets, or the welcome, is over the home page (AppCoordinator).
+    var sheetOver = false
+    /// Nothing at all over the month (HomeScreen): something may be asked.
+    @ObservationIgnored var free = false
     /// The home page has settled (the bridge's: its sheets are made ready then).
     @ObservationIgnored var onSettled: (() -> Void)?
     /// A vote to answer over the month, from a notification's tap (#202): the home page opens it.
@@ -214,8 +218,14 @@ final class HomeModel {
         readAgain(after: .zero)
     }
 
+    /// The phone's calendars were sent with something new in them (PhoneSyncWork): the server's
+    /// times are read again, or an event just added, or just guessed about (#310), couldn't be
+    /// opened as its own until the app had been away.
+    func calendarsSent() { readAgain(after: .zero) }
+
     private func readAgain(after wait: Duration) {
-        guard !months.isEmpty else { return }
+        // Nothing read and nothing on its way: whoever reads first gets it.
+        guard !months.isEmpty || reading else { return }
         settle?.cancel()
         settle = Task {
             try? await Task.sleep(for: wait)
@@ -535,22 +545,35 @@ final class HomeModel {
 
     /// The first thing in your own calendar a date runs into, and how many
     /// more (the web's clashesOn): for a meeting anything during it, for a
-    /// trip or holiday anything on its days. Holidays aren't counted.
-    func clash(start: Int64, end: Int64) -> (what: String, more: Int)? {
+    /// trip or holiday anything on its days. Holidays aren't counted, nor what leaves the time
+    /// free. `maybe` (#310): only all-day events nobody knows about, so it asks rather than warns.
+    func clash(start: Int64, end: Int64) -> (what: String, more: Int, maybe: Bool)? {
         var hits: [(DaySegment, DayOfCalendar)] = []
+        var maybes: [(DaySegment, DayOfCalendar)] = []
         var day = startOfDay(start, appTimeZone)
         while day < end {
             let shown = laidOut(day)
             for s in byDay[dayKey(day, appTimeZone)] ?? [] where s.start < end && s.end > start {
-                let base = calendars.first { $0.id == s.calendarId }?.priority
-                if (occurrence(s)?.eventPriority ?? base) != "free" { hits.append((s, shown.calendar)) }
+                let base = calendars.first { $0.id == s.calendarId }?.priority ?? "normal"
+                let event = occurrence(s)
+                switch eventLevel(own: event?.eventPriority, guess: event?.guess, calendar: base) {
+                case "free": break
+                case "day":
+                    if daytime(s.start, s.end).contains(where: { $0.start < end && $0.end > start }) {
+                        hits.append((s, shown.calendar))
+                    }
+                case "maybe": maybes.append((s, shown.calendar))
+                default: hits.append((s, shown.calendar))
+                }
             }
             day = addDays(day, 1, appTimeZone)
         }
+        let maybe = hits.isEmpty
+        if maybe { hits = maybes }
         guard let (first, calendar) = hits.first else { return nil }
         let when = formatSegmentRange(first, appTimeZone, allDay: "")
         let what = when.isEmpty ? calendar.label(first) : "\(calendar.label(first)) \(when)"
-        return (what, hits.count - 1)
+        return (what, hits.count - 1, maybe)
     }
 
     /// A day with a vote's date to answer on it: a waiting vote's pencilled

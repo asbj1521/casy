@@ -45,7 +45,19 @@ export async function aiTesterAllowed(db: Pick<Db, "from">, profileId: string): 
 export const CONSENT_VERSION = 8;
 
 /**
- * Say yes under the current wording, or take the yes back: the row goes, and
+ * The oldest yes that still covers everything it was given for. A new part is asked about by
+ * raising CONSENT_VERSION alone, with a number of its own below: what somebody said yes to goes on
+ * while they are asked, also in an app too old to ask them. Raised too only when what the AI
+ * already does changes, which stops it for everybody until they answer.
+ */
+export const CONSENT_STILL_GOOD = 7;
+
+/** The guesses about all-day events (#310) count only under the wording that names them. */
+export const GUESS_CONSENT = 8;
+
+/**
+ * Say yes under the wording they were `shown` (an app or page from before it said so showed 7 at
+ * most, so nobody has said yes to what they never read), or take the yes back: the row goes, and
  * so do the facts the person's phone shared for ranking dates (#119), the
  * corrections they sent for review (#122) and what it took their all-day events
  * for (#310), which were only shared under the yes. Saying yes again keeps a choice to share no corrections: that switch is
@@ -55,14 +67,17 @@ export async function setAiConsent(
   db: Pick<Db, "from">,
   profileId: string,
   on: boolean,
+  shown: number = CONSENT_STILL_GOOD,
 ): Promise<void> {
   const { error } = on
-    ? await db
-        .from("ai_consent")
-        .upsert(
-          { profile_id: profileId, version: CONSENT_VERSION, given_at: new Date().toISOString() },
-          { onConflict: "profile_id" },
-        )
+    ? await db.from("ai_consent").upsert(
+        {
+          profile_id: profileId,
+          version: Math.min(shown, CONSENT_VERSION),
+          given_at: new Date().toISOString(),
+        },
+        { onConflict: "profile_id" },
+      )
     : await db.from("ai_consent").delete().eq("profile_id", profileId);
   if (error) throw error;
   if (!on) {
@@ -116,7 +131,7 @@ export async function setAiSharing(
 
 /**
  * Whether this person's corrections of the AI may be stored for review
- * (#122): they said yes under today's wording, and haven't switched sharing
+ * (#122): they said yes under a wording that still counts, and haven't switched sharing
  * off. Admins and testers need the yes too: sharing is for real use.
  */
 export async function aiSharesCorrections(
@@ -130,18 +145,27 @@ export async function aiSharesCorrections(
     .maybeSingle();
   if (error) throw error;
   const row = data as { version?: number; share_corrections?: boolean } | null;
-  return (row?.version ?? 0) >= CONSENT_VERSION && row?.share_corrections === true;
+  return (row?.version ?? 0) >= CONSENT_STILL_GOOD && row?.share_corrections === true;
 }
 
-/** Whether this person has said yes, under the current wording. */
-export async function aiConsented(db: Pick<Db, "from">, profileId: string): Promise<boolean> {
+/** The wording this person last said yes to; 0 for no yes. */
+export async function aiConsentVersion(db: Pick<Db, "from">, profileId: string): Promise<number> {
   const { data, error } = await db
     .from("ai_consent")
     .select("version")
     .eq("profile_id", profileId)
     .maybeSingle();
   if (error) throw error;
-  return ((data as { version?: number } | null)?.version ?? 0) >= CONSENT_VERSION;
+  return (data as { version?: number } | null)?.version ?? 0;
+}
+
+/** Whether this person has said yes, under the wording `since` or a later one. */
+export async function aiConsented(
+  db: Pick<Db, "from">,
+  profileId: string,
+  since: number = CONSENT_STILL_GOOD,
+): Promise<boolean> {
+  return (await aiConsentVersion(db, profileId)) >= since;
 }
 
 /**
@@ -149,8 +173,12 @@ export async function aiConsented(db: Pick<Db, "from">, profileId: string): Prom
  * they are an admin or AI tester. runSkill asks this before every call, so
  * nothing reaches Anthropic without it.
  */
-export async function aiContentAllowed(db: Pick<Db, "from">, profileId: string): Promise<boolean> {
-  return (await aiTesterAllowed(db, profileId)) || (await aiConsented(db, profileId));
+export async function aiContentAllowed(
+  db: Pick<Db, "from">,
+  profileId: string,
+  since: number = CONSENT_STILL_GOOD,
+): Promise<boolean> {
+  return (await aiTesterAllowed(db, profileId)) || (await aiConsented(db, profileId, since));
 }
 
 /** Refused before anything is read, claimed or asked. */

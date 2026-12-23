@@ -38,9 +38,10 @@ const da: LegalCopy = {
           ikke brugt til reklamer og ikke delt med nogen uden for tjenesten. Med dit ja kan AI'en
           læse navnene på dine kalendere og, i iPhone-appen, titlerne på dine aftaler: de sendes til
           Anthropic, men gemmes ikke hos os (se AI). Vi gemmer kun, hvornår dine vigtige aftaler
-          starter, og hvor vigtige de er, uden titel, så datoer kan rangeres for din gruppe. En
-          rettelse, du skriver til AI'en, og de planer, du laver med AI, sendes til os til
-          gennemsyn, medmindre du slår det fra.
+          starter, og hvor vigtige de er, så datoer kan rangeres for din gruppe, og vores gæt på,
+          hvor meget dine heldagsaftaler fylder, begge dele uden titel. En rettelse, du skriver til
+          AI'en, og de planer, du laver med AI, sendes til os til gennemsyn, medmindre du slår det
+          fra.
         </p>
       ),
     },
@@ -224,8 +225,9 @@ const da: LegalCopy = {
               <Term>Dit ja til AI:</Term> om du har sagt ja til AI'en, hvornår, og hvilken version
               af teksten (se AI). Mærkater, som AI&apos;en laver af dine aftaler, gemmes kun på din
               telefon. Hvornår dine vigtige aftaler starter og hvor vigtige de er, uden titel,
-              gemmes hos os, så datoer kan rangeres for din gruppe. Det gør de rettelser af AI'en,
-              du har sendt til gennemsyn, og om du sender dem (se AI).
+              gemmes hos os, så datoer kan rangeres for din gruppe. Det gør også vores gæt på, hvor
+              meget en heldagsaftale fylder, og de rettelser af AI'en, du har sendt til gennemsyn,
+              og om du sender dem (se AI).
             </li>
             <li>
               <Term>Rapporter og blokeringer:</Term> rapporterer du noget, gemmer vi, hvad det
@@ -396,10 +398,10 @@ const da: LegalCopy = {
               i iPhone-appen titlerne på dine aftaler, læst på telefonen, sammen med kalenderens
               navn, om aftalen varer hele dagen, hvornår på dagen den plejer at starte, hvor længe
               den varer og hvor ofte den kommer igen. AI&apos;en vurderer, hvad aftalen er, hvor
-              vigtig den er, og hvad den ikke skal ligge lige efter, for eksempel at en eksamen er
-              vigtig. Skriver du, at en vurdering er forkert, følger din forklaring med, og dine
-              tidligere rettelser (aftalens titel, kalenderens navn, din forklaring og den nye
-              vurdering) følger med de næste gange;
+              vigtig den er, hvad den ikke skal ligge lige efter, for eksempel at en eksamen er
+              vigtig, og hvor meget af dagen en heldagsaftale fylder. Skriver du, at en vurdering er
+              forkert, følger din forklaring med, og dine tidligere rettelser (aftalens titel,
+              kalenderens navn, din forklaring og den nye vurdering) følger med de næste gange;
             </li>
             <li>
               i iPhone-appen, for de aftaler, AI&apos;en har vurderet som et fly eller en rejse:
@@ -413,7 +415,15 @@ const da: LegalCopy = {
               i iPhone-appen, for hver af dine vigtige aftaler: hvornår den starter, hvor vigtig den
               er, hvad du ikke skal gøre aftenen før, og hvor mange dage den kræver forberedelse.
               Uden titel, art eller begrundelse. Det gemmes hos os, så datoer i en afstemning kan
-              rangeres for hele din gruppe.
+              rangeres for hele din gruppe;
+            </li>
+            <li>
+              i iPhone-appen, for hver af dine heldagsaftaler: vores gæt på, hvor meget den fylder
+              (ingenting, kun dagtimerne, hele dagen, eller at vi er i tvivl). Uden titel, art eller
+              begrundelse. Det gemmes hos os sammen med tidsrummet, så du kan få foreslået
+              tidspunkter, hvor du alligevel har tid. Du kan altid rette gættet på aftalen, og så
+              gælder dit eget valg. Svarer du nej til en dato på en aftale, vi er i tvivl om, gemmer
+              vi den som optaget.
             </li>
           </ul>
           <p className="mt-3">
@@ -442,6 +452,11 @@ const da: LegalCopy = {
             bruger det kun til at give datoerne i en afstemning en score ud fra gruppens vigtige
             aftaler. De andre i gruppen ser kun scoren for hver dato, aldrig hvem eller hvad der
             påvirkede den; i en lille gruppe kan en lav score dog pege på en af dem.
+          </p>
+          <p>
+            Vores gæt på en heldagsaftale følger tidsrummet og erstattes, hver gang telefonen sender
+            dine kalendere. Det slettes, når du trækker dit ja tilbage, og heldagsaftalen tæller så
+            som optaget igen, medmindre du selv har valgt andet.
           </p>
 
           <p>
@@ -489,13 +504,15 @@ const da: LegalCopy = {
             det. Optagede tidsrum vises som tidsintervaller og om et tidsrum kom fra en kalender, du
             har markeret som arbejde eller skole, eller som en, du kan springe over eller aldrig
             springer over. Det er det, der lader os skelne mellem "kunne tage fri" og "ikke muligt".
-            Aftaler, I er blevet enige om i appen, tæller også som optaget for dem, der skal med,
-            også i dine andre grupper, men kun som tidsrum, aldrig hvad aftalen er. Er din kalender
-            ikke blevet opdateret i to dage eller mere, kan de også se, hvornår den sidst blev det,
-            så de ved, at noget kan have ændret sig. De samme tidsrum bruger vi på din egen enhed
-            til at markere dage i de næste tre uger, hvor hele gruppen er fri (Tid til hinanden).
-            Det regnes ud på din enhed, gemmes ikke, og ingen får besked om det. Du kan slå det fra
-            for hver gruppe på gruppens side; det valg gemmes på dit medlemskab og slettes med det.
+            Er vi i tvivl om en heldagsaftale, kan den, der planlægger, se, at du måske kan, aldrig
+            hvad aftalen er. Aftaler, I er blevet enige om i appen, tæller også som optaget for dem,
+            der skal med, også i dine andre grupper, men kun som tidsrum, aldrig hvad aftalen er. Er
+            din kalender ikke blevet opdateret i to dage eller mere, kan de også se, hvornår den
+            sidst blev det, så de ved, at noget kan have ændret sig. De samme tidsrum bruger vi på
+            din egen enhed til at markere dage i de næste tre uger, hvor hele gruppen er fri (Tid
+            til hinanden). Det regnes ud på din enhed, gemmes ikke, og ingen får besked om det. Du
+            kan slå det fra for hver gruppe på gruppens side; det valg gemmes på dit medlemskab og
+            slettes med det.
           </p>
           <p>
             Medlemmer kan ikke se din e-mailadresse, navnene på dine kalendere (heller ikke dem, du
@@ -711,9 +728,10 @@ const en: LegalCopy = {
           advertising, and not shared with anyone outside the service. With your yes, the AI can
           read the names of your calendars and, in the iPhone app, the titles of your events: they
           are sent to Anthropic, but not stored by us (see AI). We store only when your important
-          events start and how important they are, without titles, so dates can be ranked for your
-          group. A correction you write to the AI, and the plans you make with AI, are sent to us
-          for review unless you switch that off.
+          events start and how important they are, so dates can be ranked for your group, and our
+          guess at how much of the day your all-day events take, both without titles. A correction
+          you write to the AI, and the plans you make with AI, are sent to us for review unless you
+          switch that off.
         </p>
       ),
     },
@@ -897,8 +915,9 @@ const en: LegalCopy = {
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version
               of the text (see AI). Labels the AI makes of your events are kept only on your phone.
               When your important events start and how important they are, without titles, is stored
-              by us, so dates can be ranked for your group. So are the corrections of the AI you
-              sent for review, and whether you send them (see AI).
+              by us, so dates can be ranked for your group. So are our guess at how much of the day
+              an all-day event takes, and the corrections of the AI you sent for review, and whether
+              you send them (see AI).
             </li>
             <li>
               <Term>Reports and blocks:</Term> if you report something, we keep what it is about (a
@@ -1070,10 +1089,11 @@ const en: LegalCopy = {
               in the iPhone app, the titles of your events, read on the phone, together with the
               calendar&apos;s name, whether the event lasts all day, the time of day it usually
               starts, how long it lasts and how often it repeats. The AI judges what the event is,
-              how important it is and what should not come right before it, for example that an exam
-              is important. If you write that a judgement is wrong, your explanation goes along, and
-              your earlier corrections (the event&apos;s title, the calendar&apos;s name, your
-              explanation and the new judgement) go along with later ones;
+              how important it is, what should not come right before it, for example that an exam is
+              important, and how much of the day an all-day event takes. If you write that a
+              judgement is wrong, your explanation goes along, and your earlier corrections (the
+              event&apos;s title, the calendar&apos;s name, your explanation and the new judgement)
+              go along with later ones;
             </li>
             <li>
               in the iPhone app, for the events the AI judged a flight or a journey: the title, the
@@ -1087,7 +1107,15 @@ const en: LegalCopy = {
               in the iPhone app, for each of your important events: when it starts, how important it
               is, what you should not do the evening before, and how many days it needs to prepare.
               Without title, kind or reason. It is stored by us, so a vote&apos;s dates can be
-              ranked for your whole group.
+              ranked for your whole group;
+            </li>
+            <li>
+              in the iPhone app, for each of your all-day events: our guess at how much of the day
+              it takes (nothing, only the daytime, all of it, or that we can&apos;t tell). Without
+              title, kind or reason. It is stored by us with the time slot, so times can be
+              suggested when you are free after all. You can always correct the guess on the event,
+              and then your own choice counts. If you say no to a date on an event we can&apos;t
+              tell about, we store it as busy.
             </li>
           </ul>
           <p className="mt-3">
@@ -1115,6 +1143,11 @@ const en: LegalCopy = {
             give the dates of a vote a score from the group&apos;s important events. The others in
             the group see only the score for each date, never who or what affected it; in a small
             group, though, a low score can point at one of them.
+          </p>
+          <p>
+            Our guess at an all-day event goes with the time slot and is replaced every time the
+            phone sends your calendars. It is deleted when you withdraw your yes, and the all-day
+            event then counts as busy again, unless you chose otherwise yourself.
           </p>
 
           <p>
@@ -1161,14 +1194,16 @@ const en: LegalCopy = {
             the whole point of a group: we cannot find a time that works for everyone without it.
             Busy periods are shown as time ranges, plus whether a range came from a calendar you
             marked as work or school, or as one you can skip or never skip, which is what lets us
-            tell "could take time off" apart from "not possible". Plans agreed in the app also count
-            as busy for those going, in your other groups too, but only as time ranges, never what
-            the plan is. If your calendar hasn&apos;t been updated for two days or more, they also
-            see when it last was, so they know something may have changed. We also use those same
-            times on your own device to mark days in the next three weeks when the whole group is
-            free (Time for each other). That is worked out on your device, not stored, and nobody is
-            told about it. You can switch it off for each group on the group&apos;s page; that
-            choice is kept on your membership and deleted with it.
+            tell "could take time off" apart from "not possible". If we can't tell about an all-day
+            event, whoever is planning can see that you might make it, never what the event is.
+            Plans agreed in the app also count as busy for those going, in your other groups too,
+            but only as time ranges, never what the plan is. If your calendar hasn&apos;t been
+            updated for two days or more, they also see when it last was, so they know something may
+            have changed. We also use those same times on your own device to mark days in the next
+            three weeks when the whole group is free (Time for each other). That is worked out on
+            your device, not stored, and nobody is told about it. You can switch it off for each
+            group on the group&apos;s page; that choice is kept on your membership and deleted with
+            it.
           </p>
           <p>
             Members do not see your email address, the names of your calendars (including names you

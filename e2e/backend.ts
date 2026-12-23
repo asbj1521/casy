@@ -246,7 +246,10 @@ export class FakeBackend {
       case "calendar-label": {
         // Only the iPhone app labels events, which the browser tests can't
         // be; answered as the real one would, every event an ordinary one.
-        const events = (Array.isArray(body.events) ? body.events : []) as { title?: string }[];
+        const events = (Array.isArray(body.events) ? body.events : []) as {
+          title?: string;
+          allDay?: boolean;
+        }[];
         // A title that starts with "Fly" is a flight, so the app's trip reading has one (#282).
         const labels = events.map((e) => ({
           kind: /^fly\b/i.test(e.title ?? "") ? "flight" : "other",
@@ -255,6 +258,8 @@ export class FakeBackend {
           avoidBefore: [],
           recoveryDays: 0,
           strain: "light",
+          // What an all-day event takes (#310): an internship the working hours, else no idea.
+          ...(e.allDay ? { takes: /^praktik/i.test(e.title ?? "") ? "daytime" : "unsure" } : {}),
           confidence: "low",
           reason: "",
         }));
@@ -298,8 +303,21 @@ export class FakeBackend {
         if (action === "writes") return ok(phone ? { tasks: [], check: [] } : { gone: true });
         if (action === "written") return ok({});
         const sent = Array.isArray(body.calendars)
-          ? (body.calendars as { blocks?: unknown[] }[])
+          ? (body.calendars as {
+              id?: string;
+              blocks?: { start: string; end: string; guess?: string }[];
+            }[])
           : [];
+        // The all-day events the phone's AI said something about (#310) are drawn with it.
+        for (const c of sent) {
+          const source = w.connections
+            .find((k) => k.id === "conn-phone")
+            ?.calendar_sources.find((s) => s.external_id === c.id);
+          if (!source) continue;
+          w.guessed = (c.blocks ?? [])
+            .filter((b) => b.guess && w.aiConsent && !w.aiConsentOld)
+            .map((b) => ({ calendarId: source.id, ...b }));
+        }
         const busyBlocks = sent.reduce((n, c) => n + (c.blocks?.length ?? 0), 0);
         if (phone) return ok({ connectionId: phoneId, calendars: sent.length, busyBlocks });
         return body.create === true
@@ -316,6 +334,8 @@ export class FakeBackend {
         if (action === "export") return ok({ ...myData(w), busyTimes: [] });
         if (action === "ai-consent") {
           w.aiConsent = body.on === true;
+          // Without the wording they read, as from an app from before it was sent: an older one.
+          w.aiConsentOld = typeof body.version !== "number";
           // Withdrawing takes the corrections sent for review with it (#122).
           if (!w.aiConsent) w.corrections = [];
           return ok({ outcome: w.aiConsent ? "given" : "withdrawn" });
@@ -544,7 +564,13 @@ export class FakeBackend {
     const w = this.world;
     const [from, to] = [body.from, body.to] as string[];
     const groupId = typeof body.groupId === "string" ? body.groupId : null;
-    const answer = groupBusy(w, groupId ?? (body.profileIds as string[]), from, to);
+    const answer = groupBusy(
+      w,
+      groupId ?? (body.profileIds as string[]),
+      from,
+      to,
+      body.maybe === true,
+    );
     const rules = w.built.filter((r) => r.effect === "never");
     if (rules.length === 0 || !answer.busy[ME.id]) return answer;
     const title = (body.plan as { title?: string } | undefined)?.title;
@@ -1167,6 +1193,7 @@ export class FakeBackend {
       aiAllowed: true,
       aiTester: w.aiTester || w.admin !== false,
       aiConsent: w.aiConsent,
+      aiConsentCurrent: w.aiConsent && !w.aiConsentOld,
       aiShare: w.aiConsent && w.aiShare,
       avatarUrl: w.avatarUrl,
     });

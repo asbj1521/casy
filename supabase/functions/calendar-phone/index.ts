@@ -23,7 +23,7 @@
  *    own phone's connection, never makes one, and a wrong token reads exactly
  *    like a removed connection.
  */
-import { aiContentAllowed } from "../_shared/aiAccess.ts";
+import { aiContentAllowed, GUESS_CONSENT } from "../_shared/aiAccess.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { queueAutoAdds } from "../_shared/calendarWrites.ts";
 import { serve } from "../_shared/http.ts";
@@ -92,11 +92,11 @@ serve("calendar-phone", async (req, body) => {
   const push = parsePhonePush(body, now);
   const caller = await callerOf(req, db, push.deviceId);
   if (!caller) return { gone: true };
-  // What the AI took an all-day event for (#310) is only kept with their yes: a phone that hasn't
-  // heard that it was withdrawn may still send it.
+  // What the AI took an all-day event for (#310) is only kept with a yes that names it: a phone
+  // sends it before they have been asked, and when it hasn't heard that the yes was withdrawn.
   const guessed = push.calendars.some((c) => c.blocks.some((b) => b.guess));
   const calendars =
-    guessed && !(await aiContentAllowed(db, caller.profileId))
+    guessed && !(await aiContentAllowed(db, caller.profileId, GUESS_CONSENT))
       ? withoutGuesses(push.calendars)
       : push.calendars;
 

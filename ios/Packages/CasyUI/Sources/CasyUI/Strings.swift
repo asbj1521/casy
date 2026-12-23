@@ -408,6 +408,8 @@ public enum CasyStrings {
         let found = text(key)
         return found == key ? name : found
     }
+    /// "fra 17": when an all-day event leaves the evening free (#310).
+    public static func eventLevelFrom(_ hour: String) -> String { format("eventLevel.from", hour) }
 
     public static var adminTitle: String { text("admin.title") }
     public static var adminIntro: String { text("admin.intro") }
@@ -817,6 +819,12 @@ public enum CasyStrings {
     public static func pileCanAsking(_ n: Int, _ names: String) -> String {
         n == 1 ? String(format: text("pile.youCanAsking"), names) : String(format: text("pile.manyCanAsking"), n, names)
     }
+    /// Who can beside those who may not (#310), and beside those who answer for themselves.
+    public static func pileSomeCan(_ n: Int, asking names: String?) -> String {
+        if let names { return String(format: text("pile.manyCanAsking"), n, names) }
+        return n == 1 ? text("pile.someCan.one") : String(format: text("pile.someCan.many"), n)
+    }
+    public static func pileMayBeAble(_ names: String) -> String { String(format: text("pile.mayBeAble"), names) }
     public static func pileAllCanWithCalendar(_ n: Int) -> String { String(format: text("pile.allCanWithCalendar"), n) }
     public static func pileCant(_ names: String) -> String { String(format: text("pile.cant"), names) }
     public static var pileEdgesClear: String { text("pile.edgesClear") }
@@ -1420,6 +1428,9 @@ public enum CasyStrings {
 
     // The one question before the AI does anything (#120, #147).
     public static var aiConsentTitle: String { text("aiConsent.title") }
+    public static var aiConsentNewTitle: String { text("aiConsent.new.title") }
+    public static var aiConsentNewGuess: String { text("aiConsent.new.guess") }
+    public static var aiConsentNewSeen: String { text("aiConsent.new.seen") }
     public static var aiConsentIntro: String { text("aiConsent.intro") }
     public static var aiConsentSent: String { text("aiConsent.sent") }
     public static var aiConsentCorrections: String { text("aiConsent.corrections") }

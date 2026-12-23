@@ -5362,13 +5362,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slået til sender vi det, du skriver eller siger til AI'en, det, du planlægger, navnene på dine kalendere og titlerne på dine aftaler til Anthropic, som laver AI-modellen Claude, så vi kan planlægge med dig, sortere dine kalendere og vurdere, hvad dine aftaler betyder for dig. For fly, tog og busser følger stedet med, så vi kan finde dine rejser. Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen. Du kan slå det fra når som helst. Læs mere i %@."
+            "value": "Slået til sender vi det, du skriver eller siger til AI'en, det, du planlægger, navnene på dine kalendere og titlerne på dine aftaler til Anthropic, som laver AI-modellen Claude, så vi kan planlægge med dig, sortere dine kalendere og vurdere, hvad dine aftaler betyder for dig. For fly, tog og busser følger stedet med, så vi kan finde dine rejser. Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen, og vores gæt på, hvor meget dine heldagsaftaler fylder. Du kan slå det fra når som helst. Læs mere i %@."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When it is on, we send what you write or say to the AI, what you plan, the names of your calendars and the titles of your events to Anthropic, which makes the AI model Claude, so we can plan with you, sort your calendars and judge what your events mean for you. For flights, trains and buses the place goes too, so we can find your trips. We also share, without titles, when something important starts, so dates can be ranked for the group. You can turn it off at any time. Read more in the %@."
+            "value": "When it is on, we send what you write or say to the AI, what you plan, the names of your calendars and the titles of your events to Anthropic, which makes the AI model Claude, so we can plan with you, sort your calendars and judge what your events mean for you. For flights, trains and buses the place goes too, so we can find your trips. We also share, without titles, when something important starts, so dates can be ranked for the group, and our guess at how much your all-day events take. You can turn it off at any time. Read more in the %@."
           }
         }
       }
@@ -5396,13 +5396,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI slås fra, og de mærkater, der er gemt på denne telefon, og det, du har delt om vigtige aftaler og dine sendte rettelser, slettes."
+            "value": "AI slås fra, og de mærkater, der er gemt på denne telefon, det, du har delt om vigtige aftaler, vores gæt på dine heldagsaftaler og dine sendte rettelser slettes."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI is turned off, and the labels kept on this phone and what you shared about important events and your sent corrections are deleted."
+            "value": "AI is turned off, and the labels kept on this phone, what you shared about important events, our guesses about your all-day events and your sent corrections are deleted."
           }
         }
       }
@@ -11340,6 +11340,125 @@
         }
       }
     },
+    "eventLevel.days.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ledig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        }
+      }
+    },
+    "eventLevel.days.day": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optaget om dagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busy in the daytime"
+          }
+        }
+      }
+    },
+    "eventLevel.days.maybe": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Måske optaget"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maybe busy"
+          }
+        }
+      }
+    },
+    "eventLevel.days.normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optaget hele dagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busy all day"
+          }
+        }
+      }
+    },
+    "eventLevel.guess": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vores gæt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our guess"
+          }
+        }
+      }
+    },
+    "eventLevel.useGuess": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug gættet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use our guess"
+          }
+        }
+      }
+    },
+    "eventLevel.from": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fra %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from %@"
+          }
+        }
+      }
+    },
     "eventLevel.scope": {
       "extractionState": "manual",
       "localizations": {
@@ -14185,13 +14304,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen. De andre ser kun en score for hver dato. Siger du i iPhone-appen, hvorfor du ikke kan, laver AI'en en kort linje til den, der foreslog aftalen, men først når du selv sender den."
+            "value": "Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen, og vores gæt på, om en heldagsaftale fylder hele dagen. De andre ser kun en score for hver dato, og om du kan, måske kan eller ikke kan. Siger du i iPhone-appen, hvorfor du ikke kan, laver AI'en en kort linje til den, der foreslog aftalen, men først når du selv sender den."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We also share, without titles, when something important starts, so dates can be ranked for the group. The others only see a score for each date. If you say in the iPhone app why you can't make it, the AI makes a short line for whoever suggested the event, but only once you send it yourself."
+            "value": "We also share, without titles, when something important starts, so dates can be ranked for the group, and our guess at whether an all-day event takes all day. The others only see a score for each date, and whether you can, might or can't make it. If you say in the iPhone app why you can't make it, the AI makes a short line for whoever suggested the event, but only once you send it yourself."
           }
         }
       }
@@ -14260,6 +14379,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow"
+          }
+        }
+      }
+    },
+    "aiConsent.new.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gæt på heldagsaftaler?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guess about all-day events?"
+          }
+        }
+      }
+    },
+    "aiConsent.new.guess": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI'en kan gætte, hvor meget en heldagsaftale fylder. Er du i praktik hele ugen, kan du måske godt om aftenen. Du kan altid rette gættet på aftalen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI can guess how much of the day an all-day event takes. If you are on an internship all week, you may still be free in the evenings. You can always correct the guess on the event."
+          }
+        }
+      }
+    },
+    "aiConsent.new.seen": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De andre ser kun, om du kan, måske kan eller ikke kan, aldrig hvad du skal. Siger du nej, er alt som før."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The others only see whether you can, might or can't make it, never what you are doing. If you say no, everything stays as it is."
           }
         }
       }
@@ -30529,6 +30699,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "We couldn't ask. Try again."
+          }
+        }
+      }
+    },
+    "pile.mayBeAble": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kan måske"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ might make it"
+          }
+        }
+      }
+    },
+    "pile.someCan.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 kan"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 can make it"
+          }
+        }
+      }
+    },
+    "pile.someCan.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d kan"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d can make it"
           }
         }
       }

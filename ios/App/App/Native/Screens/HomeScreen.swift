@@ -195,7 +195,7 @@ struct HomeScreen: View {
             // Tid til hinanden's stars, once the home page has settled (the page's usePrimeDates).
             if HomeStars.on { HomeStars.shared.refresh() }
             // Your AI setting and invitations, for Tilføj til kalender and Profil's count.
-            if HomeModel.ownData { await ProfileModel.shared.load() }
+            if HomeModel.ownData || Asks.on { await ProfileModel.shared.load() }
             // Your available windows (#66), drawn behind the day's hours.
             await RulesModel.shared.load()
             sayAgreed()
@@ -205,6 +205,10 @@ struct HomeScreen: View {
             sayAgreed()
         }
         .onChange(of: idle) { _, _ in sayAgreed() }
+        .onChange(of: mayAsk) { _, may in
+            model.free = may
+            if may { Asks.shared.ai() }
+        }
         .onChange(of: model.page.dataAt) { _, _ in
             Task {
                 await EventsModel.shared.load()
@@ -741,6 +745,13 @@ struct HomeScreen: View {
     private var idle: Bool {
         settled && deck == nil && shownDay == nil && !together.isOpen && !model.page.covered && flight == nil && agreed == nil
             && pendingLanding == nil
+    }
+
+    /// A calendar connected and nothing over the month, no sheet either: the AI's question may
+    /// come (#120), once it is known whether they have answered it.
+    private var mayAsk: Bool {
+        idle && !model.sheetOver && ProfileModel.shared.whoAmI != nil
+            && model.calendars.contains { $0.provider != "builtin" }
     }
 
     private func sayAgreed() {

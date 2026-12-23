@@ -46,6 +46,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             guard openScreen != oldValue else { return }
             if oldValue == "plan" { holdHome() }
             if openScreen == "plan" { planPending = false }
+            HomeModel.shared.sheetOver = openScreen != nil
             DispatchQueue.main.async { self.placeHome() }
         }
     }
@@ -66,10 +67,18 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         self.root = root
         do {
             // A no to the AI: the labels and trips it made on this phone go too (#120).
+            // A yes: it starts at once, and what it knew of all-day events is sent again (#310).
             MyDataModel.shared.onAiConsent = { on in
-                guard !on else { return }
+                Asks.shared.aiAnswered()
+                if on {
+                    PhoneSyncWork.shared.sendAgain(readAgain: true)
+                    LabelsWork.shared.kick()
+                    return
+                }
                 Task { @MainActor in
                     if let id = await SessionBox.shared.current()?.userId { LabelsWork.shared.clear(id) }
+                    // The guesses about all-day events are gone from the server: gone from the month too.
+                    PhoneSyncWork.shared.sendAgain(readAgain: true)
                 }
             }
             MyDataModel.shared.askLabels = { LabelsWork.on ? LabelsWork.shared.count : 0 }
@@ -113,6 +122,14 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                 guard let self, let presenter = self.root, self.openScreen == nil else { return }
                 self.present("events", on: presenter, state: ["vote": id])
             }
+            // The AI's question, over the month and nothing else (#120).
+            Asks.shared.showAiQuestion = { [weak self] in
+                guard let self, let presenter = self.root, HomeModel.shared.free,
+                    presenter.presentedViewController == nil
+                else { return false }
+                self.present("aiConsent", on: presenter)
+                return true
+            }
             // The notifications' sheet when the app decides it is time (#202).
             Asks.shared.showPushAsk = { [weak self] reason in
                 guard let self, let presenter = self.root, self.openScreen == nil else { return false }
@@ -148,6 +165,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             // Every test starts on one day: the 1/2 day choice is kept on the phone,
             // and a test that left it on two would turn the next test's days by two.
             UserDefaults.standard.removeObject(forKey: "casy.daySpan")
+            // Nor which agreed dates were seen: remembered on another test's day, one would be
+            // said over the month in the middle of this one (`-casyKeepSeen YES` keeps them).
+            if !UserDefaults.standard.bool(forKey: "casyKeepSeen") { AgreedSeen.forget() }
             // `-casyWeakPassword YES`: signed in with a password weaker than today's rules.
             if UserDefaults.standard.bool(forKey: "casyWeakPassword") { WeakPassword.shared.flag() }
             // Nor did an earlier test's ask count against this one's.
@@ -792,6 +812,8 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     private func closed(_ then: [String: Any] = [:]) {
         guard let screen = openScreen else { return }
         openScreen = nil
+        // Ikke nu, or swiped away; not when it closed for a page it links to.
+        if screen == "aiConsent", then.isEmpty { Asks.shared.aiAnswered() }
         if openProfileOn(then) { return }
         closedHere(screen, then)
         // Signed out: whatever closed, the welcome is what is left.

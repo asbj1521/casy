@@ -5,6 +5,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { currentMessages } from "@/i18n/current";
+import { AI_CONSENT_VERSION } from "@/lib/aiConsent";
 import { callFunction } from "@/lib/supabaseFunctions";
 import type { CalendarPriority, CalendarProvider, CalendarPurpose } from "@/types";
 
@@ -74,7 +75,8 @@ export async function setPushKind(kind: string, on: boolean): Promise<{ off: str
  */
 export async function setAiConsent(on: boolean): Promise<void> {
   await callFunction("account", {
-    body: { action: "ai-consent", on },
+    // Which wording they read: a yes covers no more than that.
+    body: { action: "ai-consent", on, version: AI_CONSENT_VERSION },
     errorMessage: currentMessages().aiConsent.failed,
   });
 }

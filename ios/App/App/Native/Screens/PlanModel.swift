@@ -691,7 +691,8 @@ final class PlanModel {
             defer { busyLoading = false }
             do {
                 let data = try await api.groupBusy(
-                    group.id, from: window.start, to: window.end, plan: plan, errorMessage: CasyStrings.loadGroupCalendarsFailed)
+                    group.id, from: window.start, to: window.end, plan: plan, maybe: true,
+                    errorMessage: CasyStrings.loadGroupCalendarsFailed)
                 guard !Task.isCancelled, busyFor == group.id else { return }
                 busy = data
                 busyPlan = plan
@@ -759,7 +760,7 @@ final class PlanModel {
         guard busyFor == group.id, let api = await Native.api() else { return }
         let plan = sentPlan
         let window = CasyCore.searchWindow(now: Native.now, zone)
-        guard let data = try? await api.groupBusy(group.id, from: window.start, to: window.end, plan: plan),
+        guard let data = try? await api.groupBusy(group.id, from: window.start, to: window.end, plan: plan, maybe: true),
             !Task.isCancelled, planning, busyFor == group.id, data != busy
         else { return }
         busy = data
@@ -801,7 +802,7 @@ final class PlanModel {
         let plan = sentPlan
         let window = CasyCore.searchWindow(now: Native.now, zone)
         guard
-            let data = try? await api.groupBusy(group.id, from: window.start, to: window.end, plan: plan),
+            let data = try? await api.groupBusy(group.id, from: window.start, to: window.end, plan: plan, maybe: true),
             !Task.isCancelled, busyFor == group.id
         else { return }
         busy = data

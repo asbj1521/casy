@@ -62,7 +62,7 @@ final class MyDataModel {
         defer { consentSaving = false }
         do {
             let api = try await signedIn()
-            try await api.setAiConsent(on, errorMessage: CasyStrings.aiConsentFailed)
+            try await api.setAiConsent(on, version: Asks.aiWording, errorMessage: CasyStrings.aiConsentFailed)
             ProfileModel.shared.noteAiConsent(on)
             onAiConsent?(on)
             await load()

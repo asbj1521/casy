@@ -43,6 +43,10 @@ enum AgreedSeen {
         return decided.first { !(seen ?? []).contains($0.id) && $0.currentDate != nil }
     }
 
+    #if DEBUG
+        static func forget() { UserDefaults.standard.removeObject(forKey: key) }
+    #endif
+
     static func mark(_ id: String) {
         testLanded = true
         var seen = read() ?? []

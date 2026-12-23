@@ -142,6 +142,7 @@ interface Busy {
   end: string;
   category?: EventCategory;
   calendarId?: string;
+  priority?: "maybe";
 }
 
 function busyOf(profileId: string): Busy[] {
@@ -562,6 +563,8 @@ export interface World {
    * default, so the box asking for it only shows in the tests about it.
    */
   aiConsent: boolean;
+  /** Their yes is from before the guesses about all-day events (#310). */
+  aiConsentOld: boolean;
   /**
    * How well dates suit the group by everyone's important events (#119), by
    * a date's start: what rank-dates answers and the dates of a new vote are
@@ -622,7 +625,9 @@ export interface World {
   /** What a woken phone or a slow account brings the next time a group is refreshed (#309). */
   comesIn?: { profileId: string; start: string; end: string }[];
   /** Something new in somebody's calendar while the page is open (#288). */
-  moreBusy?: { profileId: string; start: string; end: string }[];
+  moreBusy?: { profileId: string; start: string; end: string; priority?: "maybe" }[];
+  /** All-day events in Mia's calendars, with what the AI took each for (#310): only the app draws it. */
+  guessed?: { calendarId: string; start: string; end: string; guess?: string }[];
   events: SuggestedEvent[];
   /** Bumped on every change, so the live-update pulse moves like the real one. */
   version: number;
@@ -650,6 +655,7 @@ export function makeWorld(options: WorldOptions): World {
     friends: [],
     reports: [],
     aiConsent: true,
+    aiConsentOld: false,
     dateScores: {},
     aiShare: true,
     pushOff: [],
@@ -687,6 +693,7 @@ export function myOverview(world: World, from: string, to: string) {
     .filter((b) => b.calendarId && calendarIds.has(b.calendarId))
     .filter((b) => b.end > from && b.start < to)
     .map((b) => ({ calendarId: b.calendarId as string, start: b.start, end: b.end }));
+  blocks.push(...(world.guessed ?? []).filter((b) => b.end > from && b.start < to));
   const entries = world.entries.filter((e) => e.end > from && e.start < to);
   return { calendars: overviewCalendars(world.connections), blocks, truncated: false, entries };
 }
@@ -700,6 +707,7 @@ export function groupBusy(
   whose: string | string[],
   from: string,
   to: string,
+  maybe = false,
 ): GroupBusy {
   const group = Array.isArray(whose)
     ? { hidden: true, members: [ME.id, ...whose].map((profileId) => ({ profileId })) }
@@ -729,7 +737,13 @@ export function groupBusy(
     busy[m.profileId] = has
       ? [...busyOf(m.profileId), ...more]
           .filter((b) => b.end > from && b.start < to)
-          .map(({ start, end, category }: Busy) => ({ start, end, category }))
+          .map(({ start, end, category, priority }: Busy) => ({
+            start,
+            end,
+            category,
+            // Told only to a caller that asks for it (#310), as the server does.
+            ...(maybe && priority ? { priority } : {}),
+          }))
       : [];
   }
   return { busy, connected, truncated: false, ...(notShared.length > 0 ? { notShared } : {}) };

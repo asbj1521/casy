@@ -15,6 +15,8 @@ public struct WhoAmI: Codable, Sendable, Equatable {
     public var aiTester: Bool?
     public var eventLabels: Bool?
     public var aiConsent: Bool?
+    /// Whether that yes names everything the AI may do now (#310).
+    public var aiConsentCurrent: Bool?
     public var aiShare: Bool?
 }
 
@@ -68,6 +70,8 @@ public struct GroupBusy: Codable, Sendable, Equatable {
         public var start: String
         public var end: String
         public var category: EventCategory?
+        /// "skip", "never" or "maybe" (#310), when it isn't an ordinary one.
+        public var priority: String?
     }
 
     /// Busy blocks per member; one with no calendar linked has none.
@@ -123,7 +127,10 @@ public func participantsFrom(
         Participant(
             profileId: m.profileId, name: m.isYou ? markYou(m.name) : m.name,
             busy: (data?.busy[m.profileId] ?? []).map {
-                BusyInterval(start: $0.start, end: $0.end, category: $0.category)
+                BusyInterval(
+                    start: $0.start, end: $0.end, category: $0.category,
+                    // One this app doesn't know yet counts as taken.
+                    priority: $0.priority.flatMap(CalendarPriority.init(rawValue:)))
             })
     }
     return GroupPeople(

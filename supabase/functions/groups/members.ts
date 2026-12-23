@@ -1,6 +1,12 @@
 /** The groups function's members, names and group list (#160, split out of index.ts). */
 import { DEFAULT_ZONE } from "../_shared/timezones.ts";
-import { aiConsented, aiSharesCorrections, aiTesterAllowed } from "../_shared/aiAccess.ts";
+import {
+  aiConsentVersion,
+  aiSharesCorrections,
+  aiTesterAllowed,
+  CONSENT_STILL_GOOD,
+  CONSENT_VERSION,
+} from "../_shared/aiAccess.ts";
 import { type Caller } from "../_shared/auth.ts";
 import { displayNameFor } from "../_shared/groups.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
@@ -217,8 +223,8 @@ export async function whoAmI(db: Db, profileId: string, callerName: string, lang
   };
   const [name, consent, share, tester, avatarUrl] = await Promise.all([
     resolveOwnName(db, profileId, callerName),
-    // Whether they said yes to the AI (#120).
-    aiConsented(db, profileId).catch(orNo("AI consent")),
+    // Which wording they said yes to the AI under (#120).
+    aiConsentVersion(db, profileId).catch(orNo("AI consent")),
     // Whether their corrections of the AI go to Casy for review (#122).
     aiSharesCorrections(db, profileId).catch(orNo("sharing")),
     // Whether this person is an admin or AI tester. Also as eventLabels, the name app builds from
@@ -236,7 +242,9 @@ export async function whoAmI(db: Db, profileId: string, callerName: string, lang
     unnamed: name === NO_NAME,
     // The AI is there for everyone (#147); builds from before that read this.
     aiAllowed: true,
-    aiConsent: consent,
+    aiConsent: Number(consent) >= CONSENT_STILL_GOOD,
+    // Whether that yes names everything the AI may do now (#310): if not, the app asks about the rest.
+    aiConsentCurrent: Number(consent) >= CONSENT_VERSION,
     aiShare: share,
     aiTester: tester,
     eventLabels: tester,

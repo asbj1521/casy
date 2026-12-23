@@ -772,8 +772,9 @@ export const da = {
         på dine kalendere og titlerne på dine aftaler til Anthropic, som laver AI-modellen Claude,
         så vi kan planlægge med dig, sortere dine kalendere og vurdere, hvad dine aftaler betyder
         for dig. For fly, tog og busser følger stedet med, så vi kan finde dine rejser. Vi deler
-        også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen. Du kan
-        slå det fra når som helst. Læs mere i {privacy}.
+        også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen, og
+        vores gæt på, hvor meget dine heldagsaftaler fylder. Du kan slå det fra når som helst. Læs
+        mere i {privacy}.
       </>
     ),
     privacyLink: "privatlivspolitikken",
@@ -784,7 +785,7 @@ export const da = {
     corrections:
       "Vi modtager også de rettelser, du skriver til AI'ens vurderinger, med aftalens titel, og de planer, du laver med AI, med det du skrev og det du ændrede, så AI'en kan lære af dem. Du kan slå det fra under Dine data.",
     shared:
-      "Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen. De andre ser kun en score for hver dato. Siger du i iPhone-appen, hvorfor du ikke kan, laver AI'en en kort linje til den, der foreslog aftalen, men først når du selv sender den.",
+      "Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen, og vores gæt på, om en heldagsaftale fylder hele dagen. De andre ser kun en score for hver dato, og om du kan, måske kan eller ikke kan. Siger du i iPhone-appen, hvorfor du ikke kan, laver AI'en en kort linje til den, der foreslog aftalen, men først når du selv sender den.",
     safe: "Vi gemmer ikke navne eller titler, Anthropic træner ikke på dem, og du kan slå det fra når som helst under Dine data.",
     privateNote:
       "Det kan være privat, så sig kun ja, hvis du er tryg ved det. Alt andet virker også uden.",
@@ -797,7 +798,7 @@ export const da = {
     saving: "Gemmer",
     failed: "Det lykkedes ikke. Prøv igen.",
     turnOffMessage:
-      "AI slås fra, og de mærkater, der er gemt på denne telefon, og det, du har delt om vigtige aftaler og dine sendte rettelser, slettes.",
+      "AI slås fra, og de mærkater, der er gemt på denne telefon, det, du har delt om vigtige aftaler, vores gæt på dine heldagsaftaler og dine sendte rettelser slettes.",
     turnOff: "Slå fra",
   },
   connectPrompt: {

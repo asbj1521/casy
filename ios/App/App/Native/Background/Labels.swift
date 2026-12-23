@@ -159,7 +159,7 @@ final class LabelsWork {
             running = false
             if takesChanged {
                 takesChanged = false
-                PhoneSyncWork.shared.send(soon: false)
+                PhoneSyncWork.shared.sendAgain()
             }
             if again {
                 again = false

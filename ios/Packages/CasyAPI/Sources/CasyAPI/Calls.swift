@@ -97,6 +97,7 @@ private struct GroupBusyAsk: Encodable, Sendable {
     let from: String
     let to: String
     let plan: SentPlan?
+    let maybe: Bool?
 }
 
 /// What is being planned (#295), for the members' rules that ask: "dinner only
@@ -305,6 +306,12 @@ private struct RemoveFriend: Encodable, Sendable {
 private struct Switch: Encodable, Sendable {
     let action: String
     let on: Bool
+}
+
+private struct Consent: Encodable, Sendable {
+    let action = "ai-consent"
+    let on: Bool
+    let version: Int
 }
 
 private struct Unblock: Encodable, Sendable {
@@ -988,10 +995,13 @@ extension EdgeFunctions {
 
     /// Everyone's busy time in one group across [from, to).
     public func groupBusy(
-        _ groupId: String, from: String, to: String, plan: SentPlan? = nil, errorMessage: String? = nil
+        _ groupId: String, from: String, to: String, plan: SentPlan? = nil, maybe: Bool = false,
+        errorMessage: String? = nil
     ) async throws -> GroupBusy {
         try await call(
-            "groups", body: GroupBusyAsk(groupId: groupId, from: from, to: to, plan: plan), errorMessage: errorMessage)
+            "groups",
+            body: GroupBusyAsk(groupId: groupId, from: from, to: to, plan: plan, maybe: maybe ? true : nil),
+            errorMessage: errorMessage)
     }
 
     /// Syncs the members' calendars not synced for a while, so the next search is fresh;
@@ -1233,9 +1243,10 @@ extension EdgeFunctions {
 
     /// Your yes to the AI reading your calendars' names and events' titles
     /// (#120), given or taken back; taking it back deletes what was sent for review.
-    public func setAiConsent(_ on: Bool, errorMessage: String? = nil) async throws {
+    /// `version`: which wording they read; a yes covers no more than that.
+    public func setAiConsent(_ on: Bool, version: Int, errorMessage: String? = nil) async throws {
         let _: Outcome = try await call(
-            "account", body: Switch(action: "ai-consent", on: on), errorMessage: errorMessage)
+            "account", body: Consent(on: on, version: version), errorMessage: errorMessage)
     }
 
     /// Whether your corrections of the AI are sent to us for review (#122).

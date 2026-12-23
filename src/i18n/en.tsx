@@ -726,8 +726,9 @@ export const en: Messages = {
         calendars and the titles of your events to Anthropic, which makes the AI model Claude, so we
         can plan with you, sort your calendars and judge what your events mean for you. For flights,
         trains and buses the place goes too, so we can find your trips. We also share, without
-        titles, when something important starts, so dates can be ranked for the group. You can turn
-        it off at any time. Read more in the {privacy}.
+        titles, when something important starts, so dates can be ranked for the group, and our guess
+        at how much your all-day events take. You can turn it off at any time. Read more in the{" "}
+        {privacy}.
       </>
     ),
     privacyLink: "privacy policy",
@@ -738,7 +739,7 @@ export const en: Messages = {
     corrections:
       "We also receive the corrections you write to the AI's judgements, with the event's title, and the plans you make with AI, with what you wrote and what you changed, so the AI can learn from them. You can turn that off under Your data.",
     shared:
-      "We also share, without titles, when something important starts, so dates can be ranked for the group. The others only see a score for each date. If you say in the iPhone app why you can't make it, the AI makes a short line for whoever suggested the event, but only once you send it yourself.",
+      "We also share, without titles, when something important starts, so dates can be ranked for the group, and our guess at whether an all-day event takes all day. The others only see a score for each date, and whether you can, might or can't make it. If you say in the iPhone app why you can't make it, the AI makes a short line for whoever suggested the event, but only once you send it yourself.",
     safe: "We do not store names or titles, Anthropic does not train on them, and you can turn it off at any time under Your data.",
     privateNote:
       "This can be private, so only say yes if you are comfortable with it. Everything else works without it.",
@@ -751,7 +752,7 @@ export const en: Messages = {
     saving: "Saving",
     failed: "That didn't work. Try again.",
     turnOffMessage:
-      "AI is turned off, and the labels kept on this phone and what you shared about important events and your sent corrections are deleted.",
+      "AI is turned off, and the labels kept on this phone, what you shared about important events, our guesses about your all-day events and your sent corrections are deleted.",
     turnOff: "Turn off",
   },
   connectPrompt: {

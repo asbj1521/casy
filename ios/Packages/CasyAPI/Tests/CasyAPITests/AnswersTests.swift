@@ -201,6 +201,21 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     #expect(people.participants.count + people.waitingFor.count == friends.count + 1)
 }
 
+/// What a busy time counts as reaches the search (#310): the app left it out before, so a
+/// calendar that can be skipped, or never is, counted as any other.
+@Test func aBusyTimesPriorityReachesTheSearch() throws {
+    let span = #""start":"2026-10-12T08:00:00.000Z","end":"2026-10-12T10:00:00.000Z""#
+    let blocks = [#""priority":"skip""#, #""priority":"never""#, #""priority":"maybe""#, #""priority":"later""#, #""category":"work""#]
+        .map { "{\(span),\($0)}" }.joined(separator: ",")
+    let busy = try JSONDecoder().decode(
+        GroupBusy.self, from: Data(#"{"busy":{"p-mia":[\#(blocks)]},"connected":{"p-mia":true},"truncated":false}"#.utf8))
+    let people = participantsFrom(
+        [GroupMember(profileId: "p-mia", name: "Mia", isYou: true)], busy, now: 1_791_360_000_000, "Europe/Copenhagen")
+    let read = people.participants[0].busy.filter { $0.holiday != true }
+    #expect(read.map(\.priority) == [.skip, .never, .maybe, nil, nil])
+    #expect(read.last?.category == .work)
+}
+
 @Test func aFriendLinkSaysWhatItIsAbout() throws {
     let link = try readsWithNothingLost("groups-preview-friend", as: FriendPreview.self)
     #expect(link.shares == true)

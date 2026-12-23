@@ -66,6 +66,32 @@ final class HomeUITests: XCTestCase {
         shot("vote-rule-note")
     }
 
+    /// The days of the vote have something all day that nobody can tell about (#310): the card asks
+    /// calmly instead of warning; one that only takes the working hours says nothing of an evening.
+    @MainActor func testTheVoteCardAsksAboutAnAllDayEventNobodyCanTell() async throws {
+        for (guess, asks) in [("maybe", true), ("day", false)] {
+            var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+            reset.httpMethod = "POST"
+            reset.httpBody = Data(
+                #"{"guessed":[{"calendarId":"cal-private","start":"2026-10-11T22:00:00.000Z","end":"2026-10-16T22:00:00.000Z","guess":"\#(guess)"}]}"#
+                    .utf8)
+            _ = try await URLSession.shared.data(for: reset)
+            let app = launch()
+            let pill = app.buttons["home.pill"]
+            XCTAssertTrue(pill.waitForExistence(timeout: 10))
+            pill.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["vote.card"].waitForExistence(timeout: 5))
+            let maybe = app.descendants(matching: .any)["vote.unsure"].firstMatch
+            XCTAssertEqual(maybe.waitForExistence(timeout: 5), asks, app.debugDescription)
+            XCTAssertFalse(app.descendants(matching: .any)["vote.clash"].exists)
+            if asks {
+                XCTAssertTrue(maybe.label.contains("Du har Privat"), maybe.label)
+                shot("vote-maybe")
+            }
+            app.terminate()
+        }
+    }
+
     /// A question in a rule of your own on the vote card (#296): answered, and taken back.
     @MainActor func testTheVoteCardAsksWhatOnlyYouCanAnswer() async throws {
         var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
@@ -299,7 +325,7 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(show.waitForNonExistence(timeout: 5))
         XCTAssertTrue(title(app).waitForExistence(timeout: 5))
         app.terminate()
-        let again = launch()
+        let again = launch(["-casyKeepSeen", "YES"])
         XCTAssertFalse(again.buttons["agreed.show"].waitForExistence(timeout: 4), "said once")
     }
 

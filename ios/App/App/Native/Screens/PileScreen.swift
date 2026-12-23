@@ -11,8 +11,9 @@ struct CheckedDate: Identifiable, Equatable {
     /// Its local day: the green circle it comes out of.
     let day: Int64
     let chosen: Bool
-    /// What was checked and found, in order; `notable` when it counts against the date.
-    let checks: [(found: String, notable: Bool)]
+    /// What was checked and found, in order; `notable` when it counts against the date, `maybe`
+    /// for those who may not be able to (#310).
+    let checks: [(found: String, notable: Bool, maybe: Bool)]
     let facts: RankedFacts
     /// What it runs into among your own important events (#114), the strongest: under
     /// the date once it is checked. Yours, read on this phone; nobody else sees it.
@@ -742,6 +743,16 @@ final class PileModel {
             asking.map { CasyStrings.pileCanAsking(groupSize, $0) }
             ?? (waitingFor ? CasyStrings.pileAllCanWithCalendar(groupSize) : CasyStrings.pileAllCan(groupSize))
         return listed.map { date in
+            // Those with an all-day event nobody can tell about (#310): not counted among who
+            // can, and said by name, yourself first.
+            let unsure = date.conflicts.filter(onlyMaybe)
+            let must = date.conflicts.filter { !onlyMaybe($0) }
+            let youMay = unsure.contains { $0.profileId == you }
+            let perhaps =
+                unsure.isEmpty
+                ? nil
+                : CasyStrings.pileMayBeAble(
+                    names((youMay ? [capitalize(CasyStrings.pileComfortYou)] : []) + unsure.filter { $0.profileId != you }.map(\.name)))
             let start = date.slot.start
             let isChosen = weekly == nil ? ranked.chosen.contains { $0.slot.start == start } : weeklyChosen.contains(start)
             let fit = weekly?.first { $0.date.slot.start == start }
@@ -758,9 +769,11 @@ final class PileModel {
                 comfort?.penalties ?? [], nameOf: nameOf, you: you, lang, comfortWords, warnings: warnings)
             var checks: [(String, Bool)] = []
             checks.append(
-                absent.isEmpty
-                    ? (everyoneCan, false)
-                    : (CasyStrings.pileCant(names(absent.map(\.name))), true))
+                !absent.isEmpty
+                    ? (CasyStrings.pileCant(names(absent.map(\.name))), true)
+                    : perhaps == nil
+                        ? (everyoneCan, false) : (CasyStrings.pileSomeCan(groupSize - unsure.count, asking: asking), false))
+            if let perhaps { checks.append((perhaps, true)) }
             // With someone whose time isn't known (#306), nothing is said of the whole group.
             if asking == nil, counted > 0, let score = scores[start] {
                 checks.append((CasyStrings.pileMatchScore(Int(score.rounded())), score < 85))
@@ -783,11 +796,11 @@ final class PileModel {
                 ? [] : Array(importantClashes(impactOn(profile, start: start, end: date.slot.end, search, zone), mine, zone).prefix(2))
             let yours = clashes.map(importantClashSentence)
             checks += yours.map { ($0, true) }
-            if !date.conflicts.isEmpty {
-                let who = names(date.conflicts.map(\.name))
+            if !must.isEmpty {
+                let who = names(must.map(\.name))
                 checks.append(
                     (search.kind == .single ? CasyStrings.pileNeedSkip(who) : CasyStrings.pileNeedTimeOff(who), true))
-            } else if asking == nil {
+            } else if asking == nil, unsure.isEmpty {
                 checks.append((CasyStrings.pileNoSkips, false))
             }
             checks.append((isChosen ? CasyStrings.pilePicked : CasyStrings.pileNotPicked, false))
@@ -797,7 +810,7 @@ final class PileModel {
                 : isChosen ? weekly?.firstIndex { $0.date.slot.start == start } : nil
             return CheckedDate(
                 date: date, day: startOfDay(parseInstant(start) ?? 0, zone), chosen: isChosen,
-                checks: checks.map { (found: $0.0, notable: $0.1) },
+                checks: checks.map { (found: $0.0, notable: $0.1, maybe: $0.0 == perhaps) },
                 facts: RankedFacts(
                     // A repeating slot (#94) is ranked by the times that don't work, then as picked.
                     pickedAt: pickedAt,
@@ -1342,7 +1355,12 @@ private struct DateRow: View {
                         .foregroundStyle(Theme.foreground.color)
                     ForEach(Array(item.checks.enumerated()), id: \.offset) { _, check in
                         HStack(alignment: .top, spacing: 8) {
-                            Circle().frame(width: 6, height: 6).padding(.top, 7)
+                            if check.maybe {
+                                LucideIcon("circle-question-mark", size: 14).padding(.top, 2).padding(.leading, -4)
+                                    .padding(.trailing, -4)
+                            } else {
+                                Circle().frame(width: 6, height: 6).padding(.top, 7)
+                            }
                             Text(check.found).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                         }
                         .foregroundStyle(check.notable ? Theme.amber800.color : Theme.mutedForeground.color)

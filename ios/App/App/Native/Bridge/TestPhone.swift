@@ -10,6 +10,8 @@
     enum TestPhone {
         static let connection = "conn-phone"
         static let titles = ["Eksamen i fysik", "Padel", "Tandlæge", "Fly til Oslo"]
+        /// All day, the working week after (Monday 12 to Friday 16 October): the AI says what it takes (#310).
+        static let allDay = "Praktik"
 
         static func seed() async -> Bool {
             guard (try? await EKEventStore().requestFullAccessToEvents()) == true else { return false }
@@ -42,6 +44,13 @@
                 e.endDate = e.startDate.addingTimeInterval(2 * 3600)
                 try? store.save(e, span: .thisEvent, commit: false)
             }
+            let week = EKEvent(eventStore: store)
+            week.calendar = calendar
+            week.title = allDay
+            week.isAllDay = true
+            week.startDate = now.addingTimeInterval(5 * 86_400)
+            week.endDate = now.addingTimeInterval(9 * 86_400)
+            try? store.save(week, span: .thisEvent, commit: false)
             try? store.commit()
             guard let backend = TestLaunch.backend else { return false }
             var tell = URLRequest(url: backend.appendingPathComponent("reset"))

@@ -1318,6 +1318,22 @@ const WEB: Record<string, (t: Messages) => string> = {
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "priority.free": { da: "Ledig", en: "Free" },
   "calendarTour.levels.free": { da: "Ledig", en: "Free" },
+  "eventLevel.days.free": { da: "Ledig", en: "Free" },
+  "eventLevel.days.day": { da: "Optaget om dagen", en: "Busy in the daytime" },
+  "eventLevel.days.maybe": { da: "Måske optaget", en: "Maybe busy" },
+  "eventLevel.days.normal": { da: "Optaget hele dagen", en: "Busy all day" },
+  "aiConsent.new.title": { da: "Gæt på heldagsaftaler?", en: "Guess about all-day events?" },
+  "aiConsent.new.guess": {
+    da: "AI'en kan gætte, hvor meget en heldagsaftale fylder. Er du i praktik hele ugen, kan du måske godt om aftenen. Du kan altid rette gættet på aftalen.",
+    en: "The AI can guess how much of the day an all-day event takes. If you are on an internship all week, you may still be free in the evenings. You can always correct the guess on the event.",
+  },
+  "aiConsent.new.seen": {
+    da: "De andre ser kun, om du kan, måske kan eller ikke kan, aldrig hvad du skal. Siger du nej, er alt som før.",
+    en: "The others only see whether you can, might or can't make it, never what you are doing. If you say no, everything stays as it is.",
+  },
+  "eventLevel.guess": { da: "Vores gæt", en: "Our guess" },
+  "eventLevel.useGuess": { da: "Brug gættet", en: "Use our guess" },
+  "eventLevel.from": { da: "fra %@", en: "from %@" },
   "eventLevel.scope": { da: "Denne aftale", en: "This event" },
   "eventLevel.offline": { da: "Ingen forbindelse. Prøv igen.", en: "Connection lost. Try again." },
   "eventLevel.free": { da: "Ledig alligevel", en: "Free anyway" },
@@ -2205,6 +2221,9 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     da: "Med hver af dem, der siger ja, ser I, hvornår hinanden er optaget, men aldrig med hvad. Alle kan stoppe når som helst.",
     en: "With each of them who says yes, you see when each other is busy, but never with what. Anyone can stop at any time.",
   },
+  "pile.mayBeAble": { da: "%@ kan måske", en: "%@ might make it" },
+  "pile.someCan.one": { da: "1 kan", en: "1 can make it" },
+  "pile.someCan.many": { da: "%d kan", en: "%d can make it" },
   "pile.youCanAsking": {
     da: "Du kan, og %@ svarer selv",
     en: "You can make it, and %@ will answer",

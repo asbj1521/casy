@@ -931,12 +931,21 @@ struct VoteCardFace: View {
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(20, size: 14)
                 if let clash = HomeModel.shared.clash(start: instantOrZero(date.start), end: instantOrZero(date.end)) {
-                    Text(CasyStrings.voteClash(clash.what, more: clash.more))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.rose700.color)
-                        .cssLineHeight(20, size: 14)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 8)
+                    HStack(alignment: .top, spacing: 6) {
+                        if clash.maybe {
+                            LucideIcon("circle-question-mark", size: 16)
+                                .foregroundStyle(Theme.amber700.color)
+                                .padding(.top, 2)
+                        }
+                        Text(CasyStrings.voteClash(clash.what, more: clash.more))
+                            .foregroundStyle(clash.maybe ? Theme.foreground.color : Theme.rose700.color)
+                            .cssLineHeight(20, size: 14)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.system(size: 14, weight: .medium))
+                    .padding(.top, 8)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(clash.maybe ? "vote.unsure" : "vote.clash")
                 }
                 ImportantClashLines(clashes: clashes, shown: shownClash, onShow: onShowClash)
                     .padding(.top, clashes.isEmpty ? 0 : 8)

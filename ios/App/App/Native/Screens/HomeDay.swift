@@ -799,7 +799,10 @@ struct EventSheet: View {
                 dayKey($0.date, appTimeZone) == dayKey(s.start, appTimeZone)
             } : nil
         let details = holiday == nil ? s.details : nil
-        let range = formatSegmentRange(s, appTimeZone, allDay: CasyStrings.dayAllDay)
+        let block = holiday == nil ? HomeModel.shared.occurrence(s) : nil
+        // Several whole days: which ones, instead of that it carries on (#310).
+        let days = s.allDay ? block.flatMap(EventDaysPicture.span) : nil
+        let range = days ?? formatSegmentRange(s, appTimeZone, allDay: CasyStrings.dayAllDay)
         let duration = s.allDay ? "" : formatDuration(s.start, s.end, hourUnit: CasyStrings.dayHourUnit)
         let fallback = CasyStrings.dayCalendarFallback
         let title: String =
@@ -861,7 +864,7 @@ struct EventSheet: View {
                                 .cssLineHeight(16, size: 12)
                                 .padding(.top, 4)
                         }
-                        if holiday == nil, let carries = continues(s) {
+                        if holiday == nil, days == nil, let carries = continues(s) {
                             Text(carries).font(.system(size: 12)).foregroundStyle(muted).cssLineHeight(16, size: 12)
                         }
                     }
@@ -880,8 +883,8 @@ struct EventSheet: View {
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
                 if let calendar, calendar.provider != "builtin", s.calendarId != casyCalendarId, holiday == nil {
-                    if let block = HomeModel.shared.occurrence(s) {
-                        EventPrioritySlider(block: block, inherited: calendar.priority) { choice in
+                    if let block {
+                        EventPrioritySlider(block: block, pressed: s.start, inherited: calendar.priority) { choice in
                             draft = (draft?.block ?? block, choice)
                         }
                             .padding(.horizontal, 16).padding(.bottom, 12)
@@ -964,36 +967,84 @@ struct EventSheet: View {
     }
 }
 
-/// Stops are local until the sheet closes. Calendar inheritance is independent of
-/// the four levels, so changing the calendar later still does what it says.
+/// How much one event takes, set by its owner. Stops are local until the sheet closes. Calendar
+/// inheritance is independent of the four levels, so changing the calendar later still does what
+/// it says. An all-day event (#310) has stops of its own, with a picture of its days above them,
+/// and starts where we guess it belongs.
 private struct EventPrioritySlider: View {
     let change: (String?) -> Void
-    let inherited: String
-    private let levels = ["free", "skip", "normal", "never"]
-    private let marks = ["checkmark", "forward.end.fill", "calendar", "lock.fill"]
+    /// Where it stands with no choice of its own, and whether that is our guess.
+    private let base: String
+    private let guessed: Bool
+    /// An all-day event's days; nil for one with times.
+    private let days: [Int64]?
+    private let levels: [String]
+    private let marks: [String]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var choice: String?
     @State private var position: CGFloat
     @State private var moving = false
     @State private var run = 0
 
-    init(block: OverviewBlock, inherited: String, change: @escaping (String?) -> Void) {
+    init(block: OverviewBlock, pressed: Int64, inherited: String, change: @escaping (String?) -> Void) {
         self.change = change
-        self.inherited = inherited
+        let start = instantOrZero(block.start)
+        let end = instantOrZero(block.end)
+        let wholeDays = EventDaysPicture.wholeDays(start, end)
+        days = wholeDays ? Self.shown(start, end, pressed) : nil
+        levels = wholeDays ? ["free", "day", "maybe", "normal"] : ["free", "skip", "normal", "never"]
+        marks =
+            wholeDays
+            ? ["checkmark", "sun.max.fill", "questionmark", "calendar"]
+            : ["checkmark", "forward.end.fill", "calendar", "lock.fill"]
+        base = eventLevel(own: nil, guess: block.guess, calendar: inherited)
+        guessed = block.guess != nil && base == block.guess
         _choice = State(initialValue: block.eventPriority)
-        _position = State(initialValue: CGFloat(levels.firstIndex(of: block.eventPriority ?? inherited) ?? 2))
+        _position = State(initialValue: 0)
+        _position = State(initialValue: CGFloat(stop(of: block.eventPriority)))
+    }
+
+    /// Its days, or the week of the one pressed when they are many.
+    private static func shown(_ start: Int64, _ end: Int64, _ pressed: Int64) -> [Int64] {
+        let day = startOfDay(pressed, appTimeZone)
+        let week = addDays(day, -((dayOfWeek(day, appTimeZone) + 6) % 7), appTimeZone)
+        let long = addDays(start, 7, appTimeZone) < end
+        var next = long ? max(start, week) : start
+        let last = long ? min(end, addDays(week, 7, appTimeZone)) : end
+        var days: [Int64] = []
+        while next < last {
+            days.append(next)
+            next = addDays(next, 1, appTimeZone)
+        }
+        return days
+    }
+
+    /// The stop a level stands at. A calendar's own levels, on an all-day event: one that can be
+    /// skipped may be taken, one that can't is.
+    private func stop(of level: String?) -> Int {
+        let level = level ?? base
+        if let at = levels.firstIndex(of: level) { return at }
+        return level == "skip" ? 2 : days == nil ? 2 : 3
     }
 
     private func label(_ name: String) -> String { CasyStrings.named("eventLevel", name) }
+    private func word(_ i: Int) -> String { label(days == nil ? levels[i] : "days.\(levels[i])") }
     private var index: Int { min(3, max(0, Int(position.rounded()))) }
     private var tint: Color { index == 0 ? .green : Theme.primary.color }
 
     var body: some View {
+        VStack(spacing: 16) {
+            if let days { EventDaysPicture(days: days, level: levels[index]) }
+            slider
+        }
+    }
+
+    private var slider: some View {
         VStack(spacing: 6) {
             HStack {
                 Text(label("scope")).font(.subheadline)
                 Spacer()
-                Text(label(levels[index])).font(.headline).foregroundStyle(tint)
+                Text(word(index)).font(.headline).foregroundStyle(tint)
                     .contentTransition(.interpolate)
             }
             GeometryReader { box in
@@ -1004,12 +1055,12 @@ private struct EventPrioritySlider: View {
                     ForEach(0..<4, id: \.self) { i in
                         ZStack {
                             Circle().fill(Theme.card.color)
-                            Image(systemName: marks[i]).font(.subheadline.weight(.semibold))
+                            Image(systemName: marks[i]).font(.system(size: 15, weight: .semibold))
                         }.frame(width: 32, height: 32).offset(x: step * CGFloat(i) + 6)
                     }
                     ZStack {
                         Circle().fill(tint).opacity(moving ? 0 : 1)
-                        Image(systemName: marks[index]).font(.body.bold()).foregroundStyle(.white).opacity(moving ? 0 : 1)
+                        Image(systemName: marks[index]).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).opacity(moving ? 0 : 1)
                         Color.clear.casyGlass(in: Circle(), clear: true).opacity(moving ? 1 : 0)
                     }
                     .frame(width: 38, height: 38)
@@ -1037,16 +1088,22 @@ private struct EventPrioritySlider: View {
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("event.priority")
             .accessibilityLabel(label("scope"))
-            .accessibilityValue(label(levels[index]))
+            .accessibilityValue(word(index))
             .accessibilityAdjustableAction { direction in
                 settle(levels[min(3, max(0, index + (direction == .increment ? 1 : -1)))])
             }
             .sensoryFeedback(.selection, trigger: index)
             HStack {
-                Text(choice == nil ? label("default") : label("hint")).font(.footnote).foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    if choice == nil, guessed { LucideIcon("sparkles", size: 14).foregroundStyle(Theme.primary.color) }
+                    Text(label(choice != nil ? "hint" : guessed ? "guess" : "default"))
+                }
+                .font(.footnote).foregroundStyle(.secondary)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("event.whose")
                 Spacer()
                 if choice != nil {
-                    Button(label("reset")) { settle(nil) }
+                    Button(label(guessed ? "useGuess" : "reset")) { settle(nil) }
                         .accessibilityIdentifier("event.inherit").font(.subheadline.weight(.medium))
                 }
             }.frame(minHeight: 44)
@@ -1058,15 +1115,99 @@ private struct EventPrioritySlider: View {
     private func settle(_ selection: String?) {
         run += 1
         let token = run
-        let target = CGFloat(levels.firstIndex(of: selection ?? inherited) ?? 2)
+        let target = CGFloat(stop(of: selection))
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.26)) {
             position = target
         } completion: {
             if run == token { withAnimation(.easeOut(duration: 0.16)) { moving = false } }
         }
         guard selection != choice else { return }
-        if choice == nil && selection == inherited { return }
+        if choice == nil, stop(of: selection) == stop(of: nil) { return }
         choice = selection
         change(selection)
+    }
+}
+
+/// What the others see of an all-day event's days (#310): taken, taken until five with the evening
+/// left open, perhaps taken, or free. It follows the slider under it, which says the same in words.
+struct EventDaysPicture: View {
+    let days: [Int64]
+    let level: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let height: CGFloat = 88
+    /// How far down the working day reaches.
+    private static let working: CGFloat = 50
+
+    static func wholeDays(_ start: Int64, _ end: Int64) -> Bool {
+        end > start && startOfDay(start, appTimeZone) == start && startOfDay(end, appTimeZone) == end
+    }
+
+    /// "man. 12. okt. til fre. 16. okt.", when it is whole days and more than one.
+    static func span(_ block: OverviewBlock) -> String? {
+        let start = instantOrZero(block.start)
+        let end = instantOrZero(block.end)
+        guard wholeDays(start, end), addDays(start, 1, appTimeZone) < end else { return nil }
+        return formatDaySpan(block.start, block.end, CasyStrings.language == "en" ? .en : .da)
+    }
+
+    private var busy: CGFloat { level == "free" ? 0 : level == "day" ? Self.working : Self.height }
+    private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(days, id: \.self) { day in
+                VStack(spacing: 5) {
+                    if days.count > 1 {
+                        Text(weekdayShortName(day, lang))
+                            .font(.caption)
+                            .foregroundStyle(Theme.mutedForeground.color)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    ZStack(alignment: .top) {
+                        Theme.emerald100.color
+                        // Under the grey, which uncovers it as it slides up.
+                        Text(CasyStrings.eventLevelFrom(String(Int(daytimeTo))))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.emerald800.color)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, 4)
+                            .frame(height: Self.height - Self.working)
+                            .frame(height: Self.height, alignment: .bottom)
+                            .opacity(level == "free" ? 0 : 1)
+                        ZStack {
+                            Theme.zinc400.color
+                            Stripes().stroke(Theme.card.color.opacity(0.65), lineWidth: 4)
+                                .opacity(level == "maybe" ? 1 : 0)
+                        }
+                        .frame(height: busy)
+                        .clipped()
+                    }
+                    .frame(height: Self.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        // A picture: its words stop growing where "fra 17" still fits in a day of a week.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: level)
+        .accessibilityHidden(true)
+    }
+
+    /// Slanted stripes across all of it: perhaps.
+    private struct Stripes: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            var x = rect.minX - rect.height
+            while x < rect.maxX {
+                path.move(to: CGPoint(x: x, y: rect.maxY))
+                path.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
+                x += 11
+            }
+            return path
+        }
     }
 }

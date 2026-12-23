@@ -8,7 +8,7 @@
  * stored comes from the provider and whether a calendar_secrets row exists,
  * selecting nothing but its key.
  */
-import { CONSENT_VERSION } from "./aiAccess.ts";
+import { CONSENT_STILL_GOOD } from "./aiAccess.ts";
 import type { Caller } from "./auth.ts";
 import { type Share, sharesOf } from "./calendarShares.ts";
 import { readPushSettings } from "./push.ts";
@@ -567,12 +567,12 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ai: {
       calls: aiCalls,
       consent: consentRow
-        ? { givenAt: consentRow.given_at, current: consentRow.version >= CONSENT_VERSION }
+        ? { givenAt: consentRow.given_at, current: consentRow.version >= CONSENT_STILL_GOOD }
         : null,
       corrections: {
         kept: corrections,
         sharing:
-          !!consentRow && consentRow.version >= CONSENT_VERSION && consentRow.share_corrections,
+          !!consentRow && consentRow.version >= CONSENT_STILL_GOOD && consentRow.share_corrections,
       },
     },
   };

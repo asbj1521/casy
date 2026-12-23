@@ -1,6 +1,7 @@
 import CasyAPI
 import CasyCore
 import CasyUI
+import CryptoKit
 import EventKit
 import Foundation
 import UIKit
@@ -34,6 +35,7 @@ final class PhoneSyncWork {
     private static let minGap: TimeInterval = 2 * 60
     private static let changeSettle: Duration = .seconds(10)
     private static let deviceKey = "casy.phone.deviceId"
+    private static let sentKey = "casy.phone.sent"
     private static func connectionKey(_ userId: String) -> String { "casy.phone.connection.\(userId)" }
 
     private init() {
@@ -116,8 +118,18 @@ final class PhoneSyncWork {
     func wakeTokenChanged() {
         Task {
             _ = await running?.value
-            if sentWakeToken != PushWork.shared.wakeToken { send(soon: false) }
+            if sentWakeToken != PushWork.shared.wakeToken { sendAgain() }
         }
+    }
+
+    /// Something the send under way may have been read without (the labels' word on an all-day
+    /// event, #310): one of its own after it, never shared with it. `readAgain`: the server makes
+    /// something else of the same calendars now (a yes or a no to the AI), so the month is read
+    /// again whatever was sent.
+    func sendAgain(readAgain: Bool = false) {
+        guard Self.on, userId != nil, thisPhone != nil else { return }
+        if readAgain { UserDefaults.standard.removeObject(forKey: Self.sentKey) }
+        Task { _ = await sync(create: false, again: true) }
     }
 
     /// The phone's calendars changed: a send once the rest of the change (an account syncing) is in.
@@ -131,9 +143,10 @@ final class PhoneSyncWork {
 
     /// Read the phone's calendars and send them. `create` is "Connect this phone":
     /// it asks for access if iOS hasn't yet, and makes the connection.
-    func sync(create: Bool) async -> PhoneSyncOutcome {
-        // A send under way is shared, unless this one connects and that one only updates (#132).
-        if let running, !create { return await running.value }
+    func sync(create: Bool, again: Bool = false) async -> PhoneSyncOutcome {
+        // A send under way is shared, unless this one connects and that one only updates (#132),
+        // or this one has something that one was read without.
+        if let running, !create, !again { return await running.value }
         let before = running
         let task = Task { () -> PhoneSyncOutcome in
             _ = await before?.value
@@ -183,6 +196,11 @@ final class PhoneSyncWork {
         }
         remember(result.connectionId)
         sentWakeToken = wakeToken
+        let sent = "\(result.connectionId ?? "") \(Self.mark(pushes))"
+        if sent != UserDefaults.standard.string(forKey: Self.sentKey) {
+            UserDefaults.standard.set(sent, forKey: Self.sentKey)
+            HomeModel.shared.calendarsSent()
+        }
         if let token = result.deviceToken {
             let saved = PhoneCalendarBackground.save(
                 config: .init(
@@ -198,6 +216,16 @@ final class PhoneSyncWork {
         return PhoneSyncOutcome(
             state: "synced", calendars: result.calendars ?? 0, busyBlocks: result.busyBlocks ?? 0,
             connectionId: result.connectionId)
+    }
+
+    /// What was sent as one short mark (a hash, nothing readable), to tell a send with something
+    /// new in it from the many without.
+    private static func mark(_ pushes: [PhoneCalendarPush]) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let sorted = pushes.sorted { $0.id < $1.id }
+        guard let data = try? encoder.encode(sorted) else { return UUID().uuidString }
+        return Data(SHA256.hash(data: data)).base64EncodedString()
     }
 
     /// The server's calendar work for this phone, carried out and reported back.

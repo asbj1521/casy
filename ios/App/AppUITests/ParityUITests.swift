@@ -889,7 +889,7 @@ final class ParityUITests: XCTestCase {
         reset.httpMethod = "POST"
         reset.httpBody = Data(#"{"aiConsent":false}"#.utf8)
         _ = try await URLSession.shared.data(for: reset)
-        let app = try await launch("/", theme: theme)
+        let app = try await launch("/", theme: theme, extra: ["-casyAsks", "YES"])
         shoot(app, "consent-\(theme)", when: "Hvad det giver", native: "aiConsent.screen")
         let next = mode == "web" ? app.webViews.buttons["Næste"].firstMatch : app.buttons["aiConsent.next"]
         for _ in 0..<3 {

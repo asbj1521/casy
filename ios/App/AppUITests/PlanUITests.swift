@@ -350,6 +350,31 @@ final class PlanUITests: XCTestCase {
         }
     }
 
+    /// Jonas has something all day that nobody can tell about (#310): the dates are still found,
+    /// and say that Jonas might make it rather than that everyone can.
+    func testSomebodyWhoMayNotBeAbleIsSaidSo() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(
+            #"{"busy":[{"profileId":"p-jonas","start":"2026-10-04T22:00:00.000Z","end":"2027-10-30T22:00:00.000Z","priority":"maybe"}]}"#
+                .utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        await MainActor.run {
+            let app = launch(["-casyNativeHome", "YES"])
+            app.buttons["plan.find"].swipeAcross()
+            XCTAssertTrue(app.buttons["pile.change"].waitForExistence(timeout: 40))
+            let date = app.buttons.matching(identifier: "pile.date").firstMatch
+            XCTAssertTrue(date.waitForExistence(timeout: 10))
+            date.tap()
+            XCTAssertTrue(app.staticTexts["Jonas kan måske"].waitForExistence(timeout: 5), app.debugDescription)
+            let rest = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^\\d+ kan$")).firstMatch
+            XCTAssertTrue(rest.exists, "how many can beside Jonas")
+            let everyone = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^Alle \\d+ kan$")).firstMatch
+            XCTAssertFalse(everyone.exists)
+            shot("pile-maybe")
+        }
+    }
+
     /// Ret planen goes back to the sheet, the plan as it was.
     func testChangeThePlanFromThePile() {
         let app = launch()
