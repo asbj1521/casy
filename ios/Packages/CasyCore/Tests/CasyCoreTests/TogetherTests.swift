@@ -10,8 +10,8 @@ private let wednesday = parseInstant("2026-10-13T22:00:00.000Z")!
 
 private func ms(_ iso: String) -> Int64 { parseInstant(iso)! }
 private func block(_ from: Double, _ to: Double) -> TogetherBlock { TogetherBlock(from: from, to: to) }
-private func free(_ from: Double, _ to: Double, _ missing: String? = nil) -> TogetherFree {
-    TogetherFree(from: from, to: to, missing: missing)
+private func free(_ from: Double, _ to: Double, _ missing: String..., near: Bool = false) -> TogetherFree {
+    TogetherFree(from: from, to: to, missing: missing, near: near)
 }
 
 @Test func aPersonsDaysAreCutToTheHoursShown() {
@@ -72,7 +72,7 @@ private func free(_ from: Double, _ to: Double, _ missing: String? = nil) -> Tog
 @Test func withFourTheOneMissingIsSaid() {
     let work = [block(8, 16)]
     let people = [("you", work), ("jonas", work), ("sara", [block(8, 23)]), ("ida", work)]
-    #expect(togetherDay(people, you: "you") == [free(16, 23, "sara")])
+    #expect(togetherDay(people, you: "you") == [free(16, 23, "sara", near: true)])
     // Three of you is too few to do without one.
     #expect(togetherDay(Array(people.prefix(3)), you: "you") == [])
     // A time for everyone wins over a longer one without somebody.
@@ -88,11 +88,96 @@ private func free(_ from: Double, _ to: Double, _ missing: String? = nil) -> Tog
 @Test func theFirstGoodTimeIsSuggested() {
     let next = addDays(wednesday, 1, zone)
     let after = addDays(wednesday, 2, zone)
-    let short = togetherNext([wednesday: [free(21, 23)], next: [free(17, 23, "sara")], after: [free(17, 23)]])
+    let short = togetherNext([wednesday: [free(21, 23)], next: [free(17, 23, "sara", near: true)], after: [free(17, 23)]])
     #expect(short?.day == after && short?.free == free(17, 23))
     // Two hours when that is all there is.
-    #expect(togetherNext([wednesday: [free(21, 23)], next: [free(17, 23, "sara")]])?.day == wednesday)
-    #expect(togetherNext([next: [free(17, 23, "sara")]]) == nil)
+    #expect(togetherNext([wednesday: [free(21, 23)], next: [free(17, 23, "sara", near: true)]])?.day == wednesday)
+    #expect(togetherNext([next: [free(17, 23, "sara", near: true)]]) == nil)
+    // Without Sara when the rule allows it.
+    #expect(togetherNext([wednesday: [free(21, 23)], next: [free(17, 23, "sara")]])?.day == next)
+}
+
+// MARK: When it is green (#308)
+
+private let work = [block(8, 16)]
+/// Six of you: Sara busy all day, Ida until eight, and the rest at work.
+private let six: [(id: String, blocks: [TogetherBlock])] = [
+    ("you", work), ("jonas", work), ("sara", [block(8, 23)]), ("ida", [block(8, 20)]), ("emil", work), ("freja", work),
+]
+
+@Test func asManyMayBeMissingAsInPlanlaeg() {
+    #expect((0...8).map(togetherMostWithout) == [0, 0, 0, 1, 1, 2, 2, 2, 3])
+}
+
+@Test func theRuleSaysHowManyMayBeMissing() {
+    // Everyone: no time, and one missing is a hint.
+    #expect(togetherDay(six, you: "you") == [free(20, 23, "sara", near: true)])
+    // One may be: the hint is a time.
+    #expect(togetherDay(six, you: "you", rule: TogetherRule(without: 1)) == [free(20, 23, "sara")])
+    // Two may be, but one is enough for three hours: the fewest missing.
+    #expect(togetherDay(six, you: "you", rule: TogetherRule(without: 2)) == [free(20, 23, "sara")])
+    let later = six.map { $0.id == "ida" ? (id: "ida", blocks: [block(8, 21)]) : $0 }
+    #expect(togetherDay(later, you: "you", rule: TogetherRule(without: 1)) == [free(16, 23, "sara", "ida", near: true)])
+    #expect(togetherDay(later, you: "you", rule: TogetherRule(without: 2)) == [free(16, 23, "sara", "ida")])
+    // Never more than Planlæg would allow, and no hint past that.
+    let busy = later.map { $0.id == "emil" ? (id: "emil", blocks: [block(8, 23)]) : $0 }
+    #expect(togetherDay(busy, you: "you", rule: TogetherRule(without: 9)) == [])
+}
+
+@Test func somebodyWhoMustBeThereIsNeverMissing() {
+    #expect(togetherDay(six, you: "you", rule: TogetherRule(without: 1, must: ["sara"])) == [])
+    #expect(togetherDay(six, you: "you", rule: TogetherRule(must: ["sara"])) == [])
+    #expect(togetherDay(six, you: "you", rule: TogetherRule(without: 1, must: ["ida"])) == [free(20, 23, "sara")])
+    let you = six.map { $0.id == "you" ? (id: "you", blocks: [block(8, 23)]) : $0 }
+    #expect(togetherDay(you, you: "you", rule: TogetherRule(without: 2)) == [])
+}
+
+@Test func aShortTimeForEveryoneGivesWayToALongerOne() {
+    // Everyone from nine, and all but Sara from four.
+    let late: [(id: String, blocks: [TogetherBlock])] = [("you", work), ("jonas", work), ("sara", [block(8, 21)]), ("ida", work)]
+    #expect(togetherDay(late, you: "you") == [free(21, 23)])
+    #expect(togetherDay(late, you: "you", rule: TogetherRule(without: 1)) == [free(16, 23, "sara")])
+    // Three hours with everyone is time enough.
+    let good: [(id: String, blocks: [TogetherBlock])] = [("you", work), ("jonas", work), ("sara", [block(8, 20)]), ("ida", work)]
+    #expect(togetherDay(good, you: "you", rule: TogetherRule(without: 1)) == [free(20, 23)])
+}
+
+@Test func twoTimesOnADayMayMissDifferentPeople() {
+    let people: [(id: String, blocks: [TogetherBlock])] = [
+        ("you", [block(12, 17)]), ("jonas", [block(8, 13)]), ("sara", [block(16, 23)]), ("ida", []),
+    ]
+    #expect(togetherDay(people, you: "you", rule: TogetherRule(without: 1)) == [free(8, 12, "jonas"), free(17, 23, "sara")])
+    #expect(togetherDay(people, you: "you", rule: TogetherRule(without: 1), earliest: 9.25) == [free(17, 23, "sara")])
+}
+
+/// Whoever is asked about, with nobody missing it is what everyone has: the two ways of
+/// working it out agree, and allowing one more never makes the first good day later.
+@Test func allowingMoreNeverGivesLess() {
+    var seed: UInt64 = 308
+    func random(_ below: Int) -> Int {
+        seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return Int((seed >> 33) % UInt64(below))
+    }
+    for _ in 0..<300 {
+        let people: [(id: String, blocks: [TogetherBlock])] = (0..<(3 + random(6))).map { n in
+            let blocks = (0..<random(3)).map { _ in
+                let from = 8 + Double(random(56)) / 4
+                return block(from, min(23, from + 0.5 + Double(random(24)) / 4))
+            }
+            return (id: "p\(n)", blocks: blocks)
+        }
+        var good = false
+        for without in 0...togetherMostWithout(people.count) {
+            let day = togetherDay(people, you: "p0", rule: TogetherRule(without: without), near: false)
+            #expect(!good || day.contains { $0.hours >= togetherOffered })
+            good = day.contains { $0.hours >= togetherOffered }
+            for time in day {
+                let busy = people.filter { $0.blocks.contains { $0.from < time.to - 0.001 && $0.to > time.from + 0.001 } }
+                #expect(busy.map(\.id) == time.missing, "who is said to be missing is who is busy")
+                #expect(time.missing.count <= without && !time.missing.contains("p0"))
+            }
+        }
+    }
 }
 
 @Test func theEveningGetsTheRoomInTheMonth() {

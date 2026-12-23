@@ -33,15 +33,36 @@ public struct TogetherBlock: Sendable, Equatable, Hashable {
 public struct TogetherFree: Sendable, Equatable, Hashable {
     public var from: Double
     public var to: Double
-    public var missing: String?
+    /// Who can't, in the order of the people asked about.
+    public var missing: [String]
+    /// One more is missing than the rule allows: a hint, never a time to plan.
+    public var near: Bool
 
-    public init(from: Double, to: Double, missing: String? = nil) {
+    public init(from: Double, to: Double, missing: [String] = [], near: Bool = false) {
         self.from = from
         self.to = to
         self.missing = missing
+        self.near = near
     }
 
     public var hours: Double { to - from }
+}
+
+/// When a time is green (#308): how many of you may be missing, never yourself, and who may not.
+/// Kept as how many are missing, not how many can, so it still fits when somebody joins.
+public struct TogetherRule: Codable, Sendable, Equatable {
+    public var without: Int
+    public var must: [String]
+
+    public init(without: Int = 0, must: [String] = []) {
+        self.without = without
+        self.must = must
+    }
+}
+
+/// The most who may be missing among `count` people: as Planlæg's "Hvor mange skal kunne".
+public func togetherMostWithout(_ count: Int) -> Int {
+    count > minCount ? count - lowestCount(count) : 0
 }
 
 /// One person's busy hours, by the local midnight of each day they are busy on:
@@ -102,22 +123,86 @@ public func togetherFree(_ blocks: [[TogetherBlock]], earliest: Double = togethe
     return out
 }
 
-/// A day for these people (yours first, `you` never the one missing): when everyone is free,
-/// or, with four of you or more and no such time, the longest stretch only one of the others misses.
+/// The longest runs of a day that at most `without` of these people miss, three hours or more,
+/// `never` those in it; on half hours as `togetherFree`, those that lie over a longer one left out.
+private func togetherRuns(
+    _ people: [(id: String, blocks: [TogetherBlock])], without: Int, never: Set<String>, earliest: Double
+) -> [TogetherFree] {
+    // Who is busy in each half hour, by their place in `people`; nil where somebody needed is.
+    let slots: [[Int]?] = (0..<Int((togetherTo - togetherFrom) * 2)).map { n in
+        let from = togetherFrom + Double(n) / 2
+        guard from >= earliest - 0.000_05 else { return nil }
+        var out: [Int] = []
+        for (k, one) in people.enumerated()
+        where one.blocks.contains(where: { $0.from < from + 0.5 - 0.000_05 && $0.to > from + 0.000_05 }) {
+            if never.contains(one.id) { return nil }
+            out.append(k)
+        }
+        return out
+    }
+    var runs: [TogetherFree] = []
+    var times = [Int](repeating: 0, count: people.count)
+    var missing = 0
+    var left = 0
+    func close(_ right: Int) {
+        guard Double(right - left) / 2 >= togetherNearLeast else { return }
+        runs.append(
+            TogetherFree(
+                from: togetherFrom + Double(left) / 2, to: togetherFrom + Double(right) / 2,
+                missing: people.indices.filter { times[$0] > 0 }.map { people[$0].id }))
+    }
+    func drop() {
+        for k in slots[left] ?? [] {
+            times[k] -= 1
+            if times[k] == 0 { missing -= 1 }
+        }
+        left += 1
+    }
+    for (right, slot) in slots.enumerated() {
+        let more = slot.map { $0.filter { times[$0] == 0 }.count }
+        // As far as it goes before this half hour takes one too many.
+        if more.map({ missing + $0 > without }) ?? true { close(right) }
+        guard let slot else {
+            while left < right { drop() }
+            left = right + 1
+            continue
+        }
+        for k in slot {
+            times[k] += 1
+            if times[k] == 1 { missing += 1 }
+        }
+        while missing > without { drop() }
+    }
+    close(slots.count)
+    var out: [TogetherFree] = []
+    for run in runs.sorted(by: { ($1.hours, $0.from) < ($0.hours, $1.from) })
+    where !out.contains(where: { $0.from < run.to && run.from < $0.to }) { out.append(run) }
+    return out.sorted { $0.from < $1.from }
+}
+
+/// A day for these people (`you` never the one missing), as the rule has it: the fewest missing
+/// that gives time enough for an ordinary get-together, else whatever time everyone has. With no
+/// time at all and four of you or more, the longest stretch only one more misses (`near`).
 public func togetherDay(
-    _ people: [(id: String, blocks: [TogetherBlock])], you: String?, earliest: Double = togetherFrom
+    _ people: [(id: String, blocks: [TogetherBlock])], you: String?, rule: TogetherRule = TogetherRule(),
+    earliest: Double = togetherFrom, near: Bool = true
 ) -> [TogetherFree] {
     let all = togetherFree(people.map(\.blocks), earliest: earliest)
-    if !all.isEmpty || people.count < togetherNearPeople { return all }
-    var best: TogetherFree?
-    for one in people where one.id != you {
-        let rest = people.filter { $0.id != one.id }.map(\.blocks)
-        for free in togetherFree(rest, earliest: earliest)
-        where free.hours >= togetherNearLeast && free.hours > (best?.hours ?? 0) {
-            best = TogetherFree(from: free.from, to: free.to, missing: one.id)
-        }
+    let most = togetherMostWithout(people.count)
+    let without = min(rule.without, most)
+    if without == 0, !all.isEmpty { return all }
+    if all.contains(where: { $0.hours >= togetherOffered }) { return all }
+    let never = Set(rule.must + (you.map { [$0] } ?? []))
+    func runs(_ n: Int) -> [TogetherFree] { togetherRuns(people, without: n, never: never, earliest: earliest) }
+    for n in 0..<without {
+        let some = runs(n + 1)
+        if !some.isEmpty { return some }
     }
-    return best.map { [$0] } ?? []
+    if !all.isEmpty { return all }
+    guard near, people.count >= togetherNearPeople, without < most else { return [] }
+    return runs(without + 1).max { ($0.hours, $1.from) < ($1.hours, $0.from) }.map {
+        [TogetherFree(from: $0.from, to: $0.to, missing: $0.missing, near: true)]
+    } ?? []
 }
 
 /// The hour it is now on a day: nothing before it can be planned. The day's end for a day gone.
@@ -127,12 +212,12 @@ public func togetherEarliest(_ day: Int64, now: Int64, _ timeZone: String) -> Do
     return min(togetherTo, togetherFrom + Double(now - opens) / 3_600_000)
 }
 
-/// The time to suggest by itself: the first one everyone can with room for an ordinary
+/// The time to suggest by itself: the first one the rule allows with room for an ordinary
 /// get-together, else the first one at all.
 public func togetherNext(_ days: [Int64: [TogetherFree]]) -> (day: Int64, free: TogetherFree)? {
     var short: (Int64, TogetherFree)?
     for day in days.keys.sorted() {
-        for free in days[day] ?? [] where free.missing == nil {
+        for free in days[day] ?? [] where !free.near {
             if free.hours >= togetherOffered { return (day, free) }
             if short == nil { short = (day, free) }
         }

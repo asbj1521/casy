@@ -65,6 +65,9 @@ struct HomeScreen: View {
     /// Everyone's calendars on top of yours (#288), and the day of theirs spread out:
     /// the one its pages stand around, whether it has grown out of its cell, and the cell.
     private let together = TogetherModel.shared
+    /// How far the month is pushed up over the sheet with the rule (#308).
+    @State private var lifted: CGFloat = 0
+    @State private var lifting: Task<Void, Never>?
     @State private var spreadDay: Int64?
     @State private var spread = false
     /// All the way out, the days beside it there to swipe to.
@@ -130,8 +133,9 @@ struct HomeScreen: View {
                     .zIndex(1)
                 }
                 if together.laid {
-                    VStack {
+                    VStack(spacing: 12) {
                         Spacer()
+                        TogetherOffer().dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         TogetherPlanBar()
                             // Any larger, it would cover the day it is about.
                             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -209,6 +213,12 @@ struct HomeScreen: View {
         }
         .onChange(of: deck?.view) { _, view in showVote(view) }
         .onChange(of: voteClear) { _, clear in model.voting?.clear = clear }
+        // When a time is green (#308): a low sheet, the month turning green above it.
+        .sheet(isPresented: Binding(get: { together.ruling }, set: { if !$0 { together.closeRule() } })) {
+            TogetherRuleSheet().nativeSheetLook(NativePreferences.shared)
+        }
+        .onChange(of: together.ruling) { _, _ in bringUp() }
+        .onChange(of: together.pick) { _, _ in if together.ruling { bringUp() } }
         .onChange(of: together.isOpen) { _, open in
             // Closed from outside (Planlæg's own pile, signing out): no day of it left open.
             if !open { (spreadDay, spread, grown) = (nil, false, false) }
@@ -260,6 +270,11 @@ struct HomeScreen: View {
                     }
                 )
                 .equatable()
+                // Where the list is with the lift and without, so a week's place is known however
+                // far into a glide it is asked for.
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { HomeFrames.shared.lifted = $0 }
+                .offset(y: -lifted)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { HomeFrames.shared.unlifted = $0 }
             }
             .scrollPosition(id: $position, anchor: .top)
             .onChange(of: model.months.first?.id, initial: true) { _, first in
@@ -315,6 +330,47 @@ struct HomeScreen: View {
             .allowsHitTesting(shownDay == nil && spreadDay == nil && together.isOpen == together.laid)
     }
 
+    /// The time offered in sight over the sheet with the rule (#308), its week as far down as it
+    /// can be and the weeks from today above it; back where it was as the sheet closes. A month
+    /// that isn't drawn yet is scrolled to first.
+    private func bringUp(again: Bool = true) {
+        lifting?.cancel()
+        let glide = Animation.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.45)
+        guard together.ruling, spreadDay == nil else {
+            withAnimation(glide) { lifted = 0 }
+            return
+        }
+        let today = startOfDay(Native.now, appTimeZone)
+        let day = together.pick?.day ?? today
+        // Where it is without being lifted; scrolled past or not drawn, its month is found first.
+        guard let week = HomeFrames.shared.week(of: day), week.height > 0, week.minY - headerBottom > -1 || !again else {
+            guard again else { return }
+            withAnimation(glide) {
+                lifted = 0
+                position = startOfMonth(day, appTimeZone)
+            }
+            lifting = Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled { bringUp(again: false) }
+            }
+            return
+        }
+        let screen = HomeFrames.shared.screen
+        let room = max(1, ((screen - Self.ruleRoom - headerBottom) / week.height).rounded(.down)) * week.height
+        let there = week.minY - headerBottom
+        let from = HomeFrames.shared.week(of: today).map { $0.minY - headerBottom }
+        let to: CGFloat
+        if let from, there >= from, there - from < room - 1 {
+            to = from
+        } else {
+            to = there < room - 1 && there > -1 ? 0 : there - room + week.height
+        }
+        withAnimation(glide) { lifted = to }
+    }
+
+    /// The sheet with the rule, at its tallest, from the bottom of the screen.
+    private static let ruleRoom: CGFloat = 330
+
     // MARK: The day view
 
     /// A tap on a day: the page's when it has something there (a trip
@@ -322,6 +378,8 @@ struct HomeScreen: View {
     private func pick(_ day: Int64, _ from: CGRect?) {
         // Everyone's calendars on it (#288): the day spread out side by side.
         if together.isOpen {
+            // Over the sheet with the rule, a tap puts it away.
+            if together.ruling { return together.closeRule() }
             // Beside the list, a tap closes it, whatever it lands on.
             if together.dropped { together.drop(false) } else if together.laid { spreadOut(day, from: from) }
             return
@@ -909,7 +967,12 @@ struct HomeScreen: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { headerBottom = $0 }
         // Over an open day of everyone's (#288) it is paper: the month scrolled under it is put away.
-        .background { Theme.card.color.padding(.top, -200).opacity(together.isOpen && spread ? 1 : 0) }
+        // Whole under an open day, and while the weeks stand cut off at it over the rule's sheet.
+        .background {
+            Theme.card.color.padding(.top, -200)
+                .opacity(together.isOpen && (spread || together.ruling) ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: together.ruling)
+        }
     }
 
     /// The web's count, 4 points outside the button's top right corner; none for 0.
@@ -1311,9 +1374,21 @@ final class HomeFrames {
         guard let row = rows[Self.key(startOfMonth(day, appTimeZone), monday)] else { return nil }
         let c = CGFloat((dow + 6) % 7)
         let rect = CGRect(x: row.frame.minX + row.column * c, y: row.frame.minY, width: row.column, height: row.frame.height)
-        let screen = UIScreen.main.bounds
-        return rect.minY > 0 && rect.maxY < screen.height ? rect : nil
+        return rect.minY > 0 && rect.maxY < screen ? rect : nil
     }
+
+    @MainActor var screen: CGFloat { UIScreen.main.bounds.height }
+
+    /// A day's week where it is without that push, if it is drawn, in sight or not.
+    @MainActor func week(of day: Int64) -> CGRect? {
+        let monday = addDays(day, -((localDate(day, appTimeZone).dow + 6) % 7), appTimeZone)
+        return rows[Self.key(startOfMonth(day, appTimeZone), monday)]?.frame.offsetBy(dx: 0, dy: unlifted - lifted)
+    }
+
+    /// Where the months' list starts on the screen as it is drawn, and as it would be without
+    /// being pushed up over the sheet with the rule (#308).
+    @MainActor var lifted: CGFloat = 0
+    @MainActor var unlifted: CGFloat = 0
 }
 
 private extension CGFloat {

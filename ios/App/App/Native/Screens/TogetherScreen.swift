@@ -18,8 +18,16 @@ enum TogetherLook {
     static func track(_ dark: Bool) -> Color {
         dark ? .white.opacity(0.05) : Color(red: 60 / 255, green: 68 / 255, blue: 92 / 255).opacity(0.05)
     }
-    static let free = Theme.emerald100.color
+    /// Everyone can; those the rule asks for can (#308); one more is missing than it allows.
+    static let everyone = Color(
+        uiColor: UIColor {
+            $0.userInterfaceStyle == .dark
+                ? UIColor(red: 9 / 255, green: 104 / 255, blue: 77 / 255, alpha: 1)
+                : UIColor(red: 142 / 255, green: 230 / 255, blue: 189 / 255, alpha: 1)
+        })
+    static let enough = Theme.emerald100.color
     static let near = Theme.emerald50.color
+    static func fill(_ free: TogetherFree) -> Color { free.near ? near : free.missing.isEmpty ? everyone : enough }
     static let words = Theme.emerald800.color
     /// The stretch offered: solid, its white text checked (5.1 to 1), the same in the dark.
     static let picked = Color(red: 11 / 255, green: 127 / 255, blue: 88 / 255)
@@ -155,23 +163,56 @@ private struct MonthFree: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: min(7, height / 2), style: .continuous)
-            .fill(picked ? TogetherLook.picked : free.missing == nil ? TogetherLook.free : TogetherLook.near)
+            .fill(picked ? TogetherLook.picked : TogetherLook.fill(free))
             .overlay {
-                if let missing = free.missing {
-                    if height >= 18, let person = TogetherModel.shared.person(missing) {
-                        TogetherFace(person: person, size: 18)
+                if free.missing.isEmpty {
+                    if height >= 12 { words(lines: height >= 30 ? 2 : 1) }
+                } else if height >= 18 {
+                    // Who it is without, and when, where there is room for both.
+                    if free.near {
+                        faces.opacity(0.7)
+                    } else if height >= 31 {
+                        VStack(spacing: 0) {
+                            words(lines: height >= 46 ? 2 : 1)
+                            faces
+                        }
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 1) {
+                                words(lines: 1).fixedSize()
+                                faces
+                            }
+                            faces
+                        }
                     }
-                } else if height >= 12 {
-                    Text(verbatim: togetherWords(free))
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(-0.2)
-                        .lineLimit(height >= 30 ? 2 : 1)
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.75)
-                        .foregroundStyle(picked ? .white : TogetherLook.words)
-                        .padding(.horizontal, 1)
                 }
             }
+    }
+
+    private func words(lines: Int) -> some View {
+        Text(verbatim: togetherWords(free))
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(-0.2)
+            .lineLimit(lines)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.75)
+            .foregroundStyle(picked ? .white : TogetherLook.words)
+            .padding(.horizontal, 1)
+    }
+
+    /// At most two, and how many more.
+    private var faces: some View {
+        let people = free.missing.compactMap(TogetherModel.shared.person)
+        let shown = people.count > 2 ? 1 : people.count
+        return HStack(spacing: -4) {
+            ForEach(people.prefix(shown)) { TogetherFace(person: $0, size: 18, ring: false) }
+            if people.count > shown {
+                Text(verbatim: "+\(people.count - shown)")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(picked ? .white : TogetherLook.words)
+                    .padding(.leading, 6)
+            }
+        }
     }
 }
 
@@ -180,8 +221,8 @@ private struct MonthFree: View {
     let model = TogetherModel.shared
     guard model.laid, let list = model.days[day], !list.isEmpty else { return nil }
     return list.map { s in
-        if let missing = s.free.missing {
-            return "\(CasyStrings.togetherAllBut(model.person(missing)?.first ?? "")) \(togetherWords(s.free).lowercased())"
+        if !s.free.missing.isEmpty {
+            return "\(CasyStrings.togetherAllBut(model.names(s.free))) \(togetherWords(s.free).lowercased())"
         }
         return "\(model.pile.isEmpty ? CasyStrings.togetherYouCan : CasyStrings.togetherEveryone) \(togetherWords(s.free).lowercased())"
     }.joined(separator: ", ")
@@ -305,7 +346,10 @@ struct TogetherPeople: View {
             button(place)
             if down {
                 groups(size).transition(.opacity)
-                promise
+                VStack(spacing: 0) {
+                    if model.most > 0 { rule }
+                    promise
+                }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { note = $0 }
                     .offset(y: size.height - note)
                     .transition(.opacity)
@@ -608,7 +652,36 @@ struct TogetherPeople: View {
         .accessibilityIdentifier("together.group.\(group.name)")
     }
 
-    // MARK: The promise
+    // MARK: The rule and the promise
+
+    /// When a time is green (#308), as it stands: its sheet, where it is changed.
+    private var rule: some View {
+        Button { model.openRule() } label: {
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(CasyStrings.togetherGreen("").trimmingCharacters(in: .whitespaces))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.foreground.color.opacity(0.78))
+                    Text(verbatim: model.ruleWords)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(TogetherLook.words)
+                        .minimumScaleFactor(0.75)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                LucideIcon("chevron-right", size: 16).foregroundStyle(Theme.mutedForeground.color)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .frame(width: Self.wide, height: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.border.color).frame(height: 1).padding(.horizontal, 14) }
+        .accessibilityLabel(CasyStrings.togetherGreen(model.ruleWords))
+        .accessibilityIdentifier("together.green")
+    }
 
     /// In sight while people are chosen: what they see of each other, and never more. What
     /// there is to say of the one just tapped takes its place for a moment.
@@ -928,7 +1001,7 @@ struct TogetherDayView: View {
                 span: 1, pager: pager,
                 look: WeekLook(
                     letters: false, inset: 0, name: "together.week", paper: Theme.card.color, votes: false, dot: TogetherLook.picked,
-                    dotted: { d in model.days[d]?.contains { $0.free.missing == nil } ?? false },
+                    dotted: { d in model.days[d]?.contains { !$0.free.near } ?? false },
                     said: togetherDayWords, reach: model.reaches))
             Rectangle().fill(Theme.border.color.opacity(0.7)).frame(height: 1)
         }
@@ -1140,7 +1213,7 @@ private struct TogetherDayPage: View, Equatable {
         let past = day < startOfDay(Native.now, appTimeZone)
         ZStack(alignment: .topLeading) {
             // Without somebody: under their hours, which are what is in the way.
-            ForEach(free.filter { $0.free.missing != nil }) { band($0) }
+            ForEach(free.filter { !$0.free.missing.isEmpty }) { band($0) }
             ForEach(Array(columns.enumerated()), id: \.element.id) { k, column in
                 let slot = CGRect(x: wide * CGFloat(k), y: hours.minY, width: wide, height: hours.height)
                 ForEach(Array(column.blocks.enumerated()), id: \.offset) { _, block in
@@ -1158,10 +1231,10 @@ private struct TogetherDayPage: View, Equatable {
                         .accessibilityIdentifier("together.column.\(column.person.name)")
                 }
             }
-            ForEach(free.filter { $0.free.missing != nil }) {
+            ForEach(free.filter { !$0.free.missing.isEmpty }) {
                 nearWords($0.free, columns).opacity(spread ? 1 : 0).transition(.opacity)
             }
-            ForEach(free.filter { $0.free.missing == nil }) { band($0) }
+            ForEach(free.filter(\.free.missing.isEmpty)) { band($0) }
             if free.isEmpty, !past, spread, !model.busy.isEmpty {
                 Text(CasyStrings.togetherNobody)
                     .font(.system(size: 13, weight: .medium))
@@ -1321,14 +1394,18 @@ private struct TogetherDayPage: View, Equatable {
         .padding(.horizontal, 8)
     }
 
-    /// The words of a stretch somebody can't make: beside their column, where the others are free.
+    /// The words of a stretch somebody can't make: where most columns side by side are free.
     private func nearWords(_ free: TogetherFree, _ columns: [Column]) -> some View {
         let at = frame(free.from, free.to, hours, gap: 2)
         let wide = hours.width / CGFloat(max(1, columns.count))
-        let k = columns.firstIndex { $0.person.id == free.missing } ?? columns.count
-        let after = columns.count - k - 1
-        let run = k >= after ? (x: CGFloat(0), n: CGFloat(k)) : (x: CGFloat(k + 1), n: CGFloat(after))
-        let who = CasyStrings.togetherAllBut(free.missing.flatMap(model.person)?.first ?? "")
+        var run = (x: CGFloat(0), n: CGFloat(0))
+        var from = 0
+        for (k, column) in (columns.map { Optional($0) } + [nil]).enumerated()
+        where column.map({ free.missing.contains($0.person.id) }) ?? true {
+            if CGFloat(k - from) > run.n { run = (CGFloat(from), CGFloat(k - from)) }
+            from = k + 1
+        }
+        let who = CasyStrings.togetherAllBut(model.names(free))
         return words(free, who)
             .frame(width: max(1, run.n * wide), height: max(1, at.height))
             .offset(x: hours.minX + run.x * wide, y: at.minY)
@@ -1336,34 +1413,36 @@ private struct TogetherDayPage: View, Equatable {
             .accessibilityHidden(true)
     }
 
-    /// Free for everyone, across all the columns; or for everyone but one.
+    /// Free for everyone, across all the columns; or for those the rule asks for, under the hours
+    /// of whoever is missing.
     private func band(_ stretch: TogetherStretch) -> some View {
         let free = stretch.free
         let there = frame(free.from, free.to, hours, gap: 2)
         let at = spread ? there : pile.map { cellFrame(free.from, free.to, $0) } ?? there
         let picked = model.pick.map { $0.day == day && $0.free.from == free.from } ?? false
-        let missing = free.missing.flatMap(model.person)
+        let whole = free.missing.isEmpty
         let who =
-            missing.map { CasyStrings.togetherAllBut($0.first) }
-            ?? (model.pile.isEmpty ? CasyStrings.togetherYouCan : CasyStrings.togetherEveryone)
+            !whole
+            ? CasyStrings.togetherAllBut(model.names(free))
+            : model.pile.isEmpty ? CasyStrings.togetherYouCan : CasyStrings.togetherEveryone
         let shape = RoundedRectangle(cornerRadius: spread ? 10 : 7, style: .continuous)
         return pressed { model.choose(day, stretch) } label: {
             shape
-                .fill(missing != nil ? TogetherLook.near : TogetherLook.free)
+                .fill(TogetherLook.fill(free))
                 .overlay { shape.fill(TogetherLook.picked).opacity(picked && !spread ? 1 : 0) }
                 .overlay { shape.strokeBorder(TogetherLook.picked, lineWidth: 2).opacity(picked && spread ? 1 : 0) }
-                .overlay { if missing == nil { words(free, who).opacity(spread ? 1 : 0) } }
+                .overlay { if whole { words(free, who).opacity(spread ? 1 : 0) } }
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .disabled(missing != nil)
+        .disabled(free.near)
         .frame(width: at.width, height: max(1, at.height))
         .offset(x: at.minX, y: at.minY)
         .opacity(cell == nil && !spread ? 0 : 1)
         .transition(.opacity)
         .accessibilityLabel("\(togetherWords(free)), \(who)")
         .accessibilityAddTraits(picked ? .isSelected : [])
-        .accessibilityIdentifier(missing == nil ? "together.free" : "together.near")
+        .accessibilityIdentifier(free.near ? "together.near" : "together.free")
     }
 }
 
@@ -1383,6 +1462,7 @@ struct TogetherPlanBar: View {
             return CasyStrings.togetherPlanAt(
                 togetherShape(pick.free) == .allDay ? when : "\(when) \(togetherWords(pick.free))")
         }
+        if model.without > 0 { return model.day == nil ? CasyStrings.togetherNoDaySome : CasyStrings.togetherNoTimeSome }
         return model.day == nil ? CasyStrings.togetherNoDay : CasyStrings.togetherNoTime
     }
 

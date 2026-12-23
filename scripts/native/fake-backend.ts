@@ -6,6 +6,7 @@
  * POST /reset starts the world again, for a test that changes it (leaving a
  * group, answering an invitation) so the next one finds it as it was; a body
  * of `{ friends: [...] }` starts it with those friends from groups since gone,
+ * `{ busy: [...] }` with more in the others' calendars (#308),
  * `{ admin: true }` with Mia an admin, and `{ reviews: true }` with reports
  * and AI corrections waiting for her (e2e/adminReviews.ts), and
  * `{ calendars: "none" }` with nothing connected and `{ aiConsent: false }`
@@ -150,6 +151,8 @@ createServer((request, response) => {
       ruleReads = null;
       const seed = (text ? JSON.parse(text) : {}) as {
         friends?: typeof backend.world.friends;
+        /** More in the others' calendars than the world has (#308). */
+        busy?: typeof backend.world.moreBusy;
         admin?: boolean;
         reviews?: boolean;
         calendars?: "none";
@@ -167,6 +170,7 @@ createServer((request, response) => {
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
       );
       if (seed.friends) backend.world.friends = seed.friends;
+      if (seed.busy) backend.world.moreBusy = seed.busy;
       if (seed.admin) backend.world.admin = "current";
       if (seed.reviews) addReviews(backend.world);
       if (seed.aiConsent === false) backend.world.aiConsent = false;

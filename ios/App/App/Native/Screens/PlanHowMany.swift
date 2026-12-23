@@ -33,7 +33,7 @@ struct PlanHowMany: View {
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.horizontal, 4)
                     .padding(.bottom, 6)
-                HowManySlider(options: steps, loading: model.counts == nil, count: count) { n in
+                HowManySlider(steps: steps.reversed().map { step($0, of: steps) }, count: count, name: "plan.howMany") { n in
                     var choice = model.peopleChoice
                     choice.atLeast = n == of ? nil : n
                     model.updatePeople(choice)
@@ -52,25 +52,55 @@ struct PlanHowMany: View {
             .padding(.top, top)
         }
     }
+
+    /// What a count buys: how much sooner than with everyone, else its month.
+    private func step(_ option: CountOption, of steps: [CountOption]) -> HowManyStep {
+        guard model.counts != nil else { return HowManyStep(count: option.count, of: option.of, date: "…") }
+        guard let first = option.first else {
+            return HowManyStep(count: option.count, of: option.of, date: CasyStrings.planHowManyNone)
+        }
+        if option.count != of, let all = steps.first(where: { $0.count == of })?.first {
+            let sooner = daysSooner(first.slot.start, than: all.slot.start, appTimeZone)
+            if sooner > 0 {
+                return HowManyStep(count: option.count, of: option.of, date: CasyStrings.planHowManySooner(sooner), sooner: true)
+            }
+        }
+        let lang: Lang = CasyStrings.language == "en" ? .en : .da
+        return HowManyStep(
+            count: option.count, of: option.of, date: capitalize(monthName(parseInstant(first.slot.start) ?? 0, lang)))
+    }
 }
 
-/// The slider itself: the knob follows the finger as glass, a tick is felt at
-/// each step, and let go it springs onto the nearest and turns solid again.
-/// The count is picked as the finger lifts.
-private struct HowManySlider: View {
-    let options: [CountOption]
-    let loading: Bool
+/// One step of the slider: how many of how many, and what is said over the knob there.
+struct HowManyStep: Equatable {
     let count: Int
+    let of: Int
+    let date: String
+    var sooner = false
+}
+
+/// The slider itself, here and in the shared calendar (`TogetherRuleSheet`, #308): the knob
+/// follows the finger as glass, a tick is felt at each step, and let go it springs onto the
+/// nearest and turns solid again. The count is picked as the finger lifts, or (`live`) at
+/// each step on the way.
+struct HowManySlider: View {
+    /// From the fewest to everyone.
+    let steps: [HowManyStep]
+    let count: Int
+    let name: String
+    var live = false
+    /// The finger is on it, or has let go.
+    var onHold: (Bool) -> Void = { _ in }
     let onPick: (Int) -> Void
 
     @State private var drag: Double?
+    /// Also false when iOS takes the touch away, which `onEnded` isn't told of.
+    @GestureState private var touched = false
     /// The knob is glass: from the touch until it has settled on its step.
     @State private var glass = false
     @State private var touchRun = 0
     private static let knob = CGSize(width: 38, height: 24)
 
-    private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
-    private var steps: [CountOption] { options.reversed() }
     private var last: Int { steps.count - 1 }
     private var picked: Int { max(0, steps.firstIndex { $0.count == count } ?? 0) }
     private static let maxLabels = 9
@@ -80,19 +110,7 @@ private struct HowManySlider: View {
             let pos = drag ?? Double(picked)
             let step = Int(pos.rounded())
             let shownStep = steps[min(max(step, 0), last)]
-            let everyone = steps[last]
             let pct = pos / Double(last)
-            let sooner: Int = {
-                guard let first = shownStep.first, let all = everyone.first, shownStep.count != everyone.count else { return 0 }
-                return daysSooner(first.slot.start, than: all.slot.start, appTimeZone)
-            }()
-            let date: String = {
-                if loading { return "…" }
-                guard let first = shownStep.first else { return CasyStrings.planHowManyNone }
-                if sooner > 0 { return CasyStrings.planHowManySooner(sooner) }
-                let name = monthName(parseInstant(first.slot.start) ?? 0, lang)
-                return name.prefix(1).uppercased() + name.dropFirst()
-            }()
             GeometryReader { geo in
                 let width = geo.size.width
                 // The knob's middle travels between half a knob in from each
@@ -102,9 +120,9 @@ private struct HowManySlider: View {
                     // What the step buys rides over the knob, kept inside the card at the ends.
                     ZStack(alignment: .bottomLeading) {
                         Color.clear
-                        Text(date)
+                        Text(shownStep.date)
                             .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(sooner > 0 ? Theme.primary.color : Theme.foreground.color)
+                            .foregroundStyle(shownStep.sooner ? Theme.primary.color : Theme.foreground.color)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                             .frame(minWidth: 120)
@@ -127,20 +145,19 @@ private struct HowManySlider: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(CasyStrings.planHowManyLabel)
             .accessibilityValue(
-                "\(shownStep.count == shownStep.of ? CasyStrings.planHowManyAll(shownStep.of) : CasyStrings.planHowManySome(shownStep.count, shownStep.of)), \(date)"
+                "\(shownStep.count == shownStep.of ? CasyStrings.planHowManyAll(shownStep.of) : CasyStrings.planHowManySome(shownStep.count, shownStep.of)), \(shownStep.date)"
             )
             .accessibilityAdjustableAction { direction in
                 let to = direction == .increment ? picked + 1 : picked - 1
                 if (0...last).contains(to) { onPick(steps[to].count) }
             }
-            .accessibilityIdentifier("plan.howMany")
+            .accessibilityIdentifier(name)
         }
     }
 
     private func track(pos: Double, pct: Double, width: CGFloat, travel: CGFloat) -> some View {
         let inset = Self.knob.width / 2
-        return
-        ZStack(alignment: .leading) {
+        return ZStack(alignment: .leading) {
             Capsule().fill(Theme.secondary.color).frame(height: 6)
             Capsule().fill(Theme.cta.color).frame(width: inset + CGFloat(pct) * travel, height: 6)
             ForEach(0...last, id: \.self) { i in
@@ -173,30 +190,37 @@ private struct HowManySlider: View {
         .animation(drag == nil ? .spring(response: 0.3, dampingFraction: 0.65) : nil, value: pct)
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                .updating($touched) { _, touched, _ in touched = true }
                 .onChanged { value in
                     if drag == nil {
                         touchRun += 1
+                        onHold(true)
                         withAnimation(.spring(duration: 0.18, bounce: 0.3)) { glass = true }
                     }
                     let next = Double(min(max(value.location.x - inset, 0), travel) / travel) * Double(last)
                     if Int(next.rounded()) != Int((drag ?? Double(picked)).rounded()) {
                         UISelectionFeedbackGenerator().selectionChanged()
+                        if live { onPick(steps[Int(next.rounded())].count) }
                     }
                     drag = next
                 }
-                .onEnded { _ in
-                    guard let drag else { return }
-                    let to = min(max(Int(drag.rounded()), 0), last)
-                    self.drag = nil
-                    if steps[to].count != count { onPick(steps[to].count) }
-                    // Glass until the spring has carried it onto the step.
-                    let run = touchRun
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
-                        guard run == touchRun else { return }
-                        withAnimation(.easeOut(duration: 0.2)) { glass = false }
-                    }
-                }
+                .onEnded { _ in letGo() }
         )
+        .onChange(of: touched) { _, touched in if !touched { letGo() } }
+    }
+
+    private func letGo() {
+        guard let drag else { return }
+        let to = min(max(Int(drag.rounded()), 0), last)
+        self.drag = nil
+        if steps[to].count != count { onPick(steps[to].count) }
+        onHold(false)
+        // Glass until the spring has carried it onto the step.
+        let run = touchRun
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+            guard run == touchRun else { return }
+            withAnimation(.easeOut(duration: 0.2)) { glass = false }
+        }
     }
 
     /// The counts under their steps; with many, only the ends.

@@ -171,10 +171,10 @@ final class TogetherUITests: XCTestCase {
     }
 
     /// The world again with these friends beside the groups.
-    private func seed(_ friends: String) async throws {
+    private func seed(_ friends: String, busy: String = "") async throws {
         var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
         reset.httpMethod = "POST"
-        reset.httpBody = Data(#"{"friends":[\#(friends)]}"#.utf8)
+        reset.httpBody = Data(#"{"friends":[\#(friends)],"busy":[\#(busy)]}"#.utf8)
         _ = try await URLSession.shared.data(for: reset)
     }
 
@@ -237,6 +237,147 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Venner"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
         shot("friends-many")
+    }
+
+    // MARK: When it is green (#308)
+
+    /// Fredagsbar and Tilde, who is away from the 7th to the 26th.
+    @MainActor private func openWithTildeAway(_ extra: [String] = []) async throws -> XCUIApplication {
+        try await seed(
+            #"{"profileId":"p-past","name":"Tilde","share":"on"}"#,
+            busy: #"{"profileId":"p-past","start":"2026-10-07T04:00:00.000Z","end":"2026-10-26T20:00:00.000Z"}"#)
+        let app = launch(extra)
+        let faces = app.buttons["home.together"]
+        XCTAssertTrue(faces.waitForExistence(timeout: 15))
+        faces.tap()
+        XCTAssertTrue(app.buttons["together.who"].waitForExistence(timeout: 10))
+        drop(app)
+        XCTAssertTrue(app.buttons["together.friend.Tilde"].waitForExistence(timeout: 5))
+        app.buttons["together.friend.Tilde"].tap()
+        XCTAssertTrue(app.buttons["together.face.Tilde"].waitForExistence(timeout: 5))
+        app.buttons["together.fold"].tap()
+        XCTAssertTrue(app.buttons["together.offer"].waitForExistence(timeout: 10), "what doing without her gives")
+        return app
+    }
+
+    /// The slider to a step: 0 the fewest, 1 everyone.
+    private func slide(_ app: XCUIApplication, from: Double, to: Double) {
+        let slider = app.otherElements["together.howMany"]
+        let at = { (x: Double) in slider.coordinate(withNormalizedOffset: CGVector(dx: x == 0 ? 0.06 : 0.94, dy: 0.62)) }
+        at(from).press(forDuration: 0.2, thenDragTo: at(to), withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
+    private func rule(_ app: XCUIApplication, _ words: String) -> Bool {
+        app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch.waitForExistence(timeout: 5)
+    }
+
+    /// Everyone is weeks off, so the app says what doing without one gives; pressed, the month
+    /// turns green over the sheet, and as the slider is dragged.
+    @MainActor func testTheMonthTurnsGreenWithTheSlider() async throws {
+        let app = try await openWithTildeAway()
+        XCTAssertTrue(
+            app.buttons["together.offer"].label.hasSuffix("tidligere uden Tilde"), app.buttons["together.offer"].label)
+        XCTAssertFalse(says(app, "2026-10-09", "alle kan", within: 1))
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-offer")
+        app.buttons["together.offer"].tap()
+        XCTAssertTrue(rule(app, "Grøn når 3 af 4 kan"))
+        XCTAssertTrue(says(app, "2026-10-07", "alle undtagen Tilde fra 16"))
+        let slider = app.otherElements["together.howMany"]
+        XCTAssertTrue((slider.value as? String ?? "").contains("3 af 4"), slider.value as? String ?? "")
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-sheet")
+        // The month is in reach over the sheet, and has moved to the time that was found.
+        let first = app.buttons["day.2026-10-07"].frame
+        XCTAssertGreaterThan(first.minY, app.staticTexts["home.title"].frame.maxY)
+        XCTAssertLessThan(first.maxY, slider.frame.minY)
+        // She must be there: no time is green without her.
+        let tilde = app.buttons["together.must.Tilde"]
+        tilde.tap()
+        XCTAssertTrue(tilde.isSelected)
+        XCTAssertFalse(says(app, "2026-10-07", "Tilde", within: 1))
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-must")
+        tilde.tap()
+        XCTAssertTrue(says(app, "2026-10-07", "alle undtagen Tilde fra 16"))
+        // Everyone again, and nobody left to choose among.
+        slide(app, from: 0, to: 1)
+        XCTAssertTrue(rule(app, "Grøn når alle kan"))
+        XCTAssertTrue(tilde.waitForNonExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-all")
+        let later = app.buttons["day.2026-10-27"].frame
+        XCTAssertGreaterThan(later.minY, app.staticTexts["home.title"].frame.maxY, "and to the later one")
+        XCTAssertLessThan(later.maxY, slider.frame.minY)
+        slide(app, from: 1, to: 0)
+        XCTAssertTrue(rule(app, "Grøn når 3 af 4 kan"))
+        // A tap on the month puts the sheet away, and opens no day.
+        app.buttons["day.2026-10-09"].tap()
+        XCTAssertTrue(slider.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["together.offer"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["together.offer"].label, "Uden Tilde")
+        XCTAssertTrue(plan(app, "Planlæg ons. 7. okt. fra 16"))
+        XCTAssertEqual(app.staticTexts["home.title"].label, "Oktober")
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-without")
+        // A day of it: the band lies under her hours, and says who it is without.
+        app.buttons["day.2026-10-09"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["together.column.Tilde"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["together.free"].label.hasSuffix("Alle undtagen Tilde"), app.buttons["together.free"].label)
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-day")
+    }
+
+    /// Each group has its own, and Planlæg opens on it.
+    func testAGroupKeepsItsRule() {
+        let app = open()
+        drop(app)
+        let green = app.buttons["together.green"]
+        XCTAssertEqual(green.label, "Grøn når alle kan")
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-list")
+        green.tap()
+        XCTAssertTrue(rule(app, "Grøn når alle kan"))
+        slide(app, from: 1, to: 0)
+        XCTAssertTrue(rule(app, "Grøn når 2 af 3 kan"))
+        app.buttons["Færdig"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["together.howMany"].waitForNonExistence(timeout: 5))
+        drop(app)
+        XCTAssertEqual(green.label, "Grøn når 2 af 3 kan")
+        app.buttons["together.group.Løbeklubben"].tap()
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "identifier == 'together.green' AND label == 'Grøn når alle kan'"))
+                .firstMatch.waitForExistence(timeout: 5))
+        app.buttons["together.group.Fredagsbar"].tap()
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "identifier == 'together.green' AND label == 'Grøn når 2 af 3 kan'"))
+                .firstMatch.waitForExistence(timeout: 5))
+        app.buttons["together.fold"].tap()
+        app.buttons["together.plan"].tap()
+        // Emil is invited too, though his time isn't known: one of the four may be missing.
+        let howMany = app.otherElements["plan.howMany"]
+        XCTAssertTrue(howMany.waitForExistence(timeout: 10))
+        XCTAssertTrue((howMany.value as? String ?? "").contains("3 af 4"), howMany.value as? String ?? "")
+    }
+
+    @MainActor func testTheRuleReadsInEnglishDarkAndLarge() async throws {
+        let app = try await openWithTildeAway(["-casyLang", "en", "-casyTheme", "dark"])
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-offer-dark")
+        app.buttons["together.offer"].tap()
+        XCTAssertTrue(rule(app, "Green when 3 of 4 can"))
+        app.buttons["together.must.Jonas"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-sheet-dark")
+        app.terminate()
+        let large = try await openWithTildeAway(
+            ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-offer-large")
+        large.buttons["together.offer"].tap()
+        XCTAssertTrue(rule(large, "Grøn når 3 af 4 kan"))
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-sheet-large")
     }
 
     /// Her yes, from the notification: the shared calendar with just the two of you.

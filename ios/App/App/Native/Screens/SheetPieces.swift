@@ -43,10 +43,13 @@ extension View {
     /// measured, plus the bar and the main button), never past 85 % of the
     /// screen, where it scrolls. Below full height iOS draws it in its glass.
     func sheetFits(_ content: CGFloat, chrome: CGFloat = 150) -> some View {
-        let screen =
-            UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }
-            .first ?? 844
-        return presentationDetents([.height(min(content + chrome, screen * 0.85))])
+        presentationDetents([.height(sheetHeight(content + chrome))])
+    }
+
+    /// The same for a sheet whose content changes while it is open: it glides to its new
+    /// height, where a new detent alone makes it jump.
+    func sheetGlides(_ content: CGFloat, chrome: CGFloat) -> some View {
+        modifier(SheetGlide(height: sheetHeight(content + chrome)))
     }
 
     /// PictureButton's badge: 24, -bottom-0.5 -right-0.5, a 2 point ring in
@@ -68,5 +71,53 @@ extension View {
             .frame(width: 24, height: 24)
             .offset(x: 2, y: 2)
         }
+    }
+}
+
+/// As tall as asked for, and at most 85% of the screen.
+@MainActor private func sheetHeight(_ height: CGFloat) -> CGFloat {
+    let screen =
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }
+        .first ?? 844
+    return min(height, screen * 0.85)
+}
+
+/// iOS moves a sheet between two heights it may have, so it has both while it moves and
+/// only the new one after: there is never a second height to drag it to.
+private struct SheetGlide: ViewModifier {
+    let height: CGFloat
+    @State private var at: PresentationDetent
+    @State private var heights: Set<PresentationDetent>
+    /// Up and at rest: until then it is still finding its height, and rises to it.
+    @State private var up = false
+
+    init(height: CGFloat) {
+        self.height = height
+        _at = State(initialValue: .height(height))
+        _heights = State(initialValue: [.height(height)])
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .presentationDetents(heights, selection: $at)
+            .presentationDragIndicator(.hidden)
+            .task {
+                try? await Task.sleep(for: .seconds(0.6))
+                up = true
+            }
+            .task(id: height) {
+                let next = PresentationDetent.height(height)
+                guard next != at || heights != [next] else { return }
+                if up {
+                    heights = [at, next]
+                    // The sheet learns it may be there before it is asked to go.
+                    try? await Task.sleep(for: .milliseconds(20))
+                    at = next
+                    try? await Task.sleep(for: .seconds(0.5))
+                    guard !Task.isCancelled else { return }
+                }
+                at = next
+                heights = [next]
+            }
     }
 }
