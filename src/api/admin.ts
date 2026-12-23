@@ -55,6 +55,10 @@ export interface AdminConnection {
   lastSyncAttemptAt: string | null;
   syncError: string | null;
   needsReconnect: boolean;
+  /** A phone's own calendars (#309): can it be woken to send them, when it was, when it answered. */
+  canWake?: boolean;
+  wokenAt?: string | null;
+  answeredAt?: string | null;
 }
 
 export interface AdminOverview {

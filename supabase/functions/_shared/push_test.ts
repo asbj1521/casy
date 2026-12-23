@@ -55,8 +55,9 @@ Deno.test("an unknown kind, or an answer that is not yes or no, is refused", asy
 });
 
 Deno.test("the kinds are the ones the database's constraints allow", async () => {
+  // The latest to set them.
   const migration = await Deno.readTextFile(
-    new URL("../../migrations/20261030130000_push_notifications.sql", import.meta.url),
+    new URL("../../migrations/20270102120000_wake_phones.sql", import.meta.url),
   );
   const settings = migration.match(/off <@ array\[([^\]]+)\]/)![1];
   const queue = migration.match(/check \(kind in\s*\(([^)]+)\)/)![1];

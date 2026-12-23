@@ -16,6 +16,7 @@ const KINDS = [
   "event_changed",
   "group_invitation",
   "deadline_near",
+  "calendar_outdated",
 ] as const;
 
 /**

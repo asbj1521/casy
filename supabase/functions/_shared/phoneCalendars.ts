@@ -20,12 +20,19 @@ const MAX_LABEL_LENGTH = 40;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** As push.ts's: Apple's token for one phone, in hex. */
+const WAKE_TOKEN = /^[0-9a-f]{64,200}$/;
+
 export interface PhonePush {
   deviceId: string;
   /** What the account is listed as: "iPhone" or "iPad". */
   label: string;
   /** Make the connection if there is none ("Connect this phone"). */
   create: boolean;
+  /** Where Apple delivers what wakes this phone (#309); null from an app that doesn't say. */
+  wakeToken: string | null;
+  /** Sent because it was woken. */
+  woken: boolean;
   calendars: {
     id: string;
     name: string;
@@ -123,6 +130,12 @@ export function parsePhonePush(body: Body, now = new Date()): PhonePush {
     deviceId,
     label: cleanText(body.label, MAX_LABEL_LENGTH) ?? "iPhone",
     create: body.create === true,
+    // An address that can't be right only means the phone isn't woken: never a refused send.
+    wakeToken:
+      typeof body.wakeToken === "string" && WAKE_TOKEN.test(body.wakeToken.toLowerCase())
+        ? body.wakeToken.toLowerCase()
+        : null,
+    woken: body.woken === true,
     calendars,
   };
 }

@@ -464,6 +464,16 @@ export class FakeBackend {
         }
         if (action === "syncUser") return ok({ synced: 1, failed: 0, busyBlocks: 3 });
         if (action === "syncConnection") return ok({ ok: true, busyBlocks: 3 });
+        if (action === "wakePhones") {
+          const phones = w.adminConnections.filter((c) => c.provider === "device");
+          const can = phones.filter((c) => c.canWake);
+          // The first answers at once, the others not at all.
+          can.forEach((c, i) => {
+            c.wokenAt = NOW;
+            if (i === 0) Object.assign(c, { answeredAt: NOW, lastSyncedAt: NOW });
+          });
+          return ok({ woken: can.length, cannot: phones.length - can.length });
+        }
         if (action === "setAiTester") {
           const id = String(body.profileId);
           if (body.allowed) w.testers.add(id);
@@ -1229,6 +1239,12 @@ export class FakeBackend {
       case "busy":
         return ok(this.busyWithRules(body));
       case "refresh":
+        // What was on its way is in everyone's times from the next read on (#309).
+        if (w.comesIn) {
+          w.moreBusy = [...(w.moreBusy ?? []), ...w.comesIn];
+          w.comesIn = undefined;
+          return ok({ complete: true, synced: true });
+        }
         return ok({ complete: true, synced: false });
       case "invitations":
         return ok({ invitations: w.invitations });

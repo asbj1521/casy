@@ -7,7 +7,9 @@
  *  - sync:    the phone's calendars and busy blocks, swapped in in one
  *             transaction (sync_phone_calendars). Only "Connect this phone"
  *             (`create`) makes the connection; a push for one removed since
- *             answers `{ gone: true }`, and the app stops sending.
+ *             answers `{ gone: true }`, and the app stops sending. It says where
+ *             Apple can wake the phone (`wakeToken`), and whether this send is the
+ *             answer to being woken (`woken`, #309).
  *  - writes:  what the phone should add to, change in or take out of its
  *             calendars, agreed events in a phone calendar chosen as primary
  *             (_shared/phoneWrites.ts), after queueing Add automatically's.
@@ -100,6 +102,17 @@ serve("calendar-phone", async (req, body) => {
   if (error) throw error;
   const result = data as { gone?: boolean; connection_id?: string; busy_blocks?: number };
   if (result.gone) return { gone: true };
+
+  // Where the phone can be woken, and whether it just was (#309). Its calendars are in: a
+  // failure here only means it isn't woken until the next send says it again.
+  if (push.wakeToken || push.woken) {
+    const { error: wakeErr } = await db.rpc("phone_sent", {
+      p_connection_id: result.connection_id,
+      p_token: push.wakeToken,
+      p_woken: push.woken,
+    });
+    if (wakeErr) console.error("calendar-phone: keeping where to wake it failed", wakeErr);
+  }
 
   // A new token replaces any earlier one: only the latest phone copy works.
   // The calendars are saved by now, so a failure here only means no

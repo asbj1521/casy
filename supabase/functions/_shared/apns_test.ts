@@ -3,7 +3,7 @@ import { assertEquals } from "jsr:@std/assert@1";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { decodeBase64Url } from "jsr:@std/encoding@1/base64url";
 
-import { type ApnsKey, deliver, forgetProviderToken, providerToken } from "./apns.ts";
+import { type ApnsKey, deliver, deliverWake, forgetProviderToken, providerToken } from "./apns.ts";
 
 /** A made-up APNs key: a fresh P-256 pair, the private half as a .p8. */
 async function newKey(): Promise<ApnsKey> {
@@ -189,3 +189,27 @@ Deno.test(
     assertEquals(later === token, false);
   },
 );
+
+Deno.test("waking a phone shows nothing, and is of no use for long (#309)", async () => {
+  const key = await newKey();
+  const seen = await withFetch(
+    (req) =>
+      new URL(req.url).host === "api.push.apple.com"
+        ? reason(400, "BadDeviceToken")
+        : new Response(null, { status: 200 }),
+    async () => {
+      assertEquals(await deliverWake("abc123", null, key), {
+        result: "sent",
+        environment: "sandbox",
+      });
+    },
+  );
+  assertEquals(seen.length, 2);
+  const { headers } = seen[1];
+  // Apple refuses a silent one sent as an alert, or at priority 10.
+  assertEquals(headers.get("apns-push-type"), "background");
+  assertEquals(headers.get("apns-priority"), "5");
+  const keeps = Number(headers.get("apns-expiration")) - Date.now() / 1000;
+  assertEquals(keeps > 0 && keeps <= 30 * 60, true);
+  assertEquals(await seen[1].json(), { aps: { "content-available": 1 }, wake: "calendars" });
+});

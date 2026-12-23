@@ -46,6 +46,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         NotificationCenter.default.post(name: PushWork.failedToRegister, object: error)
     }
 
+    // Woken with nothing shown (#309): somebody is planning with this phone's owner, and only
+    // the phone can read its calendars. iOS gives it half a minute.
+    func application(_ application: UIApplication,
+                     didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard userInfo["wake"] as? String == "calendars" else { return .noData }
+        return await PhoneCalendarBackground.woken() ? .newData : .failed
+    }
+
     func application(_ application: UIApplication,
                      configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {

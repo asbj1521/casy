@@ -335,7 +335,12 @@ struct MyDataScreen: View {
                     CardList(!folded && i == 0 ? CasyStrings.myDataCalendars : nil, spaced: false) {
                         CardRow(
                             account.label ?? CasyStrings.named("provider", account.provider),
-                            detail: "\(CasyStrings.named("provider", account.provider)) · \(CasyStrings.myDataConnectedOn(formatDayMonthYear(account.connectedAt, lang)))"
+                            detail: [
+                                CasyStrings.named("provider", account.provider),
+                                CasyStrings.myDataConnectedOn(formatDayMonthYear(account.connectedAt, lang)),
+                                account.phoneKey == true ? CasyStrings.myDataPhoneKey : nil,
+                            ].compactMap { $0 }.joined(separator: " · "),
+                            wrap: account.phoneKey == true
                         ) {
                             ProviderBadge(provider: account.provider)
                         }

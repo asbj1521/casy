@@ -56,6 +56,8 @@ export interface MyData {
     connectedAt: string;
     lastSyncedAt: string | null;
     credential: CredentialKind | null;
+    /** A phone whose key from Apple is kept, to wake the app for its calendars (#309). */
+    phoneKey?: true;
     calendars: {
       /** The provider's own name for it. */
       name: string | null;
@@ -238,6 +240,7 @@ export interface ConnectionRow {
   status: string;
   created_at: string;
   last_synced_at: string | null;
+  wake_token?: string | null;
   calendar_secrets: { connection_id: string } | { connection_id: string }[] | null;
   calendar_sources: SourceRow[];
 }
@@ -254,6 +257,7 @@ export function shapeCalendars(rows: ConnectionRow[]): MyData["calendars"] {
       connectedAt: row.created_at,
       lastSyncedAt: row.last_synced_at,
       credential: credentialKind(row.provider, hasSecret),
+      ...(row.wake_token ? { phoneKey: true as const } : {}),
       calendars: row.calendar_sources.map((s) => ({
         name: s.display_name,
         customName: s.custom_name,
@@ -321,7 +325,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     db
       .from("calendar_connections")
       .select(
-        "id, provider, account_label, status, created_at, last_synced_at, " +
+        "id, provider, account_label, status, created_at, last_synced_at, wake_token, " +
           "calendar_secrets(connection_id), " +
           "calendar_sources(id, display_name, custom_name, purpose, category_name, purpose_source, priority, event_priorities(start_at,end_at,priority), included, calendar_busy_cache(count))",
       )

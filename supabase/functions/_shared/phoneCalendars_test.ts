@@ -34,6 +34,8 @@ Deno.test("a push is normalised: lower-case id, default label, trimmed names, IS
     deviceId: DEVICE.toLowerCase(),
     label: "iPhone",
     create: true,
+    wakeToken: null,
+    woken: false,
     calendars: [
       {
         id: "cal-1",
@@ -145,3 +147,14 @@ Deno.test(
     );
   },
 );
+
+Deno.test("where the phone can be woken comes along; a wrong address never stops the send", () => {
+  const sent = (wakeToken: unknown, woken?: unknown) =>
+    parsePhonePush({ deviceId: DEVICE, calendars: [], wakeToken, woken }, NOW);
+  assertEquals(sent("AB".repeat(32)).wakeToken, "ab".repeat(32));
+  assertEquals(sent("not a token").wakeToken, null);
+  assertEquals(sent(17).wakeToken, null);
+  assertEquals(sent(undefined).woken, false);
+  assertEquals(sent(undefined, true).woken, true);
+  assertEquals(sent(undefined, "yes").woken, false);
+});

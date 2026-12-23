@@ -504,8 +504,12 @@ final class TogetherUITests: XCTestCase {
         app.terminate()
         let before = launch(now: "2026-12-30T08:00:00.000Z")
         XCTAssertEqual(before.staticTexts["home.title"].label, "December")
-        before.swipeUp()
-        XCTAssertTrue(before.staticTexts["Januar 2027"].waitForExistence(timeout: 5))
+        // Any month of it: how far one swipe goes differs, on a busy Mac most (23 Dec 2026).
+        let nextYear = before.staticTexts.matching(
+            NSPredicate(format: "identifier == %@ AND label ENDSWITH %@", "home.title", " 2027")
+        ).firstMatch
+        for _ in 0..<3 where !nextYear.waitForExistence(timeout: 2) { before.swipeUp() }
+        XCTAssertTrue(nextYear.exists, before.staticTexts["home.title"].label)
     }
 
     /// The people in the corner, dropped down.

@@ -617,6 +617,10 @@ export interface World {
   invitations: Invitation[];
   /** People from groups since gone (#222). */
   friends: Friend[];
+  /** Calendar accounts in admin mode's overview; none unless a test adds some (#309). */
+  adminConnections: AdminOverview["connections"];
+  /** What a woken phone or a slow account brings the next time a group is refreshed (#309). */
+  comesIn?: { profileId: string; start: string; end: string }[];
   /** Something new in somebody's calendar while the page is open (#288). */
   moreBusy?: { profileId: string; start: string; end: string }[];
   events: SuggestedEvent[];
@@ -659,6 +663,7 @@ export function makeWorld(options: WorldOptions): World {
     available: [],
     corrections: [],
     admin: false,
+    adminConnections: [],
     testers: new Set(),
     adminDeleted: new Set(),
     connections: connected ? connections() : [],
@@ -752,6 +757,7 @@ export function myData(world: World): MyData {
       connectedAt: c.created_at,
       lastSyncedAt: c.last_synced_at,
       credential: c.provider === "apple" ? "password" : c.provider === "ics" ? "link" : "oauth",
+      ...(c.provider === "device" ? { phoneKey: true as const } : {}),
       calendars: c.calendar_sources.map((s) => ({
         name: s.display_name,
         customName: s.custom_name,
@@ -849,7 +855,7 @@ export function adminOverview(world: World): AdminOverview {
     groups: [],
     users: [user(ME.id, ME.name, true), user(PEOPLE.sara.id, PEOPLE.sara.name, false)],
     usersTruncated: false,
-    connections: [],
+    connections: world.adminConnections,
   };
 }
 

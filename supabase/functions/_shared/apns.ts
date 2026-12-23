@@ -32,6 +32,8 @@ const HOSTS: Record<ApnsEnvironment, string> = {
 const TOKEN_REUSE_MS = 40 * 60_000;
 /** A notification Apple couldn't deliver at once is dropped after this. */
 const KEEP_TRYING_S = 24 * 3600;
+/** One that only wakes the phone is of no use once whoever is planning is done. */
+const WAKE_FOR_S = 30 * 60;
 
 /** The APNs key, from the developer account. */
 export interface ApnsKey {
@@ -77,6 +79,38 @@ export interface PushMessage {
   thread?: string;
 }
 
+/** One push as Apple takes it: what kind, how long it keeps trying, and what is in it. */
+interface Push {
+  type: "alert" | "background";
+  /** 10 at once; 5 when it suits the phone, all Apple takes for one nobody sees. */
+  priority: "10" | "5";
+  keepS: number;
+  body: Record<string, unknown>;
+}
+
+/** One a person sees. */
+const shown = (message: PushMessage): Push => ({
+  type: "alert",
+  priority: "10",
+  keepS: KEEP_TRYING_S,
+  body: {
+    aps: {
+      alert: { title: message.title, body: message.body },
+      sound: "default",
+      ...(message.thread ? { "thread-id": message.thread } : {}),
+    },
+    ...(message.url ? { url: message.url } : {}),
+  },
+});
+
+/** One nobody sees: iOS wakes the app, which sends the phone's calendars (#309). */
+const WAKE: Push = {
+  type: "background",
+  priority: "5",
+  keepS: WAKE_FOR_S,
+  body: { aps: { "content-available": 1 }, wake: "calendars" },
+};
+
 /** What Apple made of one push. */
 type Outcome =
   | { result: "sent" }
@@ -87,7 +121,7 @@ type Outcome =
 async function sendTo(
   environment: ApnsEnvironment,
   deviceToken: string,
-  message: PushMessage,
+  push: Push,
   key: ApnsKey,
 ): Promise<Outcome> {
   const res = await fetch(`${HOSTS[environment]}/3/device/${deviceToken}`, {
@@ -95,19 +129,12 @@ async function sendTo(
     headers: {
       authorization: `bearer ${await providerToken(key)}`,
       "apns-topic": APPLE_CLIENT_ID,
-      "apns-push-type": "alert",
-      "apns-priority": "10",
-      "apns-expiration": String(Math.floor(Date.now() / 1000) + KEEP_TRYING_S),
+      "apns-push-type": push.type,
+      "apns-priority": push.priority,
+      "apns-expiration": String(Math.floor(Date.now() / 1000) + push.keepS),
       "content-type": "application/json",
     },
-    body: JSON.stringify({
-      aps: {
-        alert: { title: message.title, body: message.body },
-        sound: "default",
-        ...(message.thread ? { "thread-id": message.thread } : {}),
-      },
-      ...(message.url ? { url: message.url } : {}),
-    }),
+    body: JSON.stringify(push.body),
   });
   if (res.ok) return { result: "sent" };
   let reason = `HTTP ${res.status}`;
@@ -133,21 +160,40 @@ async function sendTo(
  * Send one notification to one phone. `environment` is where its token last
  * worked, if known. Answers what happened, and which server took the token.
  */
-export async function deliver(
+export function deliver(
   deviceToken: string,
   environment: ApnsEnvironment | null,
   message: PushMessage,
   key: ApnsKey,
-): Promise<
+): Promise<Delivery> {
+  return deliverPush(deviceToken, environment, shown(message), key);
+}
+
+/** Wake one phone, showing nothing. Sent means Apple took it, not that the phone woke. */
+export function deliverWake(
+  deviceToken: string,
+  environment: ApnsEnvironment | null,
+  key: ApnsKey,
+): Promise<Delivery> {
+  return deliverPush(deviceToken, environment, WAKE, key);
+}
+
+export type Delivery =
   | { result: "sent"; environment: ApnsEnvironment }
   | { result: "gone" }
-  | { result: "failed"; reason: string }
-> {
+  | { result: "failed"; reason: string };
+
+async function deliverPush(
+  deviceToken: string,
+  environment: ApnsEnvironment | null,
+  push: Push,
+  key: ApnsKey,
+): Promise<Delivery> {
   const first = environment ?? "production";
   const order: ApnsEnvironment[] = [first, first === "production" ? "sandbox" : "production"];
   let keyRefused: ApnsEnvironment | null = null;
   for (const server of order) {
-    const outcome = await sendTo(server, deviceToken, message, key);
+    const outcome = await sendTo(server, deviceToken, push, key);
     if (outcome.result === "sent") return { result: "sent", environment: server };
     if (outcome.result === "wrong-server") {
       if (outcome.reason === "BadEnvironmentKeyInToken") keyRefused = server;

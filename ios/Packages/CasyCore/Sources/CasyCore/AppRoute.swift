@@ -19,6 +19,9 @@ public enum AppRoute: Equatable, Sendable {
     case friend(String)
     /// Indstillinger (`/profile/settings`, the admin's test notification).
     case settings
+    /// Kalendere, or Forbundne kalendere in it (`/calendar-overview`, `/calendar-overview/accounts`,
+    /// a calendar to connect again, #309).
+    case calendars(accounts: Bool)
     /// An auth email's link (#202, `/sign-in?token_hash=…&type=…`): the app signs in with it.
     case emailLink(tokenHash: String, type: String)
     /// Profil on one of its screens, as ProfileStart names it: Grupper
@@ -55,6 +58,8 @@ public func appRoute(_ path: String) -> AppRoute? {
     case 2 where parts[0] == "join": return .join(parts[1])
     case 2 where parts[0] == "friend": return .friend(parts[1])
     case 2 where parts == ["profile", "settings"]: return .settings
+    case 1 where parts[0] == "calendar-overview": return .calendars(accounts: false)
+    case 2 where parts == ["calendar-overview", "accounts"]: return .calendars(accounts: true)
     case 1 where parts[0] == "groups": return .profile("groups")
     case 2 where parts == ["profile", "friends"]: return asked("with").map { .together($0) } ?? .profile("friends")
     // The weak password's note (`?password=new`) and the old address of Sikkerhed.

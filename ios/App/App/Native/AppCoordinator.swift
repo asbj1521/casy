@@ -861,6 +861,8 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             return sheet("plan", ["nudge": group, "day": day].compactMapValues { $0 })
         case .settings:
             return sheet("settings", [:])
+        case .calendars(let accounts):
+            return sheet("calendars", calendarsState.merging(accounts ? ["start": "accounts"] : [:]) { $1 })
         case .emailLink(let hash, let type):
             // PushWork hands these over before routing; here only for completeness.
             useEmailLink(hash, type)
@@ -904,6 +906,14 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         }
     }
 
+    /// What Kalendere opens with, as this phone has it.
+    private var calendarsState: [String: Any] {
+        let home = HomeModel.shared
+        var state: [String: Any] = ["holidaysHidden": home.holidaysHidden, "tourSeen": Array(home.tourSeen)]
+        if let phone = LabelsWork.shared.thisPhone { state["thisPhone"] = phone }
+        return state
+    }
+
     /// A home page press the app answers with its own sheet; false leaves it to the page.
     private func route(_ action: String, _ day: Int64?) -> Bool {
         // The moments the app asks at (#202): a vote's last answer, an agreed date landed.
@@ -929,10 +939,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         case "events", "plan", "profile", "tell":
             break
         case "calendars":
-            let home = HomeModel.shared
-            state["holidaysHidden"] = home.holidaysHidden
-            state["tourSeen"] = Array(home.tourSeen)
-            if let phone = LabelsWork.shared.thisPhone { state["thisPhone"] = phone }
+            state = calendarsState
         case "prime":
             guard let day, let star = HomeStars.shared.star(on: day), let data = try? JSONEncoder().encode(star),
                 let object = try? JSONSerialization.jsonObject(with: data)

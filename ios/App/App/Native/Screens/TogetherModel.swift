@@ -138,6 +138,7 @@ final class TogetherModel {
     private static let again: Duration = .seconds(45)
     /// A calendar synced within this many seconds is fresh enough to open on.
     private static let freshFor = 120
+    private static let lateAfter: [Duration] = [.seconds(5), .seconds(10)]
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
@@ -333,7 +334,13 @@ final class TogetherModel {
             throwAll()
             // What was read a while ago is read again, and calendars not synced lately are.
             if Date().timeIntervalSince(readAt) > 5 { await read() }
-            if await refresh() { await read() }
+            let fresh = await refresh()
+            if fresh.synced { await read() }
+            // Phones just woken answer in seconds (#309), sooner than the next look.
+            for wait in fresh.complete ? [] : Self.lateAfter {
+                try? await Task.sleep(for: wait)
+                if !Task.isCancelled { await read() }
+            }
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.again)
                 if !Task.isCancelled, UIApplication.shared.applicationState == .active { await read() }
@@ -569,10 +576,12 @@ final class TogetherModel {
         if you.map({ unknown.contains($0) }) == true, failure == nil { failure = CasyStrings.togetherYouNoCalendar }
     }
 
-    /// Asks the server to sync calendars that haven't been lately; true if any were.
-    private func refresh() async -> Bool {
-        guard let api = await Native.api() else { return false }
+    /// Asks the server to sync calendars that haven't been lately and wake the phones that have
+    /// some: whether any were, and whether all of them are in.
+    private func refresh() async -> (synced: Bool, complete: Bool) {
+        guard let api = await Native.api() else { return (false, true) }
         var synced = false
+        var complete = true
         for source in sources(row) {
             let answer =
                 switch source {
@@ -581,8 +590,9 @@ final class TogetherModel {
                     try? await api.refreshFriends(friends.map(\.profileId), freshForSeconds: Self.freshFor)
                 }
             if answer?.synced == true { synced = true }
+            if answer?.complete == false { complete = false }
         }
-        return synced && !Task.isCancelled
+        return Task.isCancelled ? (false, true) : (synced, complete)
     }
 
     // MARK: The days

@@ -126,6 +126,8 @@ export interface MyData {
     connectedAt: string;
     lastSyncedAt: string | null;
     credential: "oauth" | "password" | "link" | null;
+    /** A phone whose key from Apple is kept, to wake the app for its calendars (#309). */
+    phoneKey?: true;
     calendars: {
       name: string | null;
       customName: string | null;

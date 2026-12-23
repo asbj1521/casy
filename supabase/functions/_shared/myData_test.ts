@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "jsr:@std/assert@1";
 
 import {
   credentialKind,
@@ -71,6 +71,13 @@ Deno.test("calendars carry their own busy counts and the credential's kind", () 
       ["Work", "Job", false, 0, false],
     ],
   );
+});
+
+Deno.test("a phone's key is said to be kept, never what it is", () => {
+  const [phone] = shapeCalendars([connection({ provider: "device", wake_token: "ab12" })]);
+  assertEquals(phone.phoneKey, true);
+  assert(!JSON.stringify(phone).includes("ab12"));
+  assertEquals("phoneKey" in shapeCalendars([connection({ wake_token: null })])[0], false);
 });
 
 Deno.test("a connection without a stored secret has no credential", () => {

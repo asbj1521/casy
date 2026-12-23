@@ -7,7 +7,8 @@
  * group, answering an invitation) so the next one finds it as it was; a body
  * of `{ friends: [...] }` starts it with those friends from groups since gone,
  * `{ busy: [...] }` with more in the others' calendars (#308),
- * `{ admin: true }` with Mia an admin, and `{ reviews: true }` with reports
+ * `{ comesIn: [...] }` with that coming in when the group is refreshed (#309),
+ * `{ admin: true }` with Mia an admin, `{ phones: true }` with phones for her to wake (#309), and `{ reviews: true }` with reports
  * and AI corrections waiting for her (e2e/adminReviews.ts), and
  * `{ calendars: "none" }` with nothing connected and `{ aiConsent: false }`
  * without the yes to the AI (#200), and `{ outdated: true }` with every
@@ -52,6 +53,26 @@ const RULE_READS = new Set(["available", "built", "states", "town", "winter-week
 let ruleReads: "slow" | "failing" | null = null;
 
 let backend = new FakeBackend(makeWorld(DEFAULT_WORLD));
+
+/** Three friends' phones, none heard from for days; Oliver's app is from before it could be woken. */
+function adminPhones(): typeof backend.world.adminConnections {
+  return [PEOPLE.sara, PEOPLE.jonas, PEOPLE.oliver].map((p) => ({
+    id: `c-phone-${p.id}`,
+    ownerId: p.id,
+    ownerName: p.name,
+    provider: "device",
+    status: "connected",
+    calendars: 2,
+    createdAt: "2026-09-01T10:00:00.000Z",
+    lastSyncedAt: "2026-10-01T10:00:00.000Z",
+    lastSyncAttemptAt: "2026-10-01T10:00:00.000Z",
+    syncError: null,
+    needsReconnect: false,
+    canWake: p !== PEOPLE.oliver,
+    wokenAt: null,
+    answeredAt: null,
+  }));
+}
 
 createServer((request, response) => {
   const chunks: Buffer[] = [];
@@ -153,6 +174,10 @@ createServer((request, response) => {
         friends?: typeof backend.world.friends;
         /** More in the others' calendars than the world has (#308). */
         busy?: typeof backend.world.moreBusy;
+        /** In somebody's calendar once the group is refreshed: a phone woken (#309). */
+        comesIn?: typeof backend.world.comesIn;
+        /** Three phones in admin mode: two can be woken, one has an app too old for it (#309). */
+        phones?: boolean;
         admin?: boolean;
         reviews?: boolean;
         calendars?: "none";
@@ -171,6 +196,8 @@ createServer((request, response) => {
       );
       if (seed.friends) backend.world.friends = seed.friends;
       if (seed.busy) backend.world.moreBusy = seed.busy;
+      if (seed.comesIn) backend.world.comesIn = seed.comesIn;
+      if (seed.phones) backend.world.adminConnections = adminPhones();
       if (seed.admin) backend.world.admin = "current";
       if (seed.reviews) addReviews(backend.world);
       if (seed.aiConsent === false) backend.world.aiConsent = false;

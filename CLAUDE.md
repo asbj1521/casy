@@ -12,7 +12,7 @@ Guidance for Claude Code in this repository. It is loaded in every session, so i
 - Never merge into `main` (or push `main`) unless the user explicitly says so: it deploys to casy.app
 - Provide critical, honest analysis; prioritize solution quality over convenience
 - Ask clarifying questions when intent is ambiguous rather than assuming
-- **The user's real account is only for looking:** never send a suggested event or an answer from it, on the phone or the signed-in iPhone 17 simulator; their friends get a notification
+- **The user's real account is only for looking:** never send a suggested event or an answer from it, on the phone or the signed-in iPhone 17 simulator; their friends get a notification. Opening Planlæg or the shared calendar with their real groups can send one too, to a friend whose calendar is over two days old (#309): ask the user first
 - **The repo is public:** tests, evals, commits, sketches and docs use made-up people and groups, never the user's friends, groups or calendar
 - **A background run is watched, not waited for:** beside every run of the app's tests, `npm run finish` included, `scripts/native/watch-ui-tests.sh` runs in a Monitor and tells of a failed or hanging test at once. Look at it then; if the run can't pass, stop it, tell the user, fix it and start it again, without being asked
 - **Changed words on a screen:** search `ios/App/AppUITests` and `e2e/` for the old ones, and run the tests that have them before committing

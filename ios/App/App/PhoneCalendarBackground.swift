@@ -13,6 +13,9 @@ import Security
 /// rarely for one seldom opened, never after it is force-quit, in Low Power
 /// Mode, or with Background App Refresh switched off. Best effort, on top of
 /// the sends whenever the app is opened.
+///
+/// The server also wakes it, with a notification nobody sees, when somebody
+/// plans with the phone's owner and its calendars aren't fresh (#309, `woken`).
 enum PhoneCalendarBackground {
     static let taskId = "app.casy.phone-calendar-refresh"
     private static let configKey = "casy.phoneCalendar.background"
@@ -109,10 +112,21 @@ enum PhoneCalendarBackground {
         Task { refresh.setTaskCompleted(success: await work.value) }
     }
 
+    /// Woken by the server: sent within the half minute iOS gives, or given up.
+    static func woken() async -> Bool {
+        let work = Task { await send(woken: true) }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(25))
+            work.cancel()
+        }
+        defer { limit.cancel() }
+        return await work.value
+    }
+
     /// Read and send, then carry out the calendar work the server has for
     /// this phone (agreed events to add, change or take out, #105); true if
     /// the server took the calendars.
-    static func send() async -> Bool {
+    static func send(woken: Bool = false) async -> Bool {
         guard let config = loadConfig(), let token = loadToken(),
             PhoneCalendarReader.accessState() == "granted"
         else { return false }
@@ -131,6 +145,7 @@ enum PhoneCalendarBackground {
             [
                 "deviceId": config.deviceId,
                 "label": config.label,
+                "woken": woken,
                 "calendars": PhoneBusy.push(calendars: calendars, events: events, from: from, to: to),
             ])
         guard let pushed else { return false }

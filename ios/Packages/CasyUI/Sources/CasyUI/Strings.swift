@@ -353,6 +353,7 @@ public enum CasyStrings {
     public static var myDataCorrectionsDelete: String { text("myData.correctionsDelete") }
     public static var myDataLabelsNote: String { text("myData.labelsNote") }
     public static var myDataAiNote: String { text("myData.aiNote") }
+    public static var myDataPhoneKey: String { text("myData.phoneKey") }
     public static var myDataCredentials: String { text("myData.credentials") }
     public static var myDataCredentialKindsOauth: String { text("myData.credentialKinds.oauth") }
     public static var myDataCredentialKindsPassword: String { text("myData.credentialKinds.password") }
@@ -476,6 +477,16 @@ public enum CasyStrings {
     public static var adminTheAccount: String { text("admin.theAccount") }
     public static var adminSyncFailed: String { text("admin.syncFailed") }
     public static var adminSyncTitle: String { text("admin.syncTitle") }
+    // Waking the phones with old calendars (#309), the app's own.
+    public static var adminWake: String { text("admin.wake") }
+    public static var adminWakeFailed: String { text("admin.wake.failed") }
+    public static var adminWakeNone: String { text("admin.wake.none") }
+    public static var adminWakeAnswered: String { text("admin.wake.answered") }
+    public static var adminWakeWaiting: String { text("admin.wake.waiting") }
+    public static var adminWakeCannot: String { text("admin.wake.cannot") }
+    public static func adminWoken(_ n: Int) -> String {
+        n == 1 ? text("admin.wake.one") : String(format: text("admin.wake.many"), n)
+    }
     public static var adminTesterOff: String { text("admin.testerOff") }
     public static var adminDeleteGroupFailed: String { text("admin.deleteGroupFailed") }
     public static var adminRemoveMemberFailed: String { text("admin.removeMemberFailed") }

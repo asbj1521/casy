@@ -330,6 +330,26 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(warned.label.contains("14. oktober"), warned.label)
     }
 
+    /// Jonas's phone, woken as Planlæg opened, sends a full Wednesday 14 October (#309): the
+    /// dates found leave it out, though it is among the best without (the test above).
+    func testTheDatesFollowACalendarThatComesInWhilePlanning() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(
+            #"{"comesIn":[{"profileId":"p-jonas","start":"2026-10-13T22:00:00.000Z","end":"2026-10-14T22:00:00.000Z"}]}"#
+                .utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        await MainActor.run {
+            let app = launch(["-casyNativeHome", "YES"])
+            app.buttons["plan.find"].swipeAcross()
+            XCTAssertTrue(app.buttons["pile.change"].waitForExistence(timeout: 40))
+            // The pile's own, not the calendar's days behind it.
+            let dates = app.buttons.matching(identifier: "pile.date")
+            XCTAssertGreaterThanOrEqual(dates.count, 5, app.debugDescription)
+            XCTAssertEqual(dates.matching(NSPredicate(format: "label CONTAINS %@", "14. oktober")).count, 0)
+        }
+    }
+
     /// Ret planen goes back to the sheet, the plan as it was.
     func testChangeThePlanFromThePile() {
         let app = launch()

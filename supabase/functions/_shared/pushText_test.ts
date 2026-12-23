@@ -183,3 +183,28 @@ Deno.test("a yes that is ready is said with the invitation, never why (#299)", (
   assertEquals(body(1, 3, "en"), "Sara suggested dates. Your yes to 1 of 3 is ready to send.");
   assertEquals(body(0, 3, "da"), "Sara foreslog datoer. Svar nu.");
 });
+
+Deno.test("an old calendar says since when, and never that somebody planned (#309)", () => {
+  const old = (topic: PushTopic, weekAt: number | null = Date.parse("2026-11-17T23:30:00Z")) =>
+    facts(topic, { proposalId: null, actorName: null, eventTitle: null, groupName: null, weekAt });
+  assertEquals(composePush(old("calendar_open"), "da"), {
+    title: "Din kalender",
+    body: "Den er ikke opdateret siden 18. november. Åbn appen, så passer den igen.",
+    url: undefined,
+    thread: "calendar",
+  });
+  assertEquals(
+    composePush(old("calendar_open"), "en").body,
+    "It hasn't been updated since 18 November. Open the app and it is right again.",
+  );
+  assertEquals(composePush(old("calendar_reconnect"), "da"), {
+    title: "Din kalender",
+    body: "Den er ikke opdateret siden 18. november. Forbind den igen i Kalendere.",
+    url: "/calendar-overview/accounts",
+    thread: "calendar",
+  });
+  assertEquals(
+    composePush(old("calendar_reconnect", null), "en").body,
+    "It hasn't been updated for a while. Connect it again in Calendars.",
+  );
+});

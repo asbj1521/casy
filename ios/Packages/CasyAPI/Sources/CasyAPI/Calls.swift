@@ -766,6 +766,10 @@ private struct AdminSyncConnection: Encodable, Sendable {
     let connectionId: String
 }
 
+private struct AdminWakePhones: Encodable, Sendable {
+    let action = "wakePhones"
+}
+
 private struct AdminTester: Encodable, Sendable {
     let action = "setAiTester"
     let profileId: String
@@ -991,7 +995,8 @@ extension EdgeFunctions {
     }
 
     /// Syncs the members' calendars not synced for a while, so the next search is fresh;
-    /// `complete` is false if some syncs were still running after about ten seconds.
+    /// `complete` is false if some were still on their way after about ten seconds, or phones were
+    /// woken for theirs (#309): worth reading again in a moment.
     public func refreshGroup(
         _ groupId: String, freshForSeconds: Int, errorMessage: String? = nil
     ) async throws -> GroupRefresh {
@@ -1301,6 +1306,11 @@ extension EdgeFunctions {
     ) async throws -> AdminConnectionSync {
         try await call(
             "admin", body: AdminSyncConnection(connectionId: connectionId), errorMessage: errorMessage)
+    }
+
+    /// Every phone whose calendars haven't come in for an hour, woken without a word on it (#309).
+    public func adminWakePhones(errorMessage: String? = nil) async throws -> AdminWoken {
+        try await call("admin", body: AdminWakePhones(), errorMessage: errorMessage)
     }
 
     /// An AI tester gets every AI feature otherwise only for admins (#111).
@@ -1750,6 +1760,7 @@ private struct PhonePushAsk: Encodable, Sendable {
     let label: String
     let create: Bool
     let issueToken: Bool
+    let wakeToken: String?
     let calendars: [PhoneCalendarPush]
 }
 
@@ -1789,14 +1800,17 @@ public struct PhoneWork: Codable, Sendable, Equatable {
 }
 
 extension EdgeFunctions {
-    /// The phone's calendars and busy blocks sent; `create` makes the connection if there is none.
+    /// The phone's calendars and busy blocks sent; `create` makes the connection if there is none,
+    /// `wakeToken` is where Apple can wake the phone to send them again (#309).
     public func pushPhoneCalendars(
-        deviceId: String, label: String, create: Bool, issueToken: Bool, calendars: [PhoneCalendarPush],
-        errorMessage: String? = nil
+        deviceId: String, label: String, create: Bool, issueToken: Bool, wakeToken: String? = nil,
+        calendars: [PhoneCalendarPush], errorMessage: String? = nil
     ) async throws -> PhonePush {
         try await call(
             "calendar-phone",
-            body: PhonePushAsk(deviceId: deviceId, label: label, create: create, issueToken: issueToken, calendars: calendars),
+            body: PhonePushAsk(
+                deviceId: deviceId, label: label, create: create, issueToken: issueToken, wakeToken: wakeToken,
+                calendars: calendars),
             errorMessage: errorMessage)
     }
 

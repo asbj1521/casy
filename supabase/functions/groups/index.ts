@@ -52,6 +52,7 @@ import {
 import { answerShare, askToShare, stopSharing, visibleTo } from "../_shared/calendarShares.ts";
 import { allowedFrontends, inviteFrontend } from "../_shared/frontend.ts";
 import { claimStaleConnections, freshForMs, refreshTargets } from "../_shared/groupRefresh.ts";
+import { wakePhones } from "../_shared/phoneWakes.ts";
 import {
   cleanDisplayName,
   cleanGroupName,
@@ -521,11 +522,14 @@ serve("groups", async (req, body) => {
       const memberIds = await visibleTo(db, profileId, asked.groupId, asked.memberIds);
       const key = encryptionKeyFromEnv();
       const due = await claimStaleConnections(db, memberIds, freshForMs(body.freshForSeconds));
-      const { complete, synced, rest } = await refreshTargets(due, (target) =>
-        syncConnection(db, target, key),
-      );
+      const [{ complete, synced, rest }, woken] = await Promise.all([
+        refreshTargets(due, (target) => syncConnection(db, target, key)),
+        // Only a phone can read its own calendars: those not sent lately are woken (#309).
+        wakePhones(db, memberIds),
+      ]);
       if (!complete) afterResponse("group refresh", () => rest);
-      return { complete, synced };
+      // A phone answers in its own time: something is still on its way, so look again.
+      return { complete: complete && woken === 0, synced: synced || woken > 0 };
     }
 
     default:

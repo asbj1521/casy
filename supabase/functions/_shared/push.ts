@@ -53,6 +53,7 @@ export const PUSH_KINDS = [
   "event_changed",
   "group_invitation",
   "deadline_near",
+  "calendar_outdated",
 ] as const;
 export type PushKindName = (typeof PUSH_KINDS)[number];
 

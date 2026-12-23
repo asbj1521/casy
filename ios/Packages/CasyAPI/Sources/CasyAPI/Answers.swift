@@ -383,6 +383,11 @@ public struct AdminOverview: Codable, Sendable, Equatable {
         public var lastSyncAttemptAt: String?
         public var syncError: String?
         public var needsReconnect: Bool
+        /// A phone's own calendars (#309): whether it can be woken to send them, when it last was, and
+        /// when it last answered. Nil for an account, or from a server too old to say.
+        public var canWake: Bool?
+        public var wokenAt: String?
+        public var answeredAt: String?
     }
 
     public var health: Health
@@ -473,6 +478,8 @@ public struct MyData: Codable, Sendable, Equatable {
         public var connectedAt: String
         public var lastSyncedAt: String?
         public var credential: String?
+        /// A phone whose key from Apple is kept, to wake the app for its calendars (#309).
+        public var phoneKey: Bool?
         public var calendars: [Calendar]
     }
 
@@ -1304,4 +1311,12 @@ public struct AvailableWindow: Codable, Sendable, Equatable, Identifiable, Hasha
 /// The account function's answer about available windows: the list as kept.
 public struct AvailableWindows: Codable, Sendable {
     public var available: [AvailableWindow]
+}
+
+/// How waking the phones with old calendars went (admin `wakePhones`, #309).
+public struct AdminWoken: Codable, Sendable, Equatable {
+    /// Taken by Apple; whether each answers shows in the overview.
+    public var woken: Int
+    /// Phones with an app from before they could be woken.
+    public var cannot: Int
 }

@@ -25,6 +25,8 @@ import { displayNameFor } from "../_shared/groups.ts";
 import { healthOf, readSyncFacts } from "../_shared/health.ts";
 import { HttpError, requireString, serve } from "../_shared/http.ts";
 import { deletePictures, groupPicturePath, pictureLinks } from "../_shared/pictures.ts";
+import { apnsKeyFromEnv } from "../_shared/apns.ts";
+import { wake } from "../_shared/phoneWakes.ts";
 import { pushToProfile } from "../_shared/push.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { type Db, supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -82,7 +84,7 @@ async function overview(db: Db) {
     db
       .from("calendar_connections")
       .select(
-        "id, profile_id, provider, status, created_at, last_synced_at, last_sync_attempt_at, sync_error, needs_reconnect, calendar_sources(count)",
+        "id, profile_id, provider, status, created_at, last_synced_at, last_sync_attempt_at, sync_error, needs_reconnect, wake_token, woken_at, wake_answered_at, calendar_sources(count)",
       )
       .order("created_at", { ascending: false }),
     db.from("calendar_busy_cache").select("id", { count: "exact", head: true }),
@@ -123,6 +125,9 @@ async function overview(db: Db) {
     last_sync_attempt_at: string | null;
     sync_error: string | null;
     needs_reconnect: boolean;
+    wake_token: string | null;
+    woken_at: string | null;
+    wake_answered_at: string | null;
     calendar_sources: { count: number }[];
   };
   const memberRows = (members ?? []) as MemberRow[];
@@ -201,6 +206,14 @@ async function overview(db: Db) {
       lastSyncAttemptAt: c.last_sync_attempt_at,
       syncError: c.sync_error,
       needsReconnect: c.needs_reconnect,
+      // A phone's own calendars (#309): whether it can be woken to send them, and how that went.
+      ...(c.provider === "device"
+        ? {
+            canWake: c.wake_token !== null,
+            wokenAt: c.woken_at,
+            answeredAt: c.wake_answered_at,
+          }
+        : {}),
     })),
   };
 }
@@ -409,6 +422,41 @@ serve("admin", async (req, body) => {
         `admin ${caller.id} made ${profileId} ${body.allowed ? "an" : "no longer an"} AI tester`,
       );
       return { tester: body.allowed };
+    }
+
+    // Every phone whose calendars haven't come in for an hour, woken (#309): nothing is shown
+    // on it. Whether each answers is in the overview a moment later. Those that can't be
+    // woken yet have an app from before it could.
+    case "wakePhones": {
+      const { data, error } = await db
+        .from("calendar_connections")
+        .select("id, wake_token, wake_environment")
+        .eq("provider", "device")
+        .eq("status", "connected")
+        .lt("last_synced_at", new Date(Date.now() - 3600_000).toISOString());
+      if (error) throw error;
+      type Row = {
+        id: string;
+        wake_token: string | null;
+        wake_environment: "production" | "sandbox" | null;
+      };
+      const old = data as Row[];
+      const phones = old.flatMap((c) =>
+        c.wake_token ? [{ id: c.id, token: c.wake_token, environment: c.wake_environment }] : [],
+      );
+      if (phones.length > 0) {
+        const { error: markErr } = await db
+          .from("calendar_connections")
+          .update({ woken_at: new Date().toISOString() })
+          .in(
+            "id",
+            phones.map((p) => p.id),
+          );
+        if (markErr) throw markErr;
+      }
+      const woken = phones.length > 0 ? await wake(db, phones, apnsKeyFromEnv()) : 0;
+      console.log(`admin ${caller.id} woke ${woken} of ${old.length} phones`);
+      return { woken, cannot: old.length - phones.length };
     }
 
     case "syncConnection": {

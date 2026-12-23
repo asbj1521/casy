@@ -255,11 +255,17 @@ final class PlanModel {
             selectedGroupId = nil
         }
         closedAt = nil
+        planning = true
         Task { await readSetups() }
         await loadGroups()
+        freshen()
     }
 
-    func closed() { closedAt = Date() }
+    func closed() {
+        closedAt = Date()
+        planning = false
+        freshTask?.cancel()
+    }
 
     func loadGroups() async {
         // Opened again: the groups and friends as last read, at once, so the
@@ -327,7 +333,10 @@ final class PlanModel {
         UserDefaults.standard.set(group.id, forKey: Self.lastGroupKey)
         fitSetup()
         restart()
-        Task { await loadBusy() }
+        Task {
+            await loadBusy()
+            freshen()
+        }
     }
 
     // MARK: Sharing calendars (#306)
@@ -467,6 +476,7 @@ final class PlanModel {
         // A trip has no hours to fill in, a meeting has.
         if settings.multiDay != before.multiDay { fitSetup() }
         restart()
+        freshen()
     }
 
     // MARK: What your rules fill in (#299)
@@ -614,6 +624,7 @@ final class PlanModel {
 
     /// The answer once the search under way has finished.
     func waitForSearch() async -> MultiDayResult? {
+        await settleFresh()
         // The dates sent are found for the plan as it is now, not as it was a moment ago.
         rereadTask?.cancel()
         if busyStale { await loadBusy() }
@@ -693,6 +704,67 @@ final class PlanModel {
             }
         }
         await busyTask?.value
+    }
+
+    // MARK: Fresh calendars (#85, #309)
+
+    /// The sheet is open: only then are anyone's calendars asked for, never as it is made ready.
+    private var planning = false
+    private var freshened: [String: Date] = [:]
+    private var freshTask: Task<Void, Never>?
+    /// The server hasn't answered yet: worth a moment's wait before the dates are found.
+    private var freshComing = false
+    private var freshRun = 0
+    private static let freshEvery: TimeInterval = 60
+    private static let freshWait: Duration = .seconds(2)
+    /// Phones answer in seconds, slow accounts a little later: looked for again after these.
+    private static let lateAfter: [Duration] = [.seconds(5), .seconds(8), .seconds(15)]
+
+    /// While somebody plans, at most once a minute for a group: its members' accounts synced
+    /// by the server and their phones woken, and the dates found again from what comes in.
+    func freshen() {
+        guard planning, let group = activeGroup else { return }
+        if let at = freshened[group.id], Date().timeIntervalSince(at) < Self.freshEvery { return }
+        freshened[group.id] = Date()
+        freshTask?.cancel()
+        freshRun += 1
+        let run = freshRun
+        freshComing = true
+        freshTask = Task {
+            let api = await Native.api()
+            let answer = try? await api?.refreshGroup(group.id, freshForSeconds: Int(Self.freshEvery))
+            if answer?.synced == true { await readFresh(group) }
+            if run == freshRun { freshComing = false }
+            guard answer?.complete == false else { return }
+            for wait in Self.lateAfter {
+                try? await Task.sleep(for: wait)
+                if Task.isCancelled { return }
+                await readFresh(group)
+            }
+        }
+    }
+
+    /// Pressed right after opening: a moment for what is on its way, and from here on the
+    /// dates stay as they are found.
+    private func settleFresh() async {
+        let end = ContinuousClock.now + Self.freshWait
+        while freshComing, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
+        freshTask?.cancel()
+        freshComing = false
+    }
+
+    /// Everyone's times read again, and the dates found again only if anything is new.
+    private func readFresh(_ group: CasyAPI.Group) async {
+        await busyTask?.value
+        guard busyFor == group.id, let api = await Native.api() else { return }
+        let plan = sentPlan
+        let window = CasyCore.searchWindow(now: Native.now, zone)
+        guard let data = try? await api.groupBusy(group.id, from: window.start, to: window.end, plan: plan),
+            !Task.isCancelled, planning, busyFor == group.id, data != busy
+        else { return }
+        busy = data
+        busyPlan = plan
+        research()
     }
 
     /// What is planned, as the event would be sent, for the members' rules that ask (#295).

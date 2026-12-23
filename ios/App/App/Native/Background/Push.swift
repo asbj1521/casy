@@ -34,6 +34,7 @@ final class PushWork: NSObject {
 
     private let store = UserDefaults.standard
     private static let tokenKey = "casy.push.token"
+    private static let wakeKey = "casy.push.wakeToken"
     private static let tokenWait: Duration = .seconds(15)
 
     private var userId: String?
@@ -81,7 +82,20 @@ final class PushWork: NSObject {
         guard Self.on, id != userId else { return }
         userId = id
         guard id != nil else { return }
-        Task { if await permission() == "granted" { _ = await register() } }
+        Task {
+            if await permission() == "granted" {
+                _ = await register()
+            } else {
+                // Only so the phone can be woken: that shows nothing, so it needs no yes.
+                _ = await deviceToken()
+            }
+        }
+    }
+
+    /// Where Apple can wake this phone to send its calendars (#309); sent along with them.
+    private(set) var wakeToken: String? {
+        get { store.string(forKey: Self.wakeKey) }
+        set { store.set(newValue, forKey: Self.wakeKey) }
     }
 
     /// The language changed: the server writes notifications in the one registered.
@@ -168,6 +182,10 @@ final class PushWork: NSObject {
     }
 
     private func gotToken(_ token: String?) {
+        if let token, token != wakeToken {
+            wakeToken = token
+            PhoneSyncWork.shared.wakeTokenChanged()
+        }
         tokenWaiter?.resume(returning: token)
         tokenWaiter = nil
     }

@@ -366,6 +366,7 @@ const ASKED: [
     { action: "syncConnection", connectionId: "c-x" },
     asAdmin,
   ],
+  ["admin-wake-phones", DEFAULT_WORLD, "admin", { action: "wakePhones" }, asAdmin],
   [
     "admin-set-ai-tester",
     DEFAULT_WORLD,

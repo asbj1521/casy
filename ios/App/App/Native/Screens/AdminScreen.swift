@@ -20,12 +20,16 @@ final class AdminModel {
     /// How each re-sync from here went, by connection or user id.
     private(set) var syncResults: [String: (ok: Bool, text: String)] = [:]
     private(set) var syncing: Set<String> = []
+    /// Waking the phones with old calendars (#309): under way, and how it went.
+    private(set) var waking = false
+    private(set) var woken: (ok: Bool, text: String)?
 
     func reset() {
         overview = nil
         failure = nil
         notice = nil
         syncResults = [:]
+        woken = nil
     }
 
     private func api() async throws -> EdgeFunctions {
@@ -102,6 +106,25 @@ final class AdminModel {
             Task { await load() }
         } catch {
             syncResults[connectionId] = (false, error.localizedDescription)
+        }
+    }
+
+    /// Every phone with old calendars woken, then looked for a few times: each answers by
+    /// sending its calendars, within seconds or not at all (#309).
+    func wakePhones() async {
+        waking = true
+        do {
+            let r = try await api().adminWakePhones(errorMessage: CasyStrings.adminWakeFailed)
+            woken = (r.woken > 0, r.woken > 0 ? CasyStrings.adminWoken(r.woken) : CasyStrings.adminWakeNone)
+            waking = false
+            for wait in [1, 5, 10, 20] where r.woken > 0 {
+                await load()
+                try? await Task.sleep(for: .seconds(wait))
+            }
+            await load()
+        } catch {
+            woken = (false, error.localizedDescription)
+            waking = false
         }
     }
 
@@ -312,6 +335,7 @@ struct AdminScreen: View {
                         label: tab == .users ? CasyStrings.adminOnlyNoCalendar : CasyStrings.adminOnlyProblems,
                         isOn: $problemsOnly)
                 }
+                if tab == .calendars { wakePhones }
                 searchField
             }
             .padding(.top, 12)
@@ -674,6 +698,31 @@ struct AdminScreen: View {
         }
     }
 
+    /// The phones with old calendars, woken without a word on them (#309).
+    private var wakePhones: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            OutlineCapsule(label: CasyStrings.adminWake) { Task { await model.wakePhones() } }
+                .disabled(model.waking)
+                .opacity(model.waking ? 0.6 : 1)
+            if let woken = model.woken {
+                Text(woken.text)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(woken.ok ? Theme.emerald700.color : Theme.mutedForeground.color)
+            }
+        }
+    }
+
+    /// How waking a phone went; nil when nobody has tried, or for an account.
+    private func wake(_ c: AdminOverview.Connection) -> (text: String, color: Color)? {
+        guard c.status == "connected", let canWake = c.canWake else { return nil }
+        // No key: an app from before it had one, or gone from the phone as Apple said on waking it.
+        guard canWake else { return (CasyStrings.adminWakeCannot, Theme.mutedForeground.color) }
+        guard let at = c.wokenAt.flatMap(parseInstant) else { return nil }
+        return c.answeredAt.flatMap(parseInstant).map { $0 >= at } == true
+            ? (CasyStrings.adminWakeAnswered, Theme.emerald700.color)
+            : (CasyStrings.adminWakeWaiting, Theme.amber700.color)
+    }
+
     /// A calendar account: how it is (a tick, a warning or a cross), whose and
     /// which, its calendars and last sync, what is wrong, and its re-sync.
     private func connectionRow(_ c: AdminOverview.Connection) -> some View {
@@ -709,6 +758,12 @@ struct AdminScreen: View {
                         .foregroundStyle(Theme.amber700.color)
                         .padding(.top, 2)
                 }
+                if let wake = wake(c) {
+                    Text(wake.text)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(wake.color)
+                        .padding(.top, 2)
+                }
                 if let result = model.syncResults[c.id] {
                     Text(result.text)
                         .font(.system(size: 12, weight: .medium))
@@ -717,7 +772,8 @@ struct AdminScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if c.status == "connected" {
+            // Only the phone can send its calendars, so there is nothing here to press for one.
+            if c.status == "connected", c.provider != "device" {
                 RoundIconButton(icon: "refresh-cw", spinning: syncing, label: CasyStrings.adminSyncTitle) {
                     Task { await model.syncConnection(c.id) }
                 }

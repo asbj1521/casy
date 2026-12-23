@@ -27,6 +27,8 @@ final class PhoneSyncWork {
     private var lastSent: Date = .distantPast
     private var settle: Task<Void, Never>?
     private var running: Task<PhoneSyncOutcome, Never>?
+    /// The key the server was last given to wake this phone with (#309).
+    private var sentWakeToken: String?
     private var watching: [NSObjectProtocol] = []
 
     private static let minGap: TimeInterval = 2 * 60
@@ -108,6 +110,16 @@ final class PhoneSyncWork {
         Task { _ = await sync(create: false) }
     }
 
+    /// The key to wake this phone with came or changed (#309). It often comes while the send of
+    /// opening the app is under way, too late to go with it: then it goes with one of its own,
+    /// or somebody who seldom opens the app couldn't be woken until the next time they do.
+    func wakeTokenChanged() {
+        Task {
+            _ = await running?.value
+            if sentWakeToken != PushWork.shared.wakeToken { send(soon: false) }
+        }
+    }
+
     /// The phone's calendars changed: a send once the rest of the change (an account syncing) is in.
     private func changedOnPhone() {
         settle?.cancel()
@@ -164,11 +176,12 @@ final class PhoneSyncWork {
         if !create && pushes.isEmpty { return PhoneSyncOutcome(state: "skipped") }
 
         let label = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        let wakeToken = PushWork.shared.wakeToken
         let result: PhonePush
         do {
             result = try await api.pushPhoneCalendars(
                 deviceId: deviceId, label: label, create: create,
-                issueToken: !PhoneCalendarBackground.isConfigured, calendars: pushes,
+                issueToken: !PhoneCalendarBackground.isConfigured, wakeToken: wakeToken, calendars: pushes,
                 errorMessage: CasyStrings.phoneSaveFailed)
         } catch {
             return PhoneSyncOutcome(state: "failed", error: error.localizedDescription, connectionId: thisPhone)
@@ -178,6 +191,7 @@ final class PhoneSyncWork {
             return PhoneSyncOutcome(state: "gone")
         }
         remember(result.connectionId)
+        sentWakeToken = wakeToken
         if let token = result.deviceToken {
             let saved = PhoneCalendarBackground.save(
                 config: .init(

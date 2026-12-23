@@ -8,7 +8,12 @@ import type { PushMessage } from "./apns.ts";
 import { NO_NAME } from "./i18n.ts";
 
 export type PushKind =
-  "vote_invited" | "vote_decided" | "event_changed" | "group_invitation" | "deadline_near";
+  | "vote_invited"
+  | "vote_decided"
+  | "event_changed"
+  | "group_invitation"
+  | "deadline_near"
+  | "calendar_outdated";
 
 export type PushTopic =
   | "invited"
@@ -31,7 +36,9 @@ export type PushTopic =
   | "rule_weather"
   | "rule_nudge"
   | "share_ask"
-  | "share_yes";
+  | "share_yes"
+  | "calendar_open"
+  | "calendar_reconnect";
 
 type Lang = "da" | "en";
 
@@ -49,7 +56,10 @@ export interface PushFacts {
   friendId?: string | null;
   /** The date a vote chose (a decided or moved event), as a time. */
   chosenAt: number | null;
-  /** A weekly event's week (#94) that someone can't make, or that is off; the day a rule found (#299). */
+  /**
+   * A weekly event's week (#94) that someone can't make, or that is off; the day a rule
+   * found (#299); when a calendar was last up to date (#309).
+   */
   weekAt?: number | null;
   /** How many of the suggested dates their own yes is ready for (#299), and of how many. */
   yes?: { ready: number; of: number };
@@ -91,6 +101,14 @@ function dayText(at: number, lang: Lang): string {
     ? `${weekday} den ${of("day")}. ${of("month")}`
     : `${weekday} ${of("day")} ${of("month")}`;
 }
+
+/** "17. november" or "17 November". */
+const dateOnly = (at: number, lang: Lang) =>
+  new Intl.DateTimeFormat(lang === "da" ? "da-DK" : "en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: TIME_ZONE,
+  }).format(at);
 
 /** The day as an address holds it: "2026-11-14", Danish time. */
 const isoDay = (at: number) =>
@@ -301,6 +319,29 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
         body: da ? `${who} deler nu kalender med dig.` : `${who} now shares calendars with you.`,
         url: facts.friendId ? `/profile/friends?with=${facts.friendId}` : "/profile/friends",
       };
+    // A calendar somebody planned with is old and never came (#309): never who, or that
+    // anybody did. Opening the app is all it takes for the phone's own.
+    case "calendar_open":
+    case "calendar_reconnect": {
+      const since = facts.weekAt == null ? null : dateOnly(facts.weekAt, lang);
+      const open = facts.topic === "calendar_open";
+      const old = da
+        ? `Den er ikke opdateret${since ? ` siden ${since}` : ""}.`
+        : `It hasn't been updated${since ? ` since ${since}` : " for a while"}.`;
+      const what = open
+        ? da
+          ? "Åbn appen, så passer den igen."
+          : "Open the app and it is right again."
+        : da
+          ? "Forbind den igen i Kalendere."
+          : "Connect it again in Calendars.";
+      return {
+        title: da ? "Din kalender" : "Your calendar",
+        body: `${old} ${what}`,
+        url: open ? undefined : "/calendar-overview/accounts",
+        thread: "calendar",
+      };
+    }
     case "reminder":
       // "Påmind" (the suggester's own nudge): who is waiting, and for what.
       return {

@@ -443,6 +443,23 @@
         }
       }
     },
+    "push.kind.calendar_outdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din kalender er ikke opdateret"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your calendar is out of date"
+          }
+        }
+      }
+    },
     "push.kind.vote_invited": {
       "extractionState": "manual",
       "localizations": {
@@ -4897,6 +4914,23 @@
         }
       }
     },
+    "myData.phoneKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefonens nøgle er gemt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The phone's key is kept"
+          }
+        }
+      }
+    },
     "myData.credentials": {
       "extractionState": "manual",
       "localizations": {
@@ -7409,6 +7443,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$d of %2$d accounts synced. See Calendar health for the error."
+          }
+        }
+      }
+    },
+    "admin.wake": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Væk telefonerne"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wake the phones"
+          }
+        }
+      }
+    },
+    "admin.wake.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefonerne kunne ikke vækkes."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't wake the phones."
+          }
+        }
+      }
+    },
+    "admin.wake.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen telefoner at vække."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No phones to wake."
+          }
+        }
+      }
+    },
+    "admin.wake.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 telefon vækket. Svaret kommer herunder."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 phone woken. Its answer shows below."
+          }
+        }
+      }
+    },
+    "admin.wake.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d telefoner vækket. Svarene kommer herunder."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d phones woken. Their answers show below."
+          }
+        }
+      }
+    },
+    "admin.wake.answered": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vækket, og har svaret"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woken, and answered"
+          }
+        }
+      }
+    },
+    "admin.wake.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vækket, intet svar endnu"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woken, no answer yet"
+          }
+        }
+      }
+    },
+    "admin.wake.cannot": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan først vækkes, når appen er opdateret"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can be woken once the app is updated"
           }
         }
       }

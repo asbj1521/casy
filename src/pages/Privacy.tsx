@@ -246,7 +246,10 @@ const da: LegalCopy = {
               telefonens nøgle fra Apple, som beskederne sendes til, det sprog de skrives på, og de
               slags beskeder, du har slået fra. Beskeden selv gemmes ikke, når den er sendt. Den kan
               nævne navnene på en aftale, en gruppe og den, der foreslog noget, og den sendes gennem
-              Apples notifikationstjeneste.
+              Apples notifikationstjeneste. Har du forbundet telefonens kalendere, gemmer vi også
+              telefonens nøgle sammen med dem, selv om du ikke har slået notifikationer til. Med den
+              kan vi kun vække appen, så den sender dine optagede tidsrum: det vises ikke på
+              telefonen.
             </li>
           </ul>
           <p className="mt-3">
@@ -274,7 +277,9 @@ const da: LegalCopy = {
             timen, og igen, når nogen, der må se dem, planlægger en aftale med dig eller ser jeres
             kalendere sammen, så de passer. Telefonens kalendere sender iPhone-appen selv, når du
             åbner den, når kalenderne ændrer sig, mens den er åben, og ind imellem i baggrunden, når
-            iPhonen tillader det. Til det får telefonen sin egen nøgle, som kun kan opdatere
+            iPhonen tillader det. Er de ikke friske, når nogen planlægger med dig, vækker vi appen,
+            så den sender dem igen, og er de mere end to dage gamle, beder vi dig åbne den, hvis du
+            har slået notifikationer til. Til det får telefonen sin egen nøgle, som kun kan opdatere
             telefonens optagede tidsrum.
           </p>
           <p>
@@ -639,8 +644,9 @@ const da: LegalCopy = {
           </p>
           <p>
             Telefonens nøgle til notifikationer gemmes, til du logger ud, Apple melder, at appen er
-            fjernet fra telefonen, eller du sletter kontoen. En besked, der ikke kunne sendes,
-            slettes efter højst et døgn.
+            fjernet fra telefonen, eller du sletter kontoen. Nøglen, vi vækker appen med, gemmes,
+            til du fjerner telefonens kalendere, Apple melder, at appen er fjernet, eller du sletter
+            kontoen. En besked, der ikke kunne sendes, slettes efter højst et døgn.
           </p>
           <p>
             Dit ja til AI'en gemmes, så længe du har kontoen, eller til du trækker det tilbage.
@@ -912,7 +918,10 @@ const en: LegalCopy = {
               the phone&apos;s key from Apple that the messages are sent to, the language they are
               written in, and the kinds you switched off. The message itself is not kept once it is
               sent. It can name an event, a group and whoever suggested something, and it is sent
-              through Apple&apos;s notification service.
+              through Apple&apos;s notification service. If you connected the phone&apos;s
+              calendars, we also keep the phone&apos;s key with them, even with notifications off.
+              With it we can only wake the app so it sends your busy times: nothing shows on the
+              phone.
             </li>
           </ul>
           <p className="mt-3">
@@ -940,8 +949,10 @@ const en: LegalCopy = {
             again when someone who may see them plans an event with you or looks at your calendars
             together, so they stay current. The iPhone app sends the phone&apos;s calendars itself,
             when you open it, when they change while it is open, and now and then in the background,
-            when the iPhone allows it. For that the phone gets a key of its own, which can only
-            update the phone&apos;s busy times.
+            when the iPhone allows it. If they aren&apos;t fresh when someone plans with you, we
+            wake the app so it sends them again, and if they are more than two days old, we ask you
+            to open it, if you turned on notifications. For that the phone gets a key of its own,
+            which can only update the phone&apos;s busy times.
           </p>
           <p>
             If you chose a primary calendar, we use your access to it to add the events you agree
@@ -1306,8 +1317,10 @@ const en: LegalCopy = {
           </p>
           <p>
             The phone&apos;s key for notifications is kept until you sign out, Apple reports that
-            the app was removed from the phone, or you delete your account. A message that could not
-            be sent is deleted after a day at most.
+            the app was removed from the phone, or you delete your account. The key we wake the app
+            with is kept until you remove the phone&apos;s calendars, Apple reports that the app was
+            removed, or you delete your account. A message that could not be sent is deleted after a
+            day at most.
           </p>
           <p>
             Your yes to the AI is kept as long as you have the account, or until you withdraw it.

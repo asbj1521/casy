@@ -55,6 +55,28 @@ final class AdminUITests: XCTestCase {
         XCTAssertTrue(any(app, containing: "Ingen kalenderkonti passer til det.").waitForExistence(timeout: 10))
     }
 
+    /// The phones with old calendars are woken together, and each row says how it went (#309):
+    /// Sara's answered, Jonas's hasn't, Oliver's app is from before it could be woken.
+    func testThePhonesAreWokenAndSayWhetherTheyAnswered() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"admin":true,"phones":true}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        await MainActor.run {
+            let app = openAdmin()
+            button(app, "Kalendersundhed").tap()
+            XCTAssertTrue(app.staticTexts["Kan først vækkes, når appen er opdateret"].waitForExistence(timeout: 10))
+            XCTAssertFalse(app.staticTexts["Vækket, og har svaret"].exists)
+            button(app, "Væk telefonerne").tap()
+            XCTAssertTrue(any(app, containing: "2 telefoner vækket").waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts["Vækket, og har svaret"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts["Vækket, intet svar endnu"].exists)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+    }
+
     /// Deleting an account is asked in "Er du sikker?", which waits for its
     /// name, then says what went (#198, the web's UserRow).
     func testDeletingAnAccountWaitsForItsNameThenSaysWhatWent() {

@@ -233,6 +233,7 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     _ = try readsWithNothingLost("admin-correction-handled", as: Outcome.self)
     _ = try readsWithNothingLost("admin-push-test", as: PushTestAnswer.self)
     _ = try readsWithNothingLost("admin-sync-connection", as: AdminConnectionSync.self)
+    #expect(try readsWithNothingLost("admin-wake-phones", as: AdminWoken.self) == AdminWoken(woken: 0, cannot: 0))
     #expect(try readsWithNothingLost("admin-set-ai-tester", as: AdminTesterAnswer.self).tester)
 }
 

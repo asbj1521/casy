@@ -25,6 +25,7 @@ const KINDS = [
   "event_changed",
   "group_invitation",
   "deadline_near",
+  "calendar_outdated",
 ];
 
 const WEB: Record<string, (t: Messages) => string> = {
@@ -1097,6 +1098,7 @@ const WEB: Record<string, (t: Messages) => string> = {
   "myData.correctionsDelete": (t) => t.myData.correctionsDelete,
   "myData.labelsNote": (t) => t.myData.labelsNote,
   "myData.aiNote": (t) => t.myData.aiNote,
+  "myData.phoneKey": (t) => t.myData.phoneKey,
   "myData.credentials": (t) => t.myData.credentials,
   "myData.credentialKinds.oauth": (t) => t.myData.credentialKinds.oauth,
   "myData.credentialKinds.password": (t) => t.myData.credentialKinds.password,
@@ -1605,6 +1607,24 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "rules.built.noticeDays": { da: "Dage før", en: "Days before" },
   "rules.built.min": { da: "Mindst", en: "At least" },
   "rules.built.max": { da: "Højst", en: "At most" },
+  // Waking the phones with old calendars, in admin mode (#309).
+  "admin.wake": { da: "Væk telefonerne", en: "Wake the phones" },
+  "admin.wake.failed": { da: "Telefonerne kunne ikke vækkes.", en: "Couldn't wake the phones." },
+  "admin.wake.none": { da: "Ingen telefoner at vække.", en: "No phones to wake." },
+  "admin.wake.one": {
+    da: "1 telefon vækket. Svaret kommer herunder.",
+    en: "1 phone woken. Its answer shows below.",
+  },
+  "admin.wake.many": {
+    da: "%d telefoner vækket. Svarene kommer herunder.",
+    en: "%d phones woken. Their answers show below.",
+  },
+  "admin.wake.answered": { da: "Vækket, og har svaret", en: "Woken, and answered" },
+  "admin.wake.waiting": { da: "Vækket, intet svar endnu", en: "Woken, no answer yet" },
+  "admin.wake.cannot": {
+    da: "Kan først vækkes, når appen er opdateret",
+    en: "Can be woken once the app is updated",
+  },
   // Your own time (#294).
   "rules.built.calendar": { da: "Afhænger af din kalender", en: "Depends on your calendar" },
   "rules.built.fact.workDay": { da: "Arbejde og skole", en: "Work and school" },

@@ -265,7 +265,13 @@ function CalendarsPart({ data }: { data: MyData }) {
                   </span>
                 }
                 label={account.label ?? t.providers[account.provider].label}
-                detail={`${t.providers[account.provider].label} · ${w.connectedOn(day(account.connectedAt, lang))}`}
+                detail={[
+                  t.providers[account.provider].label,
+                  w.connectedOn(day(account.connectedAt, lang)),
+                  account.phoneKey && w.phoneKey,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               />
               {account.calendars.map((c, j) => (
                 <ListRow
