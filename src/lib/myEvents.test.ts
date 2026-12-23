@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SuggestedEvent } from "@/api/events";
-import { eventsInOrder, phoneEventGroups, sectionEvents } from "@/lib/myEvents";
+import { eventsInOrder, nextTogether, phoneEventGroups, sectionEvents } from "@/lib/myEvents";
 
 const NOW = Date.parse("2026-09-22T12:00:00.000Z");
 
@@ -28,6 +28,49 @@ function event(overrides: Partial<SuggestedEvent> & { id: string }): SuggestedEv
     ...overrides,
   };
 }
+
+describe("nextTogether (#306)", () => {
+  const you = { profileId: "me", name: "Mia", isYou: true, response: "accepted" as const };
+  const emilie = { profileId: "emilie", name: "Emilie", isYou: false, response: null };
+  const on = (id: string, day: string, overrides: Partial<SuggestedEvent> = {}) =>
+    event({
+      id,
+      status: "scheduled",
+      currentDate: { id: "d", start: `${day}T16:00:00.000Z`, end: `${day}T19:00:00.000Z` },
+      invitees: [you, emilie],
+      ...overrides,
+    });
+
+  it("is the first agreed one you are both in", () => {
+    const events = [
+      on("later", "2026-10-02"),
+      on("without", "2026-09-24", { invitees: [you] }),
+      on("next", "2026-09-28"),
+      on("over", "2026-09-20"),
+      event({ id: "asked" }),
+    ];
+    expect(nextTogether(events, "emilie", NOW)?.id).toBe("next");
+    expect(nextTogether(events, "jonas", NOW)).toBeNull();
+  });
+
+  it("is never one either of you said no to, by answer or in the vote", () => {
+    const vote = (who: string) => [
+      {
+        id: "d",
+        start: "2026-09-26T16:00:00.000Z",
+        end: "2026-09-26T19:00:00.000Z",
+        answers: { [who]: "declined" as const },
+      },
+    ];
+    const events = [
+      on("said-no", "2026-09-25", { invitees: [you, { ...emilie, response: "declined" }] }),
+      on("voted-no", "2026-09-26", { candidates: vote("emilie") }),
+      on("you-no", "2026-09-27", { invitees: [{ ...you, response: "declined" }, emilie] }),
+      on("next", "2026-09-28"),
+    ];
+    expect(nextTogether(events, "emilie", NOW)?.id).toBe("next");
+  });
+});
 
 describe("sectionEvents", () => {
   it("calls a pending one-date event from before votes closed: it can't be answered any more (#159)", () => {

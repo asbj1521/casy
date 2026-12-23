@@ -130,6 +130,8 @@ const HABITS: Record<string, Habit[]> = {
     { days: [1, 2, 3, 4, 5], from: "10:00", to: "18:00", category: "school" },
     { days: [6, 0], from: "09:00", to: "12:00", everyOtherWeek: true },
   ],
+  // Tilde, a friend in none of your groups (#198, #306).
+  "p-past": [{ days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00", category: "work" }],
 };
 
 const BUSY_FROM = "2026-10-01";
@@ -350,6 +352,7 @@ const CONNECTED = new Set([
   PEOPLE.sara.id,
   PEOPLE.freja.id,
   PEOPLE.oliver.id,
+  "p-past",
 ]);
 
 /* ----------------------------------------------------------------------------

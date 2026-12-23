@@ -37,19 +37,83 @@ final class FriendsUITests: XCTestCase {
         return app
     }
 
-    func testEveryoneShowsWhereFromAndOnlyAPastFriendCanBeRemoved() {
+    private func face(_ app: XCUIApplication, _ name: String) -> XCUIElement { app.buttons["friends.face.\(name)"] }
+
+    /// A friend's sheet, opened from their face.
+    private func open(_ app: XCUIApplication, _ name: String) {
+        XCTAssertTrue(face(app, name).waitForExistence(timeout: 10), "\(name) isn't in Venner")
+        face(app, name).tap()
+        XCTAssertTrue(app.staticTexts[name].firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+    }
+
+    /// Everyone is a face; a friend from a group since gone can be removed from their sheet, and
+    /// someone you still share a group with can't.
+    func testEveryoneIsAFaceAndOnlyAPastFriendCanBeRemoved() {
         let app = openFriends()
-        XCTAssertTrue(app.staticTexts["Tilde"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Din ven"].exists)
-        XCTAssertTrue(app.staticTexts["Jonas"].exists)
-        XCTAssertFalse(app.buttons["Fjern Jonas"].exists, "someone from a group can be removed")
-        app.buttons["Fjern Tilde"].tap()
-        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Fjern")).firstMatch
+        for name in ["Emil", "Freja", "Jonas", "Oliver", "Sara", "Tilde"] {
+            XCTAssertTrue(face(app, name).waitForExistence(timeout: 10), name)
+        }
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("friends")
+        open(app, "Jonas")
+        XCTAssertTrue(app.staticTexts["Deler kalender"].exists)
+        XCTAssertTrue(app.staticTexts["Gennem jeres gruppe"].exists)
+        XCTAssertFalse(app.switches["friend.sharing"].exists, "a group's members have nothing to switch")
+        XCTAssertFalse(app.buttons["friend.remove"].exists, "someone from a group can be removed")
+        shot("friend-group")
+        app.buttons["Færdig"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["friend.group.Fredagsbar"].waitForNonExistence(timeout: 5))
+        open(app, "Tilde")
+        XCTAssertTrue(app.staticTexts["Deler ikke kalender"].exists)
+        shot("friend-not-sharing")
+        app.buttons["friend.remove"].tap()
+        let confirm = app.buttons["confirm.yes"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        shot("friend-remove")
         confirm.tap()
-        let gone = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["Tilde"])
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed)
+        XCTAssertTrue(face(app, "Tilde").waitForNonExistence(timeout: 10))
+        XCTAssertTrue(face(app, "Jonas").isHittable, "back in Venner")
+    }
+
+    /// A row of the sheet leads on: the group in Venner's place, and the next thing you do
+    /// together over the home page.
+    func testAFriendsSheetLeadsToTheGroupAndTheNextEvent() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyLang", "da", "-casyNow", "2026-10-07T08:00:00.000Z",
+            "-casyNativeHome", "YES", "-casyPush", "YES", "-casyPushPermission", "granted",
+            "-casyPushTap", "/profile/friends",
+        ]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Venner"].waitForExistence(timeout: 30))
+        open(app, "Freja")
+        let next = app.buttons["friend.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertTrue(next.label.contains("Løbetur") && next.label.contains("Søndag 11. oktober"), next.label)
+        app.buttons["friend.group.Løbeklubben"].tap()
+        XCTAssertTrue(app.navigationBars["Løbeklubben"].waitForExistence(timeout: 10))
+        app.navigationBars["Løbeklubben"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Venner"].waitForExistence(timeout: 5))
+        open(app, "Freja")
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Løbetur"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Venner"].waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("friend-next-event")
+    }
+
+    /// Asked from her sheet, after being told what a yes means.
+    @MainActor func testAFriendIsAskedFromTheirSheet() async throws {
+        let app = openFriends()
+        open(app, "Tilde")
+        app.buttons["friend.ask"].tap()
+        let confirm = app.buttons["confirm.yes"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["friend.asked"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("friend-asked")
     }
 
     private func seed(_ friend: String) async throws {
@@ -77,16 +141,31 @@ final class FriendsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tilde vil dele kalender med dig"].waitForExistence(timeout: 5))
         shot("friends-share-answer")
         app.buttons["share.yes"].tap()
-        XCTAssertTrue(app.staticTexts["Deler kalender"].waitForExistence(timeout: 10))
-        XCTAssertFalse(asks.exists)
-        shot("friends-sharing")
-        app.buttons["Stop Tilde"].tap()
+        // Back in Venner, she is among the others.
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 10))
+        open(app, "Tilde")
+        let sharing = app.switches["friend.sharing"]
+        XCTAssertEqual(sharing.value as? String, "1")
+        XCTAssertTrue(app.staticTexts["Kun hvornår, aldrig hvad"].exists)
+        shot("friend-sharing")
+        // A no to stopping leaves the switch on.
+        flip(sharing)
         let confirm = app.buttons["confirm.yes"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        shot("friends-stop")
+        shot("friend-stop")
+        app.navigationBars["Er du sikker?"].buttons["Annuller"].tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(sharing.value as? String, "1")
+        flip(sharing)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
-        XCTAssertTrue(app.staticTexts["Din ven"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Fjern Tilde"].exists)
+        XCTAssertTrue(app.staticTexts["Deler ikke kalender"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["friend.remove"].exists)
+    }
+
+    /// A switch is pressed at its end: its middle is the empty part of the row.
+    private func flip(_ toggle: XCUIElement) {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
     }
 
     private func tilde(_ now: String) async throws {
@@ -117,15 +196,18 @@ final class FriendsUITests: XCTestCase {
     @MainActor func testWhatSheDoesShowsWhileVennerIsOpen() async throws {
         let app = openProfile(["-casyLive", "YES"])
         app.buttons["profile.friends"].tap()
-        XCTAssertTrue(app.staticTexts["Tilde"].waitForExistence(timeout: 10))
+        XCTAssertTrue(face(app, "Tilde").waitForExistence(timeout: 10))
         // The live updates' first look at how things stand.
         try await Task.sleep(for: .seconds(2))
         try await tilde("asks")
         XCTAssertTrue(app.buttons["friends.asks.Tilde"].waitForExistence(timeout: 15), "her question never came")
+        XCTAssertFalse(face(app, "Tilde").exists, "up there while she asks")
         try await tilde("on")
-        XCTAssertTrue(app.staticTexts["Deler kalender"].waitForExistence(timeout: 15), "her yes never came")
+        XCTAssertTrue(face(app, "Tilde").waitForExistence(timeout: 15), "her yes never came")
+        open(app, "Tilde")
+        XCTAssertTrue(app.switches["friend.sharing"].exists)
         try await tilde("none")
-        XCTAssertTrue(app.staticTexts["Din ven"].waitForExistence(timeout: 15), "her stop never came")
+        XCTAssertTrue(app.staticTexts["Deler ikke kalender"].waitForExistence(timeout: 15), "her stop never came")
     }
 
     /// Dark, in English, and at the largest text size: the answer can still be given.
@@ -143,6 +225,12 @@ final class FriendsUITests: XCTestCase {
             let asks = app.buttons["friends.asks.Tilde"]
             XCTAssertTrue(asks.waitForExistence(timeout: 10))
             shot("friends-asks-\(name)")
+            face(app, "Freja").tap()
+            XCTAssertTrue(app.buttons["friend.group.Løbeklubben"].waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 0.6)
+            shot("friend-\(name)")
+            app.buttons["Done"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["friend.group.Løbeklubben"].waitForNonExistence(timeout: 5))
             asks.tap()
             let yes = app.buttons["share.yes"]
             XCTAssertTrue(yes.waitForExistence(timeout: 5))
@@ -161,7 +249,7 @@ final class FriendsUITests: XCTestCase {
         asks.tap()
         app.buttons["share.no"].tap()
         XCTAssertTrue(asks.waitForNonExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Din ven"].waitForExistence(timeout: 5))
+        XCTAssertTrue(face(app, "Tilde").waitForExistence(timeout: 5))
     }
 
     func testAddingAFriendIsALinkWithoutEmailOrPeople() {

@@ -188,6 +188,24 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     #expect(busy.busy["p-past"] == [])
 }
 
+@Test func friendsTimeWithoutAGroupReads() throws {
+    let busy = try readsWithNothingLost("groups-busy-friends", as: GroupBusy.self)
+    let you = GroupMember(profileId: "p-mia", name: "Mia", isYou: true)
+    let friends = busy.connected.keys.filter { $0 != "p-mia" }.sorted().map {
+        GroupMember(profileId: $0, name: $0, isYou: false)
+    }
+    let people = participantsFrom([you] + friends, busy, now: 1_791_360_000_000, "Europe/Copenhagen")
+    // Those who share are searched, the others named: nothing is known of their time.
+    #expect(people.participants.map(\.profileId).contains("p-mia"))
+    #expect(Set(busy.notShared ?? []).isSubset(of: people.waitingFor.map(\.profileId)))
+    #expect(people.participants.count + people.waitingFor.count == friends.count + 1)
+}
+
+@Test func aFriendLinkSaysWhatItIsAbout() throws {
+    let link = try readsWithNothingLost("groups-preview-friend", as: FriendPreview.self)
+    #expect(link.shares == true)
+}
+
 @Test func dineDataActionsRead() throws {
     _ = try readsWithNothingLost("account-ai-consent", as: Outcome.self)
     _ = try readsWithNothingLost("account-corrections-delete", as: Outcome.self)

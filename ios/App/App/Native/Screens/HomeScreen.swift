@@ -277,6 +277,16 @@ struct HomeScreen: View {
                 closeTogether()
                 if let vote = waiting.first(where: { $0.id == id }) { openVote(vote, from: nil) }
             }
+            // A yes to sharing calendars: just the two of you, or Venner if it was taken back.
+            .onChange(of: model.togetherToOpen, initial: true) { _, friend in
+                guard let friend else { return }
+                model.togetherToOpen = nil
+                Task {
+                    guard await together.meet(friend) else { return model.press("friends") }
+                    closeDay()
+                    openTogether()
+                }
+            }
             // A day from Aftaler: the month there, then its day view.
             .onChange(of: model.dayToOpen) { _, day in
                 guard let day else { return }

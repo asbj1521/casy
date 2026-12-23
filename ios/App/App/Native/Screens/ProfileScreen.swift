@@ -176,7 +176,7 @@ private struct StartScreen: View {
         ZStack {
             if ready {
                 switch start {
-                case .friends: FriendsScreen()
+                case .friends: FriendsScreen(leave: leave)
                 default:
                     GroupsScreen(leave: leave)
                         .navigationDestination(item: $inside) { inner in
@@ -263,7 +263,7 @@ struct ProfileScreen: View {
                             }
                         }
                         .accessibilityIdentifier("profile.groups")
-                        link(FriendsScreen()) {
+                        link(FriendsScreen(leave: leave)) {
                             CardRow(CasyStrings.profileFriends, icon: "contact", chevron: true) {
                                 CardRowCount(GroupsModel.shared.shareAsks)
                             }

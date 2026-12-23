@@ -853,6 +853,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             return sheet("friend", ["token": token, "signedIn": true])
         case .profile(let start):
             return sheet("profile", ["start": start])
+        case .together(let friend):
+            HomeModel.shared.togetherToOpen = friend
+            return true
         case .plan(let group, let day):
             return sheet("plan", ["nudge": group, "day": day].compactMapValues { $0 })
         case .settings:
@@ -917,6 +920,12 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             present("plan", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: ["keep": true])
             return true
         }
+        // The + in the shared calendar's list (#306): Venner over it.
+        if action == "friends" {
+            guard let presenter = root, openScreen == nil else { return false }
+            present("profile", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: ["start": "friends"])
+            return true
+        }
         guard Self.nativeScreens.contains(action), let presenter = root, openScreen == nil else {
             return false
         }
@@ -959,6 +968,11 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         if then["next"] as? String == "/" { return }
         if then["plan"] as? Bool == true, let presenter = root {
             present("plan", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: prime.map { ["prime": $0] } ?? [:])
+            return
+        }
+        // The next thing you do with a friend, from their sheet in Venner (#306): the event itself.
+        if let next = then["next"] as? String, case .events? = appRoute(next) {
+            _ = open(path: next)
             return
         }
         // Aftaler's ways on (#202): a vote answered over the month, Planlæg, a day's view.

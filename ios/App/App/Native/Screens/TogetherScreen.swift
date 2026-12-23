@@ -193,6 +193,8 @@ private struct MonthFree: View {
 struct TogetherFace: View {
     let person: TogetherPerson
     var size: CGFloat = 30
+    /// A thin ring round a letter too: the faces in Venner, and theirs in the shared calendar's list.
+    var ring = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -202,13 +204,19 @@ struct TogetherFace: View {
                     .scaledToFill()
                     .frame(width: size, height: size)
                     .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(Color(rgb: person.color), lineWidth: max(1.5, size / 16)))
+                    .overlay(edge(ring ? 2 : max(1.5, size / 16)))
+            } else if ring {
+                letter.overlay(edge(2))
             } else {
                 letter
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+
+    private func edge(_ width: CGFloat) -> some View {
+        Circle().strokeBorder(Color(rgb: person.color), lineWidth: width)
     }
 
     private var letter: some View {
@@ -226,7 +234,8 @@ struct TogetherFace: View {
 /// faces to press; in the toolbar's corner, where I dag was, while it is open, with an arrow
 /// down; and expanded from there over the month, in glass and no wider than the button. Two
 /// columns then: the people, those in it at the top and the rest under them, each flying to
-/// its place as it is tapped; and your groups, each a whole row in one press.
+/// its place as it is tapped, and last a + to Venner, where more come from; and your groups,
+/// each a whole row in one press.
 struct TogetherPeople: View {
     /// Its left edge on your own month, and the toolbar's width.
     let home: CGFloat
@@ -268,9 +277,11 @@ struct TogetherPeople: View {
     private var apart: CGFloat { place == .home || model.row.count > 3 ? 21 : model.row.count == 3 ? 29 : 34 }
 
     /// The people's column and the groups', as tall as they would be.
-    private var peopleTall: CGFloat {
-        CGFloat(model.friends.count) * Self.step - (Self.step - Self.big) + 2 * Self.pad
-            + (model.row.isEmpty || model.others.isEmpty ? 0 : Self.gap)
+    private var peopleTall: CGFloat { under(model.friends.count) + Self.big + 2 * Self.pad }
+
+    /// How far down the list the one after `n` people is, past the line between those in it and the rest.
+    private func under(_ n: Int) -> CGFloat {
+        CGFloat(n) * Self.step + (model.row.isEmpty || model.others.isEmpty || n < model.row.count ? 0 : Self.gap)
     }
     private var groupsTall: CGFloat { CGFloat(model.groups.count + 1) * Self.step - (Self.step - Self.big) + 2 * Self.pad }
 
@@ -388,6 +399,7 @@ struct TogetherPeople: View {
                         .offset(x: Self.pad + 10, y: Self.pad + CGFloat(model.row.count) * Self.step)
                         .transition(.opacity)
                 }
+                if down { more.transition(.opacity) }
             }
             .frame(width: down ? Self.wide / 2 : size.width, height: down ? peopleTall : 40, alignment: .topLeading)
         }
@@ -398,6 +410,21 @@ struct TogetherPeople: View {
         .scrollClipDisabled()
         .frame(width: down ? Self.wide / 2 : size.width, height: tall, alignment: .topLeading)
         .mask(alignment: .topLeading) { fade(tall, more: down && peopleTall > tall) }
+    }
+
+    /// Somebody who isn't in the list: Venner, where friends are added and asked.
+    private var more: some View {
+        Button { HomeModel.shared.press("friends") } label: {
+            LucideIcon("plus", size: 20)
+                .foregroundStyle(Theme.primary.color)
+                .frame(width: Self.big, height: Self.big)
+                .background { Circle().fill(Theme.muted.color).scaleEffect(0.9) }
+                .contentShape(Circle().inset(by: -3))
+        }
+        .buttonStyle(.plain)
+        .offset(x: Self.pad, y: Self.pad + under(model.friends.count))
+        .accessibilityLabel(CasyStrings.profileFriends)
+        .accessibilityIdentifier("together.more")
     }
 
     /// Cut over the promise at the bottom, softly while there are more to scroll to.
@@ -415,7 +442,6 @@ struct TogetherPeople: View {
         let n = at ?? model.others.firstIndex { $0.id == person.id } ?? 0
         let size = down ? Self.big : Self.small
         let more = place == .corner && on && model.row.count > 4 && n == 3
-        let under = CGFloat(on || model.row.isEmpty ? 0 : model.row.count) * Self.step + (on || model.row.isEmpty ? 0 : Self.gap)
         return Button {
             moved = person.id
             model.toggle(person.id)
@@ -435,7 +461,7 @@ struct TogetherPeople: View {
         .opacity(down || (on && (n < shown || more)) ? 1 : 0)
         .offset(
             x: down ? Self.pad : on ? 5 + CGFloat(n) * apart + (more ? 2 : 0) : Self.pad,
-            y: down ? Self.pad + under + CGFloat(n) * Self.step : on ? 5 : 30)
+            y: down ? Self.pad + under(on ? n : model.row.count + n) : on ? 5 : 30)
         .zIndex(moved == person.id ? 1000 : on ? Double(500 - n) : 0)
         .animation(Self.fall.delay(down ? Double(min(n, 8)) * 0.018 : 0), value: model.dropped)
         .allowsHitTesting(down)

@@ -240,7 +240,7 @@ struct FriendLinkScreen: View {
             defer { adding = false }
             do {
                 guard let api = await Native.api() else { throw APIError.unreadable(CasyStrings.friendLinkFailed) }
-                GroupsModel.shared.friendsAdded(try await api.addFriend(token, errorMessage: CasyStrings.friendLinkFailed))
+                GroupsModel.shared.friendsAdded(try await api.addFriend(token, share: false, errorMessage: CasyStrings.friendLinkFailed))
                 finish(.added)
             } catch {
                 failure = error.localizedDescription

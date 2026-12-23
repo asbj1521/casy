@@ -1,6 +1,6 @@
 /** vote.ts and myEvents.ts, for Events.swift. */
 import { type EventResponse, needsYourAnswer, type SuggestedEvent } from "@/api/events";
-import { phoneEventGroups, sectionEvents, type StagedEvent } from "@/lib/myEvents";
+import { nextTogether, phoneEventGroups, sectionEvents, type StagedEvent } from "@/lib/myEvents";
 import { newlyDecided, pencilItems, scheduledItems, waitingVotes } from "@/lib/homeVotes";
 import {
   allAnswered,
@@ -158,6 +158,11 @@ export function eventsCases(): ParityCase[] {
         scheduled: scheduledItems(events, calendarItems, titleOf, now),
         newlyDecided: ids(newlyDecided(events, new Set(seen), now)),
       },
+    );
+    add(
+      "nextTogether",
+      { events, now },
+      ["p1", "p2", "p3"].map((id) => nextTogether(events, id, now)?.id ?? null),
     );
   }
   return cases;

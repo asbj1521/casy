@@ -65,6 +65,28 @@ export function sectionEvents(events: SuggestedEvent[], now = Date.now()): Event
   return sections;
 }
 
+/**
+ * The next agreed event you and a friend are both in (#306, their sheet in Venner). Not one
+ * either of you said no to.
+ */
+export function nextTogether(
+  events: SuggestedEvent[],
+  profileId: string,
+  now = Date.now(),
+): DatedEvent | null {
+  const isIn = (e: DatedEvent, person: SuggestedEvent["invitees"][number]) =>
+    (person.response ??
+      e.candidates.find((c) => c.id === e.currentDate.id)?.answers[person.profileId]) !==
+    "declined";
+  return (
+    sectionEvents(events, now).scheduled.find(
+      (e) =>
+        e.invitees.some((p) => p.profileId === profileId && isIn(e, p)) &&
+        e.invitees.every((p) => !p.isYou || isIn(e, p)),
+    ) ?? null
+  );
+}
+
 /** Which section an event is in: what it needs from you, or that it's over. */
 type EventStage = keyof EventSections;
 

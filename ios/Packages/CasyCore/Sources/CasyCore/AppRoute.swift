@@ -25,6 +25,9 @@ public enum AppRoute: Equatable, Sendable {
     /// (`/groups`, "groups"), a group (`/groups/<id>`, "group:<id>"), an
     /// invitation waiting for you (`/invited/<id>`, "invitation:<id>").
     case profile(String)
+    /// The shared calendar with just you and a friend who said yes to sharing calendars
+    /// (`/profile/friends?with=<id>`, #306). Venner in an app that doesn't know it.
+    case together(String)
     /// Planlæg for a group, on a day one of your rules found (`/plan/<id>/2026-11-14`, #299), or on none.
     case plan(group: String, day: String?)
 }
@@ -35,16 +38,17 @@ public func appRoute(_ path: String) -> AppRoute? {
     let bare = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? path
     let parts = bare.split(separator: "/").map(String.init)
     guard bare.hasPrefix("/") else { return nil }
+    func asked(_ name: String) -> String? {
+        let query = path.split(separator: "?", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
+        let said = URLComponents(string: "?" + query)?.queryItems?.first { $0.name == name }?.value
+        return said?.isEmpty == false ? said : nil
+    }
     switch parts.count {
     case 0: return .home
     // The computer's QR code (#270): just the app.
     case 1 where parts[0] == "app": return .home
     case 1 where parts[0] == "sign-in":
-        let query = path.split(separator: "?", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
-        let items = URLComponents(string: "?" + query)?.queryItems ?? []
-        guard let hash = items.first(where: { $0.name == "token_hash" })?.value, !hash.isEmpty,
-            let type = items.first(where: { $0.name == "type" })?.value, !type.isEmpty
-        else { return nil }
+        guard let hash = asked("token_hash"), let type = asked("type") else { return nil }
         return .emailLink(tokenHash: hash, type: type)
     case 1 where parts[0] == "events": return .events(nil)
     case 2 where parts[0] == "events": return .events(parts[1])
@@ -52,7 +56,7 @@ public func appRoute(_ path: String) -> AppRoute? {
     case 2 where parts[0] == "friend": return .friend(parts[1])
     case 2 where parts == ["profile", "settings"]: return .settings
     case 1 where parts[0] == "groups": return .profile("groups")
-    case 2 where parts == ["profile", "friends"]: return .profile("friends")
+    case 2 where parts == ["profile", "friends"]: return asked("with").map { .together($0) } ?? .profile("friends")
     // The weak password's note (`?password=new`) and the old address of Sikkerhed.
     case 2 where parts == ["profile", "password"]: return .profile("newPassword")
     case 2 where parts[0] == "groups": return .profile("group:\(parts[1])")

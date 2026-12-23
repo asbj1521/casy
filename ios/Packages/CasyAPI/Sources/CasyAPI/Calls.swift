@@ -121,6 +121,20 @@ private struct GroupRefreshAsk: Encodable, Sendable {
     let freshForSeconds: Int
 }
 
+/// The same two about friends who share calendars with you, in no group together (#306).
+private struct FriendsBusyAsk: Encodable, Sendable {
+    let action = "busy"
+    let profileIds: [String]
+    let from: String
+    let to: String
+}
+
+private struct FriendsRefreshAsk: Encodable, Sendable {
+    let action = "refresh"
+    let profileIds: [String]
+    let freshForSeconds: Int
+}
+
 private struct ConfirmedAction: Encodable, Sendable {
     let action: String
     let confirm: Bool
@@ -156,6 +170,13 @@ private struct GroupAction: Encodable, Sendable {
 private struct TokenAction: Encodable, Sendable {
     let action: String
     let token: String
+}
+
+private struct AddFriend: Encodable, Sendable {
+    let action = "add-friend"
+    let token: String
+    /// The page asked about calendars too, and this was the yes to it (#306).
+    let share: Bool
 }
 
 private struct RenameGroup: Encodable, Sendable {
@@ -977,6 +998,24 @@ extension EdgeFunctions {
             errorMessage: errorMessage)
     }
 
+    /// Your busy time and that of friends who share calendars with you, group or no group (#306):
+    /// at most 19 of them. One who doesn't share is in `notShared`, and nothing is known of theirs.
+    public func friendsBusy(
+        _ profileIds: [String], from: String, to: String, errorMessage: String? = nil
+    ) async throws -> GroupBusy {
+        try await call(
+            "groups", body: FriendsBusyAsk(profileIds: profileIds, from: from, to: to), errorMessage: errorMessage)
+    }
+
+    /// `refreshGroup` for the same friends.
+    public func refreshFriends(
+        _ profileIds: [String], freshForSeconds: Int, errorMessage: String? = nil
+    ) async throws -> GroupRefresh {
+        try await call(
+            "groups", body: FriendsRefreshAsk(profileIds: profileIds, freshForSeconds: freshForSeconds),
+            errorMessage: errorMessage)
+    }
+
     public func invitations(errorMessage: String? = nil) async throws -> [Invitation] {
         let answer: InvitationsAnswer = try await call(
             "groups", body: Action(action: "invitations"), errorMessage: errorMessage)
@@ -1122,10 +1161,11 @@ extension EdgeFunctions {
         try await call("groups", body: TokenAction(action: "preview-friend", token: token), errorMessage: errorMessage)
     }
 
-    /// Yes to a friend link (`addFriend`): friends both ways; answers your friends.
-    public func addFriend(_ token: String, errorMessage: String? = nil) async throws -> [Friend] {
+    /// Yes to a friend link (`addFriend`): friends both ways, and with `share` your calendars
+    /// too (#306); answers your friends, what came of it among them.
+    public func addFriend(_ token: String, share: Bool, errorMessage: String? = nil) async throws -> [Friend] {
         let answer: FriendsAnswer = try await call(
-            "groups", body: TokenAction(action: "add-friend", token: token), errorMessage: errorMessage)
+            "groups", body: AddFriend(token: token, share: share), errorMessage: errorMessage)
         return answer.friends ?? []
     }
 

@@ -3095,23 +3095,6 @@
         }
       }
     },
-    "friends.note": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I kan invitere hinanden til nye grupper."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can invite each other to new groups."
-          }
-        }
-      }
-    },
     "friends.remove": {
       "extractionState": "manual",
       "localizations": {
@@ -3142,6 +3125,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove %@? You can't invite each other until you are friends again."
+          }
+        }
+      }
+    },
+    "share.wantsTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vil dele kalender"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wants to share calendars"
+          }
+        }
+      }
+    },
+    "share.onlyWhen": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun hvornår, aldrig hvad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only when, never what"
+          }
+        }
+      }
+    },
+    "share.byGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gennem jeres gruppe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Through your group"
+          }
+        }
+      }
+    },
+    "share.byGroups": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gennem jeres grupper"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Through your groups"
+          }
+        }
+      }
+    },
+    "friends.removeFriend": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern ven"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove friend"
+          }
+        }
+      }
+    },
+    "friends.removeSharingAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern %@? I deler ikke længere kalender og kan ikke invitere hinanden, før I er venner igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@? You no longer share calendars, and you can't invite each other until you are friends again."
           }
         }
       }
@@ -30159,23 +30244,6 @@
         }
       }
     },
-    "share.wantsTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vil dele kalender med dig"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Want to share calendars with you"
-          }
-        }
-      }
-    },
     "share.promise": {
       "extractionState": "manual",
       "localizations": {
@@ -30240,23 +30308,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sharing calendars"
-          }
-        }
-      }
-    },
-    "share.askedDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spurgt om at dele kalender"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asked to share calendars"
           }
         }
       }

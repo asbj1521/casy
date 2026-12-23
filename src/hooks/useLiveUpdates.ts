@@ -2,7 +2,13 @@ import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { eventsQueryKey } from "@/api/events";
-import { groupsQueryKey, invitationsQueryKey, pulseQuery, type Group } from "@/api/groups";
+import {
+  friendsQueryKey,
+  groupsQueryKey,
+  invitationsQueryKey,
+  pulseQuery,
+  type Group,
+} from "@/api/groups";
 import { useAuth } from "@/context/auth";
 import { membershipKey } from "@/lib/groups";
 import { PUSH_HIDDEN_GRACE_MS, PUSH_SIGNAL_DEBOUNCE_MS, pollDelay } from "@/lib/livePace";
@@ -126,6 +132,7 @@ export function useLiveUpdates() {
     const before = membershipKey(queryClient.getQueryData<Group[]>(groupsQueryKey(userId)));
     void queryClient.invalidateQueries({ queryKey: eventsQueryKey(userId) });
     void queryClient.invalidateQueries({ queryKey: invitationsQueryKey(userId) });
+    void queryClient.invalidateQueries({ queryKey: friendsQueryKey(userId) });
     void queryClient.invalidateQueries({ queryKey: ["group-busy", userId], refetchType: "none" });
     void queryClient.invalidateQueries({ queryKey: groupsQueryKey(userId) }).then(() => {
       const after = membershipKey(queryClient.getQueryData<Group[]>(groupsQueryKey(userId)));

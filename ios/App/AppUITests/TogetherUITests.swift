@@ -170,6 +170,63 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue(group.isSelected)
     }
 
+    /// The world again with these friends beside the groups.
+    private func seed(_ friends: String) async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"friends":[\#(friends)]}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    /// Tilde shares calendars with you and is in none of your groups (#306): in the list beside
+    /// the members, mixed with them freely. Viggo doesn't share, so he isn't. Last is the way to Venner.
+    @MainActor func testAFriendWhoSharesIsInTheList() async throws {
+        try await seed(
+            #"{"profileId":"p-past","name":"Tilde","share":"on"},{"profileId":"p-viggo","name":"Viggo","share":"asked"}"#)
+        let app = open()
+        drop(app)
+        let tilde = app.buttons["together.friend.Tilde"]
+        XCTAssertTrue(tilde.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["together.friend.Viggo"].exists, "he hasn't said yes")
+        tilde.tap()
+        XCTAssertTrue(says(app, "2026-10-07", "alle kan fra 17"), "her day is an hour longer than theirs")
+        Thread.sleep(forTimeInterval: 1)
+        shot("together-friend")
+        // Only her, then planned from there.
+        app.buttons["together.group.Fredagsbar"].tap()
+        app.buttons["together.group.Fredagsbar"].tap()
+        XCTAssertTrue(tilde.waitForExistence(timeout: 3))
+        tilde.tap()
+        XCTAssertTrue(app.buttons["together.face.Tilde"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        shot("together-more")
+        // The + is after everyone else.
+        let more = app.buttons["together.more"]
+        XCTAssertGreaterThan(more.frame.minY, app.buttons["together.friend.Sara"].frame.maxY)
+        more.tap()
+        XCTAssertTrue(app.navigationBars["Venner"].waitForExistence(timeout: 10))
+        shot("together-venner")
+        app.navigationBars["Venner"].buttons["Færdig"].tap()
+        XCTAssertTrue(app.buttons["together.fold"].waitForExistence(timeout: 5))
+        app.buttons["together.fold"].tap()
+        XCTAssertTrue(app.staticTexts["Dig og Tilde"].waitForExistence(timeout: 5), app.staticTexts["together.title"].label)
+    }
+
+    /// Her yes, from the notification: the shared calendar with just the two of you.
+    @MainActor func testAFriendsYesOpensYoursTogether() async throws {
+        try await seed(#"{"profileId":"p-past","name":"Tilde","share":"on"}"#)
+        let tap = ["-casyPush", "YES", "-casyPushPermission", "granted", "-casyPushTap", "/profile/friends?with=p-past"]
+        let app = launch(tap)
+        XCTAssertTrue(app.staticTexts["Dig og Tilde"].waitForExistence(timeout: 15))
+        XCTAssertTrue(says(app, "2026-10-07", "alle kan fra 17"))
+        shot("together-yes")
+        app.terminate()
+        // Taken back before you looked: Venner, where she is.
+        try await seed(#"{"profileId":"p-past","name":"Tilde"}"#)
+        let after = launch(tap)
+        XCTAssertTrue(after.navigationBars["Venner"].waitForExistence(timeout: 15))
+    }
+
     /// A day spread out side by side: who is busy when, the time everyone has, and the next day along.
     func testADaySideBySide() {
         let app = open()

@@ -146,3 +146,11 @@ export function groupSwipe(
   if (group.members.length <= 1) return "delete-alone";
   return group.createdBy === youId ? "delete-for-all" : "leave";
 }
+
+/** What each is called under their face: the first name, or the whole one where two share it. */
+export function calledNames(names: string[]): string[] {
+  const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+  return names.map((name) =>
+    names.filter((other) => first(other) === first(name)).length > 1 ? name : first(name),
+  );
+}

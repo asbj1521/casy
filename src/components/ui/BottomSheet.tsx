@@ -83,6 +83,7 @@ export default function BottomSheet({
   open,
   onClose,
   title,
+  hideTitle = false,
   doneLabel,
   footer,
   onSubmit,
@@ -99,6 +100,8 @@ export default function BottomSheet({
   open: boolean;
   onClose: () => void;
   title: string;
+  /** The title is only for screen readers: the sheet shows it itself (a friend's name, #306). */
+  hideTitle?: boolean;
   /** The text action at the top right. Left out: this sheet has no way to be put away. */
   doneLabel?: string;
   /**
@@ -170,11 +173,12 @@ export default function BottomSheet({
           "min-w-0 break-words text-[1.0625rem] font-bold text-foreground",
           back && "pointer-events-none absolute truncate text-center large-text:inset-x-16",
           back && (back.iconOnly ? "inset-x-16" : "inset-x-24"),
+          hideTitle && "sr-only",
         )}
       >
         {title}
       </h3>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         {action && (
           <button
             type="button"

@@ -15,6 +15,7 @@ import { useT } from "@/i18n/lang";
  */
 export default function ConfirmPanel({
   tone = "danger",
+  title,
   message,
   confirmLabel,
   cancelLabel,
@@ -26,6 +27,8 @@ export default function ConfirmPanel({
   children,
 }: {
   tone?: "danger" | "neutral";
+  /** Defaults to "Are you sure?". */
+  title?: string;
   message: ReactNode;
   confirmLabel: ReactNode;
   /** Defaults to "Cancel". */
@@ -40,6 +43,7 @@ export default function ConfirmPanel({
   return (
     <ConfirmSheet
       danger={tone === "danger"}
+      title={title}
       message={message}
       confirmLabel={confirmLabel}
       cancelLabel={cancelLabel}
@@ -56,6 +60,7 @@ export default function ConfirmPanel({
 
 function ConfirmSheet({
   danger,
+  title,
   message,
   confirmLabel,
   cancelLabel,
@@ -67,6 +72,7 @@ function ConfirmSheet({
   children,
 }: {
   danger: boolean;
+  title?: string;
   message: ReactNode;
   confirmLabel: ReactNode;
   cancelLabel?: string;
@@ -85,7 +91,7 @@ function ConfirmSheet({
       open={open}
       onClose={() => setOpen(false)}
       onClosed={onCancel}
-      title={t.common.areYouSure}
+      title={title ?? t.common.areYouSure}
       doneLabel={cancelLabel ?? t.common.cancel}
       busy={busy}
       footer={

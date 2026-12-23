@@ -44,6 +44,7 @@ enum FriendSharing {
     static func told(_ friends: [Friend]) {
         GroupsModel.shared.friendsAdded(friends)
         PlanModel.shared.friendsNow(friends)
+        TogetherModel.shared.friendsNow(friends)
     }
 }
 
@@ -125,7 +126,6 @@ struct PlanUnknownRow: View {
 /// answer. Pushed from Venner, or a sheet of its own over Planlæg.
 struct ShareAnswerScreen: View {
     let friend: Friend
-    var index = 0
     let answered: () -> Void
 
     @State private var answering: Bool?
@@ -134,8 +134,10 @@ struct ShareAnswerScreen: View {
     /// Laid out as an invitation to a group (InvitationScreen).
     var body: some View {
         VStack(spacing: 0) {
-            Avatar(name: friend.name, index: index, size: .hero, url: friend.avatarUrl.flatMap(URL.init(string:)))
-                .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+            // Their face as in Venner and the shared calendar.
+            if let face = GroupsModel.shared.faces().first(where: { $0.id == friend.profileId }) {
+                TogetherFace(person: face, size: 112, ring: true)
+            }
             Text(CasyStrings.shareWants(friend.name))
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)

@@ -193,14 +193,38 @@ export const da = {
     screenTitle: "Venner",
     empty: "Alle, du er i en gruppe med, kommer her.",
     title: "Venner fra tidligere grupper",
-    note: "I kan invitere hinanden til nye grupper.",
     remove: "Fjern",
     removeAsk: (name: string) =>
       `Fjern ${name}? I kan ikke invitere hinanden, før I er venner igen.`,
+    removeSharingAsk: (name: string) =>
+      `Fjern ${name}? I deler ikke længere kalender og kan ikke invitere hinanden, før I er venner igen.`,
+    removeFriend: "Fjern ven",
     linksInData: "Venskabslinks",
     inData: "Venner fra grupper",
     sharingInData: "Deler kalender med",
     asksInData: "Spørgsmål om at dele kalender",
+  },
+  /** Sharing calendars with a friend (#306). */
+  share: {
+    title: "Del kalender",
+    sharing: "Deler kalender",
+    onlyWhen: "Kun hvornår, aldrig hvad",
+    byGroup: "Gennem jeres gruppe",
+    byGroups: "Gennem jeres grupper",
+    none: "Deler ikke kalender",
+    ask: "Spørg",
+    asked: "Spurgt",
+    askOne: (name: string) =>
+      `Siger ${name} ja, ser I, hvornår hinanden er optaget, men aldrig med hvad. I kan begge stoppe når som helst.`,
+    wantsTo: (name: ReactNode) => <>{name} vil dele kalender</>,
+    wants: (name: string) => `${name} vil dele kalender med dig`,
+    promise:
+      "I ser, hvornår hinanden er optaget, men aldrig med hvad. I kan begge stoppe når som helst.",
+    noIsQuiet: (name: string) => `Siger du nej, får ${name} det ikke at vide.`,
+    answer: "Svar",
+    stop: "Stop",
+    stopAsk: (name: string) =>
+      `Stop med at dele kalender med ${name}? I kan ikke længere se, hvornår hinanden er optaget. Vi giver ikke besked om det.`,
   },
   groupsPage: {
     whatMembersSee: "Hvad kan medlemmerne se?",
@@ -1877,6 +1901,9 @@ export const da = {
   api: {
     friendLink: "Det lykkedes ikke. Prøv igen.",
     friends: "Kunne ikke hente dine venner",
+    shareAsk: "Vi kunne ikke spørge. Prøv igen.",
+    shareAnswer: "Vi kunne ikke gemme dit svar. Prøv igen.",
+    shareStop: "Vi kunne ikke stoppe det. Prøv igen.",
     describeGroup: "Kunne ikke gemme beskrivelsen",
     setPrimeDates: "Kunne ikke gemme valget",
     // The request never got an answer (callFunction): no connection, or too slow.

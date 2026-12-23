@@ -34,6 +34,14 @@ public struct GroupMember: Codable, Sendable, Equatable, Identifiable {
     public var avatarUrl: String?
 
     public var id: String { profileId }
+
+    public init(profileId: String, name: String, isYou: Bool, joinedAt: String = "", avatarUrl: String? = nil) {
+        self.profileId = profileId
+        self.name = name
+        self.isYou = isYou
+        self.joinedAt = joinedAt
+        self.avatarUrl = avatarUrl
+    }
 }
 
 public struct Group: Codable, Sendable, Equatable, Identifiable {
@@ -102,8 +110,15 @@ public struct GroupPeople: Sendable, Equatable {
 public func participantsFromGroup(
     _ group: Group, _ data: GroupBusy?, markYou: (String) -> String = { $0 }, now: Int64, _ timeZone: String
 ) -> GroupPeople {
-    let connected = group.members.filter { data?.connected[$0.profileId] == true }
-    let searched = !connected.isEmpty || data == nil ? connected : group.members
+    participantsFrom(group.members, data, markYou: markYou, now: now, timeZone)
+}
+
+/// The same for people who needn't be a group: friends who share calendars with you (#306).
+public func participantsFrom(
+    _ members: [GroupMember], _ data: GroupBusy?, markYou: (String) -> String = { $0 }, now: Int64, _ timeZone: String
+) -> GroupPeople {
+    let connected = members.filter { data?.connected[$0.profileId] == true }
+    let searched = !connected.isEmpty || data == nil ? connected : members
     let people = searched.map { m in
         Participant(
             profileId: m.profileId, name: m.isYou ? markYou(m.name) : m.name,
@@ -113,7 +128,7 @@ public func participantsFromGroup(
     }
     return GroupPeople(
         participants: withHolidayBlocks(people, timeZone, now: now),
-        waitingFor: group.members.filter { data?.connected[$0.profileId] != true },
+        waitingFor: members.filter { data?.connected[$0.profileId] != true },
         outdated: connected.compactMap { m in data?.outdated?[m.profileId].map { (m, $0) } })
 }
 
@@ -225,6 +240,8 @@ public struct FriendsAnswer: Codable, Sendable, Equatable {
 /// Who a friend link is from: their name and picture, nil once their account is gone.
 public struct FriendPreview: Codable, Sendable, Equatable {
     public var friend: Person
+    /// Made with the text that says a yes shares calendars too (#306); older links make friends only.
+    public var shares: Bool?
 
     public struct Person: Codable, Sendable, Equatable {
         public var name: String?

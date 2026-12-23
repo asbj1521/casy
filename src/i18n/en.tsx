@@ -181,14 +181,38 @@ export const en: Messages = {
     screenTitle: "Friends",
     empty: "Everyone you are in a group with shows up here.",
     title: "Friends from earlier groups",
-    note: "You can invite each other to new groups.",
     remove: "Remove",
     removeAsk: (name: string) =>
       `Remove ${name}? You can't invite each other until you are friends again.`,
+    removeSharingAsk: (name: string) =>
+      `Remove ${name}? You no longer share calendars, and you can't invite each other until you are friends again.`,
+    removeFriend: "Remove friend",
     linksInData: "Friend links",
     inData: "Friends from groups",
     sharingInData: "Sharing calendars with",
     asksInData: "Questions about sharing calendars",
+  },
+  /** Sharing calendars with a friend (#306). */
+  share: {
+    title: "Share calendars",
+    sharing: "Sharing calendars",
+    onlyWhen: "Only when, never what",
+    byGroup: "Through your group",
+    byGroups: "Through your groups",
+    none: "Not sharing calendars",
+    ask: "Ask",
+    asked: "Asked",
+    askOne: (name: string) =>
+      `If ${name} says yes, you see when each other is busy, but never with what. Either of you can stop at any time.`,
+    wantsTo: (name: ReactNode) => <>{name} wants to share calendars</>,
+    wants: (name: string) => `${name} wants to share calendars with you`,
+    promise:
+      "You see when each other is busy, but never with what. Either of you can stop at any time.",
+    noIsQuiet: (name: string) => `If you say no, ${name} isn't told.`,
+    answer: "Answer",
+    stop: "Stop",
+    stopAsk: (name: string) =>
+      `Stop sharing calendars with ${name}? You can no longer see when each other is busy. We don't tell anyone.`,
   },
   groupsPage: {
     whatMembersSee: "What can members see?",
@@ -1799,6 +1823,9 @@ export const en: Messages = {
   api: {
     friendLink: "That did not work. Please try again.",
     friends: "Couldn't load your friends",
+    shareAsk: "We couldn't ask. Try again.",
+    shareAnswer: "We couldn't save your answer. Try again.",
+    shareStop: "We couldn't stop it. Try again.",
     describeGroup: "Couldn't save the description",
     setPrimeDates: "Couldn't save that",
     // The request never got an answer (callFunction): no connection, or too slow.

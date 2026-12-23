@@ -12,6 +12,7 @@ export default function Sheet({
   open,
   onClose,
   title,
+  hideTitle,
   closeLabel,
   footer,
   onSubmit,
@@ -23,6 +24,8 @@ export default function Sheet({
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Only for screen readers: the sheet shows it itself. */
+  hideTitle?: boolean;
   closeLabel: string;
   footer?: ReactNode;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
@@ -38,6 +41,7 @@ export default function Sheet({
       open={open}
       onClose={onClose}
       title={title}
+      hideTitle={hideTitle}
       doneLabel={closeLabel}
       footer={footer}
       onSubmit={onSubmit}

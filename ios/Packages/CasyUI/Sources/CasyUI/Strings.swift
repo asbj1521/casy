@@ -236,9 +236,10 @@ public enum CasyStrings {
     public static var friendsSharingInData: String { text("friends.sharingInData") }
     public static var friendsAsksInData: String { text("friends.asksInData") }
     public static var friendsEmpty: String { text("friends.empty") }
-    public static var friendsNote: String { text("friends.note") }
     public static var friendsRemove: String { text("friends.remove") }
     public static func friendsRemoveAsk(_ value: String) -> String { String(format: text("friends.removeAsk"), value) }
+    public static var friendsRemoveFriend: String { text("friends.removeFriend") }
+    public static func friendsRemoveSharingAsk(_ name: String) -> String { String(format: text("friends.removeSharingAsk"), name) }
     public static var friendsFailed: String { text("friends.failed") }
     public static var friendLinkAdd: String { text("friendLink.add") }
     public static var weakPasswordMessage: String { text("weakPasswordNotice.message") }
@@ -1099,12 +1100,14 @@ public enum CasyStrings {
     public static var shareAskMany: String { text("share.askMany") }
     public static var shareFailed: String { text("share.failed") }
     public static func shareWants(_ name: String) -> String { String(format: text("share.wants"), name) }
-    public static var shareWantsTitle: String { text("share.wantsTitle") }
+    public static func shareWantsTo(_ name: String) -> String { String(format: text("share.wantsTo"), name) }
     public static var sharePromise: String { text("share.promise") }
     public static func shareNoIsQuiet(_ name: String) -> String { String(format: text("share.noIsQuiet"), name) }
     public static var shareAnswer: String { text("share.answer") }
     public static var shareSharing: String { text("share.sharing") }
-    public static var shareAskedDetail: String { text("share.askedDetail") }
+    public static var shareOnlyWhen: String { text("share.onlyWhen") }
+    public static var shareByGroup: String { text("share.byGroup") }
+    public static var shareByGroups: String { text("share.byGroups") }
     public static var shareStop: String { text("share.stop") }
     public static func shareStopAsk(_ name: String) -> String { String(format: text("share.stopAsk"), name) }
     public static var shareAnswerFailed: String { text("share.answerFailed") }

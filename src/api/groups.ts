@@ -497,10 +497,34 @@ export function friendsQuery(userId: string) {
   });
 }
 
-export async function removeFriend(profileId: string): Promise<Friend[]> {
-  const { friends } = await callFunction<{ friends: Friend[] }>("groups", {
-    body: { action: "remove-friend", profileId },
-    errorMessage: currentMessages().api.friends,
-  });
+/** How many friends ask to share calendars and wait for your answer. */
+export const shareAsks = (friends: Friend[] | undefined) =>
+  (friends ?? []).filter((f) => f.share === "asks").length;
+
+/** An action about a friend, answered with your friends as they are after it. */
+async function aboutFriend(
+  body: { action: string; profileId: string; yes?: boolean },
+  errorMessage: string,
+): Promise<Friend[]> {
+  const { friends } = await callFunction<{ friends: Friend[] }>("groups", { body, errorMessage });
   return friends;
+}
+
+export function removeFriend(profileId: string): Promise<Friend[]> {
+  return aboutFriend({ action: "remove-friend", profileId }, currentMessages().api.friends);
+}
+
+/** Asks a friend to share calendars (#306); a yes if they have asked you. */
+export function askToShare(profileId: string): Promise<Friend[]> {
+  return aboutFriend({ action: "share-ask", profileId }, currentMessages().api.shareAsk);
+}
+
+/** Your answer to a friend who asked. A no is never told. */
+export function answerShare(profileId: string, yes: boolean): Promise<Friend[]> {
+  return aboutFriend({ action: "share-answer", profileId, yes }, currentMessages().api.shareAnswer);
+}
+
+/** Stops sharing calendars, for both of you. */
+export function stopSharing(profileId: string): Promise<Friend[]> {
+  return aboutFriend({ action: "share-stop", profileId }, currentMessages().api.shareStop);
 }

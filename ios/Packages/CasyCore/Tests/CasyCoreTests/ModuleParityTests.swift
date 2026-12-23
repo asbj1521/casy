@@ -297,6 +297,12 @@ private func idOrNull(_ date: CandidateDate?) -> JSONValue { date.map { .string(
                     scheduledItems(events, calendarItems: try a["calendarItems"].decoded(), titleOf: titleOf, now: now)),
                 "newlyDecided": ids(newlyDecided(events, seen: Set(try a["seen"].decoded([String].self)), now: now)),
             ])
+        case "nextTogether":
+            let events: [SuggestedEvent] = try a["events"].decoded()
+            return .array(
+                ["p1", "p2", "p3"].map { id in
+                    nextTogether(events, with: id, now: now).map { .string($0.id) } ?? .null
+                })
         case "lists":
             let events: [SuggestedEvent] = try a["events"].decoded()
             let sections = sectionEvents(events, now: now)

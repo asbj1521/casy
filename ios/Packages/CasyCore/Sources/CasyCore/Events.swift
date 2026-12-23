@@ -536,6 +536,19 @@ public func sectionEvents(_ events: [SuggestedEvent], now: Int64) -> EventSectio
     return sections
 }
 
+/// The next agreed event you and a friend are both in (#306, their sheet in Venner), the
+/// web's `nextTogether`. Not one either of you said no to.
+public func nextTogether(_ events: [SuggestedEvent], with profileId: String, now: Int64) -> SuggestedEvent? {
+    func isIn(_ event: SuggestedEvent, _ person: EventInvitee) -> Bool {
+        let answers = event.candidates.first { $0.id == event.currentDate?.id }?.answers
+        return (person.response ?? answers?[person.profileId]) != .declined
+    }
+    return sectionEvents(events, now: now).scheduled.first { event in
+        event.invitees.contains { $0.profileId == profileId && isIn(event, $0) }
+            && event.invitees.allSatisfy { !$0.isYou || isIn(event, $0) }
+    }
+}
+
 /// Every event the page shows, section by section, each with its section.
 public func eventsInOrder(_ sections: EventSections) -> [StagedEvent] {
     sections.toSwipe.map { StagedEvent(stage: .toSwipe, event: $0) }

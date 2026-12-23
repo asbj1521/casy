@@ -2,7 +2,7 @@ import { type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, CalendarSearch, User, type LucideIcon } from "lucide-react";
 
-import { invitationsQuery } from "@/api/groups";
+import { friendsQuery, invitationsQuery, shareAsks } from "@/api/groups";
 import { useSignedInUser } from "@/context/auth";
 import { useEventsBadge } from "@/hooks/useEventsBadge";
 import { useT } from "@/i18n/lang";
@@ -60,9 +60,11 @@ export default function HomeBar({
   const t = useT();
   const userId = useSignedInUser().id;
   // Each badge sits on the button that leads to the answer: votes waiting on
-  // you on Aftaler, group invitations on the profile (its Groups row says which).
+  // you on Aftaler, group invitations and friends who ask to share calendars on
+  // the profile (its rows say which).
   const eventsBadge = useEventsBadge();
   const { data: invitations } = useQuery(invitationsQuery(userId));
+  const { data: friends } = useQuery(friendsQuery(userId));
 
   return (
     <div
@@ -100,7 +102,7 @@ export default function HomeBar({
         ref={profileRef}
         icon={User}
         label={t.nav.profileShort}
-        badge={invitations?.length}
+        badge={(invitations?.length ?? 0) + shareAsks(friends)}
         onClick={onProfile}
         onPointerDown={prefetch?.profile}
       />

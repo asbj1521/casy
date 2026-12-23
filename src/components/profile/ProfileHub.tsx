@@ -1,8 +1,9 @@
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound, LogOut, ShieldCheck, Trash2, Contact } from "lucide-react";
+import { KeyRound, LogOut, ShieldCheck, Trash2 } from "lucide-react";
 
 import { adminStatusQuery } from "@/api/adminStatus";
+import FriendsRow from "@/components/profile/FriendsRow";
 import GroupsRow from "@/components/profile/GroupsRow";
 import NameCard from "@/components/profile/NameCard";
 import SettingsRow from "@/components/profile/SettingsRow";
@@ -56,7 +57,7 @@ export function ProfileHubList() {
       <ListGroup>
         <SettingsRow />
         <GroupsRow />
-        <ListRow to="/profile/friends" icon={Contact} label={t.friends.screenTitle} />
+        <FriendsRow />
       </ListGroup>
 
       <ListGroup>
