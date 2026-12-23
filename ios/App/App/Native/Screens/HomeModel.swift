@@ -148,6 +148,16 @@ final class HomeModel {
         return block
     }
 
+    /// An all-day event that only may take its days ("Måske optaget", guessed or chosen, #310):
+    /// drawn striped on the month and the day.
+    func unsure(_ segment: DaySegment) -> Bool {
+        guard let block = occurrence(segment),
+            EventDaysPicture.wholeDays(instantOrZero(block.start), instantOrZero(block.end))
+        else { return false }
+        let base = calendars.first { $0.id == segment.calendarId }?.priority ?? "normal"
+        return eventLevel(own: block.eventPriority, guess: block.guess, calendar: base) == "maybe"
+    }
+
     /// Show the last dismissed choice immediately. Reopening and editing the
     /// same event while offline or on a slow connection must preserve write order.
     func saveLevel(_ level: String?, for block: OverviewBlock) {
@@ -181,10 +191,13 @@ final class HomeModel {
             if pendingLevels[key]?.id == id {
                 pendingLevels[key] = nil
                 DayOfCalendar.forgetDays()
+                layOut()
             }
         }
         pendingLevels[key] = PendingLevel(id: id, level: level, task: task)
         DayOfCalendar.forgetDays()
+        // Its stripes come or go on the month at once.
+        layOut()
     }
 
     private(set) var calendars: [OverviewCalendar] = []
@@ -461,7 +474,19 @@ final class HomeModel {
     private func layOut() {
         let extras = extras
         let shown = landing.map { l in extras.filter { !($0.start == l.start && $0.end == l.end && $0.pencil != true) } } ?? extras
-        let items = shown + calendarShown(extras)
+        let items =
+            shown
+            + calendarShown(extras).map { item in
+                guard EventDaysPicture.wholeDays(item.start, item.end),
+                    unsure(
+                        DaySegment(
+                            calendarId: item.calendarId, start: item.start, end: item.end, allDay: true,
+                            continuesBefore: false, continuesAfter: false))
+                else { return item }
+                var item = item
+                item.maybe = true
+                return item
+            }
         let first = startOfMonth(Native.now, appTimeZone)
         layoutTask?.cancel()
         layoutTask = Task {

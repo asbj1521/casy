@@ -596,6 +596,80 @@ final class HomeUITests: XCTestCase {
         waitForExpectations(timeout: 5)
     }
 
+    /// Scrolled down and back up again, the title is still the month under it (it stayed on
+    /// "Januar" over February and March, 23 Dec 2026).
+    func testTheTitleFollowsTheScrollBackUp() throws {
+        let app = launch()
+        let months = app.scrollViews["home.months"]
+        for _ in 0..<4 { months.swipeUp() }
+        var looked = 0
+        for _ in 0..<8 {
+            months.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).press(
+                forDuration: 0.05, thenDragTo: months.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)),
+                withVelocity: .default, thenHoldForDuration: 0.3)
+            // The week lying across the header's edge says which month it is.
+            let edge = title(app).frame.maxY + 40
+            let days = try months.snapshot()
+            guard let day = Self.first(days, where: {
+                $0.identifier.hasPrefix("day.202") && $0.frame.minY < edge - 10 && $0.frame.maxY > edge
+            }) else { continue }
+            looked += 1
+            let names = ["Januar", "Februar", "Marts", "April", "Maj", "Juni", "Juli", "August", "September",
+                         "Oktober", "November", "December"]
+            let month = names[Int(day.identifier.split(separator: "-")[1])! - 1]
+            XCTAssertTrue(title(app).label.hasPrefix(month), "\(title(app).label) over \(day.identifier)")
+        }
+        XCTAssertGreaterThan(looked, 2)
+    }
+
+    private static func first(
+        _ element: XCUIElementSnapshot, where fits: (XCUIElementSnapshot) -> Bool
+    ) -> XCUIElementSnapshot? {
+        if fits(element) { return element }
+        for child in element.children { if let found = first(child, where: fits) { return found } }
+        return nil
+    }
+
+    /// An all-day event we can't tell about is striped on the month and the day (#310), one that
+    /// takes the working hours isn't; and the stripes follow the owner's own choice at once.
+    @MainActor func testAnAllDayEventNobodyCanTellIsStriped() async throws {
+        for (guess, striped) in [("maybe", true), ("day", false)] {
+            var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+            reset.httpMethod = "POST"
+            reset.httpBody = Data(
+                #"{"guessed":[{"calendarId":"cal-private","start":"2026-10-18T22:00:00.000Z","end":"2026-10-23T22:00:00.000Z","guess":"\#(guess)"}]}"#
+                    .utf8)
+            _ = try await URLSession.shared.data(for: reset)
+            let app = launch(["-casyTheme", striped ? "dark" : "light", "-casy.appearance", striped ? "dark" : "light"])
+            shot("stripes-month-\(guess)")
+            app.buttons["day.2026-10-20"].tap()
+            let bars = app.buttons.matching(NSPredicate(format: "label == %@", "Privat"))
+            XCTAssertTrue(bars.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+            // The day's own, not the days' beside it.
+            let bar = try XCTUnwrap(bars.allElementsBoundByIndex.first { (0..<200).contains($0.frame.minX) })
+            XCTAssertEqual(bar.value as? String ?? "", striped ? "Måske optaget" : "")
+            shot("stripes-day-\(guess)")
+            if striped {
+                bar.tap()
+                let sheet = app.navigationBars["Tirsdag 20. oktober"]
+                XCTAssertTrue(sheet.waitForExistence(timeout: 5), app.debugDescription)
+                let slider = app.descendants(matching: .any)["event.priority"].firstMatch
+                XCTAssertTrue(slider.waitForExistence(timeout: 5))
+                slider.coordinate(withNormalizedOffset: CGVector(dx: 0.64, dy: 0.5)).press(
+                    forDuration: 0.15, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)))
+                XCTAssertEqual(slider.value as? String, "Optaget hele dagen")
+                shot("stripes-own")
+                sheet.buttons["Færdig"].tap()
+                let plain = NSPredicate { _, _ in (bar.value as? String ?? "") == "" }
+                await fulfillment(of: [expectation(for: plain, evaluatedWith: nil)], timeout: 5)
+                app.buttons["day.back"].tap()
+                XCTAssertTrue(app.buttons["home.today"].waitForExistence(timeout: 5))
+                shot("stripes-month-own")
+            }
+            app.terminate()
+        }
+    }
+
     /// Signed in with a password weaker than today's rules (#147): the note over
     /// the home page leads to Sikkerhed with the new password's form open.
     func testAWeakPasswordsNoteLeadsToANewOne() {

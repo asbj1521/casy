@@ -234,6 +234,7 @@ private struct AllDayRows: View {
             }
             ForEach(Array(shown.enumerated()), id: \.offset) { _, s in
                 let rgb = calendar.color(s.calendarId)
+                let unsure = HomeModel.shared.unsure(s)
                 Button { open(ShownEvent(segment: s, calendar: calendar)) } label: {
                     Text(verbatim: calendar.label(s))
                         .font(.system(size: 12, weight: .semibold))
@@ -242,11 +243,15 @@ private struct AllDayRows: View {
                         .padding(.leading, 7)
                         .padding(.trailing, 4)
                         .frame(maxWidth: .infinity, minHeight: 20, maxHeight: 20, alignment: .leading)
-                        .background(Color(rgb: CasyCore.tint(rgb, dark: dark)))
+                        .background {
+                            Color(rgb: CasyCore.tint(rgb, dark: dark))
+                            if unsure { PerhapsStripes.onBar(rgb) }
+                        }
                         .overlay(alignment: .leading) { Rectangle().fill(Color(rgb: rgb)).frame(width: 3) }
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
                 .buttonStyle(.plain)
+                .accessibilityValue(unsure ? CasyStrings.named("eventLevel", "days.maybe") : "")
             }
             if full {
                 Text(verbatim: "+\(trips.count + list.count - shown.count - min(trips.count, Self.rows))")
@@ -1179,7 +1184,7 @@ struct EventDaysPicture: View {
                             .opacity(level == "free" ? 0 : 1)
                         ZStack {
                             Theme.zinc400.color
-                            Stripes().stroke(Theme.card.color.opacity(0.65), lineWidth: 4)
+                            PerhapsStripes().stroke(Theme.card.color.opacity(0.65), lineWidth: 4)
                                 .opacity(level == "maybe" ? 1 : 0)
                         }
                         .frame(height: busy)
@@ -1196,18 +1201,26 @@ struct EventDaysPicture: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: level)
         .accessibilityHidden(true)
     }
+}
 
-    /// Slanted stripes across all of it: perhaps.
-    private struct Stripes: Shape {
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            var x = rect.minX - rect.height
-            while x < rect.maxX {
-                path.move(to: CGPoint(x: x, y: rect.maxY))
-                path.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
-                x += 11
-            }
-            return path
+/// Slanted stripes across all of it: perhaps (#310). On an event's days, and on its bar
+/// in the month and the day.
+struct PerhapsStripes: Shape {
+    var gap: CGFloat = 11
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        var x = rect.minX - rect.height
+        while x < rect.maxX {
+            path.move(to: CGPoint(x: x, y: rect.maxY))
+            path.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
+            x += gap
         }
+        return path
+    }
+
+    /// Over a bar's tint, in its calendar's own colour.
+    static func onBar(_ rgb: String) -> some View {
+        PerhapsStripes(gap: 8).stroke(Color(rgb: rgb).opacity(0.2), lineWidth: 3)
     }
 }

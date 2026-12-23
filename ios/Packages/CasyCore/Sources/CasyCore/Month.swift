@@ -22,10 +22,12 @@ public struct MonthItem: Codable, Sendable, Equatable, Hashable {
     public var pulse: Bool?
     /// Its length changes as Casy guesses: it glides to each new one.
     public var grow: Bool?
+    /// An all-day event that may leave you free (#310, "Måske optaget"): striped. Only the app's.
+    public var maybe: Bool?
 
     public init(
         calendarId: String, start: Int64, end: Int64, label: String,
-        pencil: Bool? = nil, pulse: Bool? = nil, grow: Bool? = nil
+        pencil: Bool? = nil, pulse: Bool? = nil, grow: Bool? = nil, maybe: Bool? = nil
     ) {
         self.calendarId = calendarId
         self.start = start
@@ -34,6 +36,7 @@ public struct MonthItem: Codable, Sendable, Equatable, Hashable {
         self.pencil = pencil
         self.pulse = pulse
         self.grow = grow
+        self.maybe = maybe
     }
 }
 

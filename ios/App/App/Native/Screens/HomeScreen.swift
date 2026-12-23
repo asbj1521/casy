@@ -1102,16 +1102,33 @@ private struct MonthList: View, Equatable {
                     // Its short name (the 28 point row just above its weeks) at or past the header's
                     // bottom edge: the title's month, the instant MonthLabel goes by the same edge
                     // (#286). Only a crossing calls back, however fast it scrolls.
-                    .onGeometryChange(for: Bool.self) { [headerBottom] proxy in
-                        proxy.frame(in: .global).minY - 28 - headerBottom <= 0.5
-                    } action: { now in
-                        reach(row.month.id, now)
-                    }
-                    .onDisappear { reach(row.month.id, false) }
+                    .modifier(Reaching(headerBottom: headerBottom) { reach(row.month.id, $0) })
                 }
             }
         }
         .scrollTargetLayout()
+    }
+}
+
+/// Tells when a month's weeks reach the header or leave it. A month scrolled away counts as
+/// neither, and is told again as it comes back: the list may keep it meanwhile, and a crossing
+/// it has already told is no change to SwiftUI, so the title stayed on the month before
+/// (23 Dec 2026).
+private struct Reaching: ViewModifier {
+    let headerBottom: CGFloat
+    let tell: (Bool) -> Void
+    @State private var past = false
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: Bool.self) { [headerBottom] proxy in
+                proxy.frame(in: .global).minY - 28 - headerBottom <= 0.5
+            } action: { now in
+                past = now
+                tell(now)
+            }
+            .onAppear { if past { tell(true) } }
+            .onDisappear { tell(false) }
     }
 }
 
@@ -1321,6 +1338,7 @@ private struct WeekRow: View {
                             .overlay(shape.strokeBorder(Theme.primary.color, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
                     } else {
                         shape.fill(Color(rgb: CasyCore.tint(rgb, dark: dark)))
+                            .overlay { if p.item.maybe == true { PerhapsStripes.onBar(rgb).clipShape(shape) } }
                     }
                 }
                 .overlay {
