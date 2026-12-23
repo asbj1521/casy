@@ -1,4 +1,4 @@
-# App Store listing (#146, #271)
+# App Store listing (#146, #271, #202)
 
 The texts for the App Store page, in both languages, ready to paste into App
 Store Connect. From 1.1.0 the app is "Vi finder lige en dag" in Danish and "We'll find a day"
@@ -11,7 +11,7 @@ same texts). No emojis and no long dashes. Limits are Apple's: name 30,
 subtitle 30, promotional text 170, keywords 100 (comma separated, no spaces
 after the commas), description 4000.
 
-Written to be true to what 1.1.0 does (the data paragraph follows the calendar
+Written to be true to what 2.0.0 does (the data paragraph follows the calendar
 permission text and the privacy policy: change all three together). Google and
 Outlook calendars are not mentioned: in the app they come in through the
 phone's own calendars.
@@ -22,8 +22,8 @@ phone's own calendars.
 |---|---|
 | Bundle id | app.casy |
 | Devices | iPhone only (`TARGETED_DEVICE_FAMILY = 1`, #147), so no iPad screenshots |
-| Version | 1.1.0, the same as the build. 1.0.3 was never sent to review: its changes ship in 1.1.0 |
-| Release | **Manually release this version**, so Apple's approval doesn't set the launch day (#272) |
+| Version | 2.0.0, the same as the build |
+| Release | **Manually release this version**, so Apple's approval doesn't set the day. Choose the **phased release** as well: this is an update |
 | Primary category | Productivity |
 | Secondary category | Lifestyle |
 | Price | Free |
@@ -52,21 +52,21 @@ strongest field, then the subtitle, then the hidden keywords. So:
 
 The name, subtitle and keywords only change with a new version.
 
-### In App Store Connect, step by step (1.1.0)
+### In App Store Connect, step by step (2.0.0)
 
 1. https://appstoreconnect.apple.com/apps, the app, then "+" next to iOS App
-   for version **1.1.0**.
-2. **App Information** (left menu), **Localizable Information**: for each of
-   Danish, English (U.K.) and English (U.S.) (switch at the top right, "+" to
-   add one), the name and subtitle below. **Primary Language**: Danish.
-3. In the 1.1.0 version page, for each language: the screenshots, the
-   promotional text, the description, the keywords and What's New below.
-   Screenshots: the five in "Casy App Store screenshots light/1.1.0 Dansk"
-   (Danish) and "1.1.0 English" (both English pages).
-4. **Build**: the 1.1.0 build from `npm run release:ios` on `release/1.1.0`.
-5. **Version Release**: "Manually release this version".
+   for version **2.0.0**. The name and subtitle stay as they are.
+2. In the 2.0.0 version page, for each of Danish, English (U.K.) and English
+   (U.S.) (switch at the top right): the screenshots, the promotional text, the
+   description, the keywords and What's New below. Screenshots: the six in
+   "Casy App Store screenshots light/2.0.0 Dansk" (Danish) and "2.0.0 English"
+   (both English pages), under the 6.3 inch iPhone; take the old ones out.
+3. **Build**: the 2.0.0 build from `npm run release:ios` on `main`.
+4. **App Review Information**: the notes below, and Alex's password after
+   `npm run review-demo`.
+5. **Version Release**: "Manually release this version", and the phased release.
 6. **Add for Review**, then **Submit**. When Apple has approved it, it waits
-   for launch day's "Release This Version".
+   for "Release This Version".
 
 ## Danish (primary)
 
@@ -74,45 +74,54 @@ The name, subtitle and keywords only change with a new version.
 
 **Subtitle** (25/30): Find dagen, hvor alle kan
 
-**Promotional text** (158/170):
-Lav en gruppe, og lad os lægge jeres kalendere oven på hinanden. Vi finder de datoer, der passer alle. Swipe ja eller nej, og aftalen lander i alles kalender.
+**Promotional text** (140/170):
+Læg alles kalendere oven på hinanden, og se grønt, når alle kan. Vi foreslår de bedste datoer, I swiper ja eller nej, og så er dagen fundet.
 
 **Keywords** (99/100):
 casy,kalender,planlægning,gruppe,venner,aftale,møde,fælles,ledig,invitation,afstemning,dato,weekend
 
-**Description** (1985/4000):
+**Description** (2046/4000):
 
 "Vi finder lige en dag." Det siger alle i gruppechatten, og så sker der ikke mere. Nu gør der. Appen lægger jeres kalendere oven på hinanden og viser de dage, hvor alle kan.
 
 Sådan virker det
-1. Lav en gruppe, og inviter dine venner fra dine kontakter, med et link eller med en QR-kode. Ét link er nok: det fører til appen, og efter log ind er man med i gruppen.
+1. Lav en gruppe, og inviter dine venner med et link eller en QR-kode. Ét link er nok: det fører til appen og ind i gruppen.
 2. Alle lader os se, hvornår de er optaget, i de kalendere, der allerede ligger på telefonen.
-3. Du beskriver, hvad I skal: en aften, en weekend eller en hel ferie. Vi lægger alles kalendere oven på hinanden og viser de datoer, der passer alle.
-4. Datoerne sendes til gruppen, og vennerne swiper ja eller nej. Vi vælger den dato, ingen har sagt nej til.
-5. Når aftalen er landet, kommer den i din kalender.
+3. Du vælger, hvad I skal: en aften, en fast aftale eller en hel ferie. Vi finder de bedste datoer.
+4. Datoerne sendes til gruppen, og vennerne swiper ja eller nej.
+5. Når dagen er fundet, kan den lægges i alles kalender.
 
-Det kan appen
-- Vise de første datoer, hvor alle kan, til en middag, en weekend eller en tur.
-- Vise måneden dag for dag, så du ser, hvor der er plads.
-- Lade gruppen stemme ved at swipe: ja til højre, nej til venstre, og op for "helst ikke".
-- Påminde dem, der mangler at stemme, med et enkelt tryk.
-- Tage hensyn til, hvem der er med, hvem der gerne må være med, og hvor mange der mindst skal kunne.
-- Planlægge med AI: skriv eller sig, hvad I vil, og vi sætter det op for dig.
-- Sortere dine kalendere, forstå hvad dine aftaler betyder, og finde dine rejser med AI. Det hele er valgfrit: AI'en gør intet, før du siger ja.
-- Lægge den aftalte dato i din kalender, eller gøre det af sig selv.
-- Give dig besked, når du skal stemme, og når datoen er på plads. Du vælger selv, hvad du får besked om.
-- Logge dig ind med din Apple-konto, så du er i gang på et øjeblik.
+Se det med det samme
+- Læg dine venners kalendere oven på din egen måned. Dagen bliver grøn, når alle kan.
+- Kan alle aldrig på samme tid? Du bestemmer, hvor mange der må mangle, og hvem der skal med.
+- Del kalender med en ven, og planlæg sammen uden at lave en gruppe.
+
+Dine regler
+- Sig det med dine egne ord: aldrig før kl. 10 i weekenden, højst to aftaler om ugen, ikke i skoleferien.
+- Vi finder kun datoer, der passer med dine regler. Dine grupper ser aldrig reglerne, kun at du ikke kan.
+
+Det kan appen også
+- Faste aftaler, for eksempel den første fredag i måneden.
+- Afstemning med et swipe: ja til højre, nej til venstre, og op for "helst ikke".
+- Et enkelt tryk påminder dem, der mangler at stemme.
+- Planlæg med AI: skriv eller sig, hvad I vil, og vi sætter det op for dig.
+- AI, der sorterer dine kalendere, finder dine rejser og gætter på, om en heldagsaftale lader dig have aftenen fri. Det er valgfrit: AI'en gør intet, før du siger ja.
+- Besked, når du skal stemme, og når dagen er fundet. Du vælger selv, hvad du får besked om.
 
 Dine data
-Vi får kun at vide, hvornår du er optaget, ikke hvad dine aftaler hedder. Navnene bliver på din telefon, medmindre du selv siger ja til vores AI. Dine venner ser kun, at du ikke kan, og hvornår. Der er ingen reklamer og ingen sporing. Du kan se alt, vi har om dig, hente en kopi og slette din konto i appen.
+Fra dine kalendere får vi kun at vide, hvornår du er optaget, ikke hvad dine aftaler hedder. Navnene bliver på din telefon, medmindre du selv siger ja til vores AI. Dine venner ser kun, at du ikke kan, og hvornår. Der er ingen reklamer og ingen sporing. Du kan se alt, vi har om dig, hente en kopi og slette din konto i appen.
 
 Lavet i Danmark, og gratis.
 
-**What's New** (194/4000):
+**What's New** (437/4000):
 
-Casy hedder nu Vi finder lige en dag. Samme app, samme grupper, nyt navn.
+Hele appen er bygget forfra til iPhone, og den kan meget mere.
 
-Nyt: Påmind dem, der mangler at stemme. Og én invitation virker nu hele vejen: hent appen, log ind, og du er i gruppen.
+- Grønt, når alle kan: læg dine venners kalendere oven på din egen måned.
+- Dine regler: sig det med dine egne ord, og vi finder kun dage, der passer.
+- Venner: del kalender med en ven, og planlæg uden en gruppe.
+- Faste aftaler: hver uge, hver måned, eller som I vil have det.
+- Heldagsaftaler: med AI slået til gætter vi på, om du har aftenen fri. Du kan altid rette det.
 
 ## English (U.S. and U.K.)
 
@@ -120,76 +129,82 @@ Nyt: Påmind dem, der mangler at stemme. Og én invitation virker nu hele vejen:
 
 **Subtitle** (25/30): Find the day everyone can
 
-**Promotional text** (162/170):
-Make a group and let us lay your calendars on top of each other. We find the dates that suit everyone. Swipe yes or no, and the plan lands in everyone's calendar.
+**Promotional text** (152/170):
+Lay everyone's calendars on top of each other and see green when everyone can. We suggest the best dates, you all swipe yes or no, and the day is found.
 
 **Keywords** (94/100):
 casy,calendar,schedule,group,friends,availability,meeting,poll,plan,invite,shared,weekend,date
 
-**Description** (1980/4000):
+**Description** (2090/4000):
 
 "We'll find a day." Everyone says it in the group chat, and then nothing happens. Now it does. The app lays your calendars on top of each other and shows the days everyone can make.
 
 How it works
-1. Make a group and invite your friends from your contacts, with a link or with a QR code. One link is enough: it leads to the app, and after signing in you are in the group.
+1. Make a group and invite your friends with a link or a QR code. One link is enough: it leads to the app and into the group.
 2. Everyone lets us see when they are busy, in the calendars already on their phone.
-3. You describe what you are planning: an evening, a weekend or a whole holiday. We lay everyone's calendars on top of each other and show the dates that suit everyone.
-4. The dates go to the group, and your friends swipe yes or no. We pick the date nobody said no to.
-5. Once the plan is agreed, it goes into your calendar.
+3. You choose what you are planning: an evening, a recurring event or a whole holiday. We find the best dates.
+4. The dates go to the group, and your friends swipe yes or no.
+5. Once the day is found, it can go into everyone's calendar.
 
-What the app can do
-- Show the first dates everyone can make, for a dinner, a weekend or a trip.
-- Show the month day by day, so you can see where there is room.
-- Let the group vote by swiping: yes to the right, no to the left, and up for "rather not".
+See it at once
+- Lay your friends' calendars on top of your own month. A day turns green when everyone can.
+- Never a time that suits all of you? You decide how many may be missing, and who must be there.
+- Share calendars with a friend and plan together without making a group.
+
+Your rules
+- Say it in your own words: never before 10 on weekends, no more than two events a week, not in the school holidays.
+- We only find dates that fit your rules. Your groups never see the rules, only that you can't make it.
+
+The app can also
+- Plan recurring events, such as the first Friday of the month.
+- Let the group vote with a swipe: yes to the right, no to the left, and up for "rather not".
 - Remind the ones who haven't voted yet, with one tap.
-- Take into account who is coming, who may come, and how many at least must be able to.
 - Plan with AI: write or say what you want, and we set it up for you.
-- Sort your calendars, understand what your events mean and find your trips with AI. All of it is optional: the AI does nothing until you say yes.
-- Add the agreed date to your calendar, or do it by itself.
-- Tell you when it is your turn to vote and when the date is set. You choose what you hear about.
-- Sign you in with your Apple account, so you are up and running in a moment.
+- Use AI to sort your calendars, find your trips and guess whether an all-day event leaves your evening free. It is optional: the AI does nothing until you say yes.
+- Tell you when it is your turn to vote and when the day is found. You choose what you hear about.
 
 Your data
-We only learn when you are busy, not what your events are called. The names stay on your phone unless you yourself say yes to our AI. Your friends only see that you can't, and when. There are no ads and no tracking. You can see everything we have about you, download a copy and delete your account in the app.
+From your calendars we only learn when you are busy, not what your events are called. The names stay on your phone unless you yourself say yes to our AI. Your friends only see that you can't, and when. There are no ads and no tracking. You can see everything we have about you, download a copy and delete your account in the app.
 
 Made in Denmark, and free.
 
-**What's New** (204/4000):
+**What's New** (467/4000):
 
-Casy is now called We'll find a day. Same app, same groups, new name.
+The whole app is rebuilt from scratch for iPhone, and it can do much more.
 
-New: remind the ones who haven't voted yet. And one invitation now works all the way: get the app, sign in, and you are in the group.
+- Green when everyone can: lay your friends' calendars on top of your own month.
+- Your rules: say it in your own words, and we only find days that fit.
+- Friends: share calendars with a friend and plan without a group.
+- Recurring events: every week, every month, or however you want it.
+- All-day events: with AI turned on, we guess whether your evening is free. You can always correct it.
 
 ## What's New, earlier versions
 
 - 1.0: "Casys første version." / "The first version of Casy."
 - 1.0.1 to 1.0.3: fixes; 1.0.3 was never released (its changes are in 1.1.0).
+- 1.1.0: the new name, reminders for those who haven't voted, and one link all the way into the group.
 
 ## Screenshots
 
-Since October 2026 App Store Connect requires "iPhone with Dynamic Island
-(medium display)", 1206 x 2622 (6.3 inch); 6.9 inch is optional. The script
-draws 1320 x 2868, and the 1206 x 2622 copies uploaded for 1.1.0 ("1.1.0 Dansk
-(6.3)", "1.1.0 English (6.3)") were scaled from them with
-`sips -z 2622 1206` (the two shapes differ by under 0.1 %). From 1.1.0 (#271), five slides on the
-app's orange with its bubbles, a short white line over each and the app's
+App Store Connect requires "iPhone with Dynamic Island (medium display)",
+1206 x 2622 (6.3 inch); 6.9 inch is optional and left out. Six slides on the
+app's orange with its bubbles, a short white line over each and the app's own
 screen below it, in the listing's language:
 
 1. Only the name, "VI FINDER / LIGE EN DAG"
-2. My calendar's month: "Alles kalendere. Én måned." / "Everyone's calendars. One month."
-3. A vote: "Stem på de dage, vi finder" / "Vote on the days we find"
-4. An agreed event: "Datoen lander i alles kalender" / "The date lands in everyone's calendar"
-5. A group: "En gruppe til hver flok" / "A group for every crowd"
+2. Everyone's calendars on the month: "Grønt, når alle kan" / "Green when everyone can"
+3. The best dates: "Vi finder de bedste datoer" / "We find the best dates"
+4. A vote: "Stem med et swipe" / "Vote with a swipe"
+5. An agreed event: "Og så er dagen fundet" / "And the day is found"
+6. Your rules: "Sig dine regler, så husker vi dem" / "Say your rules and we remember"
 
-Each screen stands in a drawn iPhone 17 Pro Max (titanium band, black border,
-Dynamic Island, iOS's status bar at 9:41), taken with the phone's safe areas
-emulated so the app lays itself out under the island as on a real phone.
-
-`npm run appstore:shots` makes them from the app's own screens with the e2e
-world's made-up data (never real people) and saves them in "Casy App Store
-screenshots light/1.1.0 Dansk" and "1.1.0 English", the folder beside the code
-that git leaves out. Its "Dansk" and "English" hold the 1.0 listing's six, in
-use until 1.1.0 is released.
+`npm run appstore:shots` makes them (`scripts/native/appstore-shots.sh`): the
+iPhone app's own screens on an iPhone 17 simulator made for it, over the fake
+backend's made-up people (never real ones; in English the made-up names are
+English too), taken by `AppStoreUITests`, then set in a drawn iPhone by
+`e2e/appstore.spec.ts`. They land in "Casy App Store screenshots light/2.0.0
+Dansk" and "2.0.0 English", the folder beside the code that git leaves out.
+`-- --slides` makes only the slides again, for a changed line.
 
 ## App Store Connect forms (#142)
 
@@ -211,11 +226,11 @@ stores": change all three together.
 | Identifiers > User ID | The account id |
 | Identifiers > Device ID | The phone's random id for its calendar connection, and the push token |
 | User Content > Photos or Videos | Profile, group and genvej pictures, if chosen |
-| User Content > Other User Content | Group and event names, places, notes, text for the AI, corrections sent for review |
+| User Content > Other User Content | Group and event names, places, notes, rules and periods (with the town a rule asks for, picked from a list), text for the AI, corrections sent for review |
 | Other Data > Other Data Types | Busy times: start and end only, never titles |
 | Usage Data > Product Interaction | Each AI call noted (when, which feature, for whom, never text), 30 days, for the daily limit |
 
-- Not collected: location, contacts (the contact picker's choices never leave
+- Not collected: location (the phone's place is never read; a rule's town is picked by hand, see above), contacts (the contact picker's choices never leave
   the phone), audio (Apple's speech recognition gives Casy only text), health,
   financial info, browsing or search history, purchases, diagnostics (no crash
   reporting), sensitive info. Feedback is an email the person sends from their
@@ -238,45 +253,42 @@ nonce), which is exempt; no encryption of its own.
 
 ## Notes for App Review
 
-Paste into the review notes field:
+Paste into the review notes field (at most 4000 characters, these are 2448):
 
-> We'll find a day (Danish: Vi finder lige en dag; formerly Casy) helps groups
-> of friends find a date everyone can make. Version 1.1.0 renames the app; it
-> is the same app and account system as before. Sign in with the demo account
-> below (email and password, no email code is needed). The demo account, Alex,
-> already has a calendar with sample events and is in the group "Friday
-> dinners" with two other demo accounts, Sara and Jonas, so every screen can be
-> tried. The app follows the phone's language; the Danish names are in
-> brackets. On the home page (My calendar): "Plan" (Planlæg) plans with the
-> group; "Events" (Aftaler) has Sara's vote "Dinner at Sara's" waiting for your
-> answer and the agreed "Sunday brunch" with "Add to my calendar"; "Profile"
-> (Profil) has the group. Whoever sent dates can tap "Remind" (Påmind) to nudge
-> those who have not voted. On first opening, a sheet says why the app wants
-> the calendar, and "Continue" (Fortsæt) leads to iOS's own question; the app
-> works whichever answer is given. Notifications are asked the same way, after
-> dates are sent. The review device may have no events, which is why the demo
-> account's own calendar is a connected calendar link with sample events.
-> Invites: someone without the app who taps an invite link is sent to the App
-> Store, and the link is copied as they go. After installing and signing in,
-> the app checks once whether the clipboard holds a web link, using iOS's
-> pattern detection (UIPasteboard.detectPatterns, so nothing is read and no
-> paste prompt appears), and only on a tap of "Go to group" (Gå til gruppen)
-> does it read that link and open the group. The app's AI is Claude from
-> Anthropic, a third party, and is optional. Nothing is sent to it until the
-> person says yes on the sheet "Turn on AI?" (Slå AI til?), which says what is
-> sent and to whom. It appears on the home page and when an AI button is
-> pressed, such as "Plan with AI" (Planlæg med AI); "Not now" leaves the app
-> fully usable, and the yes can be withdrawn under Profile, Your data. With the
-> yes, the AI plans from what the person writes or says, sorts their calendars,
-> labels their events and finds their trips. The app is built around the
-> iPhone: it reads the phone's calendars with EventKit, also in the background,
-> writes agreed events back to them, sends push notifications, signs in with
-> Sign in with Apple, recognises speech with Apple's speech service, and opens
-> invite links in the app. Words that break the terms are refused when text is
-> saved, and a report alerts the developer by email. Reporting and blocking are
-> under the group's "Report or block" (Rapportér eller bloker) and "Report"
-> (Rapportér) on an event. Deleting the account is under Profile and works on
-> the demo account too. Contact: asbjornbay@gmail.com
+> We'll find a day (Danish: Vi finder lige en dag) helps groups of friends
+> find a date everyone can make. Version 2.0.0 is the same service with the
+> same accounts; the whole app is rebuilt natively in Swift and no longer
+> contains a web view. Sign in with the demo account below (email and
+> password, no email code is needed). The demo account, Alex, already has a
+> calendar with sample events and is in the group "Friday dinners" with two
+> other demo accounts, Sara and Jonas, so every screen can be tried. The app
+> follows the phone's language; the Danish names are in brackets. On the home
+> page: the faces at the top lay the group's calendars on the month, green
+> when everyone can; "Plan" (Planlæg) finds dates for the group; the round
+> button beside it, "Events" (Aftaler), has Sara's vote "Dinner at Sara's"
+> waiting for your answer and the agreed "Sunday brunch"; "Profile" (Profil)
+> has groups, friends and "Your rules" (Dine regler). On first opening, a
+> sheet says why the app wants the calendar, and "Continue" (Fortsæt) leads to
+> iOS's own question; the app works whichever answer is given. The review
+> device may have no events, which is why Alex's calendar is a connected
+> calendar link with sample events. Invites: someone without the app who taps
+> an invite link is sent to the App Store, and the link is copied as they go;
+> the app reads the copied link only when they tap a button to use it. The
+> app's AI is Claude from Anthropic, a third party, and is optional. Nothing
+> is sent to it until the person says yes on the sheet "Turn on AI?" (Slå AI
+> til?), which says what is sent and to whom. It appears on the home page and
+> when an AI button is pressed; "Not now" leaves the app fully usable, and the
+> yes can be withdrawn under Profile, Your data. Background modes: the app
+> reads the phone's calendars with EventKit in the background, and a silent
+> notification asks it to do so when somebody in the group is planning, so the
+> dates found are up to date; without a yes to the AI only busy times are
+> sent. Friends can share calendars: both say yes, each sees only when the
+> other is busy, and either can stop at any time. Words that break the terms
+> are refused when text is saved, and a report alerts the developer by email.
+> Reporting and blocking are under the group's "Report or block" (Rapportér
+> eller bloker) and "Report" (Rapportér) on an event. Deleting the account is
+> under Profile and works on the demo account too. Contact:
+> asbjornbay@gmail.com
 
 ### The demo accounts
 

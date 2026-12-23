@@ -100,7 +100,7 @@ def classes():
     names = []
     for f in sorted(TESTS.glob("*UITests.swift")):
         for m in CLASS.finditer(f.read_text()):
-            if m.group(1) != "ParityUITests":
+            if m.group(1) not in ("ParityUITests", "AppStoreUITests"):
                 names.append(m.group(1))
     return names
 

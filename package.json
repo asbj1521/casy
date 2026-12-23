@@ -23,7 +23,7 @@
     "review-demo": "deno run --node-modules-dir=none --no-lock --allow-net --allow-env=REVIEW_PASSWORD --allow-read supabase/review/demo.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "appstore:shots": "APPSTORE_SHOTS=1 playwright test e2e/appstore.spec.ts --project=phone --workers=1"
+    "appstore:shots": "bash scripts/native/appstore-shots.sh"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",
