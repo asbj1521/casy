@@ -1,5 +1,5 @@
 {
-  "entry": ["src/**/*.test.ts", "e2e/*.spec.ts", "e2e/*.parity.ts"],
-  "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
+  "entry": ["src/**/*.test.ts", "e2e/*.spec.ts", "e2e/*.parity.ts", "scripts/native/*.ts"],
+  "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts", "scripts/native/*.ts"],
   "ignoreDependencies": ["@fontsource-variable/inter"]
 }

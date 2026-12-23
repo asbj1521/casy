@@ -18,8 +18,7 @@
  * `{ ruleYes: true }` with a yes ready to send (#299), `"five"` for five dates of
  * Brætspilsaften, `"outdated"` for none as a calendar is out of date,
  * and `{ ruleAsks: true }` with a question of hers and something she wanted to know (#296),
- * `{ store: "da" }` or `"en"` for the App Store's pictures (#202: no real place's name, and
- * in English the names English too),
+ * `{ store: "da" | "en", scene: "find" | "agreed" }` for the App Store's pictures (store-world.ts, #202),
  * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
  * POST /rules-reads makes the reads of what stands beside the rules (#303)
@@ -46,42 +45,8 @@ import process from "node:process";
 import { addReviews } from "../../e2e/adminReviews";
 import { FakeBackend } from "../../e2e/backend";
 import { CORS, session, user } from "../../e2e/session";
-import { DEFAULT_WORLD, makeWorld, PEOPLE } from "../../e2e/world";
-
-/** What the App Store's pictures call things (#202), for what the world calls them. */
-const STORE_WORDS: Record<"da" | "en", Record<string, string>> = {
-  da: { "Mikkeller Bar": "Kælderbaren" },
-  en: {
-    "Mikkeller Bar": "The cellar bar",
-    Arbejde: "Work",
-    Privat: "Personal",
-    Familie: "Family",
-    Fodbold: "Football",
-    Kor: "Choir",
-    Fredagsbar: "Friday drinks",
-    "En øl efter arbejde, når det passer de fleste": "A beer after work, when it suits most of us",
-    Løbeklubben: "Running club",
-    Brætspilsaften: "Board game night",
-    "Hos Jonas, Nørrebrogade 12": "At Jonas's place",
-    "Tag dit yndlingsspil med": "Bring your favourite game",
-    Biograf: "Cinema",
-    Løbetur: "Morning run",
-    Julefrokost: "Christmas party",
-    Fødselsdag: "Birthday",
-    Hyttetur: "Cabin trip",
-    Aflyst: "Called off",
-  },
-};
-let storeWords: Record<string, string> | null = null;
-
-/** An answer with the pictures' words in place of the world's, whole texts only. */
-function inStoreWords(json: unknown): unknown {
-  const words = storeWords;
-  if (!words) return json;
-  return JSON.parse(JSON.stringify(json), (_, v) =>
-    typeof v === "string" && Object.hasOwn(words, v) ? words[v] : v,
-  );
-}
+import { DEFAULT_WORLD, makeWorld, PEOPLE, drawBusy } from "../../e2e/world";
+import { makeStoreWorld, type StoreScene } from "./store-world";
 
 const PORT = Number(process.env.PORT ?? 4318);
 const SLOW = new Set((process.env.SLOW_ACTIONS ?? "").split(",").filter(Boolean));
@@ -227,6 +192,7 @@ createServer((request, response) => {
         entries?: typeof backend.world.entries;
         reasons?: boolean;
         store?: "da" | "en";
+        scene?: StoreScene;
         ruleNotes?: boolean;
         ruleAsks?: boolean;
         ruleYes?: boolean | "five" | "outdated";
@@ -234,7 +200,8 @@ createServer((request, response) => {
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
       );
-      storeWords = seed.store ? STORE_WORDS[seed.store] : null;
+      drawBusy(null);
+      if (seed.store) makeStoreWorld(backend.world, seed.store, seed.scene ?? "find");
       if (seed.friends) backend.world.friends = seed.friends;
       if (seed.busy) backend.world.moreBusy = seed.busy;
       if (seed.guessed) backend.world.guessed = seed.guessed;
@@ -349,7 +316,7 @@ createServer((request, response) => {
       `${name} ${String(body.action ?? "")} ${String(body.kind ?? "")} ${String(body.on ?? "")}`,
     );
     setTimeout(
-      () => send(answer.status, inStoreWords(answer.json)),
+      () => send(answer.status, answer.json),
       // The AI takes its time, so the app's filling in of Dine regler (#66) has a wait to play over.
       name === "rules-ai"
         ? 2000

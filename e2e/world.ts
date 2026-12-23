@@ -145,7 +145,14 @@ interface Busy {
   priority?: "maybe";
 }
 
+/** Everyone's busy time in place of their habits, for the App Store's pictures; null for the habits. */
+let drawn: Record<string, Busy[]> | null = null;
+export function drawBusy(blocks: Record<string, Busy[]> | null) {
+  drawn = blocks;
+}
+
 function busyOf(profileId: string): Busy[] {
+  if (drawn) return drawn[profileId] ?? [];
   const blocks: Busy[] = [];
   for (let day = BUSY_FROM, i = 0; day < BUSY_TO; day = plusDays(day, 1), i++) {
     const week = Math.floor(i / 7);
@@ -732,7 +739,7 @@ export function groupBusy(
     const has =
       m.profileId === ME.id
         ? world.connections.length > 0
-        : CONNECTED.has(m.profileId) || more.length > 0;
+        : CONNECTED.has(m.profileId) || more.length > 0 || !!drawn?.[m.profileId];
     connected[m.profileId] = has;
     busy[m.profileId] = has
       ? [...busyOf(m.profileId), ...more]

@@ -4,11 +4,13 @@
  * first takes the iPhone app's own screens on a simulator (AppStoreUITests)
  * over the test backend's made-up groups. Each is set here on a slide with a
  * line above it, in Danish and English, at the size App Store Connect asks for
- * (6.3 inch, 402 x 874 points, 1206 x 2622 pixels). The first slide is only
- * the name. Written to the screenshots folder beside the code ("Casy App Store
- * screenshots light", kept out of git), as "2.0.0 Dansk" and "2.0.0 English".
+ * (6.3 inch, 402 x 874 points, 1206 x 2622 pixels). One idea a slide, told
+ * about the same Friday, with the piece it is about lifted out of the screen;
+ * the last is only the name. Written to the screenshots folder beside the code
+ * ("Casy App Store screenshots light", kept out of git), as "2.0.0 Dansk" and
+ * "2.0.0 English".
  */
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 
 import { expect, test } from "./fixtures";
@@ -21,62 +23,128 @@ const OUT = "Casy App Store screenshots light";
 const FOLDER = { da: "2.0.0 Dansk", en: "2.0.0 English" } as const;
 const RAW = process.env.APPSTORE_RAW ?? "";
 
-/** The slides after the name, in order: the app's screen and the line over it. */
-const SLIDES = [
-  { name: "together", da: "Grønt, når alle kan", en: "Green when everyone can" },
-  { name: "dates", da: "Vi finder de bedste datoer", en: "We find the best dates" },
-  { name: "vote", da: "Stem med et swipe", en: "Vote with a swipe" },
-  { name: "agreed", da: "Og så er dagen fundet", en: "And the day is found" },
-  { name: "rules", da: "Sig dine regler, så husker vi dem", en: "Say your rules and we remember" },
-] as const;
+/** A piece of the screen, in its own points, lifted out and shown `scale` times the phone's size. */
+interface Lift {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  radius: number;
+  scale: number;
+}
 
-/** The slides: the bubbles, a line, and the screen in a real iPhone, island and status bar. */
+interface Slide {
+  name: string;
+  da: string;
+  en: string;
+  lift?: Lift;
+  confetti?: boolean;
+  /** How big the phone stands on the slide, when not as on the others. */
+  size?: number;
+}
+
+/** The slides, in order: the app's screen and the line over it. */
+const SLIDES: Slide[] = [
+  {
+    name: "day",
+    da: "Find dagen, hvor alle kan",
+    en: "Find the day everyone can",
+    lift: { x: 50, y: 557, w: 346, h: 181, radius: 10, scale: 1.16 },
+  },
+  { name: "month", da: "Grønt betyder, at alle kan", en: "Green means everyone can" },
+  { name: "vote", da: "Swipe ja, hvis du kan", en: "Swipe yes if you can", size: 0.82 },
+  {
+    name: "landed",
+    da: "Så er dagen fundet",
+    en: "And the day is found",
+    lift: { x: 231, y: 415, w: 56, h: 80, radius: 14, scale: 2.5 },
+    confetti: true,
+  },
+  {
+    name: "rules",
+    da: "Aldrig før 10? Bare sig det",
+    en: "Never before 10?\nJust say so",
+    lift: { x: 16, y: 208, w: 370, h: 119, radius: 16, scale: 1.12 },
+  },
+];
+
+/** The picture of a screen; of the landing, the last one: the date in its day, its ring gone. */
+function taken(lang: string, name: string) {
+  return `${RAW}/${lang}-${name === "landed" ? "landed-23" : name}.png`;
+}
+
 test.describe.serial("slides", () => {
   for (const lang of ["da", "en"] as const) {
     test(`${lang}`, async ({ page }) => {
-      mkdirSync(`${OUT}/${FOLDER[lang]}`, { recursive: true });
-      // The name in the listing's language: the Danish letters as drawn, the English
+      const out = `${OUT}/${FOLDER[lang]}`;
+      rmSync(out, { recursive: true, force: true });
+      mkdirSync(out, { recursive: true });
+      let n = 1;
+      for (const { name, lift, confetti, size, ...line } of SLIDES) {
+        const shot = `data:image/png;base64,${readFileSync(taken(lang, name)).toString("base64")}`;
+        await page.setContent(
+          slide(
+            `<p class="line">${line[lang]}</p>${iphone(shot, size)}${confetti ? CONFETTI : ""}${lift ? lifted(shot, lift) : ""}`,
+          ),
+        );
+        await expect(page.locator(".screen img")).toHaveJSProperty("complete", true);
+        await page.screenshot({ path: `${out}/${n++}-${name}.png` });
+      }
+      // Only the name, in the listing's language: the Danish letters as drawn, the English
       // ones as the site's LogoMark sets them (Anton, stretched upward as the Danish).
       const logo =
         lang === "da" ? readFileSync("docs/brand/icon-letters.svg", "utf8") : ENGLISH_MARK;
-      // 1: only the name.
       await page.setContent(slide(`<div class="name">${logo}</div>`));
       await page.evaluate(() => document.fonts.ready);
-      await page.screenshot({ path: `${OUT}/${FOLDER[lang]}/1-name.png` });
-      let n = 2;
-      for (const { name, ...line } of SLIDES) {
-        const shot = readFileSync(`${RAW}/${lang}-${name}.png`).toString("base64");
-        await page.setContent(slide(`<p class="line">${line[lang]}</p>${iphone(shot)}`));
-        await expect(page.locator(".screen img")).toHaveJSProperty("complete", true);
-        await page.screenshot({ path: `${OUT}/${FOLDER[lang]}/${n++}-${name}.png` });
-      }
+      await page.screenshot({ path: `${out}/${n}-name.png` });
     });
   }
 });
 
-/** The screen's own size in points (iPhone 17), and how big it stands on the slide. */
+/** The screen's own size in points (iPhone 17), how big it stands on the slide, and how far down. */
 const SCREEN = { w: 402, h: 874, radius: 55 };
-const K = 0.74;
+const K = 0.88;
+const TOP = 184;
+const BEZEL = 13;
+const BAND = 4.5;
 
 /**
  * An iPhone drawn around the screen: titanium band, black border, the
  * Dynamic Island, all in the screen's own points and scaled down together.
- * The status bar is the simulator's own.
+ * It runs off the slide's bottom edge. The status bar is the simulator's own.
  */
-function iphone(shot: string) {
-  const bezel = 13;
-  const band = 4.5;
-  const outerW = (SCREEN.w + 2 * (bezel + band)) * K;
-  const outerH = (SCREEN.h + 2 * (bezel + band)) * K;
-  return `<div class="device" style="width:${outerW}px;height:${outerH}px;border-radius:${(SCREEN.radius + bezel + band) * K}px">
-    <div class="glass" style="inset:${band * K}px;border-radius:${(SCREEN.radius + bezel) * K}px">
-      <div class="screen" style="left:${bezel * K}px;top:${bezel * K}px;width:${SCREEN.w}px;height:${SCREEN.h}px;transform:scale(${K});border-radius:${SCREEN.radius}px">
-        <img src="data:image/png;base64,${shot}" width="${SCREEN.w}" height="${SCREEN.h}">
+function iphone(shot: string, size = K) {
+  const edge = BEZEL + BAND;
+  const outerW = (SCREEN.w + 2 * edge) * size;
+  const outerH = (SCREEN.h + 2 * edge) * size;
+  return `<div class="device" style="width:${outerW}px;height:${outerH}px;border-radius:${(SCREEN.radius + edge) * size}px">
+    <div class="glass" style="inset:${BAND * size}px;border-radius:${(SCREEN.radius + BEZEL) * size}px">
+      <div class="screen" style="left:${BEZEL * size}px;top:${BEZEL * size}px;width:${SCREEN.w}px;height:${SCREEN.h}px;transform:scale(${size});border-radius:${SCREEN.radius}px">
+        <img src="${shot}" width="${SCREEN.w}" height="${SCREEN.h}">
         <div class="island"></div>
       </div>
     </div>
   </div>`;
 }
+
+/** The lifted piece, grown from where it is on the phone, and kept on the slide. */
+function lifted(shot: string, { x, y, w, h, radius, scale }: Lift) {
+  const k = K * scale;
+  const left = (SCREEN.w - SCREEN.w * K) / 2 + (x + w / 2) * K - (w * k) / 2;
+  const top = TOP + (BEZEL + BAND) * K + (y + h / 2) * K - (h * k) / 2;
+  const at = Math.min(Math.max(left, 14), SCREEN.w - 14 - w * k);
+  return `<div class="lift" style="left:${at}px;top:${Math.min(top, SCREEN.h - 16 - h * k)}px;width:${w * k}px;height:${h * k}px;border-radius:${radius * k}px">
+    <img src="${shot}" style="width:${SCREEN.w * k}px;left:${-x * k}px;top:${-y * k}px">
+  </div>`;
+}
+
+/** Confetti across the slide, the same every time. */
+const CONFETTI = Array.from({ length: 46 }, (_, i) => {
+  const x = (i * 97) % 402;
+  const y = 170 + ((i * 211) % 690);
+  const colour = ["#ffd60a", "#ff2d78", "#34d399", "#38bdf8", "#fff", "#fb923c"][i % 6];
+  return `<i style="left:${x}px;top:${y}px;width:${7 + (i % 3) * 2}px;height:${12 + (i % 4) * 2}px;background:${colour};transform:rotate(${(i * 53) % 180}deg)"></i>`;
+}).join("");
 
 /** "WE'LL" over "FIND A DAY", as LogoMark's English mark draws it. */
 const ENGLISH_MARK = (() => {
@@ -102,14 +170,18 @@ function slide(body: string) {
     .name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
     .name svg { width: 78%; height: auto; }
     .name svg path, .name svg * { fill: #fff; }
-    .line { position: absolute; left: 28px; right: 28px; top: 58px; margin: 0; color: #fff;
-      font-size: 35px; line-height: 1.08; font-weight: 800; text-align: center; letter-spacing: -0.01em; text-wrap: balance; }
-    .device { position: absolute; left: 50%; top: 172px; transform: translateX(-50%);
+    .line { position: absolute; left: 20px; right: 20px; top: 54px; margin: 0; color: #fff;
+      font-size: 45px; line-height: 1.02; font-weight: 800; text-align: center; letter-spacing: -0.025em; text-wrap: balance; white-space: pre-line; }
+    .device { position: absolute; left: 50%; top: ${TOP}px; transform: translateX(-50%);
       background: linear-gradient(90deg, #8c8f94 0%, #e6e7e9 6%, #b9bcc0 20%, #d9dadc 50%, #b9bcc0 80%, #e6e7e9 94%, #8c8f94 100%);
       box-shadow: 0 34px 70px rgb(0 0 0 / 0.32), 0 8px 18px rgb(0 0 0 / 0.18); }
     .glass { position: absolute; background: #0b0b0c; }
     .screen { position: absolute; transform-origin: 0 0; overflow: hidden; background: #fff; }
     .screen img { display: block; }
+    .lift { position: absolute; overflow: hidden; background: #fff;
+      box-shadow: 0 22px 44px rgb(0 0 0 / 0.34), 0 4px 12px rgb(0 0 0 / 0.2); }
+    .lift img { position: absolute; display: block; }
+    i { position: absolute; border-radius: 2px; }
     .island { position: absolute; left: 50%; top: 14px; width: 126px; height: 37px; margin-left: -63px;
       border-radius: 19px; background: #000; }
   </style></head><body>

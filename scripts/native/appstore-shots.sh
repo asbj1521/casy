@@ -18,8 +18,10 @@ if [ "${1:-}" != "--slides" ]; then
   xcrun simctl delete "$DEVICE" 2>/dev/null || true
   UDID=$(xcrun simctl create "$DEVICE" "iPhone 17")
   SERVER=""
+  HOLDS=""
   tidy() {
     [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true
+    [ -z "$HOLDS" ] || kill "$HOLDS" 2>/dev/null || true
     xcrun simctl delete "$UDID" 2>/dev/null || true
   }
   trap tidy EXIT
@@ -32,6 +34,15 @@ if [ "${1:-}" != "--slides" ]; then
     --outfile="$RAW/backend.mjs" --log-level=warning
   PORT=4390 node "$RAW/backend.mjs" >"$RAW/backend.log" 2>&1 &
   SERVER=$!
+
+  # The swipe is taken from here, while the test holds the card (AppStoreUITests.testVote).
+  (while sleep 0.3; do
+    [ -f "$RAW/hold" ] || continue
+    sleep 2.5
+    xcrun simctl io "$UDID" screenshot "$(cat "$RAW/hold")" >/dev/null 2>&1
+    rm -f "$RAW/hold"
+  done) &
+  HOLDS=$!
 
   echo "appstore: building"
   run() { xcodebuild "$@" -project ios/App/App.xcodeproj -scheme App \

@@ -12,18 +12,18 @@ final class AppStoreUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         try XCTSkipIf(folder.isEmpty, "made on demand: npm run appstore:shots")
+    }
+
+    /// The world the pictures are of (scripts/native/store-world.ts): `find`, or the date `agreed`.
+    private func world(_ scene: String) async throws {
         var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
         reset.httpMethod = "POST"
-        // Emil with a calendar too, so the group is whole.
-        let emil = [("08", "15", "19"), ("10", "08", "20"), ("13", "14", "20"), ("22", "14", "19"), ("24", "07", "12")]
-            .map { day, from, to in
-                #"{"profileId":"p-emil","start":"2026-10-\#(day)T\#(from):00:00.000Z","end":"2026-10-\#(day)T\#(to):00:00.000Z"}"#
-            }.joined(separator: ",")
-        reset.httpBody = Data(#"{"store":"\#(english ? "en" : "da")","busy":[\#(emil)]}"#.utf8)
+        reset.httpBody = Data(#"{"store":"\#(english ? "en" : "da")","scene":"\#(scene)"}"#.utf8)
         _ = try await URLSession.shared.data(for: reset)
     }
 
-    private func launch(_ extra: [String] = []) async throws -> XCUIApplication {
+    private func launch(_ extra: [String] = [], scene: String = "find") async throws -> XCUIApplication {
+        try await world(scene)
         let session = try await URLSession.shared.data(from: URL(string: "\(testBackend)/parity/session")!).0
         let app = XCUIApplication()
         app.launchArguments =
@@ -44,9 +44,14 @@ final class AppStoreUITests: XCTestCase {
     private func keep(_ name: String) {
         // Glass, faces and the calendars' landing at rest.
         _ = XCTWaiter.wait(for: [expectation(description: "settle")], timeout: 3)
-        let file = URL(fileURLWithPath: "\(folder)/\(english ? "en" : "da")-\(name).png")
-        XCTAssertNoThrow(try XCUIScreen.main.screenshot().pngRepresentation.write(to: file))
+        write(XCUIScreen.main.screenshot(), name)
     }
+
+    private func write(_ picture: XCUIScreenshot, _ name: String) {
+        XCTAssertNoThrow(try picture.pngRepresentation.write(to: URL(fileURLWithPath: path(name))))
+    }
+
+    private func path(_ name: String) -> String { "\(folder)/\(english ? "en" : "da")-\(name).png" }
 
     private func words(_ da: String, _ en: String) -> String { english ? en : da }
 
@@ -55,34 +60,43 @@ final class AppStoreUITests: XCTestCase {
         element.tap()
     }
 
+    /// Everyone's month, then the Friday they all have, side by side.
     func testTogether() async throws {
         let app = try await launch()
         press(app.buttons["home.together"])
         XCTAssertTrue(app.buttons["together.first"].waitForExistence(timeout: 15))
-        keep("together")
+        keep("month")
+        app.buttons["day.2026-10-16"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["together.column.Jonas"].waitForExistence(timeout: 5))
+        keep("day")
     }
 
-    func testDates() async throws {
-        let app = try await launch()
-        press(app.buttons["home.plan"])
-        XCTAssertTrue(app.buttons["plan.find"].waitForExistence(timeout: 15))
-        app.buttons["plan.find"].swipeAcross()
-        XCTAssertTrue(app.buttons["pile.change"].waitForExistence(timeout: 40))
-        keep("dates")
-    }
-
+    /// The card on its way to a yes, still under the thumb. Nothing can be done here while a finger
+    /// is held down, so appstore-shots.sh takes the picture when it finds the file saying where.
     func testVote() async throws {
         let app = try await launch()
         press(app.buttons["home.pill"])
-        XCTAssertTrue(app.descendants(matching: .any)["vote.card"].waitForExistence(timeout: 10))
-        keep("vote")
+        let card = app.descendants(matching: .any)["vote.card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        _ = XCTWaiter.wait(for: [expectation(description: "settle")], timeout: 2)
+        try path("vote").write(toFile: "\(folder)/hold", atomically: true, encoding: .utf8)
+        let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+        from.press(
+            forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 122, dy: -14)), withVelocity: .fast,
+            thenHoldForDuration: 5)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: path("vote")), "taken while it was held")
     }
 
-    /// The moment on the home page: the date everyone said yes to.
+    /// The date everyone said yes to flies into its day: one picture after another, as when the
+    /// confetti is at its best differs with how busy the Mac is.
     func testAgreed() async throws {
-        let app = try await launch(["-casyAgreed", "ev-party"])
-        XCTAssertTrue(app.buttons["agreed.show"].waitForExistence(timeout: 15))
+        let app = try await launch(["-casyAgreed", "ev-party"], scene: "agreed")
+        let show = app.buttons["agreed.show"]
+        XCTAssertTrue(show.waitForExistence(timeout: 15))
         keep("agreed")
+        show.tap()
+        let pictures = (0..<24).map { _ in XCUIScreen.main.screenshot() }
+        for (n, picture) in pictures.enumerated() { write(picture, "landed-\(n)") }
     }
 
     func testRules() async throws {

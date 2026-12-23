@@ -188,20 +188,22 @@ The whole app is rebuilt from scratch for iPhone, and it can do much more.
 
 App Store Connect requires "iPhone with Dynamic Island (medium display)",
 1206 x 2622 (6.3 inch); 6.9 inch is optional and left out. Six slides on the
-app's orange with its bubbles, a short white line over each and the app's own
-screen below it, in the listing's language:
+app's orange with its bubbles, in the listing's language. They are seen small,
+between other apps, so each has one idea, a line of a few words and one thing to
+look at, lifted out of the screen; a whole busy screen shrunk to a phone said
+nothing (23 Dec 2026). The first four tell of the same Friday:
 
-1. Only the name, "VI FINDER / LIGE EN DAG"
-2. Everyone's calendars on the month: "Grønt, når alle kan" / "Green when everyone can"
-3. The best dates: "Vi finder de bedste datoer" / "We find the best dates"
-4. A vote: "Stem med et swipe" / "Vote with a swipe"
-5. An agreed event: "Og så er dagen fundet" / "And the day is found"
-6. Your rules: "Sig dine regler, så husker vi dem" / "Say your rules and we remember"
+1. The day, side by side, and the time they all have: "Find dagen, hvor alle kan" / "Find the day everyone can"
+2. The month: "Grønt betyder, at alle kan" / "Green means everyone can"
+3. The card on its way to a yes: "Swipe ja, hvis du kan" / "Swipe yes if you can"
+4. The date in its day: "Så er dagen fundet" / "And the day is found"
+5. Your rules: "Aldrig før 10? Bare sig det" / "Never before 10? Just say so"
+6. Only the name, "VI FINDER / LIGE EN DAG"
 
 `npm run appstore:shots` makes them (`scripts/native/appstore-shots.sh`): the
-iPhone app's own screens on an iPhone 17 simulator made for it, over the fake
-backend's made-up people (never real ones; in English the made-up names are
-English too), taken by `AppStoreUITests`, then set in a drawn iPhone by
+iPhone app's own screens on an iPhone 17 simulator made for it, over made-up
+friends with calm calendars (`scripts/native/store-world.ts`, never real
+people), taken by `AppStoreUITests`, then set in a drawn iPhone by
 `e2e/appstore.spec.ts`. They land in "Casy App Store screenshots light/2.0.0
 Dansk" and "2.0.0 English", the folder beside the code that git leaves out.
 `-- --slides` makes only the slides again, for a changed line.
