@@ -89,6 +89,45 @@ final class FriendsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Fjern Tilde"].exists)
     }
 
+    private func tilde(_ now: String) async throws {
+        var poke = URLRequest(url: URL(string: "\(testBackend)/someone")!)
+        poke.httpMethod = "POST"
+        poke.httpBody = Data(#"{"tilde":"\#(now)"}"#.utf8)
+        _ = try await URLSession.shared.data(for: poke)
+    }
+
+    /// Her notification opens Venner, where the question waits.
+    @MainActor func testTheNotificationOpensTheQuestion() async throws {
+        try await seed(#","share":"asks""#)
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyLang", "da", "-casyNow", "2026-10-07T08:00:00.000Z",
+            "-casyNativeHome", "YES", "-casyPush", "YES", "-casyPushPermission", "granted",
+            "-casyPushTap", "/profile/friends",
+        ]
+        app.launch()
+        let asks = app.buttons["friends.asks.Tilde"]
+        XCTAssertTrue(asks.waitForExistence(timeout: 30))
+        shot("friends-from-push")
+        asks.tap()
+        XCTAssertTrue(app.buttons["share.yes"].waitForExistence(timeout: 5))
+    }
+
+    /// With Venner open: she asks, says yes and stops, and each shows by itself.
+    @MainActor func testWhatSheDoesShowsWhileVennerIsOpen() async throws {
+        let app = openProfile(["-casyLive", "YES"])
+        app.buttons["profile.friends"].tap()
+        XCTAssertTrue(app.staticTexts["Tilde"].waitForExistence(timeout: 10))
+        // The live updates' first look at how things stand.
+        try await Task.sleep(for: .seconds(2))
+        try await tilde("asks")
+        XCTAssertTrue(app.buttons["friends.asks.Tilde"].waitForExistence(timeout: 15), "her question never came")
+        try await tilde("on")
+        XCTAssertTrue(app.staticTexts["Deler kalender"].waitForExistence(timeout: 15), "her yes never came")
+        try await tilde("none")
+        XCTAssertTrue(app.staticTexts["Din ven"].waitForExistence(timeout: 15), "her stop never came")
+    }
+
     /// Dark, in English, and at the largest text size: the answer can still be given.
     @MainActor func testTheQuestionReadsInEnglishDarkAndLarge() async throws {
         try await seed(#","share":"asks""#)

@@ -458,6 +458,39 @@ final class PlanWithFriendsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["plan.unknown"].exists)
     }
 
+    /// Asked from Planlæg, she says yes while the sheet is still open: her time is known at once.
+    @MainActor func testHerYesShowsWhilePlanlaegIsOpen() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde"}]}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyOpenScreen", "plan", "-casyLang", "da", "-casyLive", "YES",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let group = app.buttons["plan.group"]
+        XCTAssertTrue(group.waitForExistence(timeout: 20))
+        group.tap()
+        app.buttons["who.tab.friends"].tap()
+        XCTAssertTrue(app.buttons["who.friend.Tilde"].waitForExistence(timeout: 5))
+        app.buttons["who.friend.Tilde"].tap()
+        app.navigationBars["Hvem skal med"].buttons["Færdig"].tap()
+        XCTAssertTrue(app.buttons["plan.askToShare"].waitForExistence(timeout: 10))
+        app.buttons["plan.askToShare"].tap()
+        XCTAssertTrue(app.buttons["confirm.yes"].waitForExistence(timeout: 5))
+        app.buttons["confirm.yes"].tap()
+        XCTAssertTrue(app.staticTexts["plan.asked"].waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(2))
+        var poke = URLRequest(url: URL(string: "\(testBackend)/someone")!)
+        poke.httpMethod = "POST"
+        poke.httpBody = Data(#"{"tilde":"on"}"#.utf8)
+        _ = try await URLSession.shared.data(for: poke)
+        XCTAssertTrue(app.staticTexts["plan.unknown"].waitForNonExistence(timeout: 15), "her yes never came")
+        shot("plan-her-yes")
+    }
+
     /// Tilde has asked already, so Planlæg offers the answer; the yes makes her time known.
     func testAFriendWhoHasAskedIsAnsweredInPlanlaeg() async throws {
         var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)

@@ -70,7 +70,16 @@ createServer((request, response) => {
         weekly?: boolean;
         /** A new plan in Jonas's calendar (#288), and everyone told that something changed. */
         jonasBusy?: { start: string; end: string };
+        /** Tilde asks to share calendars, says yes ("on") or stops ("none") (#306). */
+        tilde?: "asks" | "on" | "none";
       };
+      const tilde = backend.world.friends.find((f) => f.profileId === "p-past");
+      if (asked.tilde && tilde) {
+        tilde.share = asked.tilde === "none" ? undefined : asked.tilde;
+        backend.world.version++;
+        broadcastPulse();
+        return send(200, {});
+      }
       if (asked.jonasBusy) {
         backend.world.moreBusy = [{ profileId: PEOPLE.jonas.id, ...asked.jonasBusy }];
         backend.world.version++;
