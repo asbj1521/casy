@@ -683,9 +683,19 @@ export function myOverview(world: World, from: string, to: string) {
   return { calendars: overviewCalendars(world.connections), blocks, truncated: false, entries };
 }
 
-/** Everyone's busy time in one group, as the groups function's `busy` answers it. */
-export function groupBusy(world: World, groupId: string, from: string, to: string): GroupBusy {
-  const group = world.groups.find((g) => g.id === groupId);
+/**
+ * Everyone's busy time in one group, as the groups function's `busy` answers it; or of
+ * Mia and the people picked in the shared calendar (#306, a list of their ids).
+ */
+export function groupBusy(
+  world: World,
+  whose: string | string[],
+  from: string,
+  to: string,
+): GroupBusy {
+  const group = Array.isArray(whose)
+    ? { hidden: true, members: [ME.id, ...whose].map((profileId) => ({ profileId })) }
+    : world.groups.find((g) => g.id === whose);
   const busy: GroupBusy["busy"] = {};
   const connected: GroupBusy["connected"] = {};
   const notShared: string[] = [];

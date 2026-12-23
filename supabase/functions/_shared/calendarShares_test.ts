@@ -15,6 +15,7 @@ import {
 } from "./calendarShares.ts";
 import type { Db } from "./supabaseAdmin.ts";
 import { groupBusy } from "../groups/busy.ts";
+import { addFriendByLink, makeFriendLink, previewFriendLink } from "../groups/friends.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [ME, IDA, BO, EVA] = [id(1), id(2), id(3), id(4)];
@@ -77,8 +78,9 @@ function memory(tables: Record<string, Row[]>) {
         return keep((r) => any.some((test) => test(r)));
       },
       maybeSingle: () => ((one = true), query),
+      upsert: (fresh: Row[]) => (rows.push(...fresh), query),
       insert: (fresh: Row) => {
-        clash = rows.some((r) => r.a === fresh.a && r.b === fresh.b);
+        clash = table === "calendar_shares" && rows.some((r) => r.a === fresh.a && r.b === fresh.b);
         if (!clash) rows.push({ agreed_at: null, declined_at: null, asked_at: ago(0), ...fresh });
         return query;
       },
@@ -245,6 +247,8 @@ Deno.test("in a plan with friends you see those you share a group or calendars w
   // A group people chose to be in is as it was, and one that is gone shows nobody.
   assertEquals(await visibleTo(plan(false).db, EVA, "g", everyone), everyone);
   assertEquals(await visibleTo(plan().db, EVA, "gone", everyone), [EVA]);
+  // Friends picked in the shared calendar, with no group at all, as a plan with them.
+  assertEquals(await visibleTo(plan(false).db, ME, null, everyone), [ME, IDA, BO]);
 });
 
 Deno.test(
@@ -269,3 +273,74 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "friends picked one by one are read without a group, and only those you see",
+  async () => {
+    const { db, asked } = plan(false);
+    const range = [new Date(now), new Date(now + 7 * DAY)] as const;
+    const answer = await groupBusy(db, null, [ME, BO, EVA], ...range, { by: ME, seenBy: ME });
+    assertEquals([answer.busy[BO].length, answer.busy[EVA].length], [1, 0]);
+    assertEquals([answer.notShared, asked.has(EVA)], [[EVA], false]);
+  },
+);
+
+/** A friend link of mine, as it is made, and what each who opens it does. */
+async function linkOf(db: Db, tables: Record<string, Row[]>, shares: boolean) {
+  Deno.env.set("CALDAV_ENCRYPTION_KEY", btoa("k".repeat(32)));
+  const { url } = await makeFriendLink(db, ME, "https://example.com", shares);
+  // What the database fills in by itself.
+  Object.assign(tables.friend_links.at(-1)!, { id: "link", share_used: false });
+  return url.split("/").at(-1)!;
+}
+
+Deno.test("a friend link shares with the first to say so; anyone after them asks", async () => {
+  const { db, tables } = memory({ profiles: [], blocked_people: [], calendar_shares: [] });
+  const token = await linkOf(db, tables, true);
+  assertEquals((await previewFriendLink(db, token)).shares, true);
+
+  // Only friends: nothing is shared, and the link isn't used up.
+  await addFriendByLink(db, EVA, token, false);
+  assertEquals((await sharesOf(db, ME)).size, 0);
+  // Twice by the same person is once.
+  await addFriendByLink(db, IDA, token, true);
+  await addFriendByLink(db, IDA, token, true);
+  await addFriendByLink(db, BO, token, true);
+  assertEquals(
+    [...(await sharesOf(db, ME))],
+    [
+      [IDA, "on"],
+      [BO, "asks"],
+    ],
+  );
+  // Whoever made the link is the one who is told of the yes.
+  assertEquals(tables.calendar_shares[0].asked_by, ME);
+});
+
+Deno.test("a link used by someone who shares already is still the next one's", async () => {
+  const { db, tables } = memory({
+    blocked_people: [],
+    calendar_shares: [row(IDA, ME, { agreed_at: ago(0) })],
+  });
+  const token = await linkOf(db, tables, true);
+  await addFriendByLink(db, IDA, token, true);
+  await addFriendByLink(db, BO, token, true);
+  assertEquals((await sharesOf(db, ME)).get(BO), "on");
+});
+
+Deno.test("a link answers a question between you, also one with a no", async () => {
+  const { db, tables } = memory({
+    blocked_people: [],
+    calendar_shares: [row(IDA, ME, { declined_at: ago(DAY) })],
+  });
+  await addFriendByLink(db, IDA, await linkOf(db, tables, true), true);
+  assertEquals((await sharesOf(db, ME)).get(IDA), "on");
+  assertEquals([tables.calendar_shares.length, tables.calendar_shares[0].asked_by], [1, ME]);
+});
+
+Deno.test("an older link, or an older app, makes friends only", async () => {
+  const { db, tables } = memory({ blocked_people: [], calendar_shares: [] });
+  await addFriendByLink(db, IDA, await linkOf(db, tables, false), true);
+  assertEquals((await sharesOf(db, ME)).size, 0);
+  assertEquals(tables.friends.length, 2);
+});

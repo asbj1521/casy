@@ -532,8 +532,9 @@ export class FakeBackend {
   /** Everyone's time in a group, with Mia's never rules taken out of hers; a plan named "Middag" is a dinner. */
   private busyWithRules(body: Record<string, unknown>) {
     const w = this.world;
-    const [groupId, from, to] = [body.groupId, body.from, body.to] as string[];
-    const answer = groupBusy(w, groupId, from, to);
+    const [from, to] = [body.from, body.to] as string[];
+    const groupId = typeof body.groupId === "string" ? body.groupId : null;
+    const answer = groupBusy(w, groupId ?? (body.profileIds as string[]), from, to);
     const rules = w.built.filter((r) => r.effect === "never");
     if (rules.length === 0 || !answer.busy[ME.id]) return answer;
     const title = (body.plan as { title?: string } | undefined)?.title;
@@ -1303,11 +1304,21 @@ export class FakeBackend {
         if (body.token === "expired-token") {
           return fail(410, "That friend link has expired. Ask for a new one.");
         }
-        return ok({ friend: { name: "Sara", avatarUrl: null } });
-      case "add-friend":
+        // A link from before a yes could share calendars too (#306) makes friends only.
+        return ok({
+          friend: { name: "Sara", avatarUrl: null },
+          shares: body.token !== "older-token",
+        });
+      case "add-friend": {
         if (body.token === "own-token") return fail(400, "This is your own friend link.");
-        w.friends = [...w.friends, { profileId: "p-sara-new", name: "Sara Ny" }];
+        // The first to use a link shares at once; anyone after them asks.
+        const share =
+          body.share !== true || body.token === "older-token"
+            ? {}
+            : { share: body.token === "used-token" ? ("asked" as const) : ("on" as const) };
+        w.friends = [...w.friends, { profileId: "p-sara-new", name: "Sara Ny", ...share }];
         return ok({ friends: w.friends });
+      }
       case "invite-members":
         return ok({ groups: w.groups });
       case "accept-invitation":

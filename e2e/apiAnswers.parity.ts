@@ -93,6 +93,25 @@ const ASKED: [
     },
     withShares,
   ],
+  // Picked in the shared calendar, with no group between you.
+  [
+    "groups-busy-friends",
+    DEFAULT_WORLD,
+    "groups",
+    {
+      action: "busy",
+      profileIds: ["p-jonas", "p-past"],
+      from: "2026-10-07T00:00:00.000Z",
+      to: "2026-10-14T00:00:00.000Z",
+    },
+    withShares,
+  ],
+  [
+    "groups-preview-friend",
+    DEFAULT_WORLD,
+    "groups",
+    { action: "preview-friend", token: "test-friend-token" },
+  ],
   ["groups-friend-link", DEFAULT_WORLD, "groups", { action: "friend-link", app: true }],
   ["groups-remove-friend", DEFAULT_WORLD, "groups", { action: "remove-friend", profileId: "p-x" }],
   ["groups-invite", DEFAULT_WORLD, "groups", { action: "invite", groupId: "g-friday", app: true }],

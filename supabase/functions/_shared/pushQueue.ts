@@ -25,6 +25,8 @@ interface QueueRow {
   actor_name: string | null;
   /** A weekly event's week (#94), for its two topics; the day a rule found (#299). */
   week_at?: string | null;
+  /** The friend who said yes to sharing calendars (#306). */
+  friend_id?: string | null;
   attempts: number;
 }
 
@@ -131,6 +133,7 @@ export async function drainQueue(
           eventTitle: event?.title ?? null,
           groupName: group,
           groupId: row.group_id,
+          friendId: row.friend_id ?? null,
           chosenAt: event?.chosenAt ?? null,
           weekAt: row.week_at ? Date.parse(row.week_at) : null,
           yes: await readyFor(db, row, readyIn),
@@ -169,6 +172,7 @@ export async function drainQueue(
             group_id: row.group_id,
             actor_name: row.actor_name,
             week_at: row.week_at ?? null,
+            friend_id: row.friend_id ?? null,
             attempts: row.attempts + 1,
           });
         } else dropped++;

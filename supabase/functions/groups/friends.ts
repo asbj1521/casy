@@ -4,7 +4,7 @@
  * A trigger on group_members fills the table for groups. It stays an
  * invitation: joining takes their own yes, and blocking always wins.
  */
-import { type Share, sharesOf } from "../_shared/calendarShares.ts";
+import { askToShare, type Share, shareByLink, sharesOf } from "../_shared/calendarShares.ts";
 import { INVITE_LIFETIME_MS, looksLikeInviteToken, newInviteToken } from "../_shared/groups.ts";
 import { HttpError } from "../_shared/http.ts";
 import { encryptionKeyFromEnv, lookupHash } from "../_shared/secretBox.ts";
@@ -71,11 +71,14 @@ export async function removeFriend(db: Db, profileId: string, friendId: string):
 }
 
 /** The live link behind a token, and who made it; refused if it never was one or has expired. */
-async function findFriendLink(db: Db, token: unknown): Promise<string> {
+async function findFriendLink(
+  db: Db,
+  token: unknown,
+): Promise<{ id: string; madeBy: string; shares: boolean }> {
   if (!looksLikeInviteToken(token)) throw new HttpError(400, "That friend link is not valid.");
   const { data, error } = await db
     .from("friend_links")
-    .select("created_by, expires_at")
+    .select("id, created_by, expires_at, shares")
     .eq("token_hash", await lookupHash(token, encryptionKeyFromEnv()))
     .maybeSingle();
   if (error) throw error;
@@ -83,11 +86,15 @@ async function findFriendLink(db: Db, token: unknown): Promise<string> {
   if (Date.parse(data.expires_at) <= Date.now()) {
     throw new HttpError(410, "That friend link has expired. Ask for a new one.");
   }
-  return data.created_by as string;
+  return { id: data.id, madeBy: data.created_by, shares: data.shares === true };
 }
 
-/** A new link to send (#226). A fresh one each time, as only a fingerprint is kept. */
-export async function makeFriendLink(db: Db, profileId: string, origin: string) {
+/**
+ * A new link to send (#226). A fresh one each time, as only a fingerprint is kept.
+ * `shares` when it was made with the text that says a yes also shares calendars
+ * (#306); an older app doesn't say, and its links make friends only.
+ */
+export async function makeFriendLink(db: Db, profileId: string, origin: string, shares: boolean) {
   const since = new Date(Date.now() - DAY_MS).toISOString();
   const { count, error: countErr } = await db
     .from("friend_links")
@@ -104,14 +111,15 @@ export async function makeFriendLink(db: Db, profileId: string, origin: string) 
     token_hash: await lookupHash(token, encryptionKeyFromEnv()),
     created_by: profileId,
     expires_at: expiresAt,
+    shares,
   });
   if (error) throw error;
   return { url: `${origin}/friend/${token}`, expiresAt };
 }
 
-/** Who made a link, for the page it opens, before anyone signs in. */
+/** Who made a link, and whether it is about calendars too, for the page it opens, before anyone signs in. */
 export async function previewFriendLink(db: Db, token: unknown) {
-  const madeBy = await findFriendLink(db, token);
+  const { madeBy, shares } = await findFriendLink(db, token);
   const { data, error } = await db
     .from("profiles")
     .select("display_name, avatar_path")
@@ -124,6 +132,7 @@ export async function previewFriendLink(db: Db, token: unknown) {
       name: namedInviter(data?.display_name),
       avatarUrl: (await pictureLinks(db, [path])).get(path ?? "") ?? null,
     },
+    shares,
   };
 }
 
@@ -131,9 +140,13 @@ export async function previewFriendLink(db: Db, token: unknown) {
  * The holder's tap is the yes: friends both ways, which only means they may
  * invite each other to groups. Blocked either way reads as a dead link, so the
  * answer never says who blocked whom.
+ *
+ * With `share` the page also asked about calendars, and they said yes (#306). The first
+ * to do that by a link shares with whoever made it; anyone after them asks, since a link
+ * passed on must never show a stranger when you are busy.
  */
-export async function addFriendByLink(db: Db, profileId: string, token: unknown) {
-  const madeBy = await findFriendLink(db, token);
+export async function addFriendByLink(db: Db, profileId: string, token: unknown, share: boolean) {
+  const { id, madeBy, shares } = await findFriendLink(db, token);
   if (madeBy === profileId) throw new HttpError(400, "This is your own friend link.");
   const { data: blocks, error: blockErr } = await db
     .from("blocked_people")
@@ -151,4 +164,22 @@ export async function addFriendByLink(db: Db, profileId: string, token: unknown)
     { onConflict: "profile_id,friend_id", ignoreDuplicates: true },
   );
   if (error) throw error;
+  if (!share || !shares) return;
+  // A second tap by someone who shares already never uses the link up.
+  if ((await sharesOf(db, profileId)).get(madeBy) === "on") return;
+
+  const { data: first, error: firstErr } = await db
+    .from("friend_links")
+    .update({ share_used: true })
+    .eq("id", id)
+    .eq("share_used", false)
+    .select("id");
+  if (firstErr) throw firstErr;
+  if (first.length > 0) return await shareByLink(db, profileId, madeBy);
+  try {
+    await askToShare(db, profileId, madeBy);
+  } catch (err) {
+    // Too many questions today: you are friends all the same, and can ask in Venner.
+    if (!(err instanceof HttpError)) throw err;
+  }
 }

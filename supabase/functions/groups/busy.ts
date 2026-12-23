@@ -94,11 +94,12 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  *
  * `seenBy` is whoever the answer is for: in a plan with friends (#306) the time of those
  * who don't share with them is never read, and the answer says nothing is known, as for
- * someone without a calendar, with their ids in `notShared`.
+ * someone without a calendar, with their ids in `notShared`. `groupId` is null for people
+ * picked one by one in the shared calendar, who are read the same way.
  */
 export async function groupBusy(
   db: Db,
-  groupId: string,
+  groupId: string | null,
   everyone: string[],
   from: Date,
   to: Date,

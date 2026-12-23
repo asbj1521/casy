@@ -30,7 +30,8 @@ export type PushTopic =
   | "rule_turned"
   | "rule_weather"
   | "rule_nudge"
-  | "share_ask";
+  | "share_ask"
+  | "share_yes";
 
 type Lang = "da" | "en";
 
@@ -44,6 +45,8 @@ export interface PushFacts {
   groupName: string | null;
   /** The group an invitation is to, for opening it (#224). */
   groupId?: string | null;
+  /** The friend who said yes to sharing calendars (#306), for opening yours together. */
+  friendId?: string | null;
   /** The date a vote chose (a decided or moved event), as a time. */
   chosenAt: number | null;
   /** A weekly event's week (#94) that someone can't make, or that is off; the day a rule found (#299). */
@@ -289,6 +292,14 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
           ? `${who} vil dele kalender med dig.`
           : `${who} wants to share calendars with you.`,
         url: "/profile/friends",
+      };
+    // They said yes: the app opens the shared calendar with just the two of you, and the
+    // website, or an older app, Venner.
+    case "share_yes":
+      return {
+        title: da ? "Del kalender" : "Share calendars",
+        body: da ? `${who} deler nu kalender med dig.` : `${who} now shares calendars with you.`,
+        url: facts.friendId ? `/profile/friends?with=${facts.friendId}` : "/profile/friends",
       };
     case "reminder":
       // "Påmind" (the suggester's own nudge): who is waiting, and for what.

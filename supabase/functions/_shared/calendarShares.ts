@@ -168,6 +168,28 @@ export async function answerShare(db: Db, me: string, other: string, yes: boolea
   if (error) throw error;
 }
 
+/**
+ * The yes in a friend link: whoever made it said so by sending it, and `me` by the
+ * tap. Kept as asked by them, so they are the one told of it.
+ */
+export async function shareByLink(db: Db, me: string, madeBy: string): Promise<void> {
+  const now = new Date().toISOString();
+  const { data, error } = await db
+    .from("calendar_shares")
+    .update({ asked_by: madeBy, agreed_at: now, declined_at: null })
+    .match(pairOf(me, madeBy))
+    .is("agreed_at", null)
+    .select("a");
+  if (error) throw error;
+  // A question between you, whichever of you asked, is answered by it.
+  if (data.length > 0) return;
+  const { error: insertErr } = await db
+    .from("calendar_shares")
+    .insert({ ...pairOf(me, madeBy), asked_by: madeBy, agreed_at: now });
+  // Already sharing.
+  if (insertErr && insertErr.code !== "23505") throw insertErr;
+}
+
 /** Stops sharing, for both. A question that is only asked stays as it is. */
 export async function stopSharing(db: Db, me: string, other: string): Promise<void> {
   const { error } = await db
@@ -182,20 +204,23 @@ export async function stopSharing(db: Db, me: string, other: string): Promise<vo
  * Those of a group's members whose time `me` may see: all of a group people
  * chose to be in, but in a plan with friends (#285's hidden groups, which
  * nobody was asked about) only those `me` shares a real group or calendars with.
+ * Without a group, for friends picked in the shared calendar, it is the same.
  */
 export async function visibleTo(
   db: Db,
   me: string,
-  groupId: string,
+  groupId: string | null,
   memberIds: string[],
 ): Promise<string[]> {
-  const { data: group, error } = await db
-    .from("friend_groups")
-    .select("hidden")
-    .eq("id", groupId)
-    .maybeSingle();
-  if (error) throw error;
-  if (group?.hidden === false) return memberIds;
+  if (groupId !== null) {
+    const { data: group, error } = await db
+      .from("friend_groups")
+      .select("hidden")
+      .eq("id", groupId)
+      .maybeSingle();
+    if (error) throw error;
+    if (group?.hidden === false) return memberIds;
+  }
 
   const [near, shares] = await Promise.all([
     db

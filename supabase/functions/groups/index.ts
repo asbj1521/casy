@@ -77,7 +77,7 @@ import { calendarStatus } from "../_shared/calendarStatus.ts";
 import { refuseBlockedWords } from "../_shared/contentFilter.ts";
 import { encryptionKeyFromEnv, lookupHash } from "../_shared/secretBox.ts";
 import { deletePictures, groupPicturePath, pictureLinks } from "../_shared/pictures.ts";
-import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
+import { type Db, supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { syncConnection } from "../_shared/sync.ts";
 import { rememberName, membersAsMember, listGroups, whoAmI } from "./members.ts";
 import {
@@ -431,10 +431,11 @@ serve("groups", async (req, body) => {
         profileId,
         // The app says so itself (`app: true`): see inviteFrontend.
         inviteFrontend(req.headers.get("Origin"), body.app === true, allowedFrontends()),
+        body.share === true,
       );
 
     case "add-friend":
-      await addFriendByLink(db, profileId, body.token);
+      await addFriendByLink(db, profileId, body.token, body.share === true);
       return { friends: await listFriends(db, profileId, lang) };
 
     case "join": {
@@ -499,9 +500,8 @@ serve("groups", async (req, body) => {
     }
 
     case "busy": {
-      const groupId = requireString(body, "groupId");
       const { from, to } = readRange(body.from, body.to);
-      const memberIds = await membersAsMember(db, groupId, profileId);
+      const { groupId, memberIds } = await whoseTime(db, body, profileId);
       // What is being planned (#295), for the rules that ask; an older app and the
       // website don't say, and then such a rule takes nothing away.
       return await groupBusy(db, groupId, memberIds, from, to, {
@@ -517,13 +517,8 @@ serve("groups", async (req, body) => {
     // (_shared/groupRefresh.ts). Answers by a
     // deadline; slower syncs finish after it. Says nothing about whose.
     case "refresh": {
-      const groupId = requireString(body, "groupId");
-      const memberIds = await visibleTo(
-        db,
-        profileId,
-        groupId,
-        await membersAsMember(db, groupId, profileId),
-      );
+      const asked = await whoseTime(db, body, profileId);
+      const memberIds = await visibleTo(db, profileId, asked.groupId, asked.memberIds);
       const key = encryptionKeyFromEnv();
       const due = await claimStaleConnections(db, memberIds, freshForMs(body.freshForSeconds));
       const { complete, synced, rest } = await refreshTargets(due, (target) =>
@@ -537,6 +532,25 @@ serve("groups", async (req, body) => {
       throw new HttpError(400, `Unknown action "${action}"`);
   }
 });
+
+/**
+ * Whose time `busy` and `refresh` are about: a group's members, or you and the people
+ * picked in the shared calendar (#306, `profileIds`), who needn't share a group. Being
+ * asked about says nothing: visibleTo decides whose is read.
+ */
+async function whoseTime(
+  db: Db,
+  body: Record<string, unknown>,
+  profileId: string,
+): Promise<{ groupId: string | null; memberIds: string[] }> {
+  if (body.profileIds !== undefined) {
+    const picked = readPicked(body.profileIds, profileId);
+    if (!picked) throw new HttpError(400, "Pick the friends to plan with.");
+    return { groupId: null, memberIds: [profileId, ...picked] };
+  }
+  const groupId = requireString(body, "groupId");
+  return { groupId, memberIds: await membersAsMember(db, groupId, profileId) };
+}
 
 /** The friend an action is about: somebody's id, and never your own. */
 function friendIn(body: Record<string, unknown>, profileId: string): string {
