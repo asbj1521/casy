@@ -221,6 +221,10 @@ struct InviteContent: View {
                         Notice(contacts.text, tone: contacts.ok ? .success : .error).padding(.top, 8)
                     }
                     if model.emailOpen { emailField }
+                    // Sending it is your yes to sharing (#306), so it is said before there is a link.
+                    if model.isFriend {
+                        footnote(CasyStrings.friendLinkShares).padding(.horizontal, 16).padding(.top, 6)
+                    }
                     if let help = model.linkHelp { footnote(help).padding(.horizontal, 16).padding(.top, 6) }
                     if model.showQr, let link = model.link {
                         VStack(spacing: 8) {

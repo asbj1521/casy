@@ -166,15 +166,20 @@ export const en: Messages = {
     add: "Add a friend",
     asks: (name: string) => `${name} wants to be friends`,
     asksAnon: "You are invited to be friends",
+    asksShare: (name: string) => `${name} wants to be friends and share calendars with you`,
+    asksShareAnon: "You are invited to be friends and share calendars",
     detail: "so you can find days together",
     accept: "Become friends",
+    acceptShare: "Be friends and share calendars",
+    friendsOnly: "Friends only",
+    shares: "If your friend says yes, you also see when each other is busy, but never with what.",
     about: "What does this mean?",
     promise:
       "You can invite each other to groups. Neither of you can see the other's calendar until you have both said yes to it.",
     message: "Be friends with me, so we can find a day that works:",
     shareTitle: "Let's be friends",
     linkHelp: (expiry: string) =>
-      `Anyone with the link can become your friend, so only send it to people you know. It works for ${expiry}.`,
+      `Anyone with the link can become your friend, but only the first shares calendars with you. Others have to ask. It works for ${expiry}.`,
     qrHelp: "Let your friend scan the code with their camera.",
   },
   friends: {

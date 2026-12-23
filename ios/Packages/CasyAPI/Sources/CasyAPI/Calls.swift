@@ -277,6 +277,8 @@ private struct FriendLink: Encodable, Sendable {
     let action = "friend-link"
     /// The link opens the app when it has it (#277).
     let app = true
+    /// The sheet that makes it says a yes shares calendars too (#306).
+    let share = true
 }
 
 private struct ShareAsk: Encodable, Sendable {

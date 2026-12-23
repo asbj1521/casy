@@ -360,14 +360,15 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             ? AnyView(
                 FriendLinkScreen(
                     preferences: NativePreferences.shared, token: state["token"] as? String ?? state["start"] as? String ?? "",
-                    signedIn: state["signedIn"] as? Bool ?? Self.testSignedIn, autoAdd: state["autoAdd"] as? Bool == true,
+                    signedIn: state["signedIn"] as? Bool ?? Self.testSignedIn,
+                    said: (state["share"] as? Bool).map(FriendLinkScreen.Yes.init),
                     onChoose: onChoose,
                     finish: { [weak self, state] outcome in
                         switch outcome {
                         case .added: self?.dismissOpenScreen(["friendAdded": true])
-                        case .signUp:
+                        case .signUp(let share):
                             let token = state["token"] as? String ?? state["start"] as? String ?? ""
-                            self?.dismissOpenScreen(["signUp": true, "path": "/friend/\(token)"])
+                            self?.dismissOpenScreen(["signUp": true, "path": "/friend/\(token)", "share": share])
                         case .home: self?.dismissOpenScreen(["next": "/"])
                         }
                     }))
@@ -1014,6 +1015,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             let presenter = root
         {
             pendingInvite = path
+            pendingShare = then["share"] as? Bool == true
             present("signIn", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: ["signup": true])
             return
         }
@@ -1169,6 +1171,8 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     private var welcomeUp = false
     /// Without the page: an invite or friend link said yes to before there was an account.
     private var pendingInvite: String?
+    /// And, for a friend link, whether the yes was to sharing calendars too (#306).
+    private var pendingShare = false
 
     /// Without the page: an invite's or a friend link's own screen, as the
     /// signed-in or signed-out person sees it; `auto` carries out the yes said
@@ -1177,10 +1181,12 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         guard let route = appRoute(path), let presenter = root else { return false }
         let signedIn = AppSession.shared.session != nil
         let screen: String
-        let state: [String: Any]
+        var state: [String: Any]
         switch route {
         case .join(let token): (screen, state) = ("join", ["token": token, "signedIn": signedIn, "autoJoin": auto])
-        case .friend(let token): (screen, state) = ("friend", ["token": token, "signedIn": signedIn, "autoAdd": auto])
+        case .friend(let token):
+            (screen, state) = ("friend", ["token": token, "signedIn": signedIn])
+            if auto { state["share"] = pendingShare }
         default: return false
         }
         #if DEBUG

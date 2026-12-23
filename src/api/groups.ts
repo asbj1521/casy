@@ -351,28 +351,30 @@ export async function createInvite(groupId: string): Promise<{ url: string; expi
   });
 }
 
-/** A new link to become your friend (#226). */
+/** A new link to become your friend, and share calendars with the first to say yes (#226, #306). */
 export async function createFriendLink(): Promise<{ url: string; expiresAt: string }> {
   return await callFunction("groups", {
-    body: { action: "friend-link", app: isNativeApp },
+    body: { action: "friend-link", app: isNativeApp, share: true },
     errorMessage: currentMessages().api.friendLink,
   });
 }
 
 /** Who made a friend link, for its page before anyone signs in. */
-export async function previewFriend(
-  token: string,
-): Promise<{ friend: { name: string | null; avatarUrl: string | null } }> {
+export async function previewFriend(token: string): Promise<{
+  friend: { name: string | null; avatarUrl: string | null };
+  /** It asks about calendars too (#306); a link from before makes friends only. */
+  shares?: boolean;
+}> {
   return await callFunction("groups", {
     body: { action: "preview-friend", token },
     errorMessage: currentMessages().api.preview,
   });
 }
 
-/** Say yes to a friend link: friends both ways. */
-export async function addFriend(token: string): Promise<{ friends: Friend[] }> {
+/** Say yes to a friend link: friends both ways, and with `share` your calendars too. */
+export async function addFriend(token: string, share: boolean): Promise<{ friends: Friend[] }> {
   return await callFunction("groups", {
-    body: { action: "add-friend", token },
+    body: { action: "add-friend", token, share },
     errorMessage: currentMessages().api.friendLink,
   });
 }

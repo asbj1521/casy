@@ -107,22 +107,82 @@ final class InviteUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["join.screen"].waitForNonExistence(timeout: 10))
     }
 
-    /// A friend link natively (#226): who asks, Bliv venner, and on to Venner with them in it.
-    func testAFriendLinkMakesFriends() {
+    private func openFriendLink(_ token: String, _ more: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [
-            "-casyBackend", testBackend,
-            "-casyOpenScreen", "friend:abc123",
-            "-casyLang", "da",
-            "-casyNow", "2026-10-07T08:00:00.000Z",
-        ]
+        app.launchArguments =
+            ["-casyBackend", testBackend, "-casyOpenScreen", "friend:\(token)", "-casyNow", "2026-10-07T08:00:00.000Z"]
+            + (more.contains("-casyLang") ? more : ["-casyLang", "da"] + more)
         app.launch()
-        XCTAssertTrue(app.staticTexts["Sara vil være venner"].waitForExistence(timeout: 20), "who asked")
+        return app
+    }
+
+    private func picture(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// On Venner after the yes, on the new friend's sheet.
+    private func newFriend(_ app: XCUIApplication) {
+        XCTAssertTrue(
+            app.descendants(matching: .any)["friendLink.screen"].waitForNonExistence(timeout: 15), "friends, it closes")
+        let face = app.buttons["friends.face.Sara Ny"]
+        XCTAssertTrue(face.waitForExistence(timeout: 15), "on Venner, the new friend in it")
+        face.tap()
+        XCTAssertTrue(app.staticTexts["Sara Ny"].waitForExistence(timeout: 10))
+    }
+
+    /// A friend link (#226, #306): who asks, what the yes shares, and on to Venner, sharing.
+    func testAFriendLinkMakesFriendsWhoShare() {
+        let app = openFriendLink("abc123")
+        XCTAssertTrue(
+            app.staticTexts["Sara vil være venner og dele kalender med dig"].waitForExistence(timeout: 20), "who asked")
+        XCTAssertTrue(
+            app.staticTexts[
+                "I ser, hvornår hinanden er optaget, men aldrig med hvad. I kan begge stoppe når som helst."
+            ].exists, "what it shares, before the yes")
+        picture(app, "friend-link")
+        let answer = app.buttons["friendLink.answer"]
+        XCTAssertEqual(answer.label, "Bliv venner og del kalender")
+        answer.tap()
+        newFriend(app)
+        XCTAssertTrue(app.switches["friend.sharing"].waitForExistence(timeout: 10), "sharing at once")
+    }
+
+    /// Kun venner: a friend, and nothing is shared.
+    func testAFriendLinkCanMakeFriendsOnly() {
+        let app = openFriendLink("abc123")
+        let only = app.buttons["friendLink.friendsOnly"]
+        XCTAssertTrue(only.waitForExistence(timeout: 20))
+        only.tap()
+        newFriend(app)
+        XCTAssertTrue(app.buttons["friend.ask"].waitForExistence(timeout: 10), "not sharing: they can be asked")
+    }
+
+    /// A link from before a yes could share: it promised friends only.
+    func testAnOlderFriendLinkMakesFriendsOnly() {
+        let app = openFriendLink("older-token")
+        XCTAssertTrue(app.staticTexts["Sara vil være venner"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["friendLink.friendsOnly"].exists)
         let answer = app.buttons["friendLink.answer"]
         XCTAssertEqual(answer.label, "Bliv venner")
         answer.tap()
+        newFriend(app)
+        XCTAssertTrue(app.buttons["friend.ask"].waitForExistence(timeout: 10), "nothing is shared")
+    }
+
+    func testTheFriendLinkReadsInEnglishDarkAndLarge() {
+        let app = openFriendLink(
+            "abc123",
+            [
+                "-casyLang", "en", "-casyTheme", "dark", "-UIPreferredContentSizeCategoryName",
+                "UICTContentSizeCategoryAccessibilityXL",
+            ])
         XCTAssertTrue(
-            app.descendants(matching: .any)["friendLink.screen"].waitForNonExistence(timeout: 15), "friends, it closes")
-        XCTAssertTrue(app.staticTexts["Sara Ny"].waitForExistence(timeout: 15), "on Venner, the new friend in it")
+            app.staticTexts["Sara wants to be friends and share calendars with you"].waitForExistence(timeout: 20))
+        picture(app, "friend-link-large")
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["friendLink.friendsOnly"].isHittable, "it scrolls to the second answer")
     }
 }

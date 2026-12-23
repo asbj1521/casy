@@ -3282,6 +3282,91 @@
         }
       }
     },
+    "friendLink.asksShare": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vil være venner og dele kalender med dig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wants to be friends and share calendars with you"
+          }
+        }
+      }
+    },
+    "friendLink.asksShareAnon": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du er inviteret til at blive venner og dele kalender"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are invited to be friends and share calendars"
+          }
+        }
+      }
+    },
+    "friendLink.acceptShare": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bliv venner og del kalender"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Be friends and share calendars"
+          }
+        }
+      }
+    },
+    "friendLink.friendsOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends only"
+          }
+        }
+      }
+    },
+    "friendLink.shares": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siger din ven ja, ser I også, hvornår hinanden er optaget, men aldrig med hvad."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If your friend says yes, you also see when each other is busy, but never with what."
+          }
+        }
+      }
+    },
     "friendLink.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -3407,13 +3492,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle med linket kan blive din ven, så send det kun til dem, du kender. Det virker i %@."
+            "value": "Alle med linket kan blive din ven, men kun den første deler kalender med dig. Andre må spørge. Det virker i %@."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone with the link can become your friend, so only send it to people you know. It works for %@."
+            "value": "Anyone with the link can become your friend, but only the first shares calendars with you. Others have to ask. It works for %@."
           }
         }
       }

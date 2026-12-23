@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The app's UI tests (#198) on a simulator, against the fake backend. Run from
 # anywhere. UI_TEST_DEVICE picks the simulator's name, UI_TESTS one class or test
-# (AppUITests/HomeUITests), CASY_SHOTS_DIR a folder for the tests' shot() images.
+# (AppUITests/HomeUITests) or several with commas between, CASY_SHOTS_DIR a folder for the tests' shot() images.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -12,7 +12,7 @@ bash scripts/native/project-endpoint.sh
 # On several simulators at once (ui-tests-parallel.py): the whole suite, or
 # the classes UI_TESTS names, dealt out by test. One test alone, a device
 # asked for (UI_TEST_DEVICE) or UI_TEST_WORKERS=1 runs one after another on one.
-ONE_TEST=$(printf '%s' "${UI_TESTS:-}" | grep -cE '^AppUITests/[A-Za-z]+/test' || true)
+ONE_TEST=$(printf '%s' "${UI_TESTS:-}" | grep -cE '^AppUITests/[A-Za-z]+/test[^,]*$' || true)
 if [ "$ONE_TEST" = 0 ] && [ -z "${UI_TEST_DEVICE:-}" ] && [ "${UI_TEST_WORKERS:-6}" != 1 ]; then
   exec python3 -u -I scripts/native/ui-tests-parallel.py
 fi
@@ -38,8 +38,16 @@ npx esbuild scripts/native/fake-backend.ts --bundle --platform=node --format=esm
 SLOW_ACTIONS=push-set node "$BUNDLE" &
 SERVER=$!
 trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+LOG="$(dirname "$BUNDLE")/run.log"
 
 # The app reads what is built into it: never the live project in these tests.
 TEST_RUNNER_CASY_SHOTS="${CASY_SHOTS_DIR:-}" xcodebuild test -project ios/App/App.xcodeproj -scheme App -configuration Debug \
   -destination "platform=iOS Simulator,name=$DEVICE" \
-  -only-testing:"${UI_TESTS:-AppUITests}" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+  -only-testing:"${UI_TESTS:-AppUITests}" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO |
+  tee "$LOG"
+
+# Xcode calls a run of a name that isn't there a success.
+if ! grep -qE "Executed [1-9][0-9]* test" "$LOG"; then
+  echo "ui-tests: no test ran: is ${UI_TESTS:-AppUITests} the right name?" >&2
+  exit 1
+fi

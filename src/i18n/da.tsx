@@ -178,15 +178,20 @@ export const da = {
     add: "Tilføj en ven",
     asks: (name: string) => `${name} vil være venner`,
     asksAnon: "Du er inviteret til at blive venner",
+    asksShare: (name: string) => `${name} vil være venner og dele kalender med dig`,
+    asksShareAnon: "Du er inviteret til at blive venner og dele kalender",
     detail: "så I kan finde dage sammen",
     accept: "Bliv venner",
+    acceptShare: "Bliv venner og del kalender",
+    friendsOnly: "Kun venner",
+    shares: "Siger din ven ja, ser I også, hvornår hinanden er optaget, men aldrig med hvad.",
     about: "Hvad betyder det?",
     promise:
       "I kan invitere hinanden til grupper. Ingen af jer kan se den andens kalender, før I begge har sagt ja til det.",
     message: "Bliv venner med mig, så kan vi finde en dag, der passer:",
     shareTitle: "Lad os blive venner",
     linkHelp: (expiry: string) =>
-      `Alle med linket kan blive din ven, så send det kun til dem, du kender. Det virker i ${expiry}.`,
+      `Alle med linket kan blive din ven, men kun den første deler kalender med dig. Andre må spørge. Det virker i ${expiry}.`,
     qrHelp: "Lad din ven scanne koden med kameraet.",
   },
   friends: {

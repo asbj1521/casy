@@ -93,7 +93,8 @@ const da: LegalCopy = {
               lavede den, og de invitationslinks, der er lavet til den. Hvem du har været i en
               gruppe med, eller er blevet venner med gennem et link, så I kan invitere hinanden,
               også når gruppen er væk, indtil en af jer fjerner den anden. Hvilke venner du deler
-              kalender med, og hvem der har spurgt hvem om det, hvornår, og om der er svaret.
+              kalender med, og hvem der har spurgt hvem om det, hvornår, og om der er svaret. For et
+              venskabslink også, om det gælder jeres kalendere, og om nogen har brugt det til det.
               Invitationslinks gemmes som et fingeraftryk, der ikke kan laves om til et link, der
               virker. Invitationer til grupper: hvem der inviterede hvem, og om invitationen stadig
               er åben eller blev afslået. Slår du en e-mailadresse op for at invitere nogen, noterer
@@ -270,10 +271,11 @@ const da: LegalCopy = {
           <p>
             Optagede tidsrum bruges kun til at vise, hvornår du, dine grupper og de venner, du deler
             kalender med, er ledige, og til at foreslå tidspunkter. Vi opdaterer dem cirka en gang i
-            timen, og igen, når nogen i en af dine grupper planlægger en aftale med gruppen, så de
-            passer. Telefonens kalendere sender iPhone-appen selv, når du åbner den, når kalenderne
-            ændrer sig, mens den er åben, og ind imellem i baggrunden, når iPhonen tillader det. Til
-            det får telefonen sin egen nøgle, som kun kan opdatere telefonens optagede tidsrum.
+            timen, og igen, når nogen, der må se dem, planlægger en aftale med dig eller ser jeres
+            kalendere sammen, så de passer. Telefonens kalendere sender iPhone-appen selv, når du
+            åbner den, når kalenderne ændrer sig, mens den er åben, og ind imellem i baggrunden, når
+            iPhonen tillader det. Til det får telefonen sin egen nøgle, som kun kan opdatere
+            telefonens optagede tidsrum.
           </p>
           <p>
             Har du valgt en primær kalender, bruger vi din adgang til den til at lægge aftaler, I er
@@ -500,11 +502,13 @@ const da: LegalCopy = {
           </p>
           <p>
             En ven, du ikke er i en gruppe med, kan kun se, hvornår du er optaget, hvis I har sagt
-            ja til at dele kalender. Den ene spørger, den anden svarer, og det gælder altid begge
-            veje: I ser det samme om hinanden, som medlemmer af en gruppe gør. Siger du nej, får
-            den, der spurgte, det ikke at vide. I kan begge stoppe når som helst under Venner, og så
-            ser ingen af jer noget fra da af. Det stopper også, når en af jer fjerner eller blokerer
-            den anden.
+            ja til at dele kalender. Den ene spørger, og den anden svarer, eller den ene sender et
+            venskabslink, og den anden siger ja til det på linkets side. Kun den første, der siger
+            ja sådan, deler kalender med det samme. Andre, der får linket, må spørge. Det gælder
+            altid begge veje: I ser det samme om hinanden, som medlemmer af en gruppe gør. Siger du
+            nej, får den, der spurgte, det ikke at vide. I kan begge stoppe når som helst under
+            Venner, og så ser ingen af jer noget fra da af. Det stopper også, når en af jer fjerner
+            eller blokerer den anden.
           </p>
           <p>
             Har du sagt ja til AI'en, tæller dine vigtige aftaler med, når datoerne i en afstemning
@@ -755,15 +759,16 @@ const en: LegalCopy = {
               links made for it. Who you have shared a group with, or become friends with through a
               link, so you can invite each other, even once the group is gone, until one of you
               removes the other. Which friends you share calendars with, and who asked whom about
-              it, when, and whether it was answered. Invite links are stored as a fingerprint that
-              cannot be turned back into a working link. Invitations to groups: who invited whom,
-              and whether the invitation is still open or was declined. When you look up an email
-              address to invite someone, we only note that you did, so we can limit how many you can
-              look up in a day. The address is not stored. Anyone holding an invite link can see,
-              without signing in, the group's name and description, how many are in it, the name of
-              whoever made the link, and the group's picture or, without one, the picture of whoever
-              made the link. Anyone holding a friend link can see, without signing in, the name and
-              picture of whoever made it.
+              it, when, and whether it was answered. For a friend link also whether it is about your
+              calendars, and whether anyone has used it for that. Invite links are stored as a
+              fingerprint that cannot be turned back into a working link. Invitations to groups: who
+              invited whom, and whether the invitation is still open or was declined. When you look
+              up an email address to invite someone, we only note that you did, so we can limit how
+              many you can look up in a day. The address is not stored. Anyone holding an invite
+              link can see, without signing in, the group's name and description, how many are in
+              it, the name of whoever made the link, and the group's picture or, without one, the
+              picture of whoever made the link. Anyone holding a friend link can see, without
+              signing in, the name and picture of whoever made it.
             </li>
             <li>
               <Term>Suggested events:</Term> events suggested in your groups: what kind of event it
@@ -930,12 +935,13 @@ const en: LegalCopy = {
       body: (
         <>
           <p>
-            Busy times are used only to show when you and your groups are free and to suggest times.
-            We refresh them about once an hour, and again when someone in one of your groups plans
-            an event with the group, so they stay current. The iPhone app sends the phone&apos;s
-            calendars itself, when you open it, when they change while it is open, and now and then
-            in the background, when the iPhone allows it. For that the phone gets a key of its own,
-            which can only update the phone&apos;s busy times.
+            Busy times are used only to show when you, your groups and the friends you share
+            calendars with are free, and to suggest times. We refresh them about once an hour, and
+            again when someone who may see them plans an event with you or looks at your calendars
+            together, so they stay current. The iPhone app sends the phone&apos;s calendars itself,
+            when you open it, when they change while it is open, and now and then in the background,
+            when the iPhone allows it. For that the phone gets a key of its own, which can only
+            update the phone&apos;s busy times.
           </p>
           <p>
             If you chose a primary calendar, we use your access to it to add the events you agree
@@ -1164,10 +1170,13 @@ const en: LegalCopy = {
           </p>
           <p>
             A friend you share no group with can only see when you are busy if you have both said
-            yes to sharing calendars. One of you asks, the other answers, and it always goes both
-            ways: you see the same about each other as members of a group do. If you say no, whoever
-            asked is not told. Either of you can stop at any time under Friends, and from then on
-            neither of you sees anything. It also stops when one of you removes or blocks the other.
+            yes to sharing calendars. One of you asks and the other answers, or one of you sends a
+            friend link and the other says yes to it on the link&apos;s page. Only the first to say
+            yes that way shares calendars at once. Anyone else who gets the link has to ask. It
+            always goes both ways: you see the same about each other as members of a group do. If
+            you say no, whoever asked is not told. Either of you can stop at any time under Friends,
+            and from then on neither of you sees anything. It also stops when one of you removes or
+            blocks the other.
           </p>
           <p>
             If you said yes to the AI, your important events count when the dates of a vote get a

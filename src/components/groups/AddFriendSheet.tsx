@@ -70,6 +70,8 @@ function AddFriend({ open, onClose }: { open: boolean; onClose: () => void }) {
           {t.invite.textFailed}
         </Notice>
       )}
+      {/* Sending it is your yes to sharing (#306), so it is said before there is a link. */}
+      <p className="mt-1.5 px-4 text-xs text-muted-foreground">{words.shares}</p>
       {link.data && (
         <p className="mt-1.5 px-4 text-xs text-muted-foreground">
           {words.linkHelp(inviteExpiryLabel(link.data.expiresAt, t.inviteExpiry))}

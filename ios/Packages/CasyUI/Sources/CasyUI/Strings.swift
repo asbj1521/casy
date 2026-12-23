@@ -247,6 +247,14 @@ public enum CasyStrings {
     public static var weakPasswordDismiss: String { text("weakPasswordNotice.dismiss") }
     public static func friendLinkAsks(_ name: String) -> String { String(format: text("friendLink.asks"), name) }
     public static var friendLinkAsksAnon: String { text("friendLink.asksAnon") }
+    /// The same, when a yes shares calendars too (#306).
+    public static func friendLinkAsksShare(_ name: String) -> String {
+        String(format: text("friendLink.asksShare"), name)
+    }
+    public static var friendLinkAsksShareAnon: String { text("friendLink.asksShareAnon") }
+    public static var friendLinkAcceptShare: String { text("friendLink.acceptShare") }
+    public static var friendLinkFriendsOnly: String { text("friendLink.friendsOnly") }
+    public static var friendLinkShares: String { text("friendLink.shares") }
     public static var friendLinkDetail: String { text("friendLink.detail") }
     public static var friendLinkAccept: String { text("friendLink.accept") }
     public static var friendLinkAbout: String { text("friendLink.about") }
