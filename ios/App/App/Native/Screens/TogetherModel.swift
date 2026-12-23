@@ -622,11 +622,12 @@ final class TogetherModel {
     /// Since when somebody's calendar is as it is: "Kalenderen er fra 17. nov."
     static func since(_ iso: String, _ lang: Lang) -> String { CasyStrings.togetherSince(formatDayMonth(iso, lang)) }
 
-    /// A whole group: its calendars and nobody else's.
-    func set(_ group: CasyAPI.Group) {
+    /// A whole group: its calendars and nobody else's. Pressed again while it is the one
+    /// shown, everyone is off, to pick somebody from a clean list.
+    func press(_ group: CasyAPI.Group) {
         guard laid else { return }
-        let wanted = others(group)
-        lift(pile.filter { !wanted.contains($0) })
+        let wanted = self.group?.id == group.id ? [] : others(group)
+        lift(row.filter { !wanted.contains($0) })
         row = row.filter(wanted.contains) + wanted.filter { !row.contains($0) }
         spreadColors()
         remember()

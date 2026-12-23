@@ -532,14 +532,14 @@ struct TogetherPeople: View {
         .offset(x: Self.second, y: Self.step)
     }
 
-    /// A whole group in one press: theirs and nobody else's.
+    /// A whole group in one press: theirs and nobody else's, and off again with the next.
     private func tile(_ group: CasyAPI.Group) -> some View {
         let picked = model.group?.id == group.id
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         let url = group.pictureUrl.flatMap(URL.init(string:))
         return Button {
             moved = nil
-            model.set(group)
+            model.press(group)
         } label: {
             ZStack {
                 shape.fill(Theme.muted.color)

@@ -143,6 +143,33 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Løbeklubben"].waitForExistence(timeout: 5))
     }
 
+    /// From a group to one person: the group pressed again takes everyone off, then the one you want.
+    func testAGroupPressedAgainClearsTheList() {
+        let app = open()
+        drop(app)
+        let group = app.buttons["together.group.Fredagsbar"]
+        XCTAssertTrue(group.isSelected)
+        group.tap()
+        for name in ["Jonas", "Sara", "Emil"] {
+            XCTAssertTrue(app.buttons["together.friend.\(name)"].waitForExistence(timeout: 3), name)
+        }
+        XCTAssertFalse(group.isSelected)
+        Thread.sleep(forTimeInterval: 1)
+        shot("together-cleared")
+        app.buttons["together.friend.Sara"].tap()
+        XCTAssertTrue(app.buttons["together.face.Sara"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["together.friend.Jonas"].exists)
+        Thread.sleep(forTimeInterval: 1)
+        shot("together-one")
+        app.buttons["together.fold"].tap()
+        XCTAssertTrue(app.staticTexts["Dig og Sara"].waitForExistence(timeout: 5), app.staticTexts["together.title"].label)
+        // With somebody else on already, it is the whole group again.
+        drop(app)
+        group.tap()
+        XCTAssertTrue(app.buttons["together.face.Jonas"].waitForExistence(timeout: 3))
+        XCTAssertTrue(group.isSelected)
+    }
+
     /// A day spread out side by side: who is busy when, the time everyone has, and the next day along.
     func testADaySideBySide() {
         let app = open()
