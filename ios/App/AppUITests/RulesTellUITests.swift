@@ -6,6 +6,7 @@ import XCTest
 final class RulesTellUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
+        addTeardownBlock { AnimationWait.ignore(false) }
         try await reset()
     }
 
@@ -37,6 +38,8 @@ final class RulesTellUITests: XCTestCase {
     private func write(_ app: XCUIApplication, _ text: String) {
         let box = app.textViews["tell.box"]
         XCTAssertTrue(box.waitForExistence(timeout: 10))
+        // The sheet's glass can go on for ever once the keyboard closes.
+        AnimationWait.ignore(true)
         box.tap()
         box.typeText(text)
         // As in TellUITests: the simulator's keyboard swallows the first tap.

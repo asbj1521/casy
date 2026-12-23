@@ -14,6 +14,8 @@ Guidance for Claude Code in this repository. It is loaded in every session, so i
 - Ask clarifying questions when intent is ambiguous rather than assuming
 - **The user's real account is only for looking:** never send a suggested event or an answer from it, on the phone or the signed-in iPhone 17 simulator; their friends get a notification
 - **The repo is public:** tests, evals, commits, sketches and docs use made-up people and groups, never the user's friends, groups or calendar
+- **A background run is watched, not waited for:** beside every run of the app's tests, `npm run finish` included, `scripts/native/watch-ui-tests.sh` runs in a Monitor and tells of a failed or hanging test at once. Look at it then; if the run can't pass, stop it, tell the user, fix it and start it again, without being asked
+- **Changed words on a screen:** search `ios/App/AppUITests` and `e2e/` for the old ones, and run the tests that have them before committing
 - **Animation and gestures** are filmed on a simulator and looked at frame by frame before they are called done, and are finished only when the user has seen them on their phone
 - **Finished app work goes on the user's phone** with `npm run phone`; never ask them to press Run in Xcode
 
@@ -62,6 +64,7 @@ npm run deploy           # The backend, migrations first (the user runs it)
 npm run ios              # The project's address for a build from Xcode
 npm run release:ios      # To TestFlight: docs/releases.md
 scripts/native/ui-tests.sh   # Every UI test on six simulators; UI_TESTS=AppUITests/HomeUITests for one class
+scripts/native/watch-ui-tests.sh  # Beside a run: each failed or hanging test the moment it happens
 scripts/native/parity.sh     # Native screens beside the web's: docs/native-visual-parity.md
 
 # From supabase/functions/. Deno rewrites the root deno.lock to match package.json: commit it
@@ -160,4 +163,4 @@ A new site address must also be added to Supabase Auth's Site URL and Redirect U
 4. **Agree on a plan** before writing any code. Be critical: push back on bad ideas, flag complexity, suggest robust alternatives. Go on only once the user has agreed.
 5. **Set up:** `git checkout -b feature/[number]-[name]` from `main`. An existing to-do is cleaned up first when it is messy (a short title, a `## Problem / Feature` body of at most 5 lines; show the user and confirm); something new gets one with `npm run issue -- new "Title" < body.md`. Then `npm run issue -- start <number>`.
 6. **While working:** one step at a time, saying what you are about to do. Commit on the branch once checks pass.
-7. **Wrap up, only when the user says so** ("merge", "finish the workflow"): everything committed, then `npm run finish` in the background, never waited for with `sleep`; you are told when it exits. If it stops, say why, fix it on the branch and run it again. Once it has succeeded, `npm run issue -- done <number>` with 3 to 5 lines on what was done.
+7. **Wrap up, only when the user says so** ("merge", "finish the workflow"): everything committed, then `npm run finish` in the background, watched as above and never waited for with `sleep`; you are told when it exits. If it stops, say why, fix it on the branch and run it again. Once it has succeeded, `npm run issue -- done <number>` with 3 to 5 lines on what was done.

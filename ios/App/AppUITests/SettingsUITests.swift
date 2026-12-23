@@ -62,7 +62,7 @@ final class SettingsUITests: XCTestCase {
         let app = launch()
         for label in [
             "Nogen foreslår datoer til dig", "Datoen er fundet",
-            "Datoen ændres, eller aftalen aflyses", "Du bliver inviteret til en gruppe",
+            "Datoen ændres, eller aftalen aflyses", "Du bliver inviteret til en gruppe eller til at dele kalender",
             "Du mangler at svare",
         ] {
             let row = toggle(app, label)
