@@ -57,7 +57,7 @@ const SLIDES: Slide[] = [
     name: "landed",
     da: "Så er dagen fundet",
     en: "And the day is found",
-    lift: { x: 231, y: 415, w: 56, h: 80, radius: 14, scale: 2.5 },
+    lift: { x: 228.5, y: 422, w: 60, h: 64, radius: 10, scale: 2.5 },
     confetti: true,
   },
   {
@@ -68,9 +68,8 @@ const SLIDES: Slide[] = [
   },
 ];
 
-/** The picture of a screen; of the landing, the last one: the date in its day, its ring gone. */
 function taken(lang: string, name: string) {
-  return `${RAW}/${lang}-${name === "landed" ? "landed-23" : name}.png`;
+  return `${RAW}/${lang}-${name}.png`;
 }
 
 test.describe.serial("slides", () => {
@@ -84,7 +83,7 @@ test.describe.serial("slides", () => {
         const shot = `data:image/png;base64,${readFileSync(taken(lang, name)).toString("base64")}`;
         await page.setContent(
           slide(
-            `<p class="line">${line[lang]}</p>${iphone(shot, size)}${confetti ? CONFETTI : ""}${lift ? lifted(shot, lift) : ""}`,
+            `${confetti ? CONFETTI : ""}<p class="line">${line[lang]}</p>${iphone(shot, size)}${lift ? lifted(shot, lift) : ""}`,
           ),
         );
         await expect(page.locator(".screen img")).toHaveJSProperty("complete", true);
@@ -138,13 +137,33 @@ function lifted(shot: string, { x, y, w, h, radius, scale }: Lift) {
   </div>`;
 }
 
-/** Confetti across the slide, the same every time. */
-const CONFETTI = Array.from({ length: 46 }, (_, i) => {
-  const x = (i * 97) % 402;
-  const y = 170 + ((i * 211) % 690);
-  const colour = ["#ffd60a", "#ff2d78", "#34d399", "#38bdf8", "#fff", "#fb923c"][i % 6];
-  return `<i style="left:${x}px;top:${y}px;width:${7 + (i % 3) * 2}px;height:${12 + (i % 4) * 2}px;background:${colour};transform:rotate(${(i * 53) % 180}deg)"></i>`;
-}).join("");
+/** Confetti around the line, above the phone and never over its calendar: where each piece is. */
+const CONFETTI = [
+  [22, 38],
+  [70, 20],
+  [118, 34],
+  [176, 14],
+  [238, 30],
+  [292, 16],
+  [338, 40],
+  [376, 22],
+  [14, 92],
+  [42, 128],
+  [380, 80],
+  [368, 126],
+  [20, 166],
+  [84, 160],
+  [146, 166],
+  [214, 158],
+  [276, 167],
+  [328, 160],
+  [382, 160],
+]
+  .map(([x, y], i) => {
+    const colour = ["#ffd60a", "#fff", "#34d399", "#38bdf8"][i % 4];
+    return `<i style="left:${x}px;top:${y}px;width:${7 + (i % 3) * 2}px;height:${12 + (i % 4) * 2}px;background:${colour};transform:rotate(${(i * 53) % 180}deg)"></i>`;
+  })
+  .join("");
 
 /** "WE'LL" over "FIND A DAY", as LogoMark's English mark draws it. */
 const ENGLISH_MARK = (() => {

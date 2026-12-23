@@ -713,7 +713,12 @@ struct SwipeCard<Content: View>: View {
     }
 
     /// How much of a stamp shows: from 24 points to the answer's line.
-    private func ramp(_ v: CGFloat) -> Double { Double(min(1, max(0, (v - 24) / (Self.answerAt - 24)))) }
+    private func ramp(_ v: CGFloat) -> Double {
+        #if DEBUG
+            if TestLaunch.noStamp { return 0 }
+        #endif
+        return Double(min(1, max(0, (v - 24) / (Self.answerAt - 24))))
+    }
 
     var body: some View {
         content()

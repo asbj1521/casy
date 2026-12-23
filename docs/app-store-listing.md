@@ -195,8 +195,8 @@ nothing (23 Dec 2026). The first four tell of the same Friday:
 
 1. The day, side by side, and the time they all have: "Find dagen, hvor alle kan" / "Find the day everyone can"
 2. The month: "Grønt betyder, at alle kan" / "Green means everyone can"
-3. The card on its way to a yes: "Swipe ja, hvis du kan" / "Swipe yes if you can"
-4. The date in its day: "Så er dagen fundet" / "And the day is found"
+3. The card on its way to a yes, without its KAN stamp, which would lie over the date: "Swipe ja, hvis du kan" / "Swipe yes if you can"
+4. The date in its day, the calendar at rest and the confetti only around the line: "Så er dagen fundet" / "And the day is found"
 5. Your rules: "Aldrig før 10? Bare sig det" / "Never before 10? Just say so"
 6. Only the name, "VI FINDER / LIGE EN DAG"
 
@@ -206,7 +206,8 @@ friends with calm calendars (`scripts/native/store-world.ts`, never real
 people), taken by `AppStoreUITests`, then set in a drawn iPhone by
 `e2e/appstore.spec.ts`. They land in "Casy App Store screenshots light/2.0.0
 Dansk" and "2.0.0 English", the folder beside the code that git leaves out.
-`-- --slides` makes only the slides again, for a changed line.
+`-- --slides` makes only the slides again, for a changed line, and `-- testVote`
+one picture and the slides.
 
 ## App Store Connect forms (#142)
 

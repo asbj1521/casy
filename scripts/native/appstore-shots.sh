@@ -6,6 +6,7 @@
 #
 #   npm run appstore:shots              # take them and make the slides
 #   npm run appstore:shots -- --slides  # only the slides, over the last ones taken
+#   npm run appstore:shots -- testVote  # one picture again (AppStoreUITests), and the slides
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -13,7 +14,14 @@ RAW="${TMPDIR:-/tmp}/casy-appstore-raw"
 
 if [ "${1:-}" != "--slides" ]; then
   bash scripts/native/project-endpoint.sh
-  rm -rf "$RAW" && mkdir -p "$RAW"
+  ONLY=()
+  if [ $# -eq 0 ]; then
+    rm -rf "$RAW"
+    ONLY=(-only-testing:AppUITests/AppStoreUITests)
+  fi
+  for name in "$@"; do ONLY+=("-only-testing:AppUITests/AppStoreUITests/$name"); done
+  mkdir -p "$RAW"
+  rm -f "$RAW/hold"
   DEVICE="Casy App Store"
   xcrun simctl delete "$DEVICE" 2>/dev/null || true
   UDID=$(xcrun simctl create "$DEVICE" "iPhone 17")
@@ -53,7 +61,7 @@ if [ "${1:-}" != "--slides" ]; then
     echo "appstore: taking them, $lang"
     TEST_RUNNER_CASY_STORE_SHOTS="$RAW" TEST_RUNNER_CASY_STORE_LANG="$lang" \
       TEST_RUNNER_CASY_BACKEND="http://localhost:4390" \
-      run test-without-building -only-testing:AppUITests/AppStoreUITests -parallel-testing-enabled NO
+      run test-without-building "${ONLY[@]}" -parallel-testing-enabled NO
   done
 fi
 

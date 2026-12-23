@@ -46,6 +46,8 @@
         static var lang: String? { defaults.string(forKey: "casyLang") }
         /// `-casyAgreed <event id>`: that agreed event said on the home page however often it has been (#282).
         static var agreed: String? { defaults.string(forKey: "casyAgreed") }
+        /// `-casyNoStamp YES`: no KAN on the card under the thumb, for the App Store's picture of it (#202).
+        static var noStamp: Bool { defaults.bool(forKey: "casyNoStamp") }
         /// `-casyTheme <light|dark>`: Casy's own light or dark, for screenshots.
         static var theme: String? { defaults.string(forKey: "casyTheme") }
         static var phoneSync: String { defaults.string(forKey: "casyPhoneSync") ?? "synced" }

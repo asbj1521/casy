@@ -41,14 +41,11 @@ final class AppStoreUITests: XCTestCase {
         return app
     }
 
-    private func keep(_ name: String) {
-        // Glass, faces and the calendars' landing at rest.
-        _ = XCTWaiter.wait(for: [expectation(description: "settle")], timeout: 3)
-        write(XCUIScreen.main.screenshot(), name)
-    }
-
-    private func write(_ picture: XCUIScreenshot, _ name: String) {
-        XCTAssertNoThrow(try picture.pngRepresentation.write(to: URL(fileURLWithPath: path(name))))
+    /// The screen at rest: glass, faces and the calendars' landing done with.
+    private func keep(_ name: String, after seconds: TimeInterval = 3) {
+        _ = XCTWaiter.wait(for: [expectation(description: "settle")], timeout: seconds)
+        let picture = XCUIScreen.main.screenshot().pngRepresentation
+        XCTAssertNoThrow(try picture.write(to: URL(fileURLWithPath: path(name))))
     }
 
     private func path(_ name: String) -> String { "\(folder)/\(english ? "en" : "da")-\(name).png" }
@@ -73,8 +70,9 @@ final class AppStoreUITests: XCTestCase {
 
     /// The card on its way to a yes, still under the thumb. Nothing can be done here while a finger
     /// is held down, so appstore-shots.sh takes the picture when it finds the file saying where.
+    /// Without the KAN stamp, which lies over the date the picture is about.
     func testVote() async throws {
-        let app = try await launch()
+        let app = try await launch(["-casyNoStamp", "YES"])
         press(app.buttons["home.pill"])
         let card = app.descendants(matching: .any)["vote.card"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
@@ -87,16 +85,14 @@ final class AppStoreUITests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: path("vote")), "taken while it was held")
     }
 
-    /// The date everyone said yes to flies into its day: one picture after another, as when the
-    /// confetti is at its best differs with how busy the Mac is.
+    /// The date everyone said yes to, in its day: once it has flown there and the app's own
+    /// confetti and shadow are gone, so the slide has only its own.
     func testAgreed() async throws {
         let app = try await launch(["-casyAgreed", "ev-party"], scene: "agreed")
         let show = app.buttons["agreed.show"]
         XCTAssertTrue(show.waitForExistence(timeout: 15))
-        keep("agreed")
         show.tap()
-        let pictures = (0..<24).map { _ in XCUIScreen.main.screenshot() }
-        for (n, picture) in pictures.enumerated() { write(picture, "landed-\(n)") }
+        keep("landed", after: 7)
     }
 
     func testRules() async throws {
