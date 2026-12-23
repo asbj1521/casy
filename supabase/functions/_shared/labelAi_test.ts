@@ -202,3 +202,14 @@ Deno.test("labelsFromAnswer maps refs back in order and drops the rest", () => {
 Deno.test("the schema has no nullable fields (structured outputs limit them)", () => {
   assertEquals(JSON.stringify(LABEL_SCHEMA).includes("null"), false);
 });
+
+Deno.test("what an all-day event takes opens nothing it isn't sure of (#310)", () => {
+  assertEquals(cleanLabel(label({ takes: "daytime" }))?.takes, "daytime");
+  assertEquals(cleanLabel(label({ takes: "nothing", confidence: "medium" }))?.takes, "nothing");
+  assertEquals(cleanLabel(label({ takes: "nothing", confidence: "low" }))?.takes, "unsure");
+  assertEquals(cleanLabel(label({ takes: "daytime", kind: "unclear" }))?.takes, "unsure");
+  assertEquals(cleanLabel(label({ takes: "whole", confidence: "low" }))?.takes, "whole");
+  // From before there was such a thing, or something else entirely: not said.
+  assertEquals("takes" in cleanLabel(label())!, false);
+  assertEquals("takes" in cleanLabel({ ...label(), takes: "evenings" })!, false);
+});

@@ -229,6 +229,14 @@ serve("events", async (req, body) => {
         syncCalendarsLater(proposalId);
       }
       checkRulesLater(proposalId);
+      // A no in the middle of an all-day event we couldn't tell about (#310) answers for
+      // the rest of it. The answer is saved: a failure here only means we ask again.
+      const { error: learnErr } = await db.rpc("learn_from_vote", {
+        p_profile_id: profileId,
+        p_date_id: dateId,
+        p_response: response,
+      });
+      if (learnErr) console.error("events: learning from an answer failed", learnErr);
       return { outcome, ...(await list()) };
     }
 

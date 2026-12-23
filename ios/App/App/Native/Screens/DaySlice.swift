@@ -465,12 +465,7 @@ struct DayOfCalendar {
         let serverIdOf = phoneCalendarIds(data.calendars, connectionId: connection)
         let events = PhoneCalendarReader.readDetails(store: store, from: Double(from), to: Double(to)).map {
             PhoneEventWithDetails(
-                event: PhoneEvent(
-                    calendarId: $0.timing.calendarId, allDay: $0.timing.allDay, free: $0.timing.free,
-                    cancelled: $0.timing.cancelled, declined: $0.timing.declined,
-                    start: $0.timing.start.map { Int64($0) }, end: $0.timing.end.map { Int64($0) },
-                    startDay: $0.timing.startDay, endDay: $0.timing.endDay),
-                title: $0.title, location: $0.location, notes: $0.notes, ref: $0.ref)
+                event: $0.timing.event, title: $0.title, location: $0.location, notes: $0.notes, ref: $0.ref)
         }
         var own: [String: String] = [:]
         for (external, id) in serverIdOf {

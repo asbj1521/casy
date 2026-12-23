@@ -4,6 +4,7 @@
  * the phone by src/lib/phoneBusy.ts. Treated like any other request body:
  * checked, bounded and normalised before it reaches sync_phone_calendars.
  */
+import { guesses } from "./eventPriority.ts";
 import { HttpError, type Body } from "./http.ts";
 import { syncWindow } from "./syncWindow.ts";
 import { cleanText } from "./text.ts";
@@ -39,8 +40,17 @@ export interface PhonePush {
     hidden: boolean;
     /** Casy may add events to it (the phone says so), so it can be primary. */
     writable: boolean;
-    blocks: { start: string; end: string }[];
+    /** `guess`: what the AI on the phone takes an all-day event for (#310), if it has. */
+    blocks: { start: string; end: string; guess?: string }[];
   }[];
+}
+
+/** The same calendars without what the AI guessed: for someone who hasn't said yes to it. */
+export function withoutGuesses(calendars: PhonePush["calendars"]): PhonePush["calendars"] {
+  return calendars.map((c) => ({
+    ...c,
+    blocks: c.blocks.map(({ start, end }) => ({ start, end })),
+  }));
 }
 
 /**
@@ -101,7 +111,7 @@ export function parsePhonePush(body: Body, now = new Date()): PhonePush {
     seen.add(id);
     if (!Array.isArray(raw.blocks)) throw new HttpError(400, "blocks must be a list");
 
-    const blocks: { start: string; end: string }[] = [];
+    const blocks: PhonePush["calendars"][number]["blocks"] = [];
     for (const b of raw.blocks) {
       if (!isObject(b) || typeof b.start !== "string" || typeof b.end !== "string") {
         throw new HttpError(400, "Each busy block needs a start and an end");
@@ -112,7 +122,11 @@ export function parsePhonePush(body: Body, now = new Date()): PhonePush {
         throw new HttpError(400, "A busy block's times are invalid");
       }
       if (e <= from || s >= to) continue;
-      blocks.push({ start: new Date(s).toISOString(), end: new Date(e).toISOString() });
+      blocks.push({
+        start: new Date(s).toISOString(),
+        end: new Date(e).toISOString(),
+        ...(typeof b.guess === "string" && guesses.has(b.guess) ? { guess: b.guess } : {}),
+      });
     }
     total += blocks.length;
     if (total > MAX_BLOCKS) throw new HttpError(400, "Too many busy times");

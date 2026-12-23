@@ -23,12 +23,14 @@ public struct EventLabel: Codable, Sendable, Equatable {
     public var avoidBefore: [String]
     public var recoveryDays: Int
     public var strain: String
+    /// All-day events: "nothing", "daytime", "whole" or "unsure" (#310). Nil on older labels.
+    public var takes: String?
     public var confidence: String
     public var reason: String
 
     public init(
         kind: String, importance: String, prepDays: Int, avoidBefore: [String], recoveryDays: Int, strain: String,
-        confidence: String, reason: String
+        confidence: String, reason: String, takes: String? = nil
     ) {
         self.kind = kind
         self.importance = importance
@@ -36,6 +38,7 @@ public struct EventLabel: Codable, Sendable, Equatable {
         self.avoidBefore = avoidBefore
         self.recoveryDays = recoveryDays
         self.strain = strain
+        self.takes = takes
         self.confidence = confidence
         self.reason = reason
     }

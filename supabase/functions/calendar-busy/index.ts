@@ -155,7 +155,7 @@ async function fetchBlocks(db: Db, profileId: string, from: Date, to: Date) {
     db
       .from("calendar_busy_cache")
       .select(
-        "source_id, start_at, end_at, calendar_sources!inner(calendar_connections!inner(profile_id, status))",
+        "source_id, start_at, end_at, guess, calendar_sources!inner(calendar_connections!inner(profile_id, status))",
         withCount ? { count: "exact" } : undefined,
       )
       .eq("calendar_sources.calendar_connections.profile_id", profileId)
@@ -171,11 +171,17 @@ async function fetchBlocks(db: Db, profileId: string, from: Date, to: Date) {
   const pagesNeeded = Math.ceil((first.count ?? first.data.length) / PAGE_SIZE);
   const extraPages = Math.max(0, Math.min(pagesNeeded, MAX_PAGES) - 1);
   const rest = await Promise.all(Array.from({ length: extraPages }, (_, i) => fetchPage(i + 1)));
-  const blocks: { calendarId: string; start: string; end: string }[] = [];
+  const blocks: { calendarId: string; start: string; end: string; guess?: string }[] = [];
   for (const page of [first, ...rest]) {
     if (page.error) throw page.error;
     for (const r of page.data)
-      blocks.push({ calendarId: r.source_id, start: r.start_at, end: r.end_at });
+      blocks.push({
+        calendarId: r.source_id,
+        start: r.start_at,
+        end: r.end_at,
+        // What the phone's AI takes an all-day event for (#310), to show and correct.
+        ...(r.guess ? { guess: r.guess } : {}),
+      });
   }
   return { blocks, truncated: pagesNeeded > MAX_PAGES };
 }

@@ -1,4 +1,6 @@
 import BackgroundTasks
+import CasyAPI
+import CasyCore
 import EventKit
 import Foundation
 import Security
@@ -20,7 +22,6 @@ enum PhoneCalendarBackground {
     static let taskId = "app.casy.phone-calendar-refresh"
     private static let configKey = "casy.phoneCalendar.background"
     private static let keychainService = "app.casy.phone-calendar"
-    private static let dayMs: Double = 86_400_000
 
     struct Config: Codable {
         let url: String
@@ -131,14 +132,12 @@ enum PhoneCalendarBackground {
             PhoneCalendarReader.accessState() == "granted"
         else { return false }
 
-        // The server's sync window (phoneWindow in phoneBusy.ts).
-        let now = Date().timeIntervalSince1970 * 1000
-        let from = now - 7 * dayMs
-        let to = now + 360 * dayMs
+        let window = phoneWindow(Int64(Date().timeIntervalSince1970 * 1000))
         let store = EKEventStore()
-        let (calendars, events) = PhoneCalendarReader.read(store: store, from: from, to: to)
+        let read = PhoneCalendarReader.read(
+            store: store, from: Double(window.from), to: Double(window.to), takes: LabelsWork.takes())
         // No calendars at all is more likely a hiccup than the truth: send nothing.
-        if calendars.isEmpty { return false }
+        guard !read.calendars.isEmpty, let calendars = JSONValue(phoneBusy(read, window))?.anyObject else { return false }
 
         let pushed = await post(
             config, token,
@@ -146,7 +145,7 @@ enum PhoneCalendarBackground {
                 "deviceId": config.deviceId,
                 "label": config.label,
                 "woken": woken,
-                "calendars": PhoneBusy.push(calendars: calendars, events: events, from: from, to: to),
+                "calendars": calendars,
             ])
         guard let pushed else { return false }
         // The connection was removed (or the token replaced): stop for good.
@@ -193,96 +192,6 @@ enum PhoneCalendarBackground {
             return (try? JSONSerialization.jsonObject(with: answer)) as? [String: Any] ?? [:]
         } catch {
             return nil
-        }
-    }
-}
-
-/// The page's busy rules (src/lib/phoneBusy.ts, which is tested), repeated
-/// for the background refresh, which runs without the page. Keep the two in
-/// step: what blocks, whole days in Danish time, merging, names, hiding.
-enum PhoneBusy {
-    private static let danish: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Copenhagen") ?? .current
-        return calendar
-    }()
-
-    // ISO8601DateFormatter is thread-safe (Apple's documentation).
-
-    nonisolated(unsafe) private static let iso: ISO8601DateFormatter = {
-        let format = ISO8601DateFormatter()
-        format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return format
-    }()
-
-    /// Local midnight in Danish time of a "YYYY-MM-DD" date, in epoch ms.
-    private static func danishMidnight(_ day: String?) -> Double? {
-        guard let day else { return nil }
-        let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3,
-            let date = danish.date(
-                from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-        else { return nil }
-        return date.timeIntervalSince1970 * 1000
-    }
-
-    /// busySpan in phoneBusy.ts.
-    private static func span(_ e: PhoneEventInfo) -> (start: Double, end: Double)? {
-        if e.cancelled || e.declined { return nil }
-        if e.allDay {
-            guard let start = danishMidnight(e.startDay), let end = danishMidnight(e.endDay),
-                end > start
-            else { return nil }
-            return (start, end)
-        }
-        if e.free { return nil }
-        guard let start = e.start, let end = e.end, end > start else { return nil }
-        return (start, end)
-    }
-
-    private static func merge(_ spans: [(start: Double, end: Double)]) -> [(start: Double, end: Double)] {
-        var merged: [(start: Double, end: Double)] = []
-        for s in spans.sorted(by: { $0.start < $1.start }) {
-            if let last = merged.last, s.start <= last.end {
-                merged[merged.count - 1].end = max(last.end, s.end)
-            } else {
-                merged.append(s)
-            }
-        }
-        return merged
-    }
-
-    /// phoneBusy in phoneBusy.ts: every calendar and its merged blocks in the window.
-    static func push(calendars: [PhoneCalendarInfo], events: [PhoneEventInfo], from: Double, to: Double)
-        -> [[String: Any]]
-    {
-        var spans: [String: [(start: Double, end: Double)]] = [:]
-        var timedIn = Set<String>()
-        var anyIn = Set<String>()
-        for e in events {
-            anyIn.insert(e.calendarId)
-            if !e.allDay { timedIn.insert(e.calendarId) }
-            guard let s = span(e), s.end > from, s.start < to else { continue }
-            spans[e.calendarId, default: []].append(s)
-        }
-        var count: [String: Int] = [:]
-        for c in calendars { count[c.name, default: 0] += 1 }
-
-        return calendars.map { c in
-            let name = (count[c.name] ?? 0) > 1 && !c.account.isEmpty ? "\(c.name) (\(c.account))" : c.name
-            let blocks = merge(spans[c.id] ?? []).map { s in
-                [
-                    "start": iso.string(from: Date(timeIntervalSince1970: s.start / 1000)),
-                    "end": iso.string(from: Date(timeIntervalSince1970: s.end / 1000)),
-                ]
-            }
-            return [
-                "id": c.id,
-                "name": name,
-                "hidden": c.subscribed && anyIn.contains(c.id) && !timedIn.contains(c.id),
-                "writable": c.writable,
-                "blocks": blocks,
-            ]
         }
     }
 }

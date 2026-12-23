@@ -47,7 +47,7 @@ export function eventSearchCases(): ParityCase[] {
     const start = NOW + int(0, 40 * 24) * HOUR;
     const b: BusyInterval = { start: iso(start), end: iso(start + int(1, 30) * HOUR) };
     if (flag(0.3)) b.category = pick(["work", "school", "social"]);
-    if (flag(0.15)) b.priority = pick(["skip", "never"]);
+    if (flag(0.15)) b.priority = pick(["skip", "maybe", "never"]);
     return b;
   };
   const group = (): Participant[] =>

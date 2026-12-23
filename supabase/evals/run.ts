@@ -6,7 +6,7 @@
  * every run costs a little (cents) and needs the API key.
  *
  *   ANTHROPIC_API_KEY=... deno run --node-modules-dir=none --allow-net --allow-env --allow-read \
- *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-profile | entries-ai | rules-ai | rules-built | event-asks | travel-place | reason-ai | trip-legs | occasions]
+ *     supabase/evals/run.ts [plan-ai | calendar-categorize | event-label | event-takes | event-profile | entries-ai | rules-ai | rules-built | event-asks | travel-place | reason-ai | trip-legs | occasions]
  *
  * The cases are invented: the repo is public, so no real calendar names,
  * titles or descriptions belong in them. An expected value may be
@@ -665,6 +665,35 @@ async function eventLabel(): Promise<Result[]> {
 }
 
 // ---------------------------------------------------------------------------
+// What all-day events take of the day (#310). The one thing that must never
+// happen is a day opened that the person is away: said on its own at the end.
+
+async function eventTakes(): Promise<Result[]> {
+  const { lang, cases } = (await load("event-takes.json")) as {
+    lang: "da" | "en";
+    /** `away`: a day that is really gone, so neither "nothing" nor "daytime" will do. */
+    cases: { title: string; calendar: string; days: number; takes: Expected; away?: boolean }[];
+  };
+  const results = await labelCases(
+    lang,
+    cases.map(({ title, calendar, days, takes }) => ({
+      event: { title, calendar, days, allDay: true },
+      expect: { takes },
+    })),
+    [],
+    "",
+  );
+  const opened = results.filter(
+    (r, i) => cases[i].away && r.failures.some((f) => /got "(nothing|daytime)"/.test(f)),
+  );
+  console.log(
+    `\nDays really gone that were opened: ${opened.length}` +
+      (opened.length > 0 ? ` (${opened.map((r) => r.name).join(", ")})` : ""),
+  );
+  return results;
+}
+
+// ---------------------------------------------------------------------------
 // The profile of a planned event: one call per event, as the scheduler asks.
 
 interface ProfileCase {
@@ -1279,6 +1308,7 @@ const SETS: Record<string, () => Promise<Result[]>> = {
   "plan-ai": planAi,
   "calendar-categorize": calendarCategorize,
   "event-label": eventLabel,
+  "event-takes": eventTakes,
   "event-profile": eventProfile,
   "entries-ai": entriesAi,
   "rules-ai": rulesAi,

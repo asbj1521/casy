@@ -12,7 +12,7 @@
  * Only a calendar in one of the signed-in caller's own connections can be
  * changed.
  */
-import { levels } from "../_shared/eventPriority.ts";
+import { eventLevels, levels } from "../_shared/eventPriority.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { HttpError, requireString, serve } from "../_shared/http.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -36,7 +36,7 @@ serve("calendar-set-purpose", async (req, body) => {
       typeof end !== "string" ||
       !(Date.parse(end) > Date.parse(start)) ||
       typeof level !== "string" ||
-      (level !== "inherit" && !levels.has(level))
+      (level !== "inherit" && !eventLevels.has(level))
     ) {
       throw new HttpError(400, "Invalid event priority");
     }
@@ -57,7 +57,7 @@ serve("calendar-set-purpose", async (req, body) => {
     const saved =
       level === "inherit"
         ? await table.delete().match(span)
-        : await table.upsert({ ...span, priority: level });
+        : await table.upsert({ ...span, priority: level, learned: false });
     if (saved.error) throw saved.error;
     return { level };
   }

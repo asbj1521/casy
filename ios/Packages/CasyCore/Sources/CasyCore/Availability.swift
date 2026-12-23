@@ -174,7 +174,12 @@ func subtractIntervals(_ base: [Interval], _ holes: [Interval]) -> [Interval] {
 // MARK: - Block classification
 
 /// True if its owner is happy to skip this block for any event.
-public func isSkippable(_ block: BusyInterval) -> Bool { block.priority == .skip }
+public func isSkippable(_ block: BusyInterval) -> Bool { block.priority == .skip || block.priority == .maybe }
+
+/// Whether all that stands in the way is something that may not (#310): "Jonas kan måske".
+public func onlyMaybe(_ conflict: SpanConflict) -> Bool {
+    !conflict.events.isEmpty && conflict.events.allSatisfy { $0.priority == .maybe }
+}
 
 /// True if this is work or school, to take time off from; the calendar's priority wins.
 public func isSoftBlock(_ block: BusyInterval) -> Bool {

@@ -1,5 +1,12 @@
 /** phoneBusy.ts, for PhoneBusy.swift. */
-import { busySpan, phoneBusy, type PhoneEvent, type PhoneRead, phoneWindow } from "@/lib/phoneBusy";
+import {
+  busySpan,
+  guessOf,
+  phoneBusy,
+  type PhoneEvent,
+  type PhoneRead,
+  phoneWindow,
+} from "@/lib/phoneBusy";
 
 import { caseBook, type ParityCase } from "./cases";
 
@@ -47,6 +54,37 @@ export function phoneBusyCases(): ParityCase[] {
     };
     const window = phoneWindow(NOW);
     add("phoneBusy", { read, window }, phoneBusy(read, window));
+  }
+
+  // All-day events the AI has guessed about (#310), among timed ones and ones it hasn't.
+  for (const takes of ["nothing", "daytime", "whole", "unsure", "evenings", undefined])
+    for (const days of [1, 2, 3, 7]) add("guessOf", { takes, days }, guessOf(takes, days) ?? null);
+  for (let i = 0; i < 60; i++) {
+    const read: PhoneRead = {
+      calendars: ["c0", "c1"].map((id) => ({
+        id,
+        name: id,
+        account: "",
+        subscribed: false,
+        writable: true,
+      })),
+      events: Array.from({ length: int(1, 14) }, () => {
+        const calendarId = pick(["c0", "c1"]);
+        if (flag(0.3)) return event(calendarId);
+        const first = int(8, 14);
+        return {
+          calendarId,
+          allDay: true,
+          free: flag(0.5),
+          cancelled: false,
+          declined: flag(0.1),
+          startDay: `2026-10-${String(first).padStart(2, "0")}`,
+          endDay: `2026-10-${String(first + int(1, 5)).padStart(2, "0")}`,
+          ...(flag(0.8) ? { guess: pick(["free", "day", "maybe", "normal"] as const) } : {}),
+        };
+      }),
+    };
+    add("phoneBusy", { read, window: phoneWindow(NOW) }, phoneBusy(read, phoneWindow(NOW)));
   }
 
   // Blocks that touch end to start, overlap, sit inside one another, start

@@ -344,3 +344,59 @@ Deno.test("an older link, or an older app, makes friends only", async () => {
   assertEquals((await sharesOf(db, ME)).size, 0);
   assertEquals(tables.friends.length, 2);
 });
+
+Deno.test(
+  "a guess opens what an all-day event leaves, and never for a yes on their behalf (#310)",
+  async () => {
+    const start = "2026-12-06T23:00:00.000Z"; // Monday the 7th, five days
+    const end = "2026-12-11T23:00:00.000Z";
+    const busy = async (guess: string | null, more: Row = {}, ask: Row = {}) => {
+      const { db } = memory({
+        calendar_sources: [
+          {
+            id: "c",
+            purpose: null,
+            priority: "normal",
+            event_priorities: [],
+            included: true,
+            calendar_connections: {
+              profile_id: IDA,
+              provider: "device",
+              status: "connected",
+              last_synced_at: ago(0),
+            },
+            ...more,
+          },
+        ],
+        calendar_busy_cache: [{ source_id: "c", start_at: start, end_at: end, guess }],
+      });
+      const range = [new Date("2026-12-01T00:00Z"), new Date("2026-12-31T00:00Z")] as const;
+      return await groupBusy(db, null, [IDA], ...range, ask);
+    };
+    const all = [{ start, end }];
+    assertEquals((await busy(null)).busy[IDA], all);
+    assertEquals((await busy("normal")).busy[IDA], all);
+    assertEquals((await busy("free")).busy[IDA], []);
+    const days = (await busy("day")).busy[IDA];
+    assertEquals(days.length, 5);
+    assertEquals(days[0], {
+      start: "2026-12-07T07:00:00.000Z",
+      end: "2026-12-07T16:00:00.000Z",
+      category: "work",
+    });
+    // Unsure is taken, unless whoever asked knows what that is.
+    assertEquals((await busy("maybe")).busy[IDA], all);
+    assertEquals((await busy("maybe", {}, { maybe: true })).busy[IDA], [
+      { priority: "maybe", ...all[0] },
+    ]);
+    // What they have said themselves wins.
+    const said = { event_priorities: [{ start_at: start, end_at: end, priority: "normal" }] };
+    assertEquals((await busy("free", said)).busy[IDA], all);
+    assertEquals((await busy("free", { priority: "never" })).busy[IDA], [
+      { priority: "never", ...all[0] },
+    ]);
+    for (const guess of ["free", "day", "maybe"]) {
+      assertEquals((await busy(guess, {}, { ownOf: IDA })).ownTaken, all);
+    }
+  },
+);

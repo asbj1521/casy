@@ -38,7 +38,10 @@ export function canCome(blocks: readonly Block[], known: boolean, range: [number
     union(list.map((b) => [Date.parse(b.start), Date.parse(b.end)]));
   return {
     yes: known ? outside(times(blocks), range) : [],
-    may: outside(times(blocks.filter((b) => b.priority !== "skip")), range),
+    may: outside(
+      times(blocks.filter((b) => b.priority !== "skip" && b.priority !== "maybe")),
+      range,
+    ),
   };
 }
 

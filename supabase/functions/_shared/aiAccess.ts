@@ -38,15 +38,17 @@ export async function aiTesterAllowed(db: Pick<Db, "from">, profileId: string): 
  * date, said in their own words, becomes a line for whoever suggested it, once
  * they have approved it. 7 (#295): the name, place and note of a plan are read
  * for the rules of those it is for, and words from a rule ("only if it's free")
- * go along whenever someone plans; #305 reads the same name and place for how far away it is. Keep it in step with the privacy policy's AI section.
+ * go along whenever someone plans; #305 reads the same name and place for how far away it is.
+ * 8 (#310): what the AI takes an all-day event for decides whether its evenings, or the day,
+ * count as free. Keep it in step with the privacy policy's AI section.
  */
-export const CONSENT_VERSION = 7;
+export const CONSENT_VERSION = 8;
 
 /**
  * Say yes under the current wording, or take the yes back: the row goes, and
- * so do the facts the person's phone shared for ranking dates (#119) and the
- * corrections they sent for review (#122), which were only shared under the
- * yes. Saying yes again keeps a choice to share no corrections: that switch is
+ * so do the facts the person's phone shared for ranking dates (#119), the
+ * corrections they sent for review (#122) and what it took their all-day events
+ * for (#310), which were only shared under the yes. Saying yes again keeps a choice to share no corrections: that switch is
  * the person's own.
  */
 export async function setAiConsent(
@@ -75,6 +77,21 @@ export async function setAiConsent(
       .update({ named: {}, named_at: null })
       .eq("profile_id", profileId);
     if (timesError) throw timesError;
+    // What it guessed their all-day events take (#310): whole days again.
+    const { data: sources, error: sourcesError } = await db
+      .from("calendar_sources")
+      .select("id, calendar_connections!inner(profile_id)")
+      .eq("calendar_connections.profile_id", profileId);
+    if (sourcesError) throw sourcesError;
+    const ids = (sources as { id: string }[]).map((s) => s.id);
+    if (ids.length > 0) {
+      const { error: guessError } = await db
+        .from("calendar_busy_cache")
+        .update({ guess: null })
+        .in("source_id", ids)
+        .not("guess", "is", null);
+      if (guessError) throw guessError;
+    }
   }
 }
 

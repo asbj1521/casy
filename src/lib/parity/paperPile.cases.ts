@@ -59,7 +59,7 @@ export function paperPileCases(): ParityCase[] {
     const start = NOW + int(-5 * 24, 90 * 24) * HOUR;
     const b: BusyInterval = { start: iso(start), end: iso(start + pick([1, 3, 9, 24, 50]) * HOUR) };
     if (flag(0.3)) b.category = pick(["work", "school", "social"]);
-    if (flag(0.2)) b.priority = pick(["skip", "never"]);
+    if (flag(0.2)) b.priority = pick(["skip", "maybe", "never"]);
     return b;
   };
 

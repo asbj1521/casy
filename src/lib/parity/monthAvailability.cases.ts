@@ -21,7 +21,7 @@ export function monthAvailabilityCases(): ParityCase[] {
       end: iso(start + pick([1, 2, 4, 9, 24, 50]) * HOUR),
     };
     if (flag(0.3)) b.category = pick(["work", "school", "social"]);
-    if (flag(0.25)) b.priority = pick(["skip", "never"]);
+    if (flag(0.25)) b.priority = pick(["skip", "maybe", "never"]);
     return b;
   };
 

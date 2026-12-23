@@ -236,9 +236,15 @@ public func labelCandidates(_ events: [PhoneEventWithDetails], _ calendarNames: 
     }.map(\.element)
 }
 
+private func needsLabel(_ c: LabelCandidate, _ known: StoredLabel?) -> Bool {
+    guard let known, known.stale != true else { return true }
+    // From before a label said what an all-day event takes (#310).
+    return c.event.allDay && known.label.takes == nil && known.corrected != true
+}
+
 /// Candidates with no label yet, or a stale one, not asked about this launch, in batches.
 public func batchesToLabel(_ candidates: [LabelCandidate], _ book: LabelBook, asked: Set<String>) -> [[LabelCandidate]] {
-    let wanted = candidates.filter { (book[$0.key] == nil || book[$0.key]?.stale == true) && !asked.contains($0.key) }
+    let wanted = candidates.filter { needsLabel($0, book[$0.key]) && !asked.contains($0.key) }
         .prefix(labelMaxPerRun)
     return stride(from: 0, to: wanted.count, by: labelBatchSize).map {
         Array(wanted[wanted.startIndex + $0..<wanted.startIndex + min($0 + labelBatchSize, wanted.count)])
@@ -305,6 +311,10 @@ public func presentKeys(_ events: [PhoneEventWithDetails]) -> Set<String> {
 public func addCorrection(_ corrections: [PhoneLabelCorrection], _ correction: PhoneLabelCorrection) -> [PhoneLabelCorrection] {
     Array(([correction] + corrections.filter { $0.key != correction.key }).prefix(maxLabelCorrections))
 }
+
+/// What each labelled title takes of an all-day event (#310), by its key: all the send of the
+/// phone's calendars needs of the labels, in the background too.
+public func takesByKey(_ book: LabelBook) -> [String: String] { book.compactMapValues(\.label.takes) }
 
 /// The corrections as the server takes them.
 public func correctionsToSend(_ corrections: [PhoneLabelCorrection]) -> [SentCorrection] {

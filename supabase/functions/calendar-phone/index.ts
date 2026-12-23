@@ -23,6 +23,7 @@
  *    own phone's connection, never makes one, and a wrong token reads exactly
  *    like a removed connection.
  */
+import { aiContentAllowed } from "../_shared/aiAccess.ts";
 import { requireCaller } from "../_shared/auth.ts";
 import { queueAutoAdds } from "../_shared/calendarWrites.ts";
 import { serve } from "../_shared/http.ts";
@@ -31,6 +32,7 @@ import {
   newDeviceToken,
   parseDeviceId,
   parsePhonePush,
+  withoutGuesses,
 } from "../_shared/phoneCalendars.ts";
 import { applyPhoneReports, parseReports, phoneWork } from "../_shared/phoneWrites.ts";
 import { type Db, supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -90,6 +92,13 @@ serve("calendar-phone", async (req, body) => {
   const push = parsePhonePush(body, now);
   const caller = await callerOf(req, db, push.deviceId);
   if (!caller) return { gone: true };
+  // What the AI took an all-day event for (#310) is only kept with their yes: a phone that hasn't
+  // heard that it was withdrawn may still send it.
+  const guessed = push.calendars.some((c) => c.blocks.some((b) => b.guess));
+  const calendars =
+    guessed && !(await aiContentAllowed(db, caller.profileId))
+      ? withoutGuesses(push.calendars)
+      : push.calendars;
 
   const { data, error } = await db.rpc("sync_phone_calendars", {
     p_profile_id: caller.profileId,
@@ -97,7 +106,7 @@ serve("calendar-phone", async (req, body) => {
     p_label: push.label,
     p_create: push.create && !caller.byToken,
     p_from: syncWindow(now).start.toISOString(),
-    p_calendars: push.calendars,
+    p_calendars: calendars,
   });
   if (error) throw error;
   const result = data as { gone?: boolean; connection_id?: string; busy_blocks?: number };

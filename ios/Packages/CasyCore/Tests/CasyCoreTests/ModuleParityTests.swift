@@ -243,6 +243,8 @@ private let periodWords = PeriodWords(
         case "phoneWindow": return try json(phoneWindow(try milliseconds(a, "now")))
         case "busySpan":
             return try busySpan(try a["event"].decoded()).map { try json($0) } ?? .null
+        case "guessOf":
+            return guessOf(a["takes"].string, days: Int(try a["days"].decoded() as Double)).map { .string($0) } ?? .null
         case "phoneBusy":
             return try json(phoneBusy(try a["read"].decoded(), try a["window"].decoded()))
         default: return unknown(fn)
@@ -468,6 +470,8 @@ private struct SpanAnswer: Encodable {
         switch fn {
         case "findMeetingSlot":
             return try json(findMeetingSlot(try a["search"].decoded()))
+        case "onlyMaybe":
+            return .bool(onlyMaybe(try a["conflict"].decoded()))
         case "findBestDaySpan":
             return try json(
                 findBestDaySpan(

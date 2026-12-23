@@ -53,6 +53,8 @@ export interface EventLabel {
   /** Days after it likely needed to recover. */
   recoveryDays: number;
   strain: Strain;
+  /** All-day events: what it takes of the day (#310). Missing on older labels. */
+  takes?: "nothing" | "daytime" | "whole" | "unsure";
   confidence: Confidence;
   /** One line, in the language Casy was used in when it was labelled. */
   reason: string;

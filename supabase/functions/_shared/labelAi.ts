@@ -71,6 +71,15 @@ export const IMPORTANCE = ["low", "normal", "high", "critical"] as const;
 
 export const MAX_PREP_DAYS = 14;
 
+/**
+ * What an all-day event takes of the person's day (#310): people write an
+ * internship, a holiday and a birthday to remember across the top of a day
+ * alike. "unsure" whenever the title doesn't say: a day wrongly opened costs
+ * the group a date the person can't make.
+ */
+export const TAKES = ["nothing", "daytime", "whole", "unsure"] as const;
+export type Takes = (typeof TAKES)[number];
+
 export interface EventLabel {
   kind: Kind;
   importance: (typeof IMPORTANCE)[number];
@@ -82,6 +91,8 @@ export interface EventLabel {
   recoveryDays: number;
   /** How tiring the event itself is. */
   strain: Strain;
+  /** All-day events: what it takes of the day. Missing on a label from before #310. */
+  takes?: Takes;
   /** How sure the label is: low whenever the title doesn't say. */
   confidence: Confidence;
   /** One line for the person, in their language: what to keep in mind. */
@@ -121,6 +132,7 @@ export const LABEL_SCHEMA = closed({
       avoidBefore: { type: "array", items: { type: "string", enum: [...EFFECTS] } },
       recoveryDays: { type: "integer" },
       strain: { type: "string", enum: [...STRAIN] },
+      takes: { type: "string", enum: [...TAKES] },
       confidence: { type: "string", enum: [...CONFIDENCE] },
       reason: { type: "string" },
     }),
@@ -138,6 +150,11 @@ For each event:
 - avoidBefore: what the person shouldn't do the evening or day before it: lateNight (a late evening), alcohol, travel (a long journey), exercise (hard physical effort). Only what clearly follows from the event: an exam, an interview or a presentation call for lateNight and alcohol; a race or a match for alcohol and exercise; an early flight for lateNight. Empty when nothing clearly does.
 - recoveryDays: whole days after it the person likely needs to recover: a wedding or a big party 1, a night shift 1, a long-haul flight 1. 0 for nearly everything.
 - strain: how tiring the event itself is: none (a reminder, a note), light (a short meeting, coffee), moderate (a working day, a lecture day, a dinner), heavy (an exam, a night shift, a wedding, a race, a long journey).
+- takes: for an event that is all day, how much of the person's own time it takes. The app opens the evenings, or the whole day, to plans with friends when you say so, so be careful in one direction: a wrong "nothing" or "daytime" gets the person invited out on a day they are away, while "unsure" costs nothing. An event with a time is always whole.
+  - nothing: a note written on the day, which the person doesn't spend time on: someone's birthday to remember, a bill, payday, a deadline, a week number, a public holiday, a bin day, something another person is doing ("Far i Spanien", "Mia på ferie").
+  - daytime: it plainly fills ordinary working hours at the person's usual place, so they sleep at home and the evening is their own: work, an internship (praktik), school, exam days, working from home, tradespeople in the flat.
+  - whole: the person is away, or the evening goes too: ferie, any trip or journey, a hotel, a summer house, a festival, a wedding, a confirmation or another celebration, a move, a weekend away, a night shift, a training camp, military service.
+  - unsure: everything else, and whenever two of the above could be true. A place name alone, a person's name, an abbreviation, "Uge 42", "Fri", and also "Kursus", "Konference", "Seminar" or "Studietur", which may be at home or away. Most titles that don't say are unsure.
 - confidence: high when the title says plainly what it is, medium when it is a reasonable reading, low when you are guessing. An unclear title is always low.
 - reason: one short line (at most ${MAX_REASON_LENGTH} characters), in the language asked for, saying what to keep in mind, from what the title says and nothing more. Don't repeat the title, and don't name people. Example: "Eksamen: hold aftenen før fri og drop alkohol." For an unclear event, say that the title doesn't say what it is.
 
@@ -201,6 +218,7 @@ function correctionsBlock(corrections: Correction[]): string {
         avoidBefore: c.label.avoidBefore,
         recoveryDays: c.label.recoveryDays,
         strain: c.label.strain,
+        takes: c.label.takes,
       },
     }),
   );
@@ -322,6 +340,9 @@ export function cleanLabel(raw: unknown): EventLabel | null {
   if (!(KINDS as readonly unknown[]).includes(l.kind)) return null;
   const kind = l.kind as Kind;
   const avoid = Array.isArray(l.avoidBefore) ? l.avoidBefore : [];
+  // Unclear is never more than a guess, whatever the model said.
+  const confidence = kind === "unclear" ? "low" : oneOf(CONFIDENCE, l.confidence, "low");
+  const takes = TAKES.find((one) => one === l.takes);
   return {
     kind,
     importance: oneOf(IMPORTANCE, l.importance, "normal"),
@@ -329,8 +350,11 @@ export function cleanLabel(raw: unknown): EventLabel | null {
     avoidBefore: EFFECTS.filter((a) => avoid.includes(a)),
     recoveryDays: int(l.recoveryDays, 0, MAX_RECOVERY_DAYS, 0),
     strain: oneOf(STRAIN, l.strain, "light"),
-    // Unclear is never more than a guess, whatever the model said.
-    confidence: kind === "unclear" ? "low" : oneOf(CONFIDENCE, l.confidence, "low"),
+    // Time is only ever opened when it is sure of what the event is (#310).
+    ...(takes
+      ? { takes: confidence === "low" && takes !== "whole" ? ("unsure" as const) : takes }
+      : {}),
+    confidence,
     reason: cleanText(l.reason, MAX_REASON_LENGTH) ?? "",
   };
 }

@@ -509,6 +509,7 @@ serve("groups", async (req, body) => {
         by: profileId,
         plan: readPlan(body.plan),
         seenBy: profileId,
+        maybe: body.maybe === true,
       });
     }
 

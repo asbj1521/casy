@@ -29,6 +29,7 @@
  * that share of the group at BIG a person, so a critical clash is BIG and a
  * warning (0.4) MEDIUM.
  */
+import { isSkippable } from "@/lib/availability";
 import type { EventImpact } from "@/api/eventProfile";
 import { easterSunday } from "@/lib/danishHolidays";
 import { impactOn } from "@/lib/eventImpact";
@@ -119,7 +120,7 @@ const closeness = (gapMs: number, wantedMinutes: number) =>
 function fileByDay(busy: BusyInterval[], timeZone: string): Map<number, Block[]> {
   const byDay = new Map<number, Block[]>();
   for (const b of busy) {
-    if (b.holiday || b.priority === "skip") continue;
+    if (b.holiday || isSkippable(b)) continue;
     const block: Block = {
       start: Date.parse(b.start),
       end: Date.parse(b.end),

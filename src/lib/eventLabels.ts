@@ -162,6 +162,12 @@ export function labelCandidates(
   return [...byKey.values()].sort((a, b) => rank(a) - rank(b) || b.next - a.next);
 }
 
+function needsLabel(c: LabelCandidate, known: StoredLabel | undefined): boolean {
+  if (!known || known.stale) return true;
+  // From before a label said what an all-day event takes (#310).
+  return c.event.allDay && !known.takes && !known.corrected;
+}
+
 /**
  * Candidates with no label yet, or a stale one, and not already asked about
  * this launch, in batches for the server.
@@ -172,7 +178,7 @@ export function batchesToLabel(
   asked: Set<string>,
 ): LabelCandidate[][] {
   const wanted = candidates
-    .filter((c) => (!book[c.key] || book[c.key].stale) && !asked.has(c.key))
+    .filter((c) => needsLabel(c, book[c.key]) && !asked.has(c.key))
     .slice(0, MAX_PER_RUN);
   const batches: LabelCandidate[][] = [];
   for (let i = 0; i < wanted.length; i += BATCH_SIZE) {

@@ -24,7 +24,7 @@ export function comfortCases(): ParityCase[] {
     const start = NOW + day * 24 * HOUR + int(-2, 14) * HOUR + pick([0, 15, 30, 45]) * 60_000;
     const b: BusyInterval = { start: iso(start), end: iso(start + pick([1, 2, 3, 8, 30]) * HOUR) };
     if (flag(0.4)) b.category = pick(["work", "school", "social", "family"]);
-    if (flag(0.2)) b.priority = pick(["skip", "never", "normal"]);
+    if (flag(0.2)) b.priority = pick(["skip", "maybe", "never", "normal"]);
     if (flag(0.05)) b.holiday = true;
     return b;
   };

@@ -4,7 +4,9 @@ import { freeByWindows, storedWindows } from "../_shared/availableWindows.ts";
 import { type SentBlock, withoutRepeats } from "../_shared/busyBlocks.ts";
 import { visibleTo } from "../_shared/calendarShares.ts";
 import {
+  daytimeOf,
   duplicates,
+  levelOf,
   overrides,
   priorityFor,
   type EventPriority,
@@ -96,6 +98,9 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  * who don't share with them is never read, and the answer says nothing is known, as for
  * someone without a calendar, with their ids in `notShared`. `groupId` is null for people
  * picked one by one in the shared calendar, who are read the same way.
+ *
+ * `maybe`: whoever asked knows what a "maybe" is (#310), an all-day event nobody can
+ * tell about. To everyone else, older apps and our own checks, it is simply taken.
  */
 export async function groupBusy(
   db: Db,
@@ -109,12 +114,14 @@ export async function groupBusy(
     plan: made,
     ownOf,
     seenBy,
+    maybe = false,
   }: {
     rules?: boolean;
     by?: string;
     plan?: Plan | null;
     ownOf?: string;
     seenBy?: string;
+    maybe?: boolean;
   } = {},
 ) {
   const memberIds = seenBy ? await visibleTo(db, seenBy, groupId, everyone) : everyone;
@@ -191,7 +198,7 @@ export async function groupBusy(
     const fetchPage = (page: number, withCount = false) =>
       db
         .from("calendar_busy_cache")
-        .select("source_id, start_at, end_at", withCount ? { count: "exact" } : undefined)
+        .select("source_id, start_at, end_at, guess", withCount ? { count: "exact" } : undefined)
         .in("source_id", sourceIds)
         .lt("start_at", horizon.toISOString())
         .gt("end_at", since.toISOString())
@@ -213,18 +220,28 @@ export async function groupBusy(
       for (const r of page.data) {
         const source = sourceById.get(r.source_id);
         if (!source) continue;
-        const level =
-          priorityFor(r.source_id, r.start_at, r.end_at, source.choices, repeated) ??
-          source.priority;
+        const level = levelOf(
+          priorityFor(r.source_id, r.start_at, r.end_at, source.choices, repeated),
+          // A yes on someone's behalf (`ownOf`) never rests on a guess.
+          ownOf ? null : r.guess,
+          source.priority,
+        );
         if (level === "free") continue;
-        const block: SentBlock = {
-          ...(level === "skip" || level === "never" ? { priority: level } : {}),
-          start: r.start_at,
-          end: r.end_at,
-          ...source.tags,
-        };
-        if (source.phone) onPhone.add(block);
-        collect(source.owner, block);
+        const span = { start: r.start_at, end: r.end_at };
+        const told = level === "skip" || level === "never" || (level === "maybe" && maybe);
+        // Working hours are something to take time off from for a trip, as work is.
+        const blocks: SentBlock[] =
+          level === "day"
+            ? daytimeOf(r.start_at, r.end_at).map((b) => ({
+                ...b,
+                category: "work",
+                ...source.tags,
+              }))
+            : [{ ...(told ? { priority: level } : {}), ...span, ...source.tags }];
+        for (const block of blocks) {
+          if (source.phone) onPhone.add(block);
+          if (Date.parse(block.end) > since.getTime()) collect(source.owner, block);
+        }
       }
     }
   }

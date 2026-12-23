@@ -55,6 +55,8 @@ final class LabelsWork {
     private var asked: Set<String> = []
     private var running = false
     private var again = false
+    /// The labels say something new about an all-day event since the calendars were last sent.
+    private var takesChanged = false
     private var lastRun = "none yet"
     /// The day facts the server holds from this launch, so the same aren't sent again.
     private var factsSent: [DayFact]?
@@ -76,6 +78,7 @@ final class LabelsWork {
 
     /// Signed in as `userId` (nil: nobody): that person's book, read from the phone.
     func signedIn(_ userId: String?) {
+        if let userId { UserDefaults.standard.set(userId, forKey: Self.whoseKey) }
         guard userId != self.userId else { return kick() }
         self.userId = userId
         asked = []
@@ -123,6 +126,7 @@ final class LabelsWork {
     /// everything the AI made of this phone's calendar goes.
     func clear(_ userId: String?) {
         Self.remove(userId)
+        if userId == nil { UserDefaults.standard.removeObject(forKey: Self.whoseKey) }
         // The trips' legs go with the labels they were read from.
         TripsWork.shared.clear(userId)
         RuleTimesWork.shared.clear()
@@ -153,6 +157,10 @@ final class LabelsWork {
         running = true
         defer {
             running = false
+            if takesChanged {
+                takesChanged = false
+                PhoneSyncWork.shared.send(soon: false)
+            }
             if again {
                 again = false
                 kick()
@@ -240,8 +248,17 @@ final class LabelsWork {
 
     private func save(_ next: LabelBook) {
         guard let userId, next != book else { return }
+        let before = takesByKey(book)
         book = next
         Self.write(userId, Kept(labels: book, corrections: corrections))
+        if takesByKey(book) != before { takesChanged = true }
+    }
+
+    /// What each all-day title takes (#310), for the send of the phone's calendars: read from the
+    /// phone, so the background's send, which knows nobody, has it too.
+    nonisolated static func takes() -> [String: String] {
+        guard let userId = UserDefaults.standard.string(forKey: whoseKey) else { return [:] }
+        return takesByKey(read(userId).labels)
     }
 
     /// The labelled events that matter, from the phone's events as they are now.
@@ -257,13 +274,7 @@ final class LabelsWork {
 
     /// One of the phone's events as CasyCore reads it.
     nonisolated static func withDetails(_ d: PhoneEventDetails) -> PhoneEventWithDetails {
-        let t = d.timing
-        return PhoneEventWithDetails(
-            event: PhoneEvent(
-                calendarId: t.calendarId, allDay: t.allDay, free: t.free, cancelled: t.cancelled,
-                declined: t.declined, start: t.start.map { Int64($0) }, end: t.end.map { Int64($0) },
-                startDay: t.startDay, endDay: t.endDay),
-            title: d.title, location: d.location, notes: d.notes)
+        PhoneEventWithDetails(event: d.timing.event, title: d.title, location: d.location, notes: d.notes)
     }
 
     /// This phone's events with their titles, as the page reads them (readDetails).
@@ -283,18 +294,21 @@ final class LabelsWork {
         var corrections: [PhoneLabelCorrection] = []
     }
 
-    private static var folder: URL? {
+    /// Whose book is the signed-in person's.
+    private nonisolated static let whoseKey = "casy.labels.whose"
+
+    private nonisolated static var folder: URL? {
         try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent("labels", isDirectory: true)
     }
 
-    private static func file(_ userId: String) -> URL? {
+    private nonisolated static func file(_ userId: String) -> URL? {
         // The id is the server's uuid; anything else is kept out of the path.
         let safe = userId.filter { $0.isLetter || $0.isNumber || $0 == "-" }
         return folder?.appendingPathComponent("\(safe).json")
     }
 
-    private static func read(_ userId: String) -> Kept {
+    private nonisolated static func read(_ userId: String) -> Kept {
         guard let url = file(userId), let data = try? Data(contentsOf: url),
             let kept = try? JSONDecoder().decode(Kept.self, from: data), kept.v == 1
         else { return Kept() }

@@ -9,7 +9,9 @@
  *  - all-day events always block, even marked free (Apple and Outlook make
  *    them free by default), and are read as whole days in Danish time, as the
  *    server reads dates without a zone (DEFAULT_ZONE in _shared/timezones.ts);
- *  - each calendar's blocks are merged where they overlap or touch.
+ *  - each calendar's blocks are merged where they overlap or touch, but an
+ *    all-day event the AI has guessed about (#310) stays a block of its own,
+ *    with what it takes, so it hides nothing else on its days.
  *
  * Pure: the plugin's answer goes in, the push to the server comes out.
  */
@@ -41,6 +43,28 @@ export interface PhoneEvent {
   /** All-day events: the phone's calendar dates, end exclusive ("2026-10-12"). */
   startDay?: string;
   endDay?: string;
+  /** All-day events: what it takes, once the AI has said (guessOf). */
+  guess?: Guess;
+}
+
+/** What an all-day event takes, as the server knows it (_shared/eventPriority.ts), least first. */
+const GUESSES = ["free", "day", "maybe", "normal"] as const;
+export type Guess = (typeof GUESSES)[number];
+
+/** From this many days on, an event the AI can't tell about may be suggested on. */
+const MAYBE_FROM_DAYS = 3;
+
+/**
+ * What the label's `takes` means for the days it covers. A day or two that
+ * can't be told about stays closed: little is lost there, and a wrong guess
+ * asks someone out on a day they are away.
+ */
+export function guessOf(takes: string | undefined, days: number): Guess | undefined {
+  if (takes === "nothing") return "free";
+  if (takes === "daytime") return "day";
+  if (takes === "whole") return "normal";
+  if (takes === "unsure") return days >= MAYBE_FROM_DAYS ? "maybe" : "normal";
+  return undefined;
 }
 
 export interface PhoneRead {
@@ -56,7 +80,7 @@ export interface PhoneCalendarPush {
   /** Only whole days, in a subscription: most likely holidays, which shouldn't block. Unticked when first seen. */
   hidden: boolean;
   writable: boolean;
-  blocks: { start: string; end: string }[];
+  blocks: { start: string; end: string; guess?: Guess }[];
 }
 
 /** How far back and ahead the phone is read: the server's sync window (_shared/syncWindow.ts). */
@@ -124,6 +148,7 @@ export function phoneBusy(
   window: { from: number; to: number },
 ): PhoneCalendarPush[] {
   const spans = new Map<string, { start: number; end: number }[]>();
+  const guessed = new Map<string, { start: number; end: number; guess: Guess }[]>();
   const timedIn = new Set<string>();
   const anyIn = new Set<string>();
   for (const event of read.events) {
@@ -131,20 +156,37 @@ export function phoneBusy(
     if (!event.allDay) timedIn.add(event.calendarId);
     const span = busySpan(event);
     if (!span || span.end <= window.from || span.start >= window.to) continue;
+    if (event.allDay && event.guess) {
+      const own = guessed.get(event.calendarId) ?? [];
+      // Two on exactly the same days are one block: what takes the most counts.
+      const same = own.find((o) => o.start === span.start && o.end === span.end);
+      if (!same) own.push({ ...span, guess: event.guess });
+      else if (GUESSES.indexOf(event.guess) > GUESSES.indexOf(same.guess)) same.guess = event.guess;
+      guessed.set(event.calendarId, own);
+      continue;
+    }
     const list = spans.get(event.calendarId) ?? [];
     list.push(span);
     spans.set(event.calendarId, list);
   }
   const names = displayNames(read.calendars);
+  const blocksOf = (id: string) => {
+    const merged: { start: number; end: number; guess?: Guess }[] = merge(spans.get(id) ?? []);
+    const own = (guessed.get(id) ?? []).filter(
+      (g) => !merged.some((m) => m.start === g.start && m.end === g.end),
+    );
+    return [...merged, ...own].sort((a, b) => a.start - b.start || a.end - b.end);
+  };
   return read.calendars.map((c) => ({
     id: c.id,
     name: names.get(c.id) ?? c.name,
     hidden: c.subscribed && anyIn.has(c.id) && !timedIn.has(c.id),
     // Older app builds don't say: then it can't be written.
     writable: c.writable === true,
-    blocks: merge(spans.get(c.id) ?? []).map((s) => ({
+    blocks: blocksOf(c.id).map((s) => ({
       start: new Date(s.start).toISOString(),
       end: new Date(s.end).toISOString(),
+      ...(s.guess ? { guess: s.guess } : {}),
     })),
   }));
 }

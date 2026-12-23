@@ -8,6 +8,7 @@ import {
   MAX_CALENDARS,
   newDeviceToken,
   parsePhonePush,
+  withoutGuesses,
 } from "./phoneCalendars.ts";
 
 const NOW = new Date("2026-10-09T10:00:00.000Z");
@@ -158,3 +159,24 @@ Deno.test("where the phone can be woken comes along; a wrong address never stops
   assertEquals(sent(undefined, true).woken, true);
   assertEquals(sent(undefined, "yes").woken, false);
 });
+
+Deno.test(
+  "what an all-day event takes comes along as one of the levels, and nothing else does",
+  () => {
+    const all = block("2026-10-11T22:00:00.000Z", "2026-10-16T22:00:00.000Z");
+    const sent = ["day", "maybe", "Ferie i Italien", 3, null].map((guess) => ({ ...all, guess }));
+    const push = parsePhonePush(
+      { deviceId: DEVICE, calendars: [{ id: "a", name: "Privat", blocks: sent }] },
+      NOW,
+    );
+    assertEquals(push.calendars[0].blocks, [
+      { ...all, guess: "day" },
+      { ...all, guess: "maybe" },
+      all,
+      all,
+      all,
+    ]);
+    // Without their yes to the AI only the times are kept.
+    assertEquals(withoutGuesses(push.calendars)[0].blocks, Array(5).fill(all));
+  },
+);

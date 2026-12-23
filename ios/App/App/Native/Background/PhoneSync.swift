@@ -160,17 +160,8 @@ final class PhoneSyncWork {
         let window = phoneWindow(Native.now)
         // A store of its own: one made before the calendars were allowed sees none.
         let store = EKEventStore()
-        let (calendars, events) = PhoneCalendarReader.read(store: store, from: Double(window.from), to: Double(window.to))
-        let read = PhoneRead(
-            calendars: calendars.map {
-                PhoneCalendar(id: $0.id, name: $0.name, account: $0.account, subscribed: $0.subscribed, writable: $0.writable)
-            },
-            events: events.map {
-                PhoneEvent(
-                    calendarId: $0.calendarId, allDay: $0.allDay, free: $0.free, cancelled: $0.cancelled,
-                    declined: $0.declined, start: $0.start.map { Int64($0) }, end: $0.end.map { Int64($0) },
-                    startDay: $0.startDay, endDay: $0.endDay)
-            })
+        let read = PhoneCalendarReader.read(
+            store: store, from: Double(window.from), to: Double(window.to), takes: LabelsWork.takes())
         let pushes = phoneBusy(read, window)
         // No calendars at all is more likely a hiccup than the truth.
         if !create && pushes.isEmpty { return PhoneSyncOutcome(state: "skipped") }
@@ -226,6 +217,14 @@ extension JSONValue {
     var anyObject: Any? {
         guard let data = try? JSONEncoder().encode(self) else { return nil }
         return try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+    }
+
+    /// From anything that can be sent.
+    init?(_ value: some Encodable) {
+        guard let data = try? JSONEncoder().encode(value),
+            let read = try? JSONDecoder().decode(JSONValue.self, from: data)
+        else { return nil }
+        self = read
     }
 
     /// From what JSONSerialization can write.

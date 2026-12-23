@@ -26,11 +26,16 @@ function fakeDb(world: World) {
     updated?: Record<string, unknown>;
     deletedFor?: unknown;
     deletedFrom: string[];
+    /** The calendars whose guesses (#310) are taken off. */
+    unguessed?: unknown;
   } = { deletedFrom: [] };
   const db = {
     from: (table: string) => ({
       select: () => ({
         eq: () => ({
+          ...(table === "calendar_sources"
+            ? { data: [{ id: "c1" }, { id: "c2" }], error: null }
+            : {}),
           maybeSingle: () =>
             Promise.resolve({
               data:
@@ -55,6 +60,12 @@ function fakeDb(world: World) {
               data: world.consent ? [{ profile_id: "u" }] : [],
               error: null,
             });
+          },
+        }),
+        in: (_column: string, ids: unknown) => ({
+          not: () => {
+            written.unguessed = [table, values, ids];
+            return Promise.resolve({ error: null });
           },
         }),
       }),
@@ -122,6 +133,8 @@ Deno.test("saying yes records the wording; taking it back deletes the row", asyn
   assertEquals(no.written.deletedFor, "u");
   // The facts shared for ranking dates (#119) go with the yes.
   assertEquals(no.written.deletedFrom, ["ai_consent", "ai_day_facts", "ai_corrections"]);
+  // So does what it guessed their all-day events take (#310).
+  assertEquals(no.written.unguessed, ["calendar_busy_cache", { guess: null }, ["c1", "c2"]]);
   assertEquals(no.written.upsert, undefined);
   assertEquals(yes.written.deletedFrom, []);
 });

@@ -102,7 +102,7 @@ private func closeness(_ gapMs: Int64, _ wantedMinutes: Double) -> Double {
 private func fileByDay(_ busy: [BusyInterval], _ timeZone: String) -> [Int64: [ComfortBlock]] {
     var byDay: [Int64: [ComfortBlock]] = [:]
     for b in busy {
-        if b.holiday == true || b.priority == .skip { continue }
+        if b.holiday == true || isSkippable(b) { continue }
         guard let start = cachedInstant(b.start), let end = cachedInstant(b.end), end > start else { continue }
         let block = ComfortBlock(
             start: start, end: end, weight: b.priority == .never ? neverWeight : 1,

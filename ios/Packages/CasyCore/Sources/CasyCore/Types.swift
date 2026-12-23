@@ -14,8 +14,10 @@ public enum EventCategory: String, Codable, Sendable, CaseIterable {
     case work, school, social, health, travel, personal, family
 }
 
+/// `maybe` (#310) is only ever one event's: an all-day one nobody can tell about. A meeting may be
+/// suggested on it when nothing better comes, as with `skip`, but it still rules out a trip.
 public enum CalendarPriority: String, Codable, Sendable, CaseIterable {
-    case skip, normal, never
+    case skip, maybe, normal, never
 }
 
 public struct BusyInterval: Codable, Sendable, Equatable {

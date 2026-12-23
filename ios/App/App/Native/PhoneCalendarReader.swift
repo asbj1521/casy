@@ -1,15 +1,6 @@
+import CasyCore
 import EventKit
 import UIKit
-
-/// One calendar on the phone, as read.
-struct PhoneCalendarInfo {
-    let id: String
-    let name: String
-    let account: String
-    let subscribed: Bool
-    /// The phone lets Casy add events to it (not a subscription or a read-only share).
-    let writable: Bool
-}
 
 /// One event's timing: all that is sent to the server.
 struct PhoneEventInfo {
@@ -24,6 +15,17 @@ struct PhoneEventInfo {
     /// All-day events: the phone's calendar dates, end exclusive ("2026-10-12").
     let startDay: String?
     let endDay: String?
+    /// All-day events: what the AI took it for (#310), found by its title here so the title
+    /// itself never leaves the phone.
+    var guess: String?
+
+    /// As CasyCore reads it.
+    var event: PhoneEvent {
+        PhoneEvent(
+            calendarId: calendarId, allDay: allDay, free: free, cancelled: cancelled, declined: declined,
+            start: start.map { Int64($0) }, end: end.map { Int64($0) }, startDay: startDay, endDay: endDay,
+            guess: guess)
+    }
 }
 
 /// What the app's own calendar views show about an event, beside its timing.
@@ -63,7 +65,8 @@ enum AppAppearance {
 /// below) and for the background refresh (PhoneCalendarBackground) alike.
 ///
 /// `read` returns only timing: when an event starts and ends, whether it is
-/// all-day, marked free, cancelled or declined, and which calendar it is in.
+/// all-day, marked free, cancelled or declined, which calendar it is in, and
+/// for an all-day one what the AI took it for (`takes`, #310).
 /// That is what the page and the background refresh send to the server.
 /// `readDetails` adds the title, place and notes, for the app's own views on
 /// this phone; attendees are never read.
@@ -104,12 +107,13 @@ enum PhoneCalendarReader {
 
     /// Every calendar on the phone and its events between `from` and `to`
     /// (epoch ms). Recurring events come back as their single occurrences.
-    static func read(store: EKEventStore, from: Double, to: Double)
-        -> (calendars: [PhoneCalendarInfo], events: [PhoneEventInfo])
+    /// `takes`: the labels' word on each all-day title, by its key (`takesByKey`).
+    static func read(store: EKEventStore, from: Double, to: Double, takes: [String: String] = [:])
+        -> PhoneRead
     {
         let calendars = readable(store)
         let list = calendars.map {
-            PhoneCalendarInfo(
+            PhoneCalendar(
                 id: $0.calendarIdentifier,
                 name: $0.title,
                 account: $0.source?.title ?? "",
@@ -119,8 +123,15 @@ enum PhoneCalendarReader {
         }
         let dates = DayDates()
         let events = occurrences(store: store, calendars: calendars, from: from, to: to)
-            .compactMap { timing(of: $0, dates: dates) }
-        return (list, events)
+            .compactMap { event -> PhoneEvent? in
+                guard var timing = timing(of: event, dates: dates) else { return nil }
+                if timing.allDay, !takes.isEmpty {
+                    timing.guess = guessOf(
+                        takes[labelKey(timing.calendarId, event.title ?? "")], days: dates.count(timing))
+                }
+                return timing.event
+            }
+        return PhoneRead(calendars: list, events: events)
     }
 
     /// The same events with what they are: title, place and notes (notes cut
@@ -172,6 +183,13 @@ enum PhoneCalendarReader {
             format.locale = Locale(identifier: "en_US_POSIX")
             format.timeZone = Calendar.current.timeZone
             format.dateFormat = "yyyy-MM-dd"
+        }
+
+        /// How many days an all-day event is on.
+        func count(_ e: PhoneEventInfo) -> Int {
+            guard let first = e.startDay.flatMap(format.date(from:)), let after = e.endDay.flatMap(format.date(from:))
+            else { return 1 }
+            return days.dateComponents([.day], from: first, to: after).day ?? 1
         }
     }
 

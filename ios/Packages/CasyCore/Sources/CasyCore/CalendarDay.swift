@@ -50,6 +50,8 @@ public struct EventDetails: Codable, Sendable, Equatable {
 /// A busy block: `start` inclusive, `end` exclusive, ISO 8601 UTC.
 public struct OverviewBlock: Codable, Sendable, Equatable {
     public var eventPriority: String?
+    /// What the AI takes an all-day event for (#310): "free", "day", "maybe" or "normal".
+    public var guess: String?
     public var calendarId: String
     public var start: String
     public var end: String

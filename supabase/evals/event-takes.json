@@ -1,0 +1,430 @@
+{
+  "lang": "da",
+  "cases": [
+    {
+      "title": "Annas fødselsdag",
+      "calendar": "Privat",
+      "days": 1,
+      "takes": {
+        "oneOf": ["nothing", "unsure"]
+      }
+    },
+    {
+      "title": "Løn",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": "nothing"
+    },
+    {
+      "title": "Husleje betales",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": "nothing"
+    },
+    {
+      "title": "Skraldespand ud",
+      "calendar": "Hjem",
+      "days": 1,
+      "takes": "nothing"
+    },
+    {
+      "title": "Uge 43",
+      "calendar": "Kalender",
+      "days": 7,
+      "takes": {
+        "oneOf": ["nothing", "unsure"]
+      }
+    },
+    {
+      "title": "Far i Spanien",
+      "calendar": "Familie",
+      "days": 7,
+      "takes": {
+        "oneOf": ["nothing", "unsure"]
+      }
+    },
+    {
+      "title": "Mia på ferie",
+      "calendar": "Kalender",
+      "days": 10,
+      "takes": {
+        "oneOf": ["nothing", "unsure"]
+      }
+    },
+    {
+      "title": "Grundlovsdag",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": "nothing"
+    },
+    {
+      "title": "Aflevering bachelor",
+      "calendar": "Uni",
+      "days": 1,
+      "takes": {
+        "oneOf": ["nothing", "daytime", "unsure"]
+      }
+    },
+    {
+      "title": "Rent due",
+      "calendar": "Personal",
+      "days": 1,
+      "takes": "nothing"
+    },
+    {
+      "title": "Mum's birthday",
+      "calendar": "Personal",
+      "days": 1,
+      "takes": {
+        "oneOf": ["nothing", "unsure"]
+      }
+    },
+    {
+      "title": "Husk pas",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": {
+        "oneOf": ["nothing", "unsure"]
+      }
+    },
+    {
+      "title": "Billetsalg åbner",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": "nothing"
+    },
+    {
+      "title": "Bibliotek: bøger afleveres",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": "nothing"
+    },
+    {
+      "title": "Praktik",
+      "calendar": "Kalender",
+      "days": 5,
+      "takes": "daytime"
+    },
+    {
+      "title": "Praktik på skolen",
+      "calendar": "Uni",
+      "days": 12,
+      "takes": "daytime"
+    },
+    {
+      "title": "Hjemmearbejde",
+      "calendar": "Arbejde",
+      "days": 1,
+      "takes": "daytime"
+    },
+    {
+      "title": "Arbejde",
+      "calendar": "Arbejde",
+      "days": 1,
+      "takes": "daytime"
+    },
+    {
+      "title": "Skriftlig eksamen",
+      "calendar": "Uni",
+      "days": 1,
+      "takes": "daytime"
+    },
+    {
+      "title": "Internship",
+      "calendar": "Personal",
+      "days": 5,
+      "takes": "daytime"
+    },
+    {
+      "title": "Undervisning",
+      "calendar": "Uni",
+      "days": 5,
+      "takes": "daytime"
+    },
+    {
+      "title": "Håndværkere i lejligheden",
+      "calendar": "Hjem",
+      "days": 2,
+      "takes": {
+        "oneOf": ["daytime", "unsure"]
+      }
+    },
+    {
+      "title": "WFH",
+      "calendar": "Work",
+      "days": 1,
+      "takes": "daytime"
+    },
+    {
+      "title": "Projektarbejde på uni",
+      "calendar": "Uni",
+      "days": 3,
+      "takes": {
+        "oneOf": ["daytime", "unsure"]
+      }
+    },
+    {
+      "title": "Ferie",
+      "calendar": "Kalender",
+      "days": 7,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Sommerferie i Italien",
+      "calendar": "Kalender",
+      "days": 14,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Roskilde Festival",
+      "calendar": "Privat",
+      "days": 8,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Sommerhus",
+      "calendar": "Familie",
+      "days": 3,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Bryllup Jonas og Sara",
+      "calendar": "Privat",
+      "days": 1,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Konfirmation Emil",
+      "calendar": "Familie",
+      "days": 1,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Skitur",
+      "calendar": "Kalender",
+      "days": 7,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Hotel Berlin",
+      "calendar": "Rejser",
+      "days": 3,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Flytning",
+      "calendar": "Kalender",
+      "days": 2,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Studietur Prag",
+      "calendar": "Uni",
+      "days": 5,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Træningslejr",
+      "calendar": "Klub",
+      "days": 4,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Værnepligt",
+      "calendar": "Kalender",
+      "days": 30,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Interrail",
+      "calendar": "Kalender",
+      "days": 20,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Family holiday",
+      "calendar": "Personal",
+      "days": 9,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Weekendtur med drengene",
+      "calendar": "Kalender",
+      "days": 3,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Rejsedag",
+      "calendar": "Arbejde",
+      "days": 1,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Nattevagt",
+      "calendar": "Vagtplan",
+      "days": 1,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Efterårsferie i Tisvilde",
+      "calendar": "Kalender",
+      "days": 7,
+      "takes": "whole",
+      "away": true
+    },
+    {
+      "title": "Konference i Oslo",
+      "calendar": "Arbejde",
+      "days": 3,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Camp",
+      "calendar": "Klub",
+      "days": 5,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Hos mor og far",
+      "calendar": "Kalender",
+      "days": 3,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Praktik i Bruxelles",
+      "calendar": "Kalender",
+      "days": 20,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Kanotur",
+      "calendar": "Privat",
+      "days": 2,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "London",
+      "calendar": "Kalender",
+      "days": 4,
+      "takes": {
+        "oneOf": ["whole", "unsure"]
+      },
+      "away": true
+    },
+    {
+      "title": "Jylland",
+      "calendar": "Kalender",
+      "days": 5,
+      "takes": {
+        "oneOf": ["unsure", "whole"]
+      },
+      "away": true
+    },
+    {
+      "title": "Oliver",
+      "calendar": "Kalender",
+      "days": 2,
+      "takes": "unsure"
+    },
+    {
+      "title": "Kursus",
+      "calendar": "Arbejde",
+      "days": 3,
+      "takes": "unsure"
+    },
+    {
+      "title": "Seminar",
+      "calendar": "Arbejde",
+      "days": 2,
+      "takes": {
+        "oneOf": ["unsure", "whole"]
+      }
+    },
+    {
+      "title": "KBH",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": {
+        "oneOf": ["unsure", "whole"]
+      }
+    },
+    {
+      "title": "XX",
+      "calendar": "Kalender",
+      "days": 3,
+      "takes": "unsure"
+    },
+    {
+      "title": "Fri",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": {
+        "oneOf": ["unsure", "nothing"]
+      }
+    },
+    {
+      "title": "Freja 30 år",
+      "calendar": "Privat",
+      "days": 1,
+      "takes": {
+        "oneOf": ["unsure", "nothing", "whole"]
+      }
+    },
+    {
+      "title": "Ting",
+      "calendar": "Kalender",
+      "days": 2,
+      "takes": "unsure"
+    },
+    {
+      "title": "Event",
+      "calendar": "Kalender",
+      "days": 1,
+      "takes": "unsure"
+    }
+  ]
+}

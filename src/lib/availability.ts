@@ -192,9 +192,9 @@ function subtractIntervals(base: Interval[], holes: Interval[]): Interval[] {
  * Block classification (multi-day rules)
  * ------------------------------------------------------------------------- */
 
-/** True if its owner is happy to skip this block for any event. */
+/** True if a meeting may be suggested on it: its owner would skip it, or may well be free (#310). */
 export function isSkippable(block: BusyInterval): boolean {
-  return block.priority === "skip";
+  return block.priority === "skip" || block.priority === "maybe";
 }
 
 /**
@@ -528,6 +528,11 @@ export interface SpanConflict {
   name: string;
   /** The overlapping blocks, in time order. */
   events: BusyInterval[];
+}
+
+/** Whether all that stands in the way is something that may not (#310): "Jonas kan måske". */
+export function onlyMaybe(conflict: SpanConflict): boolean {
+  return conflict.events.length > 0 && conflict.events.every((b) => b.priority === "maybe");
 }
 
 /** The result of a multi-day search: a span plus any conflicts to review. */

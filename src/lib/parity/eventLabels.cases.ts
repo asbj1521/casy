@@ -114,6 +114,7 @@ export function eventLabelsCases(): ParityCase[] {
       if (flag(0.3)) label.corrected = true;
       if (flag(0.7)) label.calendarId = pick(calendars);
       if (flag(0.2)) label.stale = true;
+      if (flag(0.5)) label.takes = pick(["nothing", "daytime", "whole", "unsure"]);
       out[k] = label;
     }
     return out;

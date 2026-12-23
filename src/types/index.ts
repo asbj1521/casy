@@ -63,8 +63,12 @@ export interface BusyInterval {
    */
   title?: string;
   category?: EventCategory;
-  /** Its calendar's priority; omitted means "normal". */
-  priority?: CalendarPriority;
+  /**
+   * Its calendar's priority; omitted means "normal". "maybe" (#310) is an
+   * all-day event nobody can tell about: a meeting may be suggested on it when
+   * nothing better comes, as with "skip", but it still rules out a trip.
+   */
+  priority?: CalendarPriority | "maybe";
   /**
    * True for the times nobody is free (Christmas, New Year: holidayBlocks.ts),
    * given to everyone alike. Not anyone's own plans, so the warnings about a

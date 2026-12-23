@@ -171,7 +171,8 @@ interface NudgeRow {
 /** The full copy: everything above, and every stored busy time. */
 export interface MyDataExport extends MyData {
   exportedAt: string;
-  busyTimes: { calendar: string | null; start: string; end: string }[];
+  /** `guess`: what the AI thinks an all-day event takes (#310), where it has said. */
+  busyTimes: { calendar: string | null; start: string; end: string; guess?: string }[];
   /** Every entry you told Casy (#116), with the label you checked before it was saved. */
   toldCasyEntries: StoredEntry[];
   /** Every genvej you saved (#175): its name, its group's id, and the plan as the app keeps it. */
@@ -230,7 +231,7 @@ interface SourceRow {
   purpose_source: string | null;
   priority: string;
   included: boolean;
-  event_priorities?: { start_at: string; end_at: string; priority: string }[];
+  event_priorities?: { start_at: string; end_at: string; priority: string; learned?: boolean }[];
   calendar_busy_cache: { count: number }[];
 }
 
@@ -327,7 +328,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       .select(
         "id, provider, account_label, status, created_at, last_synced_at, wake_token, " +
           "calendar_secrets(connection_id), " +
-          "calendar_sources(id, display_name, custom_name, purpose, category_name, purpose_source, priority, event_priorities(start_at,end_at,priority), included, calendar_busy_cache(count))",
+          "calendar_sources(id, display_name, custom_name, purpose, category_name, purpose_source, priority, event_priorities(start_at,end_at,priority,learned), included, calendar_busy_cache(count))",
       )
       .eq("profile_id", me)
       .order("created_at", { ascending: true }),
@@ -639,18 +640,25 @@ export async function exportMyData(
     for (let from = 0; ; from += PAGE) {
       const { data: page, error: pageError } = await db
         .from("calendar_busy_cache")
-        .select("source_id, start_at, end_at")
+        .select("source_id, start_at, end_at, guess")
         .in("source_id", [...names.keys()])
         .order("start_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, from + PAGE - 1);
       if (pageError) throw pageError;
-      const rows = page as { source_id: string; start_at: string; end_at: string }[];
+      const rows = page as {
+        source_id: string;
+        start_at: string;
+        end_at: string;
+        guess: string | null;
+      }[];
       for (const r of rows) {
         busyTimes.push({
           calendar: names.get(r.source_id) ?? null,
           start: r.start_at,
           end: r.end_at,
+          // What the phone's AI takes an all-day event for (#310).
+          ...(r.guess ? { guess: r.guess } : {}),
         });
       }
       if (rows.length < PAGE) break;

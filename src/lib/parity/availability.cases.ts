@@ -2,6 +2,7 @@
 import {
   findBestDaySpan,
   findMeetingSlot,
+  onlyMaybe,
   findVacationSuggestions,
   findWeeklySpan,
   isHardBlock,
@@ -42,7 +43,7 @@ export function availabilityCases(): ParityCase[] {
     if (kind === "school") b.category = "school";
     if (kind === "short" && flag(0.3))
       b.category = pick(["social", "health", "travel", "personal", "family"]);
-    if (flag(0.2)) b.priority = pick(["skip", "never", "normal"]);
+    if (flag(0.2)) b.priority = pick(["skip", "maybe", "never", "normal"]);
     return b;
   };
   const person = (n: number): Participant => ({
@@ -76,6 +77,9 @@ export function availabilityCases(): ParityCase[] {
       ...(flag(0.35) ? { quorum: int(1, participants.length) } : {}),
     };
     add("findMeetingSlot", { search }, findMeetingSlot(search));
+    for (const conflict of findMeetingSlot(search).conflicts) {
+      add("onlyMaybe", { conflict }, onlyMaybe(conflict));
+    }
   }
 
   // Busy groups: evenings taken for weeks by what some would skip, and
