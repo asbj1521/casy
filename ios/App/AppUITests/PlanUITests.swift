@@ -565,6 +565,10 @@ final class PlanWithFriendsUITests: XCTestCase {
         shot("plan-unknown-pile")
         app.buttons.matching(identifier: "pile.date").firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Du kan, og Tilde svarer selv"].waitForExistence(timeout: 5), app.debugDescription)
+        // Nothing is claimed for a group that isn't known: no score, no "nobody has to skip".
+        XCTAssertFalse(app.staticTexts["Ingen skal give noget op"].exists)
+        XCTAssertFalse(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "for gruppen")).firstMatch.exists)
         shot("plan-unknown-date")
     }
 }

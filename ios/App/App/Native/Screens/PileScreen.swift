@@ -761,7 +761,8 @@ final class PileModel {
                 absent.isEmpty
                     ? (everyoneCan, false)
                     : (CasyStrings.pileCant(names(absent.map(\.name))), true))
-            if counted > 0, let score = scores[start] {
+            // With someone whose time isn't known (#306), nothing is said of the whole group.
+            if asking == nil, counted > 0, let score = scores[start] {
                 checks.append((CasyStrings.pileMatchScore(Int(score.rounded())), score < 85))
             }
             if let warnings {
@@ -782,12 +783,13 @@ final class PileModel {
                 ? [] : Array(importantClashes(impactOn(profile, start: start, end: date.slot.end, search, zone), mine, zone).prefix(2))
             let yours = clashes.map(importantClashSentence)
             checks += yours.map { ($0, true) }
-            checks.append(
-                date.conflicts.isEmpty
-                    ? (CasyStrings.pileNoSkips, false)
-                    : search.kind == .single
-                        ? (CasyStrings.pileNeedSkip(names(date.conflicts.map(\.name))), true)
-                        : (CasyStrings.pileNeedTimeOff(names(date.conflicts.map(\.name))), true))
+            if !date.conflicts.isEmpty {
+                let who = names(date.conflicts.map(\.name))
+                checks.append(
+                    (search.kind == .single ? CasyStrings.pileNeedSkip(who) : CasyStrings.pileNeedTimeOff(who), true))
+            } else if asking == nil {
+                checks.append((CasyStrings.pileNoSkips, false))
+            }
             checks.append((isChosen ? CasyStrings.pilePicked : CasyStrings.pileNotPicked, false))
             let pickedAt =
                 weekly == nil
