@@ -161,49 +161,6 @@ final class PlanModel {
         fitSetup()
     }
 
-    /// Begun from everyone's calendars on top of yours (#288): that day, from the hour the
-    /// free stretch starts, with those on the pile: their own group when it is exactly
-    /// them, else the plan with these friends (#285), named while it is made. As many as may be
-    /// missing there may be here (#308): "Hvor mange skal kunne" is already on it.
-    func begin(
-        together ids: [String], names: String, group: CasyAPI.Group?, groups known: [CasyAPI.Group], day: Int64,
-        free: TogetherFree, without: Int
-    ) {
-        endAgain()
-        fillTask?.cancel()
-        fill = nil
-        questions = []
-        aiFailure = nil
-        name = ""
-        extras = .defaults
-        settings = togetherPlan(day, free, zone, onto: Self.randomSettings())
-        // When, and for how long, was seen and chosen; where is still open.
-        filling = PlanFilling(yours: [.days, .starts, .lasts])
-        peopleChoices = [:]
-        extraTimes = []
-        steps = .restart()
-        prime = nil
-        nudged = nil
-        closedAt = nil
-        if groups == nil { groups = known }
-        if let group {
-            selectedGroupId = group.id
-            fitSetup()
-            allowMissing(without)
-        } else if !ids.isEmpty {
-            Task {
-                if await planWith(ids, names: names) { allowMissing(without) }
-            }
-        }
-    }
-
-    private func allowMissing(_ without: Int) {
-        guard without > 0, let group = activeGroup else { return }
-        let of = requiredCount(members, PeopleChoice())
-        peopleChoices[group.id] = PeopleChoice(atLeast: max(lowestCount(of), of - without))
-        restart()
-    }
-
     /// Opened from the pill: no starred day said, the plan as it was left
     /// (a vote searched again leaves it as it was before).
     func forgetStart() {

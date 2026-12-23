@@ -26,13 +26,10 @@ import SwiftUI
         /// The top bar of a sheet's first screen: `title` on the left, `close`
         /// on the right. `disabled` while something it would interrupt runs.
         public func casySheetBar(
-            _ title: String, styled: AttributedString? = nil, close: String, disabled: Bool = false,
-            icon: SheetIconAction? = nil, action: @escaping () -> Void
+            _ title: String, close: String, disabled: Bool = false, icon: SheetIconAction? = nil,
+            action: @escaping () -> Void
         ) -> some View {
-            modifier(
-                SheetBar(
-                    title: title, styled: styled ?? AttributedString(title), close: close, disabled: disabled, icon: icon,
-                    action: action))
+            modifier(SheetBar(title: title, close: close, disabled: disabled, icon: icon, action: action))
         }
 
         /// The top bar of a screen pushed inside a sheet: the back arrow on the
@@ -52,8 +49,6 @@ import SwiftUI
 
     private struct SheetBar: ViewModifier {
         let title: String
-        /// The title as it is drawn: a part of it may have its own colour.
-        let styled: AttributedString
         let close: String
         let disabled: Bool
         let icon: SheetIconAction?
@@ -68,12 +63,12 @@ import SwiftUI
                 .toolbar {
                     if #available(iOS 26, *) {
                         ToolbarItem(placement: .topBarLeading) {
-                            SheetTitle(styled, alone: close.isEmpty)
+                            SheetTitle(title, alone: close.isEmpty)
                         }
                         .sharedBackgroundVisibility(.hidden)
                     } else {
                         ToolbarItem(placement: .topBarLeading) {
-                            SheetTitle(styled, alone: close.isEmpty)
+                            SheetTitle(title, alone: close.isEmpty)
                         }
                     }
                     if let icon {
@@ -95,11 +90,11 @@ import SwiftUI
 
     /// The title as words, not a button: no glass behind it on iOS 26.
     private struct SheetTitle: View {
-        let title: AttributedString
+        let title: String
         /// No button beside it: the bar's whole width.
         let alone: Bool
 
-        init(_ title: AttributedString, alone: Bool) {
+        init(_ title: String, alone: Bool) {
             self.title = title
             self.alone = alone
         }

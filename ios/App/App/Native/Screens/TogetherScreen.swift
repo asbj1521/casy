@@ -106,7 +106,7 @@ struct TogetherWeek<Chips: View>: View {
                         let bottom = togetherMonthScale(stretch.free.to) * Self.height
                         MonthFree(
                             free: stretch.free, height: bottom - top,
-                            picked: model.pick.map { $0.day == day.date && $0.free.from == stretch.free.from } ?? false
+                            picked: model.first.map { $0.day == day.date && $0.free.from == stretch.free.from } ?? false
                         )
                         .frame(width: column - 2 * Self.inset, height: bottom - top)
                         .offset(x: column * CGFloat(c) + Self.inset, y: top)
@@ -346,10 +346,7 @@ struct TogetherPeople: View {
             button(place)
             if down {
                 groups(size).transition(.opacity)
-                VStack(spacing: 0) {
-                    if model.most > 0 { rule }
-                    promise
-                }
+                promise
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { note = $0 }
                     .offset(y: size.height - note)
                     .transition(.opacity)
@@ -652,36 +649,7 @@ struct TogetherPeople: View {
         .accessibilityIdentifier("together.group.\(group.name)")
     }
 
-    // MARK: The rule and the promise
-
-    /// When a time is green (#308), as it stands: its sheet, where it is changed.
-    private var rule: some View {
-        Button { model.openRule() } label: {
-            HStack(spacing: 4) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(CasyStrings.togetherGreen("").trimmingCharacters(in: .whitespaces))
-                        .font(.caption2)
-                        .foregroundStyle(Theme.foreground.color.opacity(0.78))
-                    Text(verbatim: model.ruleWords)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(TogetherLook.words)
-                        .minimumScaleFactor(0.75)
-                }
-                .lineLimit(1)
-                Spacer(minLength: 0)
-                LucideIcon("chevron-right", size: 16).foregroundStyle(Theme.mutedForeground.color)
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, 8)
-            .frame(width: Self.wide, height: 52)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.border.color).frame(height: 1).padding(.horizontal, 14) }
-        .accessibilityLabel(CasyStrings.togetherGreen(model.ruleWords))
-        .accessibilityIdentifier("together.green")
-    }
+    // MARK: The promise
 
     /// In sight while people are chosen: what they see of each other, and never more. What
     /// there is to say of the one just tapped takes its place for a moment.
@@ -1419,78 +1387,24 @@ private struct TogetherDayPage: View, Equatable {
         let free = stretch.free
         let there = frame(free.from, free.to, hours, gap: 2)
         let at = spread ? there : pile.map { cellFrame(free.from, free.to, $0) } ?? there
-        let picked = model.pick.map { $0.day == day && $0.free.from == free.from } ?? false
+        let first = model.first.map { $0.day == day && $0.free.from == free.from } ?? false
         let whole = free.missing.isEmpty
         let who =
             !whole
             ? CasyStrings.togetherAllBut(model.names(free))
             : model.pile.isEmpty ? CasyStrings.togetherYouCan : CasyStrings.togetherEveryone
         let shape = RoundedRectangle(cornerRadius: spread ? 10 : 7, style: .continuous)
-        return pressed { model.choose(day, stretch) } label: {
-            shape
-                .fill(TogetherLook.fill(free))
-                .overlay { shape.fill(TogetherLook.picked).opacity(picked && !spread ? 1 : 0) }
-                .overlay { shape.strokeBorder(TogetherLook.picked, lineWidth: 2).opacity(picked && spread ? 1 : 0) }
-                .overlay { if whole { words(free, who).opacity(spread ? 1 : 0) } }
-                .contentShape(shape)
-        }
-        .buttonStyle(.plain)
-        .disabled(free.near)
-        .frame(width: at.width, height: max(1, at.height))
-        .offset(x: at.minX, y: at.minY)
-        .opacity(cell == nil && !spread ? 0 : 1)
-        .transition(.opacity)
-        .accessibilityLabel("\(togetherWords(free)), \(who)")
-        .accessibilityAddTraits(picked ? .isSelected : [])
-        .accessibilityIdentifier(free.near ? "together.near" : "together.free")
-    }
-}
-
-// MARK: - Along the bottom
-
-/// The one button: always the next time that works, by name, into Planlæg with the people,
-/// the day and the hour filled in.
-struct TogetherPlanBar: View {
-    private let model = TogetherModel.shared
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 48
-    @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
-    private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
-
-    private var words: String {
-        if let pick = model.pick {
-            let when = formatDate(isoString(pick.day), lang)
-            return CasyStrings.togetherPlanAt(
-                togetherShape(pick.free) == .allDay ? when : "\(when) \(togetherWords(pick.free))")
-        }
-        if model.without > 0 { return model.day == nil ? CasyStrings.togetherNoDaySome : CasyStrings.togetherNoTimeSome }
-        return model.day == nil ? CasyStrings.togetherNoDay : CasyStrings.togetherNoTime
-    }
-
-    var body: some View {
-        let ready = model.pick != nil
-        let waiting = model.busy.isEmpty && model.failure == nil
-        Button { model.plan() } label: {
-            HStack(spacing: 8) {
-                if waiting {
-                    ProgressView().controlSize(.small)
-                } else {
-                    LucideIcon("calendar-search", size: 20)
-                    Text(verbatim: words)
-                        .lineLimit(textSize > 24 ? 2 : 1)
-                        .minimumScaleFactor(0.7)
-                        .contentTransition(.numericText())
-                }
-            }
-            .font(.system(size: textSize, weight: ready ? .semibold : .regular))
-            .foregroundStyle(ready ? Theme.primary.color : Theme.mutedForeground.color)
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .casyGlass()
-        }
-        .buttonStyle(.plain)
-        .disabled(!ready)
-        .animation(.snappy(duration: 0.3), value: words)
-        .accessibilityIdentifier("together.plan")
+        return shape
+            .fill(TogetherLook.fill(free))
+            // The first time is the month's darkest green until the day is all the way out.
+            .overlay { shape.fill(TogetherLook.picked).opacity(first && !spread ? 1 : 0) }
+            .overlay { if whole { words(free, who).opacity(spread ? 1 : 0) } }
+            .frame(width: at.width, height: max(1, at.height))
+            .offset(x: at.minX, y: at.minY)
+            .opacity(cell == nil && !spread ? 0 : 1)
+            .transition(.opacity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(togetherWords(free)), \(who)")
+            .accessibilityIdentifier(free.near ? "together.near" : "together.free")
     }
 }

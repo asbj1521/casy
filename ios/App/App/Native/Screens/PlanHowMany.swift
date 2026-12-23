@@ -79,7 +79,7 @@ struct HowManyStep: Equatable {
     var sooner = false
 }
 
-/// The slider itself, here and in the shared calendar (`TogetherRuleSheet`, #308): the knob
+/// The slider itself, here and in the shared calendar (`TogetherRuleBar`, #308): the knob
 /// follows the finger as glass, a tick is felt at each step, and let go it springs onto the
 /// nearest and turns solid again. The count is picked as the finger lifts, or (`live`) at
 /// each step on the way.
@@ -89,8 +89,8 @@ struct HowManySlider: View {
     let count: Int
     let name: String
     var live = false
-    /// The finger is on it, or has let go.
-    var onHold: (Bool) -> Void = { _ in }
+    /// Only the track: what a step gives is said beside it.
+    var bare = false
     let onPick: (Int) -> Void
 
     @State private var drag: Double?
@@ -116,32 +116,36 @@ struct HowManySlider: View {
                 // The knob's middle travels between half a knob in from each
                 // end, so the pill (and its swollen glass) stays in the card.
                 let travel = max(width - Self.knob.width, 1)
-                VStack(spacing: 0) {
-                    // What the step buys rides over the knob, kept inside the card at the ends.
-                    ZStack(alignment: .bottomLeading) {
-                        Color.clear
-                        Text(shownStep.date)
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(shownStep.sooner ? Theme.primary.color : Theme.foreground.color)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .frame(minWidth: 120)
-                            .fixedSize()
-                            .background(Theme.background.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.border.color, lineWidth: 1) }
-                            .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
-                            .offset(x: min(max(Self.knob.width / 2 + CGFloat(pct) * travel, 60), max(width - 60, 60)) - 60, y: -8)
-                    }
-                    .frame(width: width, height: 52)
-                    .animation(drag == nil ? .spring(response: 0.3, dampingFraction: 0.65) : nil, value: pct)
+                if bare {
                     track(pos: pos, pct: pct, width: width, travel: travel)
-                    labels(step: step, width: width, travel: travel)
+                } else {
+                    VStack(spacing: 0) {
+                        // What the step buys rides over the knob, kept inside the card at the ends.
+                        ZStack(alignment: .bottomLeading) {
+                            Color.clear
+                            Text(shownStep.date)
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(shownStep.sooner ? Theme.primary.color : Theme.foreground.color)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .frame(minWidth: 120)
+                                .fixedSize()
+                                .background(Theme.background.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.border.color, lineWidth: 1) }
+                                .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+                                .offset(x: min(max(Self.knob.width / 2 + CGFloat(pct) * travel, 60), max(width - 60, 60)) - 60, y: -8)
+                        }
+                        .frame(width: width, height: 52)
+                        .animation(drag == nil ? .spring(response: 0.3, dampingFraction: 0.65) : nil, value: pct)
+                        track(pos: pos, pct: pct, width: width, travel: travel)
+                        labels(step: step, width: width, travel: travel)
+                    }
                 }
             }
-            .frame(height: 116)
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 8)
+            .frame(height: bare ? 44 : 116)
+            .padding(.horizontal, bare ? 0 : 16)
+            .padding(.top, bare ? 0 : 4)
+            .padding(.bottom, bare ? 0 : 8)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(CasyStrings.planHowManyLabel)
             .accessibilityValue(
@@ -194,7 +198,6 @@ struct HowManySlider: View {
                 .onChanged { value in
                     if drag == nil {
                         touchRun += 1
-                        onHold(true)
                         withAnimation(.spring(duration: 0.18, bounce: 0.3)) { glass = true }
                     }
                     let next = Double(min(max(value.location.x - inset, 0), travel) / travel) * Double(last)
@@ -214,7 +217,6 @@ struct HowManySlider: View {
         let to = min(max(Int(drag.rounded()), 0), last)
         self.drag = nil
         if steps[to].count != count { onPick(steps[to].count) }
-        onHold(false)
         // Glass until the spring has carried it onto the step.
         let run = touchRun
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {

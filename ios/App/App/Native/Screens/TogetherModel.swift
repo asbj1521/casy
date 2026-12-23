@@ -23,11 +23,10 @@ struct TogetherStretch: Identifiable, Equatable {
     var free: TogetherFree
 }
 
-/// The time the page offers to plan: the first good one, or the one you tapped (`mine`).
+/// A time on a day.
 struct TogetherPick: Equatable {
     let day: Int64
     let free: TogetherFree
-    var mine = false
 }
 
 /// A sheet in the air: on its way onto the pile, or off it.
@@ -92,32 +91,25 @@ final class TogetherModel {
     private(set) var outdated: [String: String] = [:]
     /// When everyone on the pile is free, for the days that have it.
     private(set) var days: [Int64: [TogetherStretch]] = [:]
-    private(set) var pick: TogetherPick?
     /// The day spread out side by side.
     private(set) var day: Int64?
-    /// The one a swipe is gliding to, before it is there: the title and the button are on it already.
+    /// The one a swipe is gliding to, before it is there: the title is on it already.
     private(set) var passing: Int64?
 
     /// When a time is green (#308): how many may be missing, and who may not. Yours alone, and
     /// remembered on this phone for each group.
     private(set) var rule = TogetherRule()
-    /// Its sheet is open under the month.
-    private(set) var ruling = false
-    /// The first time with each number missing, from nobody: what the slider says, while it is open.
+    /// The first time with each number missing, from nobody: what the slider says.
     private(set) var firsts: [TogetherPick?] = []
-    /// What doing without one would give, when everyone is a week or more later.
-    private(set) var offer: TogetherPick?
+    /// Counts each change of the rule by hand: the month shows what it gave.
+    private(set) var turns = 0
     @ObservationIgnored private var rules: [String: TogetherRule]?
     private static let keptRules = "together-rules"
-    /// How much sooner is worth saying.
-    private static let worthDays = 7
 
     private(set) var failure: String?
     /// Something about the one just tapped (no calendar, an old one), said at the top for a moment.
     private(set) var about: String?
 
-    /// The time offered before the swipe, for one that turns back.
-    @ObservationIgnored private var before: TogetherPick?
     @ObservationIgnored private var you: String?
     @ObservationIgnored private var waiting: [String] = []
     @ObservationIgnored private var ids = 0
@@ -420,7 +412,6 @@ final class TogetherModel {
     func drop(_ down: Bool) {
         guard isOpen, dropped != down else { return }
         UISelectionFeedbackGenerator().selectionChanged()
-        if down { ruling = false }
         dropped = down
     }
 
@@ -432,16 +423,13 @@ final class TogetherModel {
         isOpen = false
         laid = false
         dropped = false
-        ruling = false
         firsts = []
-        offer = nil
         about = nil
         waiting = []
         flights = []
         wet = []
         pile = []
         days = [:]
-        pick = nil
         day = nil
         // Closed with nobody in it: the faces to open it with are the usual ones again.
         if row.isEmpty { row = firstRow(Set(friends.map(\.id))) }
@@ -629,13 +617,11 @@ final class TogetherModel {
     func blocks(_ id: String, _ day: Int64) -> [TogetherBlock] { busy[id]?[day] ?? [] }
 
     /// When everyone on the pile is free, day by day, each stretch kept as itself where it
-    /// can be; then which time to offer.
+    /// can be; then the first time with each number missing.
     private func work(firsts again: Bool = true) {
         guard laid, let you, busy[you] != nil || unknown.contains(you) else {
             days = [:]
-            pick = nil
             firsts = []
-            offer = nil
             return
         }
         workedAt = Date()
@@ -658,10 +644,8 @@ final class TogetherModel {
             d = addDays(d, 1, appTimeZone)
         }
         days = out
-        choose()
         // The same however many may be missing now.
-        if again { firsts = ruling ? (0...most).map { soonest(without: $0) } : [] }
-        offer = sooner()
+        if again { firsts = (0...most).map { soonest(without: $0) } }
     }
 
     /// A day as the rule has it, with this many missing at the most.
@@ -674,52 +658,17 @@ final class TogetherModel {
             earliest: togetherEarliest(day, now: Native.now, appTimeZone), near: near)
     }
 
-    /// The first time with this many missing at the most, before `end`.
-    private func soonest(without: Int, before end: Int64? = nil) -> TogetherPick? {
-        var d = startOfDay(Native.now, appTimeZone)
-        let last = end ?? startOfMonth(d, appTimeZone, HomeModel.monthCount)
-        var short: TogetherPick?
-        while d < last {
-            for free in free(d, without: without, near: false) {
-                if free.hours >= togetherOffered { return TogetherPick(day: d, free: free) }
-                if short == nil { short = TogetherPick(day: d, free: free) }
-            }
-            d = addDays(d, 1, appTimeZone)
-        }
-        return short
+    /// The first time with this many missing at the most: one with room for an ordinary
+    /// get-together, else the first at all.
+    private func soonest(without: Int) -> TogetherPick? {
+        let first = startOfDay(Native.now, appTimeZone)
+        let last = startOfMonth(first, appTimeZone, HomeModel.monthCount)
+        let days = sequence(first: first) { addDays($0, 1, appTimeZone) }.prefix { $0 < last }
+        return togetherNext(days) { free($0, without: without, near: false) }.map { TogetherPick(day: $0.day, free: $0.free) }
     }
 
-    /// What doing without one would give, where it is worth saying: everyone can, but not for
-    /// a week or more after, or not at all.
-    private func sooner() -> TogetherPick? {
-        guard without == 0, most > 0, counted >= togetherNearPeople else { return nil }
-        let all = togetherNext(days.mapValues { $0.map(\.free) })?.day
-        guard let one = soonest(without: 1, before: all), one.free.hours >= togetherOffered else { return nil }
-        if let all, daysSooner(isoString(one.day), than: isoString(all), appTimeZone) < Self.worthDays { return nil }
-        return one
-    }
-
-    /// The time to offer: yours while it still holds, the open day's, else the first good one.
-    private func choose() {
-        let day = passing ?? self.day
-        if let p = pick, p.mine, day == nil || day == p.day,
-            let still = days[p.day]?.first(where: { !$0.free.near && $0.free.from < p.free.to && $0.free.to > p.free.from })
-        {
-            pick = TogetherPick(day: p.day, free: still.free, mine: true)
-        } else if let day {
-            let all = (days[day] ?? []).map(\.free).filter { !$0.near }
-            pick = (all.first { $0.hours >= togetherOffered } ?? all.first).map { TogetherPick(day: day, free: $0) }
-        } else {
-            pick = togetherNext(days.mapValues { $0.map(\.free) }).map { TogetherPick(day: $0.day, free: $0.free) }
-        }
-    }
-
-    /// A free stretch tapped: the one to plan.
-    func choose(_ day: Int64, _ stretch: TogetherStretch) {
-        guard !stretch.free.near else { return }
-        UISelectionFeedbackGenerator().selectionChanged()
-        withAnimation(Self.settle) { pick = TogetherPick(day: day, free: stretch.free, mine: true) }
-    }
+    /// The first time as the rule is now: the darkest green.
+    var first: TogetherPick? { firsts.indices.contains(without) ? firsts[without] : nil }
 
     /// A day opened side by side, or (nil) back on the month.
     func show(_ day: Int64?) {
@@ -731,24 +680,12 @@ final class TogetherModel {
             flights = []
             work()
         }
-        // The day you looked at is the one you meant, when it has a time.
-        if day == nil, let p = pick { pick = TogetherPick(day: p.day, free: p.free, mine: true) }
-        choose()
     }
 
     /// A swipe came past the middle, on its way to `day` or back again.
     func pass(_ day: Int64) {
         guard self.day != nil, day != (passing ?? self.day) else { return }
-        withAnimation(Self.settle) {
-            if day == self.day {
-                passing = nil
-                pick = before
-            } else {
-                if passing == nil { before = pick }
-                passing = day
-                choose()
-            }
-        }
+        withAnimation(Self.settle) { passing = day == self.day ? nil : day }
     }
 
     // MARK: When it is green (#308)
@@ -760,6 +697,10 @@ final class TogetherModel {
     /// How many may be now: the rule, for as many as you are.
     var without: Int { min(rule.without, most) }
 
+    /// Whether who must be there can be chosen: while somebody may be missing. An open day has
+    /// its hours to show, and the list its people.
+    var asksWho: Bool { without > 0 && day == nil && !dropped }
+
     /// "alle kan", "6 af 7 kan": what makes a time green.
     var ruleWords: String {
         without == 0 ? CasyStrings.togetherGreenAll : CasyStrings.togetherGreenSome(counted - without, counted)
@@ -768,22 +709,7 @@ final class TogetherModel {
     /// The names of those a time is without: "Emil", "Emil og Sara".
     func names(_ free: TogetherFree) -> String { Self.list(free.missing.compactMap(person).map(\.first), lang) }
 
-    func openRule() {
-        guard laid, most > 0, !ruling else { return }
-        dropped = false
-        ruling = true
-        firsts = (0...most).map { soonest(without: $0) }
-    }
-
-    func closeRule() { ruling = false }
-
-    /// The offer over the button pressed: the sheet, with one missing.
-    func tryOffer() {
-        openRule()
-        if ruling, without == 0 { allow(1) }
-    }
-
-    /// This many may be missing: the month and the time offered follow at once.
+    /// This many may be missing: the month follows at once.
     func allow(_ missing: Int) {
         guard missing != without else { return }
         rule.without = missing
@@ -799,9 +725,8 @@ final class TogetherModel {
 
     private func ruled(firsts: Bool = true) {
         withAnimation(Self.settle) {
-            // The first time under the new rule, not the one tapped under the old.
-            pick = nil
             work(firsts: firsts)
+            turns += 1
         }
         guard let group else { return }
         rules = (rules ?? [:]).merging([group.id: rule]) { _, new in new }
@@ -952,17 +877,5 @@ final class TogetherModel {
             pile.removeAll(where: gone.contains)
             work()
         }
-    }
-
-    // MARK: Planning it
-
-    /// Planlæg opened on the time offered, with those on the pile: nobody hears anything
-    /// before you send it there.
-    func plan() {
-        guard let pick else { return }
-        let names = nameList(row.compactMap(person).map(\.name), lang)
-        PlanModel.shared.begin(
-            together: row, names: names, group: group, groups: groups, day: pick.day, free: pick.free, without: without)
-        HomeModel.shared.press("together", pick.day)
     }
 }

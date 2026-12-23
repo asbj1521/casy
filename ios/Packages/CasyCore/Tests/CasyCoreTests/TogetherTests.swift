@@ -85,16 +85,19 @@ private func free(_ from: Double, _ to: Double, _ missing: String..., near: Bool
     #expect(togetherDay(people, you: "you") == [])
 }
 
-@Test func theFirstGoodTimeIsSuggested() {
+@Test func theFirstGoodTimeIsFound() {
     let next = addDays(wednesday, 1, zone)
     let after = addDays(wednesday, 2, zone)
-    let short = togetherNext([wednesday: [free(21, 23)], next: [free(17, 23, "sara", near: true)], after: [free(17, 23)]])
+    func first(_ days: [Int64: [TogetherFree]]) -> (day: Int64, free: TogetherFree)? {
+        togetherNext(days.keys.sorted()) { days[$0] ?? [] }
+    }
+    let short = first([wednesday: [free(21, 23)], next: [free(17, 23, "sara", near: true)], after: [free(17, 23)]])
     #expect(short?.day == after && short?.free == free(17, 23))
     // Two hours when that is all there is.
-    #expect(togetherNext([wednesday: [free(21, 23)], next: [free(17, 23, "sara", near: true)]])?.day == wednesday)
-    #expect(togetherNext([next: [free(17, 23, "sara", near: true)]]) == nil)
+    #expect(first([wednesday: [free(21, 23)], next: [free(17, 23, "sara", near: true)]])?.day == wednesday)
+    #expect(first([next: [free(17, 23, "sara", near: true)]]) == nil)
     // Without Sara when the rule allows it.
-    #expect(togetherNext([wednesday: [free(21, 23)], next: [free(17, 23, "sara")]])?.day == next)
+    #expect(first([wednesday: [free(21, 23)], next: [free(17, 23, "sara")]])?.day == next)
 }
 
 // MARK: When it is green (#308)
@@ -195,19 +198,6 @@ private let six: [(id: String, blocks: [TogetherBlock])] = [
     #expect(togetherShape(free(12, 15)) == .between)
     #expect(togetherHour(17) == "17")
     #expect(togetherHour(17.5) == "17:30")
-}
-
-@Test func planningStartsWhereTheStretchDoes() {
-    let base = aiBaseSettings
-    let evening = togetherPlan(wednesday, free(17, 23), zone, onto: base)
-    #expect(evening.startHour == 17 && evening.durationMinutes == 180 && !evening.anyTime && !evening.multiDay)
-    #expect(evening.period?.from == isoString(wednesday) && evening.period?.to == isoString(wednesday))
-    // Two hours is two hours.
-    #expect(togetherPlan(wednesday, free(21, 23), zone, onto: base).durationMinutes == 120)
-    // A whole day starts when people meet: after work, or at noon at the weekend.
-    #expect(togetherPlan(wednesday, free(8, 23), zone, onto: base).startHour == 17)
-    #expect(togetherPlan(addDays(wednesday, 3, zone), free(8, 23), zone, onto: base).startHour == 12)
-    #expect(togetherPlan(wednesday, free(8, 12), zone, onto: base).startHour == 8)
 }
 
 @Test func twoWithTheSameFirstNameGoByTheirLast() {

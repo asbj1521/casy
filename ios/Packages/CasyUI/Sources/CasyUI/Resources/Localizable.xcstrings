@@ -29938,57 +29938,6 @@
         }
       }
     },
-    "together.plan": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Planlæg %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan %@"
-          }
-        }
-      }
-    },
-    "together.noDay": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen dag, hvor alle kan"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No day everyone can"
-          }
-        }
-      }
-    },
-    "together.noTime": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen tid, hvor alle kan"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No time everyone can"
-          }
-        }
-      }
-    },
     "together.green": {
       "extractionState": "manual",
       "localizations": {
@@ -30040,23 +29989,6 @@
         }
       }
     },
-    "together.missing": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uden %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Without %@"
-          }
-        }
-      }
-    },
     "together.must": {
       "extractionState": "manual",
       "localizations": {
@@ -30070,57 +30002,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Must be there"
-          }
-        }
-      }
-    },
-    "together.noDaySome": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen dag, hvor nok kan"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No day enough of you can"
-          }
-        }
-      }
-    },
-    "together.noTimeSome": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen tid, hvor nok kan"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No time enough of you can"
-          }
-        }
-      }
-    },
-    "together.sooner": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ uden %2$@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ without %2$@"
           }
         }
       }

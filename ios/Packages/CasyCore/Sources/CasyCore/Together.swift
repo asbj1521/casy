@@ -212,14 +212,16 @@ public func togetherEarliest(_ day: Int64, now: Int64, _ timeZone: String) -> Do
     return min(togetherTo, togetherFrom + Double(now - opens) / 3_600_000)
 }
 
-/// The time to suggest by itself: the first one the rule allows with room for an ordinary
-/// get-together, else the first one at all.
-public func togetherNext(_ days: [Int64: [TogetherFree]]) -> (day: Int64, free: TogetherFree)? {
+/// The first of these days, in order, with a time the rule allows and room in it for an ordinary
+/// get-together, else the first with any at all.
+public func togetherNext(
+    _ days: some Sequence<Int64>, free: (Int64) -> [TogetherFree]
+) -> (day: Int64, free: TogetherFree)? {
     var short: (Int64, TogetherFree)?
-    for day in days.keys.sorted() {
-        for free in days[day] ?? [] where !free.near {
-            if free.hours >= togetherOffered { return (day, free) }
-            if short == nil { short = (day, free) }
+    for day in days {
+        for one in free(day) where !one.near {
+            if one.hours >= togetherOffered { return (day, one) }
+            if short == nil { short = (day, one) }
         }
     }
     return short
@@ -253,27 +255,6 @@ public func togetherShape(_ free: TogetherFree) -> TogetherShape {
 public func togetherHour(_ hour: Double) -> String {
     let minutes = Int((hour * 60).rounded())
     return minutes % 60 == 0 ? "\(minutes / 60)" : "\(minutes / 60):" + (minutes % 60 < 10 ? "0" : "") + "\(minutes % 60)"
-}
-
-/// Planlæg begun from a stretch: that day, at the hour it starts, three hours or as long as
-/// there is. A whole day starts at 17 on a weekday and 12 at the weekend. Laid over `base`.
-public func togetherPlan(
-    _ day: Int64, _ free: TogetherFree, _ timeZone: String, onto base: SchedulerSettings
-) -> SchedulerSettings {
-    let dow = dayOfWeek(day, timeZone)
-    let usual = dow == 0 || dow == 6 ? 12.0 : 17.0
-    let hours = min(togetherOffered, free.hours)
-    let start = free.from <= togetherFrom && free.to >= usual + hours ? usual : free.from
-    var s = base
-    let iso = isoString(day)
-    s.multiDay = false
-    s.anyTime = false
-    s.startWindow = nil
-    s.startHour = start
-    s.durationMinutes = Int((hours * 60).rounded())
-    s.dows = [1, 2, 3, 4, 5, 6, 0]
-    s.period = Period(from: iso, to: iso, days: true)
-    return s
 }
 
 /// How somebody is named on the page: in their circle, in a sentence, and by one letter.

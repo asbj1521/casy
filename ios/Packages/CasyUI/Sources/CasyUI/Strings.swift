@@ -969,17 +969,10 @@ public enum CasyStrings {
     public static var togetherYouCan: String { text("together.youCan") }
     public static func togetherAllBut(_ name: String) -> String { format("together.allBut", name) }
     public static var togetherNobody: String { text("together.nobody") }
-    public static func togetherPlanAt(_ when: String) -> String { format("together.plan", when) }
-    public static var togetherNoDay: String { text("together.noDay") }
-    public static var togetherNoTime: String { text("together.noTime") }
     public static func togetherGreen(_ rule: String) -> String { format("together.green", rule) }
     public static var togetherGreenAll: String { text("together.greenAll") }
     public static func togetherGreenSome(_ n: Int, _ of: Int) -> String { format("together.greenSome", n, of) }
     public static var togetherMust: String { text("together.must") }
-    public static func togetherMissing(_ names: String) -> String { format("together.missing", names) }
-    public static func togetherSooner(_ when: String, _ names: String) -> String { format("together.sooner", when, names) }
-    public static var togetherNoDaySome: String { text("together.noDaySome") }
-    public static var togetherNoTimeSome: String { text("together.noTimeSome") }
     public static var togetherWho: String { text("together.who") }
     public static var togetherWhoDone: String { text("together.whoDone") }
     public static var togetherNote: String { text("together.note") }
