@@ -500,13 +500,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du bliver inviteret til en gruppe"
+            "value": "Du bliver inviteret til en gruppe eller til at dele kalender"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You are invited to a group"
+            "value": "You are invited to a group or to share calendars"
           }
         }
       }
@@ -3254,13 +3254,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "I kan invitere hinanden til grupper. Ingen af jer kan se den andens kalender, før I selv siger ja til en gruppe."
+            "value": "I kan invitere hinanden til grupper. Ingen af jer kan se den andens kalender, før I begge har sagt ja til det."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can invite each other to groups. Neither of you can see the other's calendar until you both say yes to a group."
+            "value": "You can invite each other to groups. Neither of you can see the other's calendar until you have both said yes to it."
           }
         }
       }
@@ -29968,6 +29968,397 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ without %@"
+          }
+        }
+      }
+    },
+    "plan.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi ved ikke, hvornår %@ kan"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We don't know when %@ can make it"
+          }
+        }
+      }
+    },
+    "share.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Del kalender"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share calendars"
+          }
+        }
+      }
+    },
+    "share.ask": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spørg"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask"
+          }
+        }
+      }
+    },
+    "share.asked": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spurgt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked"
+          }
+        }
+      }
+    },
+    "share.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deler ikke kalender"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not sharing calendars"
+          }
+        }
+      }
+    },
+    "share.askOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siger %@ ja, ser I, hvornår hinanden er optaget, men aldrig med hvad. I kan begge stoppe når som helst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If %@ says yes, you see when each other is busy, but never with what. Either of you can stop at any time."
+          }
+        }
+      }
+    },
+    "share.askMany": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Med hver af dem, der siger ja, ser I, hvornår hinanden er optaget, men aldrig med hvad. Alle kan stoppe når som helst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With each of them who says yes, you see when each other is busy, but never with what. Anyone can stop at any time."
+          }
+        }
+      }
+    },
+    "share.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi kunne ikke spørge. Prøv igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't ask. Try again."
+          }
+        }
+      }
+    },
+    "pile.youCanAsking": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kan, og %@ svarer selv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can make it, and %@ will answer"
+          }
+        }
+      }
+    },
+    "pile.manyCanAsking": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d kan, og %2$@ svarer selv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d can make it, and %2$@ will answer"
+          }
+        }
+      }
+    },
+    "share.wants": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vil dele kalender med dig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wants to share calendars with you"
+          }
+        }
+      }
+    },
+    "share.wantsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vil dele kalender med dig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Want to share calendars with you"
+          }
+        }
+      }
+    },
+    "share.promise": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I ser, hvornår hinanden er optaget, men aldrig med hvad. I kan begge stoppe når som helst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You see when each other is busy, but never with what. Either of you can stop at any time."
+          }
+        }
+      }
+    },
+    "share.noIsQuiet": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siger du nej, får %@ det ikke at vide."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you say no, %@ isn't told."
+          }
+        }
+      }
+    },
+    "share.answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer"
+          }
+        }
+      }
+    },
+    "share.sharing": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deler kalender"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing calendars"
+          }
+        }
+      }
+    },
+    "share.askedDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spurgt om at dele kalender"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked to share calendars"
+          }
+        }
+      }
+    },
+    "share.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "share.stopAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop med at dele kalender med %@? I kan ikke længere se, hvornår hinanden er optaget. Vi giver ikke besked om det."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop sharing calendars with %@? You can no longer see when each other is busy. We don't tell anyone."
+          }
+        }
+      }
+    },
+    "share.answerFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi kunne ikke gemme dit svar. Prøv igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't save your answer. Try again."
+          }
+        }
+      }
+    },
+    "share.stopFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi kunne ikke stoppe det. Prøv igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't stop it. Try again."
+          }
+        }
+      }
+    },
+    "friends.sharingInData": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deler kalender med"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing calendars with"
+          }
+        }
+      }
+    },
+    "friends.asksInData": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spørgsmål om at dele kalender"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questions about sharing calendars"
           }
         }
       }

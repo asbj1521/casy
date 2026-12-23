@@ -41,10 +41,13 @@ final class ProfileModel {
         async let who = try? api.whoAmI()
         async let waiting = try? api.invitations()
         async let admin = try? api.isAdmin()
+        // Their questions about sharing calendars (#306) count beside the invitations.
+        async let friends: Void = GroupsModel.shared.loadFriends()
         let (answer, invited, adminAnswer) = await (who, waiting, admin)
         if let answer { whoAmI = answer }
         if let invited { invitations = invited.count }
         if let adminAnswer { isAdmin = adminAnswer }
+        await friends
     }
 
     /// A yes or a no to the AI saved elsewhere (Dine data): a no stops sharing too.
@@ -261,8 +264,11 @@ struct ProfileScreen: View {
                         }
                         .accessibilityIdentifier("profile.groups")
                         link(FriendsScreen()) {
-                            CardRow(CasyStrings.profileFriends, icon: "contact", chevron: true)
+                            CardRow(CasyStrings.profileFriends, icon: "contact", chevron: true) {
+                                CardRowCount(GroupsModel.shared.shareAsks)
+                            }
                         }
+                        .accessibilityIdentifier("profile.friends")
                         // Personal rules (#66): the app's own, no web row beside it.
                         link(RulesScreen(leave: leave)) {
                             CardRow(CasyStrings.rulesTitle, icon: "hand", chevron: true)

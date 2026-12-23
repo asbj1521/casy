@@ -454,6 +454,85 @@ final class PlanWithFriendsUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Sara"), evaluatedWith: group)
         waitForExpectations(timeout: 10)
         XCTAssertFalse(app.otherElements["plan.howMany"].waitForExistence(timeout: 3))
+        // Sara is in Fredagsbar too, so her time is known.
+        XCTAssertFalse(app.staticTexts["plan.unknown"].exists)
+    }
+
+    /// Tilde has asked already, so Planlæg offers the answer; the yes makes her time known.
+    func testAFriendWhoHasAskedIsAnsweredInPlanlaeg() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde","share":"asks"}]}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend,
+            "-casyOpenScreen", "plan",
+            "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let group = app.buttons["plan.group"]
+        XCTAssertTrue(group.waitForExistence(timeout: 20))
+        group.tap()
+        app.buttons["who.tab.friends"].tap()
+        XCTAssertTrue(app.buttons["who.friend.Tilde"].waitForExistence(timeout: 5))
+        app.buttons["who.friend.Tilde"].tap()
+        app.navigationBars["Hvem skal med"].buttons["Færdig"].tap()
+        let answer = app.buttons["plan.askToShare"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
+        XCTAssertEqual(answer.label, "Svar")
+        answer.tap()
+        XCTAssertTrue(app.buttons["share.yes"].waitForExistence(timeout: 5))
+        shot("plan-share-answer")
+        app.buttons["share.yes"].tap()
+        XCTAssertTrue(app.staticTexts["plan.unknown"].waitForNonExistence(timeout: 10))
+    }
+
+    /// Tilde is in no group of Mia's and hasn't said yes to sharing calendars (#306).
+    func testAFriendWhoDoesNotShareIsUnknownAndCanBeAsked() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde"}]}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend,
+            "-casyOpenScreen", "plan",
+            "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let group = app.buttons["plan.group"]
+        XCTAssertTrue(group.waitForExistence(timeout: 20))
+        group.tap()
+        app.buttons["who.tab.friends"].tap()
+        let tilde = app.buttons["who.friend.Tilde"]
+        XCTAssertTrue(tilde.waitForExistence(timeout: 5))
+        XCTAssertTrue(tilde.label.contains("Deler ikke kalender"))
+        tilde.tap()
+        shot("plan-who-unknown")
+        app.navigationBars["Hvem skal med"].buttons["Færdig"].tap()
+        let unknown = app.staticTexts["plan.unknown"]
+        XCTAssertTrue(unknown.waitForExistence(timeout: 10))
+        XCTAssertEqual(unknown.label, "Vi ved ikke, hvornår Tilde kan")
+        shot("plan-unknown")
+        // What a yes means is said first; then it says Spurgt.
+        app.buttons["plan.askToShare"].tap()
+        let yes = app.buttons["confirm.yes"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        shot("plan-share-ask")
+        yes.tap()
+        XCTAssertTrue(app.staticTexts["plan.asked"].waitForExistence(timeout: 10))
+        XCTAssertTrue(yes.waitForNonExistence(timeout: 5))
+        shot("plan-asked")
+        // The dates can be found all the same, and say who hasn't been heard.
+        app.buttons["plan.find"].swipeAcross()
+        XCTAssertTrue(app.buttons["pile.send"].waitForExistence(timeout: 40), "the list never finished")
+        shot("plan-unknown-pile")
+        app.buttons.matching(identifier: "pile.date").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Du kan, og Tilde svarer selv"].waitForExistence(timeout: 5), app.debugDescription)
+        shot("plan-unknown-date")
     }
 }
 

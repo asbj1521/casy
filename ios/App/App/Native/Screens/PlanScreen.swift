@@ -100,6 +100,7 @@ struct PlanScreen: View {
                         .accessibilityIdentifier("plan.againName")
                 } else {
                     PlanGroupRow(shortcuts: openShortcuts)
+                    PlanUnknownRow()
                     if let failure = model.planWithFailure {
                         Text(failure)
                             .font(.system(size: 13))

@@ -314,10 +314,7 @@ final class PlanModel {
         } catch {
             if groups == nil { groupsFailed = true }
         }
-        if let read = await friendsRead {
-            friends = read
-            PhoneKept.write("friends", read)
-        }
+        if let read = await friendsRead { friendsNow(read) }
         await loadBusy()
     }
 
@@ -363,6 +360,46 @@ final class PlanModel {
         fitSetup()
         restart()
         Task { await loadBusy() }
+    }
+
+    // MARK: Sharing calendars (#306)
+
+    /// Your friends as read now; one who shares since has their time read.
+    func friendsNow(_ now: [Friend]) {
+        let sharing = { (friends: [Friend]?) in Set((friends ?? []).filter { $0.share == .on }.map(\.profileId)) }
+        let changed = friends != nil && sharing(friends) != sharing(now)
+        friends = now
+        PhoneKept.write("friends", now)
+        guard changed, activeGroup?.isHidden == true else { return }
+        busyStale = true
+        Task { await loadBusy() }
+    }
+
+    /// Whether a friend's time can't be known: no group in common, and no calendars shared.
+    func isUnknown(_ profileId: String) -> Bool {
+        friends?.first { $0.profileId == profileId }?.share != .on
+            && !visibleGroups.contains { $0.members.contains { $0.profileId == profileId } }
+    }
+
+    /// Those the plan is for whose time isn't known, as they don't share calendars with
+    /// you: as the server says, or worked out here until it has.
+    var unknown: [GroupMember] {
+        guard let group = activeGroup, group.isHidden, friends != nil else { return [] }
+        let known = busyFor == group.id && !busyStale ? busy : nil
+        return group.members.filter { m in
+            !m.isYou && (known.map { ($0.notShared ?? []).contains(m.profileId) } ?? isUnknown(m.profileId))
+        }
+    }
+
+    /// Those of them who can be asked: friends not asked yet, or who are asking you.
+    var friendsToAsk: [Friend] {
+        let ids = Set(unknown.map(\.profileId))
+        return (friends ?? []).filter { ids.contains($0.profileId) && $0.share != .asked && $0.share != .on }
+    }
+
+    var askedToShare: Bool {
+        let ids = Set(unknown.map(\.profileId))
+        return (friends ?? []).contains { ids.contains($0.profileId) && $0.share == .asked }
     }
 
     var members: [String] { activeGroup?.members.map(\.profileId) ?? [] }

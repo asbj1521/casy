@@ -1,0 +1,18 @@
+{
+  "friends": [
+    {
+      "profileId": "p-past",
+      "name": "Tilde",
+      "share": "asked"
+    },
+    {
+      "profileId": "p-ida",
+      "name": "Ida"
+    },
+    {
+      "profileId": "p-bo",
+      "name": "Bo",
+      "share": "on"
+    }
+  ]
+}

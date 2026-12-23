@@ -318,6 +318,7 @@ final class PileModel {
         let you = plan.you
         let before = plan.again?.before
         let waitingFor = !(plan.people?.waitingFor.isEmpty ?? true)
+        let asking = asking
         // Your important events, labelled on this phone (#114).
         let mine = HomeModel.shared.important
         // The pool, and the layers from the dates' starts alone, worked out off the main
@@ -330,7 +331,7 @@ final class PileModel {
                     everyTime: !extraSearches.isEmpty), zone)
             let preliminary = Self.checked(
                 first, pool, participants, search, window: window, extras: extras, scores: [:], counted: 0, profile: nil,
-                you: you, waitingFor: waitingFor, now: now, everyTime: !extraSearches.isEmpty)
+                you: you, waitingFor: waitingFor, asking: asking, now: now, everyTime: !extraSearches.isEmpty)
             let layers = Self.layers(
                 participants, search, window, preliminary.map(\.date.slot.start), you: you, before: before, zone)
             return (pool, layers)
@@ -353,7 +354,7 @@ final class PileModel {
             dates = await Task.detached(priority: .userInitiated) {
                 Self.checked(
                     first, pool, participants, search, window: window, extras: extras, scores: scores, counted: counted,
-                    profile: profile, you: you, waitingFor: waitingFor, now: now, everyTime: !extraSearches.isEmpty,
+                    profile: profile, you: you, waitingFor: waitingFor, asking: asking, now: now, everyTime: !extraSearches.isEmpty,
                     mine: mine)
             }.value
             ready = true
@@ -570,7 +571,7 @@ final class PileModel {
             dates = Self.checked(
                 first, pool, people.participants, plan.search, window: plan.searchWindow, extras: plan.extras,
                 scores: scores, counted: counted, profile: profile, you: plan.you, waitingFor: !people.waitingFor.isEmpty,
-                now: Native.now, everyTime: !plan.extraSearches.isEmpty, mine: HomeModel.shared.important)
+                asking: asking, now: Native.now, everyTime: !plan.extraSearches.isEmpty, mine: HomeModel.shared.important)
             arrived = Set(dates?.map(\.id) ?? [])
             checked = dates?.count ?? 0
         }
@@ -611,6 +612,15 @@ final class PileModel {
         guard let dates else { return [] }
         let order = rankOrder(dates.map(\.facts), priority: priority)
         return liveOrder(order, checked: checked, offered: dates.map(\.chosen)).map { dates[$0] }
+    }
+    /// Those in the plan who don't share calendars with you (#306), by name: they answer for
+    /// themselves. None when no calendar is known at all, and everyone is searched as free.
+    private var asking: String? {
+        let unknown = plan.unknown
+        guard let people = plan.people, !unknown.isEmpty,
+            !people.participants.contains(where: { p in unknown.contains { $0.profileId == p.profileId } })
+        else { return nil }
+        return nameList(unknown.map(\.name), CasyStrings.language == "en" ? .en : .da)
     }
     var alone: Bool { (plan.activeGroup?.members.count ?? 0) <= 1 }
     var review: AnswerReview {
@@ -676,7 +686,8 @@ final class PileModel {
     nonisolated static func checked(
         _ first: FoundDate, _ pool: [FoundDate], _ participants: [Participant], _ search: EventSettings,
         window: (start: String, end: String), extras: EventExtras, scores: [String: Double], counted: Int,
-        profile: EventImpact?, you: String?, waitingFor: Bool, now: Int64, everyTime: Bool = false,
+        profile: EventImpact?, you: String?, waitingFor: Bool, asking: String? = nil, now: Int64,
+        everyTime: Bool = false,
         mine: [LabelledEvent] = []
     ) -> [CheckedDate] {
         // The group's home zone (#94), as the search ran in it.
@@ -727,6 +738,9 @@ final class PileModel {
             you: CasyStrings.edgeEarlyYou, oneYou: { CasyStrings.edgeEarlyOneYou($0) },
             one: { CasyStrings.edgeEarlyOne($0, $1) }, many: { CasyStrings.edgeEarlyMany($0) })
 
+        let everyoneCan =
+            asking.map { CasyStrings.pileCanAsking(groupSize, $0) }
+            ?? (waitingFor ? CasyStrings.pileAllCanWithCalendar(groupSize) : CasyStrings.pileAllCan(groupSize))
         return listed.map { date in
             let start = date.slot.start
             let isChosen = weekly == nil ? ranked.chosen.contains { $0.slot.start == start } : weeklyChosen.contains(start)
@@ -745,7 +759,7 @@ final class PileModel {
             var checks: [(String, Bool)] = []
             checks.append(
                 absent.isEmpty
-                    ? (waitingFor ? CasyStrings.pileAllCanWithCalendar(groupSize) : CasyStrings.pileAllCan(groupSize), false)
+                    ? (everyoneCan, false)
                     : (CasyStrings.pileCant(names(absent.map(\.name))), true))
             if counted > 0, let score = scores[start] {
                 checks.append((CasyStrings.pileMatchScore(Int(score.rounded())), score < 85))

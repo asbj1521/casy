@@ -32,6 +32,16 @@ Deno.test("an invitation to vote names who asked and opens the dates", () => {
   assertEquals(composePush(facts("invited"), "en").body, "Sara suggested dates. Tap to answer.");
 });
 
+Deno.test("a friend asking to share calendars opens Venner (#306)", () => {
+  const asked = facts("share_ask", { proposalId: null, eventTitle: null, groupName: null });
+  assertEquals(composePush(asked, "da"), {
+    title: "Del kalender",
+    body: "Sara vil dele kalender med dig.",
+    url: "/profile/friends",
+  });
+  assertEquals(composePush(asked, "en").body, "Sara wants to share calendars with you.");
+});
+
 Deno.test("a reminder names who is waiting and opens the dates (Påmind)", () => {
   assertEquals(composePush(facts("reminder"), "da"), {
     title: "Grillaften",
@@ -87,6 +97,7 @@ Deno.test("every notification, in both languages, has no emoji and no long dash"
     "new_dates",
     "reminder",
     "rule_nudge",
+    "share_ask",
   ];
   for (const topic of topics) {
     for (const lang of ["da", "en"] as const) {

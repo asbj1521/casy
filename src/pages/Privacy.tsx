@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 22. december 2026",
+  updated: "Senest opdateret 23. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -92,12 +92,13 @@ const da: LegalCopy = {
               hvad gruppen er til, hvis nogen har skrevet en, hvem der ellers er med, hvem der
               lavede den, og de invitationslinks, der er lavet til den. Hvem du har været i en
               gruppe med, eller er blevet venner med gennem et link, så I kan invitere hinanden,
-              også når gruppen er væk, indtil en af jer fjerner den anden. Invitationslinks gemmes
-              som et fingeraftryk, der ikke kan laves om til et link, der virker. Invitationer til
-              grupper: hvem der inviterede hvem, og om invitationen stadig er åben eller blev
-              afslået. Slår du en e-mailadresse op for at invitere nogen, noterer vi kun, at du
-              gjorde det, så der kan sættes en grænse for, hvor mange du kan slå op om dagen.
-              Adressen gemmes ikke. Den, der har et invitationslink, kan uden at logge ind se
+              også når gruppen er væk, indtil en af jer fjerner den anden. Hvilke venner du deler
+              kalender med, og hvem der har spurgt hvem om det, hvornår, og om der er svaret.
+              Invitationslinks gemmes som et fingeraftryk, der ikke kan laves om til et link, der
+              virker. Invitationer til grupper: hvem der inviterede hvem, og om invitationen stadig
+              er åben eller blev afslået. Slår du en e-mailadresse op for at invitere nogen, noterer
+              vi kun, at du gjorde det, så der kan sættes en grænse for, hvor mange du kan slå op om
+              dagen. Adressen gemmes ikke. Den, der har et invitationslink, kan uden at logge ind se
               gruppens navn og beskrivelse, hvor mange der er med, navnet på den, der lavede linket,
               og gruppens billede eller, uden et, billedet af den, der lavede linket. Den, der har
               et venskabslink, kan uden at logge ind se navnet og billedet på den, der lavede det.
@@ -267,12 +268,12 @@ const da: LegalCopy = {
       body: (
         <>
           <p>
-            Optagede tidsrum bruges kun til at vise, hvornår du og dine grupper er ledige, og til at
-            foreslå tidspunkter. Vi opdaterer dem cirka en gang i timen, og igen, når nogen i en af
-            dine grupper planlægger en aftale med gruppen, så de passer. Telefonens kalendere sender
-            iPhone-appen selv, når du åbner den, når kalenderne ændrer sig, mens den er åben, og ind
-            imellem i baggrunden, når iPhonen tillader det. Til det får telefonen sin egen nøgle,
-            som kun kan opdatere telefonens optagede tidsrum.
+            Optagede tidsrum bruges kun til at vise, hvornår du, dine grupper og de venner, du deler
+            kalender med, er ledige, og til at foreslå tidspunkter. Vi opdaterer dem cirka en gang i
+            timen, og igen, når nogen i en af dine grupper planlægger en aftale med gruppen, så de
+            passer. Telefonens kalendere sender iPhone-appen selv, når du åbner den, når kalenderne
+            ændrer sig, mens den er åben, og ind imellem i baggrunden, når iPhonen tillader det. Til
+            det får telefonen sin egen nøgle, som kun kan opdatere telefonens optagede tidsrum.
           </p>
           <p>
             Har du valgt en primær kalender, bruger vi din adgang til den til at lægge aftaler, I er
@@ -472,7 +473,7 @@ const da: LegalCopy = {
       ),
     },
     {
-      title: "Det kan de andre i dine grupper se",
+      title: "Det kan dine grupper og venner se",
       body: (
         <>
           <p>
@@ -496,6 +497,14 @@ const da: LegalCopy = {
             undtagelse: har du logget ind med din e-mail og ikke valgt et navn på din profil, er det
             navn, medlemmer ser, delen af din e-mailadresse før @ (for eksempel "anna.jensen" for
             anna.jensen@example.com). Resten af adressen vises aldrig.
+          </p>
+          <p>
+            En ven, du ikke er i en gruppe med, kan kun se, hvornår du er optaget, hvis I har sagt
+            ja til at dele kalender. Den ene spørger, den anden svarer, og det gælder altid begge
+            veje: I ser det samme om hinanden, som medlemmer af en gruppe gør. Siger du nej, får
+            den, der spurgte, det ikke at vide. I kan begge stoppe når som helst under Venner, og så
+            ser ingen af jer noget fra da af. Det stopper også, når en af jer fjerner eller blokerer
+            den anden.
           </p>
           <p>
             Har du sagt ja til AI'en, tæller dine vigtige aftaler med, når datoerne i en afstemning
@@ -592,6 +601,10 @@ const da: LegalCopy = {
               senere, hvis vi endnu ikke har fået fjernet en aflyst aftale fra nogens kalender);
             </li>
             <li>invitations- og venskabslinks 30 dage efter, at de er holdt op med at virke;</li>
+            <li>
+              spørgsmål om at dele kalender, der ikke blev sagt ja til, 30 dage efter, at de blev
+              stillet;
+            </li>
             <li>notatet om, at du har slået en e-mailadresse op, efter et døgn;</li>
             <li>koden for en adresse, vi har sendt en login-e-mail til, efter et døgn;</li>
             <li>notatet om dine AI-svar efter 30 dage;</li>
@@ -617,8 +630,8 @@ const da: LegalCopy = {
           <p>
             Optagede tidsrum bliver erstattet, hver gang vi opdaterer dine kalendere, og dækker kun
             fra en uge tilbage til tolv måneder frem. Alt andet, altså din konto, dine
-            kalenderforbindelser, dine grupper og de personer, du har blokeret, gemmes, indtil du
-            selv sletter det eller sletter din konto.
+            kalenderforbindelser, dine grupper, hvem du deler kalender med, og de personer, du har
+            blokeret, gemmes, indtil du selv sletter det eller sletter din konto.
           </p>
           <p>
             Telefonens nøgle til notifikationer gemmes, til du logger ud, Apple melder, at appen er
@@ -674,7 +687,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 22 December 2026",
+  updated: "Last updated 23 December 2026",
   sections: [
     {
       title: "In short",
@@ -741,15 +754,16 @@ const en: LegalCopy = {
               the group is for if anyone wrote one, who else is in it, who made it, and the invite
               links made for it. Who you have shared a group with, or become friends with through a
               link, so you can invite each other, even once the group is gone, until one of you
-              removes the other. Invite links are stored as a fingerprint that cannot be turned back
-              into a working link. Invitations to groups: who invited whom, and whether the
-              invitation is still open or was declined. When you look up an email address to invite
-              someone, we only note that you did, so we can limit how many you can look up in a day.
-              The address is not stored. Anyone holding an invite link can see, without signing in,
-              the group's name and description, how many are in it, the name of whoever made the
-              link, and the group's picture or, without one, the picture of whoever made the link.
-              Anyone holding a friend link can see, without signing in, the name and picture of
-              whoever made it.
+              removes the other. Which friends you share calendars with, and who asked whom about
+              it, when, and whether it was answered. Invite links are stored as a fingerprint that
+              cannot be turned back into a working link. Invitations to groups: who invited whom,
+              and whether the invitation is still open or was declined. When you look up an email
+              address to invite someone, we only note that you did, so we can limit how many you can
+              look up in a day. The address is not stored. Anyone holding an invite link can see,
+              without signing in, the group's name and description, how many are in it, the name of
+              whoever made the link, and the group's picture or, without one, the picture of whoever
+              made the link. Anyone holding a friend link can see, without signing in, the name and
+              picture of whoever made it.
             </li>
             <li>
               <Term>Suggested events:</Term> events suggested in your groups: what kind of event it
@@ -1122,7 +1136,7 @@ const en: LegalCopy = {
       ),
     },
     {
-      title: "What other people in your groups can see",
+      title: "What your groups and friends can see",
       body: (
         <>
           <p>
@@ -1147,6 +1161,13 @@ const en: LegalCopy = {
             chosen a name on your profile, the name members see is the part of your email address
             before the @ (for example "anna.jensen" for anna.jensen@example.com). The rest of the
             address is never shown.
+          </p>
+          <p>
+            A friend you share no group with can only see when you are busy if you have both said
+            yes to sharing calendars. One of you asks, the other answers, and it always goes both
+            ways: you see the same about each other as members of a group do. If you say no, whoever
+            asked is not told. Either of you can stop at any time under Friends, and from then on
+            neither of you sees anything. It also stops when one of you removes or blocks the other.
           </p>
           <p>
             If you said yes to the AI, your important events count when the dates of a vote get a
@@ -1244,6 +1265,10 @@ const en: LegalCopy = {
               calendar);
             </li>
             <li>invite and friend links 30 days after they stopped working;</li>
+            <li>
+              questions about sharing calendars that nobody said yes to, 30 days after they were
+              asked;
+            </li>
             <li>the note that you looked up an email address, after a day;</li>
             <li>the code for an address we sent a sign-in email to, after a day;</li>
             <li>the note about your AI answers after 30 days;</li>
@@ -1267,8 +1292,8 @@ const en: LegalCopy = {
           <p>
             Busy times are replaced every time we update your calendars, and only ever cover a week
             back to twelve months ahead. Everything else, meaning your account, your calendar
-            connections, your groups and the people you blocked, is kept until you remove it or
-            delete your account.
+            connections, your groups, who you share calendars with and the people you blocked, is
+            kept until you remove it or delete your account.
           </p>
           <p>
             The phone&apos;s key for notifications is kept until you sign out, Apple reports that

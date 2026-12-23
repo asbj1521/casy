@@ -189,6 +189,11 @@
   "friends": {
     "count": 0
   },
+  "calendarShares": {
+    "sharing": 0,
+    "asked": 0,
+    "asking": 0
+  },
   "ai": {
     "calls": 2,
     "consent": {

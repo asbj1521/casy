@@ -167,7 +167,10 @@ struct PlanWhoSheet: View {
         CardList(footnote: CasyStrings.planFriendsNote, spaced: false) {
             ForEach(friends) { person in
                 let isPicked = picked.contains(person)
-                PickRow(label: person.name, picked: isPicked, action: { toggle(person) }) {
+                PickRow(
+                    label: person.name, detail: model.isUnknown(person.id) ? CasyStrings.shareNone : nil,
+                    picked: isPicked, action: { toggle(person) }
+                ) {
                     // Flies up while picked: an empty place is left behind, the name stays.
                     if isPicked {
                         Circle().fill(Theme.secondary.color).frame(width: 40, height: 40)

@@ -10,6 +10,7 @@
  */
 import { CONSENT_VERSION } from "./aiAccess.ts";
 import type { Caller } from "./auth.ts";
+import { type Share, sharesOf } from "./calendarShares.ts";
 import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
 import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./entries.ts";
@@ -131,6 +132,8 @@ export interface MyData {
   safety: { blocked: number; reportsSent: number };
   /** People you have shared a group with (#222), who can invite you again. */
   friends: { count: number };
+  /** Friends you share calendars with (#306), and the questions about it still open, as you are shown them. */
+  calendarShares: { sharing: number; asked: number; asking: number };
   /**
    * Whether the AI features are on for you (#111), your AI calls recorded (30
    * days), and your yes to the AI using content from your calendar (#120):
@@ -191,6 +194,8 @@ export interface MyDataExport extends MyData {
   blockedPeople: { name: string | null; since: string }[];
   /** People you have shared a group with (#222), by the name they go by, and since when. */
   friendsFromGroups: { name: string | null; since: string }[];
+  /** Who you share calendars with (#306), have asked ("asked") or are asked by ("asks"). */
+  calendarSharesSaved: { name: string | null; share: Share }[];
   /** Your reports Casy keeps (#142): what about, why, your note, when. */
   reportsSent: { kind: string; reason: string; note: string | null; sentAt: string }[];
 }
@@ -384,6 +389,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     friendsCount,
     appleTokens,
     push,
+    shares,
   ] = await Promise.all([
     sourceIds.length
       ? count(db.from("calendar_busy_cache").select("id", head).in("source_id", sourceIds))
@@ -469,7 +475,9 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     count(db.from("friends").select("friend_id", head).eq("profile_id", me)),
     count(db.from("apple_sign_ins").select("profile_id", head).eq("profile_id", me)),
     readPushSettings(db, me),
+    sharesOf(db, me),
   ]);
+  const sharesThat = (are: Share) => [...shares.values()].filter((s) => s === are).length;
   for (const r of [first, last, next, consent, rulesRow]) if (r?.error) throw r.error;
   const consentRow = consent.data as {
     version: number;
@@ -546,6 +554,11 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ruleNudges: { count: ruleNudges },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
+    calendarShares: {
+      sharing: sharesThat("on"),
+      asked: sharesThat("asked"),
+      asking: sharesThat("asks"),
+    },
     ai: {
       calls: aiCalls,
       consent: consentRow
@@ -673,6 +686,7 @@ export async function exportMyData(
     );
   if (friendNamesError) throw friendNamesError;
   const friendNameOf = new Map(friendNames.map((p) => [p.id as string, p.display_name as string]));
+  const shares = await sharesOf(db, caller.id);
   const { data: reports, error: reportsError } = await db
     .from("content_reports")
     .select("kind, reason, note, created_at")
@@ -725,6 +739,11 @@ export async function exportMyData(
     friendsFromGroups: friendRows.map((f) => ({
       name: friendNameOf.get(f.friend_id as string) ?? null,
       since: f.created_at as string,
+    })),
+    // Only friends share or ask, so their names are read already.
+    calendarSharesSaved: [...shares].map(([id, share]) => ({
+      name: friendNameOf.get(id) ?? null,
+      share,
     })),
     reportsSent: (
       reports as { kind: string; reason: string; note: string | null; created_at: string }[]

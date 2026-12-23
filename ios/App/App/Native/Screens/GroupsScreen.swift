@@ -98,8 +98,11 @@ final class GroupsModel {
 
     func loadFriends() async {
         guard let api = await Native.api() else { return }
-        if let answer = try? await api.friends() { friends = answer }
+        if let answer = try? await api.friends() { FriendSharing.told(answer) }
     }
+
+    /// How many are waiting for your answer about sharing calendars (#306).
+    var shareAsks: Int { friends.filter { $0.share == .asks }.count }
 
     /// Friends now, as a friend link's yes answered them (#226).
     func friendsAdded(_ now: [Friend]) { friends = now }

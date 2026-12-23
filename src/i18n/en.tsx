@@ -170,7 +170,7 @@ export const en: Messages = {
     accept: "Become friends",
     about: "What does this mean?",
     promise:
-      "You can invite each other to groups. Neither of you can see the other's calendar until you both say yes to a group.",
+      "You can invite each other to groups. Neither of you can see the other's calendar until you have both said yes to it.",
     message: "Be friends with me, so we can find a day that works:",
     shareTitle: "Let's be friends",
     linkHelp: (expiry: string) =>
@@ -187,6 +187,8 @@ export const en: Messages = {
       `Remove ${name}? You can't invite each other until you are friends again.`,
     linksInData: "Friend links",
     inData: "Friends from groups",
+    sharingInData: "Sharing calendars with",
+    asksInData: "Questions about sharing calendars",
   },
   groupsPage: {
     whatMembersSee: "What can members see?",
@@ -1869,7 +1871,7 @@ export const en: Messages = {
       vote_invited: "Someone suggests dates to you",
       vote_decided: "The date is set",
       event_changed: "The date changes, or the event is cancelled",
-      group_invitation: "You are invited to a group",
+      group_invitation: "You are invited to a group or to share calendars",
       deadline_near: "You haven't answered yet",
     } as Record<string, string>,
     testButton: "Send a test notification",

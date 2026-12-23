@@ -235,6 +235,8 @@ const WEB: Record<string, (t: Messages) => string> = {
   "friends.empty": (t) => t.friends.empty,
   "friends.linksInData": (t) => t.friends.linksInData,
   "friends.inData": (t) => t.friends.inData,
+  "friends.sharingInData": (t) => t.friends.sharingInData,
+  "friends.asksInData": (t) => t.friends.asksInData,
   "admin.title": (t) => t.admin.title,
   "admin.intro": (t) => t.admin.intro,
   "admin.refresh": (t) => t.admin.refresh,
@@ -2140,6 +2142,54 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "plan.unpick": { da: "Fjern %@", en: "Remove %@" },
   "plan.swipeToFind": { da: "Swipe for at finde en dag", en: "Swipe to find a day" },
   "plan.friendsTitle": { da: "Venner", en: "Friends" },
+  "plan.unknown": { da: "Vi ved ikke, hvornår %@ kan", en: "We don't know when %@ can make it" },
+  "share.wants": { da: "%@ vil dele kalender med dig", en: "%@ wants to share calendars with you" },
+  "share.wantsTitle": { da: "Vil dele kalender med dig", en: "Want to share calendars with you" },
+  "share.promise": {
+    da: "I ser, hvornår hinanden er optaget, men aldrig med hvad. I kan begge stoppe når som helst.",
+    en: "You see when each other is busy, but never with what. Either of you can stop at any time.",
+  },
+  "share.noIsQuiet": {
+    da: "Siger du nej, får %@ det ikke at vide.",
+    en: "If you say no, %@ isn't told.",
+  },
+  "share.answer": { da: "Svar", en: "Answer" },
+  "share.sharing": { da: "Deler kalender", en: "Sharing calendars" },
+  "share.askedDetail": { da: "Spurgt om at dele kalender", en: "Asked to share calendars" },
+  "share.stop": { da: "Stop", en: "Stop" },
+  "share.stopAsk": {
+    da: "Stop med at dele kalender med %@? I kan ikke længere se, hvornår hinanden er optaget. Vi giver ikke besked om det.",
+    en: "Stop sharing calendars with %@? You can no longer see when each other is busy. We don't tell anyone.",
+  },
+  "share.answerFailed": {
+    da: "Vi kunne ikke gemme dit svar. Prøv igen.",
+    en: "We couldn't save your answer. Try again.",
+  },
+  "share.stopFailed": {
+    da: "Vi kunne ikke stoppe det. Prøv igen.",
+    en: "We couldn't stop it. Try again.",
+  },
+  "share.title": { da: "Del kalender", en: "Share calendars" },
+  "share.ask": { da: "Spørg", en: "Ask" },
+  "share.asked": { da: "Spurgt", en: "Asked" },
+  "share.none": { da: "Deler ikke kalender", en: "Not sharing calendars" },
+  "share.askOne": {
+    da: "Siger %@ ja, ser I, hvornår hinanden er optaget, men aldrig med hvad. I kan begge stoppe når som helst.",
+    en: "If %@ says yes, you see when each other is busy, but never with what. Either of you can stop at any time.",
+  },
+  "share.askMany": {
+    da: "Med hver af dem, der siger ja, ser I, hvornår hinanden er optaget, men aldrig med hvad. Alle kan stoppe når som helst.",
+    en: "With each of them who says yes, you see when each other is busy, but never with what. Anyone can stop at any time.",
+  },
+  "share.failed": { da: "Vi kunne ikke spørge. Prøv igen.", en: "We couldn't ask. Try again." },
+  "pile.youCanAsking": {
+    da: "Du kan, og %@ svarer selv",
+    en: "You can make it, and %@ will answer",
+  },
+  "pile.manyCanAsking": {
+    da: "%1$d kan, og %2$@ svarer selv",
+    en: "%1$d can make it, and %2$@ will answer",
+  },
   "plan.friendsNote": {
     da: "Dem, du har været i en gruppe med. Vælg en eller flere, så får de afstemningen, når du sender den.",
     en: "People you've shared a group with. Pick one or more, and they get the vote when you send it.",

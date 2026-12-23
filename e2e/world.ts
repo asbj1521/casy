@@ -791,6 +791,11 @@ export function myData(world: World): MyData {
     },
     safety: { blocked: world.blocked.length, reportsSent: world.reports.length },
     friends: { count: world.friends.length },
+    calendarShares: {
+      sharing: world.friends.filter((f) => f.share === "on").length,
+      asked: world.friends.filter((f) => f.share === "asked").length,
+      asking: world.friends.filter((f) => f.share === "asks").length,
+    },
     ai: {
       calls: 2,
       consent: world.aiConsent ? { givenAt: "2026-10-01T09:00:00.000Z", current: true } : null,

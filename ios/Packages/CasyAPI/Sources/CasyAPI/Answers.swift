@@ -72,6 +72,8 @@ public struct GroupBusy: Codable, Sendable, Equatable {
     public var truncated: Bool
     /// Someone's rule asks what is planned (#295), so the times change with the plan. Never whose.
     public var aboutPlan: Bool?
+    /// Friends in a plan who don't share calendars with you (#306): nothing is known of their time.
+    public var notShared: [String]?
 }
 
 public struct GroupRefresh: Codable, Sendable, Equatable {
@@ -201,11 +203,17 @@ public struct ReportAnswer: Codable, Sendable, Equatable {
     public var reported: Bool
 }
 
+/// Sharing calendars with a friend (#306): you do, you have asked, or they are asking you.
+public enum CalendarShare: String, Codable, Sendable {
+    case on, asked, asks
+}
+
 /// Someone you know from a group since gone (#222).
 public struct Friend: Codable, Sendable, Equatable, Identifiable {
     public var profileId: String
     public var name: String
     public var avatarUrl: String?
+    public var share: CalendarShare?
 
     public var id: String { profileId }
 }
@@ -512,6 +520,11 @@ public struct MyData: Codable, Sendable, Equatable {
         public var pictures: Int?
     }
 
+    public struct CalendarShares: Codable, Sendable, Equatable {
+        public var sharing: Int
+        public var asked: Int
+        public var asking: Int
+    }
     public struct Safety: Codable, Sendable, Equatable {
         public var blocked: Int
         public var reportsSent: Int
@@ -569,6 +582,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var declineReasons: Count?
     public var safety: Safety
     public var friends: Count?
+    /// Friends you share calendars with (#306), and the questions about it still open.
+    public var calendarShares: CalendarShares?
     public var ai: AI
 }
 

@@ -7,6 +7,7 @@ import SwiftUI
 /// something is lost for good); Annuller closes it, never while it runs.
 /// Closes itself once the action is done; a failure stays in it.
 struct ConfirmAsk: View {
+    var title = CasyStrings.areYouSure
     let message: String
     let confirmLabel: String
     /// The top bar's way out: Annuller, or the web's own word (Behold den).
@@ -76,7 +77,7 @@ struct ConfirmAsk: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
             }
-            .casySheetBar(CasyStrings.areYouSure, close: cancelLabel, disabled: busy) { dismiss() }
+            .casySheetBar(title, close: cancelLabel, disabled: busy) { dismiss() }
         }
         // As tall as it needs: the bar, the words, the button.
         .presentationDetents([.height(contentHeight + 150)])
@@ -100,6 +101,7 @@ struct ConfirmAsk: View {
 
 /// What an "Er du sikker?" says: the question, its button, the way out.
 struct AskWords {
+    var title = CasyStrings.areYouSure
     let message: String
     let confirm: String
     var cancel = CasyStrings.cancel
@@ -119,7 +121,7 @@ extension View {
             AskFirst(isPresented: isPresented, presenting: presenting) { value in
                 let said = words(value)
                 return ConfirmAsk(
-                    message: said.message, confirmLabel: said.confirm, cancelLabel: said.cancel,
+                    title: said.title, message: said.message, confirmLabel: said.confirm, cancelLabel: said.cancel,
                     danger: said.danger, action: { try await action(value) })
             })
     }

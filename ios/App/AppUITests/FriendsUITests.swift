@@ -11,16 +11,16 @@ final class FriendsUITests: XCTestCase {
         _ = try await URLSession.shared.data(for: reset)
     }
 
-    private func openProfile() -> XCUIApplication {
+    private func openProfile(_ more: [String] = [], lang: String = "da") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-casyBackend", testBackend,
             "-casyOpenScreen", "profile",
             "-casyPushPermission", "granted",
-            "-casyLang", "da",
-        ]
+            "-casyLang", lang,
+        ] + more
         app.launch()
-        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars[lang == "da" ? "Profil" : "Profile"].waitForExistence(timeout: 20))
         return app
     }
 
@@ -50,6 +50,79 @@ final class FriendsUITests: XCTestCase {
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["Tilde"])
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed)
+    }
+
+    private func seed(_ friend: String) async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde"\#(friend)}]}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    /// A friend asks to share calendars (#306): counted in Profil, answered in
+    /// Venner, and stopped again there.
+    @MainActor func testAFriendsQuestionIsAnsweredAndSharingIsStopped() async throws {
+        try await seed(#","share":"asks""#)
+        let app = openProfile()
+        let friends = app.buttons["profile.friends"]
+        XCTAssertTrue(friends.waitForExistence(timeout: 10))
+        let counted = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "1"), object: friends)
+        await fulfillment(of: [counted], timeout: 10)
+        friends.tap()
+        let asks = app.buttons["friends.asks.Tilde"]
+        XCTAssertTrue(asks.waitForExistence(timeout: 10))
+        shot("friends-asks")
+        asks.tap()
+        XCTAssertTrue(app.staticTexts["Tilde vil dele kalender med dig"].waitForExistence(timeout: 5))
+        shot("friends-share-answer")
+        app.buttons["share.yes"].tap()
+        XCTAssertTrue(app.staticTexts["Deler kalender"].waitForExistence(timeout: 10))
+        XCTAssertFalse(asks.exists)
+        shot("friends-sharing")
+        app.buttons["Stop Tilde"].tap()
+        let confirm = app.buttons["confirm.yes"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        shot("friends-stop")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Din ven"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Fjern Tilde"].exists)
+    }
+
+    /// Dark, in English, and at the largest text size: the answer can still be given.
+    @MainActor func testTheQuestionReadsInEnglishDarkAndLarge() async throws {
+        try await seed(#","share":"asks""#)
+        let looks: [(String, [String])] = [
+            ("dark", ["-casyTheme", "dark", "-casy.appearance", "dark"]),
+            ("large", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
+        ]
+        for (name, look) in looks {
+            let app = openProfile(look, lang: "en")
+            let friends = app.buttons["profile.friends"]
+            for _ in 0..<4 where !friends.isHittable { app.swipeUp() }
+            friends.tap()
+            let asks = app.buttons["friends.asks.Tilde"]
+            XCTAssertTrue(asks.waitForExistence(timeout: 10))
+            shot("friends-asks-\(name)")
+            asks.tap()
+            let yes = app.buttons["share.yes"]
+            XCTAssertTrue(yes.waitForExistence(timeout: 5))
+            shot("friends-share-answer-\(name)")
+            for _ in 0..<4 where !yes.isHittable { app.swipeUp() }
+            XCTAssertTrue(yes.isHittable)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testANoLeavesThemAFriend() async throws {
+        try await seed(#","share":"asks""#)
+        let app = openFriends()
+        let asks = app.buttons["friends.asks.Tilde"]
+        XCTAssertTrue(asks.waitForExistence(timeout: 10))
+        asks.tap()
+        app.buttons["share.no"].tap()
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Din ven"].waitForExistence(timeout: 5))
     }
 
     func testAddingAFriendIsALinkWithoutEmailOrPeople() {

@@ -179,6 +179,15 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     _ = try readsWithNothingLost("groups-remove-friend", as: FriendsAnswer.self)
 }
 
+@Test func sharingCalendarsReads() throws {
+    let after = try readsWithNothingLost("groups-share-answer", as: FriendsAnswer.self)
+    #expect(after.friends?.map(\.share) == [.asked, nil, .on])
+    let busy = try readsWithNothingLost("groups-busy-not-shared", as: GroupBusy.self)
+    #expect(busy.notShared == ["p-past"])
+    #expect(busy.connected["p-past"] == false)
+    #expect(busy.busy["p-past"] == [])
+}
+
 @Test func dineDataActionsRead() throws {
     _ = try readsWithNothingLost("account-ai-consent", as: Outcome.self)
     _ = try readsWithNothingLost("account-corrections-delete", as: Outcome.self)

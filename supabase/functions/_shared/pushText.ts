@@ -29,7 +29,8 @@ export type PushTopic =
   | "rule_tell"
   | "rule_turned"
   | "rule_weather"
-  | "rule_nudge";
+  | "rule_nudge"
+  | "share_ask";
 
 type Lang = "da" | "en";
 
@@ -279,6 +280,15 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
         title: da ? "Ny invitation" : "New invitation",
         body: da ? `${who} inviterede dig til ${group}.` : `${who} invited you to ${group}.`,
         url: facts.groupId ? `/invited/${facts.groupId}` : "/groups",
+      };
+    // A friend asks to share calendars (#306): answered in Venner.
+    case "share_ask":
+      return {
+        title: da ? "Del kalender" : "Share calendars",
+        body: da
+          ? `${who} vil dele kalender med dig.`
+          : `${who} wants to share calendars with you.`,
+        url: "/profile/friends",
       };
     case "reminder":
       // "Påmind" (the suggester's own nudge): who is waiting, and for what.

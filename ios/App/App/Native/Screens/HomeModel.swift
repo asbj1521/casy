@@ -565,14 +565,15 @@ final class HomeModel {
     static var ownData: Bool { HomeStars.on }
 
     /// The counts on Kalendere (calendars still wanting a look in the tour), Aftaler
-    /// (votes waiting for your answer) and Profil (invitations).
+    /// (votes waiting for your answer) and Profil (invitations, and friends asking to share calendars).
     var badges: HomeBadges {
         guard Self.ownData else { return page.badges }
         let now = Native.now
         return HomeBadges(
             calendars: calendars.isEmpty ? page.badges.calendars : unsortedCalendars(calendars, seen: tourSeen).count,
             events: EventsModel.shared.events.map { $0.filter { needsYourAnswer($0, now: now) }.count } ?? page.badges.events,
-            profile: ProfileModel.shared.whoAmI == nil ? page.badges.profile : ProfileModel.shared.invitations)
+            profile: ProfileModel.shared.whoAmI == nil ? page.badges.profile
+                : ProfileModel.shared.invitations + GroupsModel.shared.shareAsks)
     }
 
     /// Tilføj til kalender offered: the AI is on for you, as last time until it is read again.

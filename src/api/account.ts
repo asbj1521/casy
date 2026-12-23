@@ -195,6 +195,8 @@ export interface MyData {
   safety: { blocked: number; reportsSent: number };
   /** People you have shared a group with (#222); missing from an older function. */
   friends?: { count: number };
+  /** Friends you share calendars with (#306), and the open questions; missing from an older function. */
+  calendarShares?: { sharing: number; asked: number; asking: number };
   /**
    * Whether the AI features are on for you (#111), your AI calls recorded (30
    * days), and your yes to the AI using content from your calendar (#120):

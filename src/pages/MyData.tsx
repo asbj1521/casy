@@ -365,6 +365,15 @@ function GroupsPart({ data }: { data: MyData }) {
       {(data.friends?.count ?? 0) > 0 && (
         <Fact label={t.friends.inData} value={data.friends?.count} />
       )}
+      {(data.calendarShares?.sharing ?? 0) > 0 && (
+        <Fact label={t.friends.sharingInData} value={data.calendarShares!.sharing} />
+      )}
+      {(data.calendarShares?.asked ?? 0) + (data.calendarShares?.asking ?? 0) > 0 && (
+        <Fact
+          label={t.friends.asksInData}
+          value={data.calendarShares!.asked + data.calendarShares!.asking}
+        />
+      )}
       {data.safety.reportsSent > 0 && (
         <Fact label={w.reportsSent} value={data.safety.reportsSent} />
       )}

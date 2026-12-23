@@ -433,6 +433,12 @@ struct MyDataScreen: View {
             if let friends = data.friends, friends.count > 0 {
                 fact(CasyStrings.friendsInData, "\(friends.count)")
             }
+            if let shares = data.calendarShares {
+                if shares.sharing > 0 { fact(CasyStrings.friendsSharingInData, "\(shares.sharing)") }
+                if shares.asked + shares.asking > 0 {
+                    fact(CasyStrings.friendsAsksInData, "\(shares.asked + shares.asking)")
+                }
+            }
             if data.safety.reportsSent > 0 {
                 fact(CasyStrings.myDataReportsSent, "\(data.safety.reportsSent)")
             }

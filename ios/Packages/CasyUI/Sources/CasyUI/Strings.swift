@@ -233,6 +233,8 @@ public enum CasyStrings {
 
     public static var friendsLinksInData: String { text("friends.linksInData") }
     public static var friendsInData: String { text("friends.inData") }
+    public static var friendsSharingInData: String { text("friends.sharingInData") }
+    public static var friendsAsksInData: String { text("friends.asksInData") }
     public static var friendsEmpty: String { text("friends.empty") }
     public static var friendsNote: String { text("friends.note") }
     public static var friendsRemove: String { text("friends.remove") }
@@ -788,6 +790,10 @@ public enum CasyStrings {
     }
     public static var pileReviewingNew: String { text("pile.reviewingNew") }
     public static func pileAllCan(_ n: Int) -> String { n == 1 ? text("pile.allCan.one") : String(format: text("pile.allCan.many"), n) }
+    /// Who can, when some in the plan don't share calendars with you (#306): `n` counts those who do.
+    public static func pileCanAsking(_ n: Int, _ names: String) -> String {
+        n == 1 ? String(format: text("pile.youCanAsking"), names) : String(format: text("pile.manyCanAsking"), n, names)
+    }
     public static func pileAllCanWithCalendar(_ n: Int) -> String { String(format: text("pile.allCanWithCalendar"), n) }
     public static func pileCant(_ names: String) -> String { String(format: text("pile.cant"), names) }
     public static var pileEdgesClear: String { text("pile.edgesClear") }
@@ -1083,6 +1089,26 @@ public enum CasyStrings {
     public static var planSwipeToFind: String { text("plan.swipeToFind") }
     public static var planFriendsTitle: String { text("plan.friendsTitle") }
     public static var planFriendsNote: String { text("plan.friendsNote") }
+    /// Sharing calendars with a friend (#306).
+    public static func planUnknown(_ names: String) -> String { String(format: text("plan.unknown"), names) }
+    public static var shareTitle: String { text("share.title") }
+    public static var shareAsk: String { text("share.ask") }
+    public static var shareAsked: String { text("share.asked") }
+    public static var shareNone: String { text("share.none") }
+    public static func shareAskOne(_ name: String) -> String { String(format: text("share.askOne"), name) }
+    public static var shareAskMany: String { text("share.askMany") }
+    public static var shareFailed: String { text("share.failed") }
+    public static func shareWants(_ name: String) -> String { String(format: text("share.wants"), name) }
+    public static var shareWantsTitle: String { text("share.wantsTitle") }
+    public static var sharePromise: String { text("share.promise") }
+    public static func shareNoIsQuiet(_ name: String) -> String { String(format: text("share.noIsQuiet"), name) }
+    public static var shareAnswer: String { text("share.answer") }
+    public static var shareSharing: String { text("share.sharing") }
+    public static var shareAskedDetail: String { text("share.askedDetail") }
+    public static var shareStop: String { text("share.stop") }
+    public static func shareStopAsk(_ name: String) -> String { String(format: text("share.stopAsk"), name) }
+    public static var shareAnswerFailed: String { text("share.answerFailed") }
+    public static var shareStopFailed: String { text("share.stopFailed") }
     public static var planWithFailed: String { text("plan.withFailed") }
     /// "U41": the week number in the day view's corner.
     public static func dayWeek(_ n: Int) -> String { String(format: text("swipe.week"), n) }

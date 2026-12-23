@@ -258,6 +258,22 @@ private struct FriendLink: Encodable, Sendable {
     let app = true
 }
 
+private struct ShareAsk: Encodable, Sendable {
+    let action = "share-ask"
+    let profileId: String
+}
+
+private struct ShareAnswer: Encodable, Sendable {
+    let action = "share-answer"
+    let profileId: String
+    let yes: Bool
+}
+
+private struct ShareStop: Encodable, Sendable {
+    let action = "share-stop"
+    let profileId: String
+}
+
 private struct RemoveFriend: Encodable, Sendable {
     let action = "remove-friend"
     let profileId: String
@@ -1110,6 +1126,27 @@ extension EdgeFunctions {
     public func addFriend(_ token: String, errorMessage: String? = nil) async throws -> [Friend] {
         let answer: FriendsAnswer = try await call(
             "groups", body: TokenAction(action: "add-friend", token: token), errorMessage: errorMessage)
+        return answer.friends ?? []
+    }
+
+    /// Asks a friend to share calendars (#306), a yes if they have asked you; answers your friends.
+    public func askToShare(_ profileId: String, errorMessage: String? = nil) async throws -> [Friend] {
+        let answer: FriendsAnswer = try await call(
+            "groups", body: ShareAsk(profileId: profileId), errorMessage: errorMessage)
+        return answer.friends ?? []
+    }
+
+    /// Your answer to a friend who asked to share calendars; a no is never told.
+    public func answerShare(_ profileId: String, yes: Bool, errorMessage: String? = nil) async throws -> [Friend] {
+        let answer: FriendsAnswer = try await call(
+            "groups", body: ShareAnswer(profileId: profileId, yes: yes), errorMessage: errorMessage)
+        return answer.friends ?? []
+    }
+
+    /// Stops sharing calendars with a friend, for both of you.
+    public func stopSharing(_ profileId: String, errorMessage: String? = nil) async throws -> [Friend] {
+        let answer: FriendsAnswer = try await call(
+            "groups", body: ShareStop(profileId: profileId), errorMessage: errorMessage)
         return answer.friends ?? []
     }
 

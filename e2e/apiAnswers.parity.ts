@@ -28,6 +28,24 @@ const withReviews = (w: World) => {
   addReviews(w);
 };
 
+/** Friends who share calendars, are asked and are asking, and a plan with one of them (#306). */
+const withShares = (w: World) => {
+  w.friends = [
+    { profileId: "p-past", name: "Tilde", share: "asked" },
+    { profileId: "p-ida", name: "Ida", share: "asks" },
+    { profileId: "p-bo", name: "Bo", share: "on" },
+  ];
+  w.groups.push({
+    ...w.groups[0],
+    id: "g-with",
+    hidden: true,
+    members: [
+      ...w.groups[0].members.filter((m) => m.isYou),
+      { ...w.groups[0].members[0], profileId: "p-past", name: "Tilde", isYou: false },
+    ],
+  });
+};
+
 const ASKED: [
   file: string,
   world: WorldOptions,
@@ -56,6 +74,25 @@ const ASKED: [
   ["groups-block", DEFAULT_WORLD, "groups", { action: "block", invitationGroupId: "g-badminton" }],
   ["groups-leave", DEFAULT_WORLD, "groups", { action: "leave", groupId: "g-running" }],
   ["groups-friends", DEFAULT_WORLD, "groups", { action: "friends" }],
+  [
+    "groups-share-answer",
+    DEFAULT_WORLD,
+    "groups",
+    { action: "share-answer", profileId: "p-ida", yes: false },
+    withShares,
+  ],
+  [
+    "groups-busy-not-shared",
+    DEFAULT_WORLD,
+    "groups",
+    {
+      action: "busy",
+      groupId: "g-with",
+      from: "2026-10-07T00:00:00.000Z",
+      to: "2026-10-14T00:00:00.000Z",
+    },
+    withShares,
+  ],
   ["groups-friend-link", DEFAULT_WORLD, "groups", { action: "friend-link", app: true }],
   ["groups-remove-friend", DEFAULT_WORLD, "groups", { action: "remove-friend", profileId: "p-x" }],
   ["groups-invite", DEFAULT_WORLD, "groups", { action: "invite", groupId: "g-friday", app: true }],

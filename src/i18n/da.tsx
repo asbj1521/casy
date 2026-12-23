@@ -182,7 +182,7 @@ export const da = {
     accept: "Bliv venner",
     about: "Hvad betyder det?",
     promise:
-      "I kan invitere hinanden til grupper. Ingen af jer kan se den andens kalender, før I selv siger ja til en gruppe.",
+      "I kan invitere hinanden til grupper. Ingen af jer kan se den andens kalender, før I begge har sagt ja til det.",
     message: "Bliv venner med mig, så kan vi finde en dag, der passer:",
     shareTitle: "Lad os blive venner",
     linkHelp: (expiry: string) =>
@@ -199,6 +199,8 @@ export const da = {
       `Fjern ${name}? I kan ikke invitere hinanden, før I er venner igen.`,
     linksInData: "Venskabslinks",
     inData: "Venner fra grupper",
+    sharingInData: "Deler kalender med",
+    asksInData: "Spørgsmål om at dele kalender",
   },
   groupsPage: {
     whatMembersSee: "Hvad kan medlemmerne se?",
@@ -1947,7 +1949,7 @@ export const da = {
       vote_invited: "Nogen foreslår datoer til dig",
       vote_decided: "Datoen er fundet",
       event_changed: "Datoen ændres, eller aftalen aflyses",
-      group_invitation: "Du bliver inviteret til en gruppe",
+      group_invitation: "Du bliver inviteret til en gruppe eller til at dele kalender",
       deadline_near: "Du mangler at svare",
     } as Record<string, string>,
     testButton: "Send en test-notifikation",
