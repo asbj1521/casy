@@ -1308,7 +1308,7 @@ extension EdgeFunctions {
             "admin", body: AdminSyncConnection(connectionId: connectionId), errorMessage: errorMessage)
     }
 
-    /// Every phone whose calendars haven't come in for an hour, woken without a word on it (#309).
+    /// Every phone whose calendars haven't come in for a quarter, woken without a word on it (#309).
     public func adminWakePhones(errorMessage: String? = nil) async throws -> AdminWoken {
         try await call("admin", body: AdminWakePhones(), errorMessage: errorMessage)
     }

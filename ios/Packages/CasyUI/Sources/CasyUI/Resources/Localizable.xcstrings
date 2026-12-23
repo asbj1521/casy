@@ -7487,13 +7487,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ingen telefoner at vække."
+            "value": "Alle telefoner er friske."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No phones to wake."
+            "value": "Every phone is fresh."
           }
         }
       }
@@ -7579,6 +7579,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can be woken once the app is updated"
+          }
+        }
+      }
+    },
+    "admin.wake.refused.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple tog ikke imod 1 vækning."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple turned 1 down."
+          }
+        }
+      }
+    },
+    "admin.wake.refused.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple tog ikke imod %d vækninger."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple turned %d down."
+          }
+        }
+      }
+    },
+    "admin.wake.cannot.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 kan først vækkes, når appen er opdateret."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 can be woken once its app is updated."
+          }
+        }
+      }
+    },
+    "admin.wake.cannot.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d kan først vækkes, når appen er opdateret."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d can be woken once their app is updated."
           }
         }
       }

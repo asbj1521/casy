@@ -472,7 +472,7 @@ export class FakeBackend {
             c.wokenAt = NOW;
             if (i === 0) Object.assign(c, { answeredAt: NOW, lastSyncedAt: NOW });
           });
-          return ok({ woken: can.length, cannot: phones.length - can.length });
+          return ok({ woken: can.length, refused: 0, cannot: phones.length - can.length });
         }
         if (action === "setAiTester") {
           const id = String(body.profileId);

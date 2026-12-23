@@ -69,6 +69,7 @@ final class AdminUITests: XCTestCase {
             XCTAssertFalse(app.staticTexts["Vækket, og har svaret"].exists)
             button(app, "Væk telefonerne").tap()
             XCTAssertTrue(any(app, containing: "2 telefoner vækket").waitForExistence(timeout: 10))
+            XCTAssertTrue(any(app, containing: "1 kan først vækkes, når appen er opdateret.").exists)
             XCTAssertTrue(app.staticTexts["Vækket, og har svaret"].waitForExistence(timeout: 10))
             XCTAssertTrue(app.staticTexts["Vækket, intet svar endnu"].exists)
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

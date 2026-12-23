@@ -115,7 +115,7 @@ final class AdminModel {
         waking = true
         do {
             let r = try await api().adminWakePhones(errorMessage: CasyStrings.adminWakeFailed)
-            woken = (r.woken > 0, r.woken > 0 ? CasyStrings.adminWoken(r.woken) : CasyStrings.adminWakeNone)
+            woken = (r.woken > 0, CasyStrings.adminWoken(r.woken, refused: r.refused ?? 0, cannot: r.cannot))
             waking = false
             for wait in [1, 5, 10, 20] where r.woken > 0 {
                 await load()

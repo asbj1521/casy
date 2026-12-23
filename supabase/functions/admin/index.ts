@@ -424,8 +424,8 @@ serve("admin", async (req, body) => {
       return { tester: body.allowed };
     }
 
-    // Every phone whose calendars haven't come in for an hour, woken (#309): nothing is shown
-    // on it. Whether each answers is in the overview a moment later. Those that can't be
+    // Every phone whose calendars haven't come in for a quarter, as when somebody plans, woken
+    // (#309): nothing is shown on it. Whether each answers is in the overview a moment later. Those that can't be
     // woken yet have an app from before it could.
     case "wakePhones": {
       const { data, error } = await db
@@ -433,7 +433,7 @@ serve("admin", async (req, body) => {
         .select("id, wake_token, wake_environment")
         .eq("provider", "device")
         .eq("status", "connected")
-        .lt("last_synced_at", new Date(Date.now() - 3600_000).toISOString());
+        .lt("last_synced_at", new Date(Date.now() - 15 * 60_000).toISOString());
       if (error) throw error;
       type Row = {
         id: string;
@@ -456,7 +456,7 @@ serve("admin", async (req, body) => {
       }
       const woken = phones.length > 0 ? await wake(db, phones, apnsKeyFromEnv()) : 0;
       console.log(`admin ${caller.id} woke ${woken} of ${old.length} phones`);
-      return { woken, cannot: old.length - phones.length };
+      return { woken, refused: phones.length - woken, cannot: old.length - phones.length };
     }
 
     case "syncConnection": {

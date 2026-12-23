@@ -1317,6 +1317,14 @@ public struct AvailableWindows: Codable, Sendable {
 public struct AdminWoken: Codable, Sendable, Equatable {
     /// Taken by Apple; whether each answers shows in the overview.
     public var woken: Int
+    /// Turned down by Apple, or it couldn't be reached. Nil from a server too old to say.
+    public var refused: Int?
     /// Phones with an app from before they could be woken.
     public var cannot: Int
+
+    public init(woken: Int, refused: Int?, cannot: Int) {
+        self.woken = woken
+        self.refused = refused
+        self.cannot = cannot
+    }
 }

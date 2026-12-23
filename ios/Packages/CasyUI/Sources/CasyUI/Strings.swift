@@ -480,12 +480,15 @@ public enum CasyStrings {
     // Waking the phones with old calendars (#309), the app's own.
     public static var adminWake: String { text("admin.wake") }
     public static var adminWakeFailed: String { text("admin.wake.failed") }
-    public static var adminWakeNone: String { text("admin.wake.none") }
     public static var adminWakeAnswered: String { text("admin.wake.answered") }
     public static var adminWakeWaiting: String { text("admin.wake.waiting") }
     public static var adminWakeCannot: String { text("admin.wake.cannot") }
-    public static func adminWoken(_ n: Int) -> String {
-        n == 1 ? text("admin.wake.one") : String(format: text("admin.wake.many"), n)
+    /// How many were woken, how many Apple turned down, and how many can't be yet.
+    public static func adminWoken(_ n: Int, refused: Int, cannot: Int) -> String {
+        let parts = [("", n), (".refused", refused), (".cannot", cannot)].filter { $0.1 > 0 }.map { kind, n in
+            n == 1 ? text("admin.wake\(kind).one") : String(format: text("admin.wake\(kind).many"), n)
+        }
+        return parts.isEmpty ? text("admin.wake.none") : parts.joined(separator: " ")
     }
     public static var adminTesterOff: String { text("admin.testerOff") }
     public static var adminDeleteGroupFailed: String { text("admin.deleteGroupFailed") }

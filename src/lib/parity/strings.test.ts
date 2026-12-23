@@ -1610,7 +1610,7 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   // Waking the phones with old calendars, in admin mode (#309).
   "admin.wake": { da: "Væk telefonerne", en: "Wake the phones" },
   "admin.wake.failed": { da: "Telefonerne kunne ikke vækkes.", en: "Couldn't wake the phones." },
-  "admin.wake.none": { da: "Ingen telefoner at vække.", en: "No phones to wake." },
+  "admin.wake.none": { da: "Alle telefoner er friske.", en: "Every phone is fresh." },
   "admin.wake.one": {
     da: "1 telefon vækket. Svaret kommer herunder.",
     en: "1 phone woken. Its answer shows below.",
@@ -1621,6 +1621,19 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   },
   "admin.wake.answered": { da: "Vækket, og har svaret", en: "Woken, and answered" },
   "admin.wake.waiting": { da: "Vækket, intet svar endnu", en: "Woken, no answer yet" },
+  "admin.wake.refused.one": { da: "Apple tog ikke imod 1 vækning.", en: "Apple turned 1 down." },
+  "admin.wake.refused.many": {
+    da: "Apple tog ikke imod %d vækninger.",
+    en: "Apple turned %d down.",
+  },
+  "admin.wake.cannot.one": {
+    da: "1 kan først vækkes, når appen er opdateret.",
+    en: "1 can be woken once its app is updated.",
+  },
+  "admin.wake.cannot.many": {
+    da: "%d kan først vækkes, når appen er opdateret.",
+    en: "%d can be woken once their app is updated.",
+  },
   "admin.wake.cannot": {
     da: "Kan først vækkes, når appen er opdateret",
     en: "Can be woken once the app is updated",
