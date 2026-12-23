@@ -1332,7 +1332,6 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
     en: "The others only see whether you can, might or can't make it, never what you are doing. If you say no, everything stays as it is.",
   },
   "eventLevel.guess": { da: "Vores gæt", en: "Our guess" },
-  "eventLevel.useGuess": { da: "Brug gættet", en: "Use our guess" },
   "eventLevel.from": { da: "fra %@", en: "from %@" },
   "eventLevel.scope": { da: "Denne aftale", en: "This event" },
   "eventLevel.offline": { da: "Ingen forbindelse. Prøv igen.", en: "Connection lost. Try again." },
@@ -1343,7 +1342,6 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "eventLevel.exceptions": { da: "Undtagelser", en: "Exceptions" },
   "eventLevel.default": { da: "Som kalenderen", en: "Calendar default" },
   "eventLevel.reset": { da: "Følg kalenderen", en: "Use calendar default" },
-  "eventLevel.hint": { da: "Eget valg", en: "Custom priority" },
   "eventLevel.failed": {
     da: "Vi kunne ikke gemme valget for denne aftale. Prøv igen.",
     en: "We couldn’t save this event’s priority. Try again.",

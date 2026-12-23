@@ -1100,15 +1100,17 @@ private struct EventPrioritySlider: View {
             .sensoryFeedback(.selection, trigger: index)
             HStack {
                 HStack(spacing: 6) {
-                    if choice == nil, guessed { LucideIcon("sparkles", size: 14).foregroundStyle(Theme.primary.color) }
-                    Text(label(choice != nil ? "hint" : guessed ? "guess" : "default"))
+                    if choice == nil {
+                        if guessed { LucideIcon("sparkles", size: 14).foregroundStyle(Theme.primary.color) }
+                        Text(label(guessed ? "guess" : "default"))
+                    }
                 }
                 .font(.footnote).foregroundStyle(.secondary)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("event.whose")
                 Spacer()
-                if choice != nil {
-                    Button(label(guessed ? "useGuess" : "reset")) { settle(nil) }
+                if choice != nil, !guessed {
+                    Button(label("reset")) { settle(nil) }
                         .accessibilityIdentifier("event.inherit").font(.subheadline.weight(.medium))
                 }
             }.frame(minHeight: 44)
@@ -1117,7 +1119,9 @@ private struct EventPrioritySlider: View {
         .background(Theme.secondary.color, in: RoundedRectangle(cornerRadius: 18))
     }
 
-    private func settle(_ selection: String?) {
+    private func settle(_ picked: String?) {
+        // Back where we guess it belongs: the guess again, not a choice that happens to agree.
+        let selection = guessed && stop(of: picked) == stop(of: nil) ? nil : picked
         run += 1
         let token = run
         let target = CGFloat(stop(of: selection))

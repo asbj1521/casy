@@ -11425,23 +11425,6 @@
         }
       }
     },
-    "eventLevel.useGuess": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brug gættet"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use our guess"
-          }
-        }
-      }
-    },
     "eventLevel.from": {
       "extractionState": "manual",
       "localizations": {
@@ -11608,23 +11591,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use calendar default"
-          }
-        }
-      }
-    },
-    "eventLevel.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eget valg"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom priority"
           }
         }
       }

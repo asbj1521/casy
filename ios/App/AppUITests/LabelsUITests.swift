@@ -78,17 +78,20 @@ final class LabelsUITests: XCTestCase {
         shot("allday-guess")
         slider.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(
             forDuration: 0.15, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.64, dy: 0.5)))
-        let back = app.buttons["Brug gættet"]
-        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        let guess = app.staticTexts["Vores gæt"]
+        XCTAssertTrue(guess.waitForNonExistence(timeout: 5))
         XCTAssertEqual(slider.value as? String, "Måske optaget")
-        XCTAssertTrue(whose.label.contains("Eget valg"))
         shot("allday-own")
         sheet.buttons["Færdig"].tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
         event.tap()
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "their own choice is kept")
-        back.tap()
-        XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertEqual(slider.value as? String, "Måske optaget", "their own choice is kept")
+        XCTAssertFalse(guess.exists)
+        // Back to where we guess: the guess again.
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.64, dy: 0.5)).press(
+            forDuration: 0.15, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)))
+        XCTAssertTrue(guess.waitForExistence(timeout: 5))
         XCTAssertEqual(slider.value as? String, "Optaget om dagen")
     }
 
