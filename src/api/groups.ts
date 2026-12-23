@@ -96,6 +96,8 @@ export interface GroupBusy {
    * cached before it existed.
    */
   outdated?: Record<string, string>;
+  /** Friends in a plan who don't share calendars with you (#306): nothing is known of their time. */
+  notShared?: string[];
   /** True if the backend stopped early because there were too many blocks. */
   truncated: boolean;
 }
@@ -475,6 +477,8 @@ export interface Friend {
   profileId: string;
   name: string;
   avatarUrl?: string | null;
+  /** Sharing calendars (#306), you have asked, or they are asking you. */
+  share?: "on" | "asked" | "asks";
 }
 
 export const friendsQueryKey = (userId: string) => ["friends", userId] as const;

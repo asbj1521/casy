@@ -142,6 +142,7 @@ async function nudgeOne(db: Db, me: string, nudges: Nudge[], now: number): Promi
       ids,
       new Date(now),
       new Date(now + (LAST_DAY + 2) * DAY_MS),
+      { seenBy: me },
     );
     const taken = Object.values(busy)
       .flat()

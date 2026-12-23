@@ -1365,6 +1365,23 @@ export class FakeBackend {
         return ok({ blocked: w.blocked });
       case "friends":
         return ok({ friends: w.friends });
+      // Sharing calendars with a friend (#306): asking back is a yes, a no only ends it.
+      case "share-ask":
+      case "share-answer":
+      case "share-stop": {
+        const friend = w.friends.find((f) => f.profileId === body.profileId);
+        if (!friend) return fail(400, "You can only share calendars with your friends.");
+        if (action === "share-ask") {
+          if (friend.share !== "on") friend.share = friend.share === "asks" ? "on" : "asked";
+        } else if (action === "share-answer") {
+          if (friend.share !== "asks") return fail(404, "That question is no longer open.");
+          friend.share = body.yes === true ? "on" : undefined;
+        } else if (friend.share === "on") {
+          friend.share = undefined;
+        }
+        this.changed();
+        return ok({ friends: w.friends });
+      }
       case "remove-friend":
         w.friends = w.friends.filter((f) => f.profileId !== body.profileId);
         return ok({ friends: w.friends });

@@ -112,8 +112,12 @@ function fakeDb(tables: Record<string, unknown[]>) {
   const chain = (rows: unknown[]) => {
     const answer = { data: rows, error: null, count: rows.length };
     const query: unknown = new Proxy(() => {}, {
-      get: (_, key) =>
-        key === "then" ? (done: (a: unknown) => void) => done(answer) : () => query,
+      get: (_, key) => {
+        if (key === "then") return (done: (a: unknown) => void) => done(answer);
+        if (key === "maybeSingle")
+          return () => Promise.resolve({ data: rows[0] ?? null, error: null });
+        return () => query;
+      },
     });
     return query;
   };
@@ -170,6 +174,7 @@ Deno.test(
           ],
         },
       ],
+      friend_groups: [{ hidden: false }],
       group_members: members,
       push_devices: [{ token: "t" }],
       // Bo is away the first Saturday.

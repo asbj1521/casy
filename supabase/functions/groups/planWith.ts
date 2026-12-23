@@ -7,7 +7,9 @@
  * Only friends (the `friends` table: people you have shared a group with or
  * added by link) can be picked, and a block either way refuses. They join
  * without an invitation (decided 3 Dec 2026): they already chose to be your
- * friends, and the vote they get can be answered no or left.
+ * friends, and the vote they get can be answered no or left. That says nothing
+ * of their calendar: `busy` tells only of those who share with whoever plans
+ * (#306, _shared/calendarShares.ts).
  */
 import { MAX_GROUP_NAME_LENGTH } from "../_shared/groups.ts";
 import { HttpError } from "../_shared/http.ts";

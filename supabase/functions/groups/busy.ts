@@ -2,6 +2,7 @@
 import { agreedBusy, type AgreedInvite } from "../_shared/agreedBusy.ts";
 import { freeByWindows, storedWindows } from "../_shared/availableWindows.ts";
 import { type SentBlock, withoutRepeats } from "../_shared/busyBlocks.ts";
+import { visibleTo } from "../_shared/calendarShares.ts";
 import {
   duplicates,
   overrides,
@@ -90,11 +91,15 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  * that some rule does, so the app asks again as the plan changes. It never
  * says whose or what. `ownOf` asks for one member's own time as their rules see
  * it (#296, events/ruleNotes.ts); only for that member, never sent on.
+ *
+ * `seenBy` is whoever the answer is for: in a plan with friends (#306) the time of those
+ * who don't share with them is never read, and the answer says nothing is known, as for
+ * someone without a calendar, with their ids in `notShared`.
  */
 export async function groupBusy(
   db: Db,
   groupId: string,
-  memberIds: string[],
+  everyone: string[],
   from: Date,
   to: Date,
   {
@@ -102,8 +107,17 @@ export async function groupBusy(
     by,
     plan: made,
     ownOf,
-  }: { rules?: boolean; by?: string; plan?: Plan | null; ownOf?: string } = {},
+    seenBy,
+  }: {
+    rules?: boolean;
+    by?: string;
+    plan?: Plan | null;
+    ownOf?: string;
+    seenBy?: string;
+  } = {},
 ) {
+  const memberIds = seenBy ? await visibleTo(db, seenBy, groupId, everyone) : everyone;
+  const notShared = everyone.filter((id) => !memberIds.includes(id));
   const { data: sources, error: sourcesErr } = await db
     .from("calendar_sources")
     .select(
@@ -278,7 +292,7 @@ export async function groupBusy(
     by && about.length > 0
       ? await eventInfo(db, by, made ?? null, about, encryptionKeyFromEnv, runSkill)
       : undefined;
-  const plan = { groupId, memberIds, now: Date.now(), event };
+  const plan = { groupId, memberIds: everyone, now: Date.now(), event };
   // Each member's own town's weather (#297), for those whose rules ask.
   const forecasts = await forecastsNear(
     db,
@@ -451,8 +465,13 @@ export async function groupBusy(
   );
   return {
     // An event in two of a member's calendars is sent once (#158).
-    busy: Object.fromEntries([...busyByMember].map(([id, blocks]) => [id, withoutRepeats(blocks)])),
-    connected: Object.fromEntries(memberIds.map((id) => [id, hasCalendar.has(id)])),
+    busy: Object.fromEntries(
+      everyone.map((id) => [id, withoutRepeats(busyByMember.get(id) ?? [])]),
+    ),
+    connected: Object.fromEntries(
+      everyone.map((id) => [id, hasCalendar.has(id) && !notShared.includes(id)]),
+    ),
+    ...(notShared.length > 0 ? { notShared } : {}),
     outdated,
     truncated,
     ...(aboutPlan ? { aboutPlan } : {}),

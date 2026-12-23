@@ -4,6 +4,7 @@
  * A trigger on group_members fills the table for groups. It stays an
  * invitation: joining takes their own yes, and blocking always wins.
  */
+import { type Share, sharesOf } from "../_shared/calendarShares.ts";
 import { INVITE_LIFETIME_MS, looksLikeInviteToken, newInviteToken } from "../_shared/groups.ts";
 import { HttpError } from "../_shared/http.ts";
 import { encryptionKeyFromEnv, lookupHash } from "../_shared/secretBox.ts";
@@ -20,13 +21,16 @@ export interface Friend {
   profileId: string;
   name: string;
   avatarUrl: string | null;
+  /** Sharing calendars (#306), or a question about it; left out when there is neither. */
+  share?: Share;
 }
 
 /** Your friends with their names and pictures, without anyone you have blocked. */
 export async function listFriends(db: Db, profileId: string, lang: Lang): Promise<Friend[]> {
-  const [{ data: rows, error }, { data: blocked, error: blockedErr }] = await Promise.all([
+  const [{ data: rows, error }, { data: blocked, error: blockedErr }, shares] = await Promise.all([
     db.from("friends").select("friend_id").eq("profile_id", profileId),
     db.from("blocked_people").select("blocked_id").eq("blocker_id", profileId),
+    sharesOf(db, profileId),
   ]);
   if (error) throw error;
   if (blockedErr) throw blockedErr;
@@ -49,6 +53,7 @@ export async function listFriends(db: Db, profileId: string, lang: Lang): Promis
       profileId: p.id as string,
       name: shownName(p.display_name as string, lang),
       avatarUrl: p.avatar_path ? (pictures.get(p.avatar_path as string) ?? null) : null,
+      ...(shares.has(p.id as string) ? { share: shares.get(p.id as string) } : {}),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

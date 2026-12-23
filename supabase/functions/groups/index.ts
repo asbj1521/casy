@@ -30,6 +30,10 @@
  * group, an event in it or a member, `block`/`unblock` stop or allow one
  * person's invitations, `blocked` lists who you blocked.
  *
+ * Sharing calendars (#306): `share-ask`, `share-answer` and `share-stop`, one
+ * yes between two friends. `busy` in a plan with friends answers only for those
+ * who share with the caller.
+ *
  * `refresh` syncs the members' calendars that are more than a few minutes
  * old, while someone plans for the group, so the search doesn't offer a time
  * filled since the hourly sync (_shared/groupRefresh.ts).
@@ -45,6 +49,7 @@ import {
   previewFriendLink,
   removeFriend,
 } from "./friends.ts";
+import { answerShare, askToShare, stopSharing, visibleTo } from "../_shared/calendarShares.ts";
 import { allowedFrontends, inviteFrontend } from "../_shared/frontend.ts";
 import { claimStaleConnections, freshForMs, refreshTargets } from "../_shared/groupRefresh.ts";
 import {
@@ -315,6 +320,20 @@ serve("groups", async (req, body) => {
       await removeFriend(db, profileId, requireString(body, "profileId"));
       return { friends: await listFriends(db, profileId, lang) };
 
+    // Sharing calendars with a friend (#306, _shared/calendarShares.ts).
+    case "share-ask":
+      await askToShare(db, profileId, friendIn(body, profileId));
+      return { friends: await listFriends(db, profileId, lang) };
+
+    case "share-answer":
+      if (typeof body.yes !== "boolean") throw new HttpError(400, "Say yes or no.");
+      await answerShare(db, profileId, friendIn(body, profileId), body.yes);
+      return { friends: await listFriends(db, profileId, lang) };
+
+    case "share-stop":
+      await stopSharing(db, profileId, friendIn(body, profileId));
+      return { friends: await listFriends(db, profileId, lang) };
+
     case "rename": {
       const groupId = requireString(body, "groupId");
       const name = cleanGroupName(body.name);
@@ -488,6 +507,7 @@ serve("groups", async (req, body) => {
       return await groupBusy(db, groupId, memberIds, from, to, {
         by: profileId,
         plan: readPlan(body.plan),
+        seenBy: profileId,
       });
     }
 
@@ -498,7 +518,12 @@ serve("groups", async (req, body) => {
     // deadline; slower syncs finish after it. Says nothing about whose.
     case "refresh": {
       const groupId = requireString(body, "groupId");
-      const memberIds = await membersAsMember(db, groupId, profileId);
+      const memberIds = await visibleTo(
+        db,
+        profileId,
+        groupId,
+        await membersAsMember(db, groupId, profileId),
+      );
       const key = encryptionKeyFromEnv();
       const due = await claimStaleConnections(db, memberIds, freshForMs(body.freshForSeconds));
       const { complete, synced, rest } = await refreshTargets(due, (target) =>
@@ -512,6 +537,13 @@ serve("groups", async (req, body) => {
       throw new HttpError(400, `Unknown action "${action}"`);
   }
 });
+
+/** The friend an action is about: somebody's id, and never your own. */
+function friendIn(body: Record<string, unknown>, profileId: string): string {
+  const picked = readPicked([body.profileId], profileId);
+  if (!picked) throw new HttpError(400, "You can only share calendars with your friends.");
+  return picked[0];
+}
 
 /** A zone the runtime knows, so every date it is used for can be worked out. */
 function knownZone(zone: string): boolean {

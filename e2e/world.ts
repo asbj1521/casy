@@ -12,7 +12,7 @@ import type { MyData } from "@/api/account";
 import type { AdminOverview, AdminReport } from "@/api/admin";
 import type { CalendarConnectionStatus } from "@/api/calendars";
 import type { EventResponse, SuggestedEvent } from "@/api/events";
-import type { Group, GroupBusy, Invitation } from "@/api/groups";
+import type { Friend, Group, GroupBusy, Invitation } from "@/api/groups";
 import type { BlockedPerson } from "@/api/safety";
 import type { OverviewBlock, OverviewCalendar } from "@/lib/calendarOverview";
 import type { StoredEntry } from "@/lib/casyEntries";
@@ -613,7 +613,7 @@ export interface World {
   groups: Group[];
   invitations: Invitation[];
   /** People from groups since gone (#222). */
-  friends: { profileId: string; name: string }[];
+  friends: Friend[];
   /** Something new in somebody's calendar while the page is open (#288). */
   moreBusy?: { profileId: string; start: string; end: string }[];
   events: SuggestedEvent[];
@@ -688,7 +688,19 @@ export function groupBusy(world: World, groupId: string, from: string, to: strin
   const group = world.groups.find((g) => g.id === groupId);
   const busy: GroupBusy["busy"] = {};
   const connected: GroupBusy["connected"] = {};
+  const notShared: string[] = [];
   for (const m of group?.members ?? []) {
+    // A plan with friends (#306) tells only of those you share a group or calendars with.
+    const seen =
+      !group?.hidden ||
+      world.groups.some((g) => !g.hidden && g.members.some((o) => o.profileId === m.profileId)) ||
+      world.friends.some((f) => f.profileId === m.profileId && f.share === "on");
+    if (!seen && m.profileId !== ME.id) {
+      notShared.push(m.profileId);
+      connected[m.profileId] = false;
+      busy[m.profileId] = [];
+      continue;
+    }
     const has = m.profileId === ME.id ? world.connections.length > 0 : CONNECTED.has(m.profileId);
     connected[m.profileId] = has;
     busy[m.profileId] = has
@@ -700,7 +712,7 @@ export function groupBusy(world: World, groupId: string, from: string, to: strin
           .map(({ start, end, category }: Busy) => ({ start, end, category }))
       : [];
   }
-  return { busy, connected, truncated: false };
+  return { busy, connected, truncated: false, ...(notShared.length > 0 ? { notShared } : {}) };
 }
 
 /** Everything Casy holds about Mia, for Your data. */

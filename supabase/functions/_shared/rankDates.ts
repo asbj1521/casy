@@ -24,6 +24,7 @@ import { winterWeekOf } from "./schoolHolidays.ts";
 import { storedTimes } from "./namedTime.ts";
 import { statesById, storedStates } from "./ruleStates.ts";
 import type { Db } from "./supabaseAdmin.ts";
+import { visibleTo } from "./calendarShares.ts";
 
 /** Every member of a group, for an event that doesn't name who it is for. */
 export async function groupMemberIds(db: Db, groupId: string): Promise<string[]> {
@@ -158,7 +159,10 @@ async function freeOn(
 ): Promise<Map<string, Truth>[]> {
   const from = new Date(Math.min(...dates.map((d) => d.start)));
   const to = new Date(Math.max(...dates.map((d) => d.end)));
-  const { busy, connected } = await groupBusy(db, groupId, memberIds, from, to, made);
+  const { busy, connected } = await groupBusy(db, groupId, memberIds, from, to, {
+    ...made,
+    seenBy: made?.by,
+  });
   return dates.map(({ start, end }) => {
     const all: [number, number][] = [[start - 86_400_000, end + 86_400_000]];
     return new Map(
@@ -195,19 +199,22 @@ export async function scoreDates(
     made?: { by: string; plan: Plan | null };
   },
 ): Promise<{ scores: number[]; counted: number }> {
+  // In a plan with friends (#306), only of those who share with whoever plans.
+  const members = args.made
+    ? await visibleTo(db, args.made.by, args.groupId, args.members)
+    : args.members;
   const [facts, wishes] = await Promise.all([
-    factsOfMembers(db, args.members),
-    preferenceCosts(db, args.groupId, args.members, args.dates, args.made),
+    factsOfMembers(db, members),
+    preferenceCosts(db, args.groupId, members, args.dates, args.made),
   ]);
   return {
     scores: args.dates.map((d, i) => {
       const date = { start: Date.parse(d.start), end: Date.parse(d.end) };
       const match = matchScore(impactOn(args.profile, date, args.single), facts);
-      const wished = args.members.length > 0 ? (100 * wishes.costs[i]) / args.members.length : 0;
+      const wished = members.length > 0 ? (100 * wishes.costs[i]) / members.length : 0;
       return Math.max(0, Math.round(match - wished));
     }),
-    counted: args.members.filter((id, i) => facts[i].length > 0 || wishes.counted.includes(id))
-      .length,
+    counted: members.filter((id, i) => facts[i].length > 0 || wishes.counted.includes(id)).length,
   };
 }
 
