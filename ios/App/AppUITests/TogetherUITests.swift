@@ -260,11 +260,46 @@ final class TogetherUITests: XCTestCase {
         return app
     }
 
+    /// Many faces make the sheet taller, never so tall that the time found is behind it.
+    @MainActor func testTheTimeFoundStaysInSightWithManyPeople() async throws {
+        let names = ["Alma", "Bertil", "Clara", "Ditte", "Elias", "Frida", "Gustav", "Holger", "Iben", "Karla"]
+        try await seed(
+            names.enumerated().map { #"{"profileId":"p-\#($0)","name":"\#($1)","share":"on"}"# }.joined(separator: ","),
+            // Each has a calendar, so each is counted.
+            busy: names.indices.map {
+                #"{"profileId":"p-\#($0)","start":"2026-10-05T08:00:00.000Z","end":"2026-10-05T09:00:00.000Z"}"#
+            }.joined(separator: ","))
+        let app = open()
+        drop(app)
+        // Each picked one moves up among those who are there, so the next takes its place.
+        for name in names {
+            let friend = app.buttons["together.friend.\(name)"]
+            XCTAssertTrue(friend.waitForExistence(timeout: 5), name)
+            friend.tap()
+            XCTAssertTrue(app.buttons["together.face.\(name)"].waitForExistence(timeout: 5), name)
+        }
+        // By its place: XCTest takes the people scrolled away under it for lying over it.
+        app.buttons["together.green"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.otherElements["together.howMany"].waitForExistence(timeout: 5))
+        slide(app, from: 1, to: 0)
+        XCTAssertTrue(app.buttons["together.must.Alma"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        shot("rule-many")
+        inSight(app, "2026-10-07")
+    }
+
     /// The slider to a step: 0 the fewest, 1 everyone.
     private func slide(_ app: XCUIApplication, from: Double, to: Double) {
         let slider = app.otherElements["together.howMany"]
         let at = { (x: Double) in slider.coordinate(withNormalizedOffset: CGVector(dx: x == 0 ? 0.06 : 0.94, dy: 0.62)) }
         at(from).press(forDuration: 0.2, thenDragTo: at(to), withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
+    /// A day whole between the header and the sheet with the rule.
+    private func inSight(_ app: XCUIApplication, _ day: String, line: UInt = #line) {
+        let cell = app.buttons["day.\(day)"].frame
+        XCTAssertGreaterThan(cell.minY, app.staticTexts["home.title"].frame.maxY, "\(day) under the header", line: line)
+        XCTAssertLessThan(cell.maxY, app.buttons["Færdig"].firstMatch.frame.minY, "\(day) over the sheet", line: line)
     }
 
     private func rule(_ app: XCUIApplication, _ words: String) -> Bool {
@@ -288,9 +323,7 @@ final class TogetherUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         shot("rule-sheet")
         // The month is in reach over the sheet, and has moved to the time that was found.
-        let first = app.buttons["day.2026-10-07"].frame
-        XCTAssertGreaterThan(first.minY, app.staticTexts["home.title"].frame.maxY)
-        XCTAssertLessThan(first.maxY, slider.frame.minY)
+        inSight(app, "2026-10-07")
         // She must be there: no time is green without her.
         let tilde = app.buttons["together.must.Tilde"]
         tilde.tap()
@@ -306,9 +339,7 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue(tilde.waitForNonExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1)
         shot("rule-all")
-        let later = app.buttons["day.2026-10-27"].frame
-        XCTAssertGreaterThan(later.minY, app.staticTexts["home.title"].frame.maxY, "and to the later one")
-        XCTAssertLessThan(later.maxY, slider.frame.minY)
+        inSight(app, "2026-10-27")
         slide(app, from: 1, to: 0)
         XCTAssertTrue(rule(app, "Grøn når 3 af 4 kan"))
         // A tap on the month puts the sheet away, and opens no day.

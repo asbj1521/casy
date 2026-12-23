@@ -47,9 +47,9 @@ extension View {
     }
 
     /// The same for a sheet whose content changes while it is open: it glides to its new
-    /// height, where a new detent alone makes it jump.
-    func sheetGlides(_ content: CGFloat, chrome: CGFloat) -> some View {
-        modifier(SheetGlide(height: sheetHeight(content + chrome)))
+    /// height, where a new detent alone makes it jump. `most` is how much of the screen it may take.
+    func sheetGlides(_ content: CGFloat, chrome: CGFloat, most: CGFloat = 0.85) -> some View {
+        modifier(SheetGlide(height: sheetHeight(content + chrome, most: most)))
     }
 
     /// PictureButton's badge: 24, -bottom-0.5 -right-0.5, a 2 point ring in
@@ -74,12 +74,12 @@ extension View {
     }
 }
 
-/// As tall as asked for, and at most 85% of the screen.
-@MainActor private func sheetHeight(_ height: CGFloat) -> CGFloat {
+/// As tall as asked for, and at most this much of the screen.
+@MainActor private func sheetHeight(_ height: CGFloat, most: CGFloat = 0.85) -> CGFloat {
     let screen =
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }
         .first ?? 844
-    return min(height, screen * 0.85)
+    return min(height, screen * most)
 }
 
 /// iOS moves a sheet between two heights it may have, so it has both while it moves and

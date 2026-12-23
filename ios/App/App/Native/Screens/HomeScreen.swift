@@ -330,9 +330,9 @@ struct HomeScreen: View {
             .allowsHitTesting(shownDay == nil && spreadDay == nil && together.isOpen == together.laid)
     }
 
-    /// The time offered in sight over the sheet with the rule (#308), its week as far down as it
-    /// can be and the weeks from today above it; back where it was as the sheet closes. A month
-    /// that isn't drawn yet is scrolled to first.
+    /// The time offered in sight over the sheet with the rule (#308): its week first under the
+    /// header, as every green day comes after it and the sheet grows with the people in it;
+    /// back where it was as the sheet closes. A month that isn't drawn yet is scrolled to first.
     private func bringUp(again: Bool = true) {
         lifting?.cancel()
         let glide = Animation.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.45)
@@ -342,8 +342,10 @@ struct HomeScreen: View {
         }
         let today = startOfDay(Native.now, appTimeZone)
         let day = together.pick?.day ?? today
-        // Where it is without being lifted; scrolled past or not drawn, its month is found first.
-        guard let week = HomeFrames.shared.week(of: day), week.height > 0, week.minY - headerBottom > -1 || !again else {
+        // Where it is without being lifted. Scrolled past or not drawn, its month is found first,
+        // as when the weeks that will be seen under it aren't drawn.
+        let under = HomeFrames.shared.week(of: addDays(day, 14, appTimeZone))
+        guard let week = HomeFrames.shared.week(of: day), !again || under != nil && week.minY - headerBottom > -1 else {
             guard again else { return }
             withAnimation(glide) {
                 lifted = 0
@@ -355,21 +357,8 @@ struct HomeScreen: View {
             }
             return
         }
-        let screen = HomeFrames.shared.screen
-        let room = max(1, ((screen - Self.ruleRoom - headerBottom) / week.height).rounded(.down)) * week.height
-        let there = week.minY - headerBottom
-        let from = HomeFrames.shared.week(of: today).map { $0.minY - headerBottom }
-        let to: CGFloat
-        if let from, there >= from, there - from < room - 1 {
-            to = from
-        } else {
-            to = there < room - 1 && there > -1 ? 0 : there - room + week.height
-        }
-        withAnimation(glide) { lifted = to }
+        withAnimation(glide) { lifted = week.minY - headerBottom }
     }
-
-    /// The sheet with the rule, at its tallest, from the bottom of the screen.
-    private static let ruleRoom: CGFloat = 330
 
     // MARK: The day view
 
@@ -1374,10 +1363,8 @@ final class HomeFrames {
         guard let row = rows[Self.key(startOfMonth(day, appTimeZone), monday)] else { return nil }
         let c = CGFloat((dow + 6) % 7)
         let rect = CGRect(x: row.frame.minX + row.column * c, y: row.frame.minY, width: row.column, height: row.frame.height)
-        return rect.minY > 0 && rect.maxY < screen ? rect : nil
+        return rect.minY > 0 && rect.maxY < UIScreen.main.bounds.height ? rect : nil
     }
-
-    @MainActor var screen: CGFloat { UIScreen.main.bounds.height }
 
     /// A day's week where it is without that push, if it is drawn, in sight or not.
     @MainActor func week(of day: Int64) -> CGRect? {

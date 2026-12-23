@@ -66,7 +66,8 @@ struct TogetherRuleSheet: View {
                 model.closeRule()
             }
         }
-        .sheetGlides(room, chrome: 90)
+        // However many they are, the week of the time found stays in sight over it.
+        .sheetGlides(room, chrome: 90, most: 0.6)
         .onChange(of: held ? nil : height, initial: true) { _, free in if let free { room = free } }
         .presentationBackgroundInteraction(.enabled)
         .accessibilityIdentifier("together.rule")

@@ -507,7 +507,7 @@ struct TogetherPeople: View {
         .buttonStyle(.plain)
         .opacity(down || (on && (n < shown || more)) ? 1 : 0)
         .offset(
-            x: down ? Self.pad : on ? 5 + CGFloat(n) * apart + (more ? 2 : 0) : Self.pad,
+            x: down ? Self.pad : on ? 5 + CGFloat(n) * apart + (more ? (model.row.count > 12 ? 6 : 2) : 0) : Self.pad,
             y: down ? Self.pad + under(on ? n : model.row.count + n) : on ? 5 : 30)
         .zIndex(moved == person.id ? 1000 : on ? Double(500 - n) : 0)
         .animation(Self.fall.delay(down ? Double(min(n, 8)) * 0.018 : 0), value: model.dropped)

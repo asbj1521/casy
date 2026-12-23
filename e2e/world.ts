@@ -714,13 +714,15 @@ export function groupBusy(
       busy[m.profileId] = [];
       continue;
     }
-    const has = m.profileId === ME.id ? world.connections.length > 0 : CONNECTED.has(m.profileId);
+    // Somebody a test gives something busy has a calendar it is in.
+    const more = (world.moreBusy ?? []).filter((b) => b.profileId === m.profileId);
+    const has =
+      m.profileId === ME.id
+        ? world.connections.length > 0
+        : CONNECTED.has(m.profileId) || more.length > 0;
     connected[m.profileId] = has;
     busy[m.profileId] = has
-      ? [
-          ...busyOf(m.profileId),
-          ...(world.moreBusy ?? []).filter((b) => b.profileId === m.profileId),
-        ]
+      ? [...busyOf(m.profileId), ...more]
           .filter((b) => b.end > from && b.start < to)
           .map(({ start, end, category }: Busy) => ({ start, end, category }))
       : [];
