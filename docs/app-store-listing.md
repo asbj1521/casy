@@ -68,8 +68,9 @@ The name, subtitle and keywords only change with a new version.
 6. **Add for Review**, then **Submit**. When Apple has approved it, it waits
    for "Release This Version".
 
-Blind date (#311) is not in the texts below while it is only on for some groups
-(`BLIND_DATE_GROUPS`); add a line once it is `all`.
+Blind date (#311) is not in the texts below: it is off for everyone until 2.0 is
+out and people have updated, then on for every group (`BLIND_DATE_GROUPS`); add a
+line once it is `all`.
 
 ## Danish (primary)
 
@@ -289,8 +290,8 @@ Paste into the review notes field (at most 4000 characters, these are 2928):
 > notification asks it to do so when somebody in the group is planning, or
 > before the app itself looks for a day for them, so the dates found are up to
 > date; without a yes to the AI only busy times are sent. "Blind date" is a
-> new feature, switched on from our server for a few groups at first, so the
-> demo account may not see it: the app asks a group whether they want to meet
+> new feature, switched on from our server for everyone some time after this
+> release, so it isn't shown yet: the app asks a group whether they want to meet
 > on a day most of them can, everyone answers in secret, and only when at
 > least two have said yes are those told. It is about friends in a group they
 > already share, never strangers, and is not a dating feature; each person can

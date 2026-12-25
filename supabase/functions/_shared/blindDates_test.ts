@@ -4,6 +4,7 @@ import { askGroup, look } from "../blind-dates-run/run.ts";
 import { groupBusy } from "../groups/busy.ts";
 import {
   blindGroups,
+  hasBlindDates,
   blindSettings,
   drawDay,
   goodDays,
@@ -122,6 +123,11 @@ Deno.test("nobody is asked until the secret says which groups", () => {
   assertEquals(blindGroups("nonsense"), []);
   assertEquals(blindGroups(` ${id}, `), [id]);
   assertEquals(blindGroups("all"), null);
+  // Its switch is shown by the same rule.
+  assertEquals(hasBlindDates(id, blindGroups("")), false);
+  assertEquals(hasBlindDates(id, blindGroups(id)), true);
+  assertEquals(hasBlindDates(id, blindGroups("00000000-0000-4000-8000-000000000002")), false);
+  assertEquals(hasBlindDates(id, blindGroups("all")), true);
 });
 
 /** Answers every question with the table's rows as they are; keeps what is called and changed. */

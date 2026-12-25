@@ -55,6 +55,8 @@ public struct Group: Codable, Sendable, Equatable, Identifiable {
     public var createdBy: String?
     public var pictureUrl: String?
     public var primeDates: Bool?
+    /// Whether the group has blind dates at all (#311): only then is there a switch for them.
+    public var blindDates: Bool?
     /// How many coming events deleting it cancels for everyone (#320).
     public var comingEvents: Int?
     public var members: [GroupMember]

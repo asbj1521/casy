@@ -63,11 +63,20 @@ final class SettingsUITests: XCTestCase {
         for label in [
             "Nogen foreslår datoer til dig", "Datoen er fundet",
             "Datoen ændres, eller aftalen aflyses", "Du bliver inviteret til en gruppe eller til at dele kalender",
-            "Du mangler at svare",
+            "Du mangler at svare", "Blind date",
         ] {
             let row = toggle(app, label)
             XCTAssertTrue(row.waitForExistence(timeout: 10), label)
         }
+    }
+
+    /// Until the server has them on for one of your groups (#311).
+    @MainActor func testBlindDatesHaveNoSwitchWhileTheyAreOff() async throws {
+        try await blindDatesOff()
+        let app = launch()
+        XCTAssertTrue(toggle(app, "Din kalender er ikke opdateret").waitForExistence(timeout: 10))
+        app.screenList.swipeUp()
+        XCTAssertFalse(app.switches["Blind date"].waitForExistence(timeout: 3))
     }
 
     /// A switch moves at once, while the fake server takes 8 seconds, and

@@ -156,6 +156,16 @@ final class GroupsUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [off], timeout: 10), .completed)
     }
 
+    /// Until the server has them on for the group (#311).
+    @MainActor func testNoBlindDateSwitchWhileTheyAreOff() async throws {
+        try await blindDatesOff()
+        let app = openFriday()
+        let report = row(app, "Rapportér eller bloker")
+        for _ in 0..<4 where !report.isHittable { app.screenList.swipeUp(velocity: .slow) }
+        XCTAssertTrue(report.isHittable)
+        XCTAssertFalse(app.switches.firstMatch.exists)
+    }
+
     func testAReportCanBlockAndSaysThankYou() {
         let app = openFriday()
         let report = row(app, "Rapportér eller bloker")

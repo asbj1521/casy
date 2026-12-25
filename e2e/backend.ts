@@ -1324,6 +1324,7 @@ export class FakeBackend {
               .slice(0, 200) || null,
           createdAt: NOW,
           createdBy: ME.id,
+          blindDates: true,
           members: [{ profileId: ME.id, name: ME.name, isYou: true, joinedAt: NOW }],
           invited: [],
         });

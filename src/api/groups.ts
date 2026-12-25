@@ -51,6 +51,11 @@ export interface Group {
    */
   primeDates?: boolean;
   /**
+   * Whether the group has blind dates at all (#311, `BLIND_DATE_GROUPS`): only
+   * then is there a switch for them. Missing from older answers: no.
+   */
+  blindDates?: boolean;
+  /**
    * How many coming events deleting the group cancels for everyone (#320).
    * Missing from answers cached before it existed.
    */

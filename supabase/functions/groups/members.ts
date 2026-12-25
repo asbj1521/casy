@@ -7,6 +7,7 @@ import {
   CONSENT_VERSION,
 } from "../_shared/aiAccess.ts";
 import { type Caller } from "../_shared/auth.ts";
+import { blindGroups, hasBlindDates } from "../_shared/blindDates.ts";
 import { comingPerGroup, displayNameFor } from "../_shared/groups.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
 import { HttpError } from "../_shared/http.ts";
@@ -71,7 +72,7 @@ export async function listGroups(
   withHidden = false,
 ) {
   type Row = {
-    /** Your own choice for the group (#171): its free days starred on your home page. */
+    /** Your own choice for the group: whether you are asked for blind dates (#311). */
     prime_dates: boolean;
     friend_groups: {
       id: string;
@@ -163,6 +164,7 @@ export async function listGroups(
     invitedTo.set(i.group_id, [...(invitedTo.get(i.group_id) ?? []), i.profile_id]);
   }
 
+  const blind = blindGroups();
   return groups.map((g) => ({
     id: g.id,
     name: g.name,
@@ -179,7 +181,8 @@ export async function listGroups(
     createdBy: g.created_by,
     // The group's picture (#188), set by any member; null for none.
     pictureUrl: (g.picture_path && pictures.get(g.picture_path)) ?? null,
-    // Your own choice (#171): whether your home page stars the days it is all free.
+    // Blind date (#311): whether the group has them at all, and your own choice there.
+    blindDates: !g.hidden && hasBlindDates(g.id, blind),
     primeDates: !primeOff.has(g.id),
     // What deleting the group cancels for everyone, said in the question before it (#320).
     comingEvents: coming.get(g.id) ?? 0,

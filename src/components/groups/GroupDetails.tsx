@@ -247,8 +247,8 @@ export default function GroupDetails({
         </ListGroup>
       )}
 
-      {/* With two, a yes would tell who said it: only groups of three or more are asked (#311). */}
-      {centred && group.members.length >= MIN_BLIND_GROUP && (
+      {/* Only where the server asks (#311), and never with two: a yes would tell who said it. */}
+      {centred && group.blindDates && group.members.length >= MIN_BLIND_GROUP && (
         <ListGroup footnote={blind.error?.message ?? t.blind.switchFootnote}>
           <ListSwitchRow
             icon={CircleDashed}

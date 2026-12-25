@@ -207,7 +207,8 @@ createServer((request, response) => {
         ruleNotes?: boolean;
         ruleAsks?: boolean;
         ruleYes?: boolean | "five" | "outdated";
-        blind?: "asking" | "on" | "in";
+        /** "off": the groups have no blind dates (#311). */
+        blind?: "asking" | "on" | "in" | "off";
       };
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
@@ -216,7 +217,8 @@ createServer((request, response) => {
       if (seed.store) makeStoreWorld(backend.world, seed.store, seed.scene ?? "find");
       if (seed.friends) backend.world.friends = seed.friends;
       if (seed.busy) backend.world.moreBusy = seed.busy;
-      if (seed.blind) addBlindDate(backend.world, seed.blind);
+      if (seed.blind === "off") for (const g of backend.world.groups) g.blindDates = false;
+      else if (seed.blind) addBlindDate(backend.world, seed.blind);
       if (seed.guessed) backend.world.guessed = seed.guessed;
       if (seed.comesIn) backend.world.comesIn = seed.comesIn;
       if (seed.phones) backend.world.adminConnections = adminPhones();

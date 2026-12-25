@@ -319,6 +319,7 @@ function groups(): Group[] {
       description: "En øl efter arbejde, når det passer de fleste",
       createdAt: "2026-09-01T12:00:00.000Z",
       createdBy: ME.id,
+      blindDates: true,
       comingEvents: 2,
       members: [
         member(ME, "2026-09-01T12:00:00.000Z"),
@@ -334,6 +335,7 @@ function groups(): Group[] {
       description: null,
       createdAt: "2026-09-10T12:00:00.000Z",
       createdBy: PEOPLE.freja.id,
+      blindDates: true,
       members: [
         member(PEOPLE.freja, "2026-09-10T12:00:00.000Z"),
         member(ME, "2026-09-11T12:00:00.000Z"),

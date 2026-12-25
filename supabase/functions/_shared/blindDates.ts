@@ -182,3 +182,7 @@ export function blindGroups(value = Deno.env.get("BLIND_DATE_GROUPS")): string[]
     .map((id) => id.trim())
     .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
 }
+
+/** Whether a group has blind dates at all: without them the app shows no switch for them. */
+export const hasBlindDates = (groupId: string, groups = blindGroups()): boolean =>
+  groups === null || groups.includes(groupId);

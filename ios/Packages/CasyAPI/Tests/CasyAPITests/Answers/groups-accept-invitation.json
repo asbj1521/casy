@@ -6,6 +6,7 @@
       "description": "En øl efter arbejde, når det passer de fleste",
       "createdAt": "2026-09-01T12:00:00.000Z",
       "createdBy": "p-mia",
+      "blindDates": true,
       "comingEvents": 2,
       "members": [
         {
@@ -41,6 +42,7 @@
       "description": null,
       "createdAt": "2026-09-10T12:00:00.000Z",
       "createdBy": "p-freja",
+      "blindDates": true,
       "members": [
         {
           "profileId": "p-freja",

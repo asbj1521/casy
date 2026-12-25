@@ -130,6 +130,15 @@ test("a group of three has the switch, and it stays off", async ({ page, backend
     .toEqual({ action: "set-prime-dates", groupId: "g-running", on: false });
 });
 
+test("no switch while the group has no blind dates", async ({ page, backend }) => {
+  for (const g of backend.world.groups) g.blindDates = false;
+  await page.goto("/?profile=groups/g-running");
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Freja").first()).toBeVisible();
+  await expect(sheet.getByRole("switch")).toHaveCount(0);
+  await expect(sheet).not.toContainText("Blind date");
+});
+
 test("the ring and the pill knock together, then rest", async ({ page, backend }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   addBlindDate(backend.world, "asking");

@@ -105,7 +105,7 @@ struct GroupScreen: View {
                     .accessibilityIdentifier("group.timeZone")
                 }
 
-                if group.members.count >= Self.blindMinimum {
+                if group.blindDates == true, group.members.count >= Self.blindMinimum {
                     CardList(footnote: blindFailure ?? CasyStrings.blindSwitchFootnote) {
                         CardRow(CasyStrings.blindTitle, icon: "circle-dashed") {
                             Toggle(

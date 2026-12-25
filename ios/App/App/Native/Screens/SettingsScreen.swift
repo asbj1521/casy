@@ -159,6 +159,7 @@ struct SettingsList: View {
         // this id would throw a pushed Indstillinger back to Profil.
         .id(preferences.lang)
         .task { await notifications.readPermission() }
+        .task { if GroupsModel.shared.groups == nil { await GroupsModel.shared.load() } }
         .task(id: notifications.permission == .granted) {
             if notifications.permission == .granted { await notifications.loadKinds() }
         }
@@ -302,6 +303,12 @@ private struct NotificationsSection: View {
         "calendar_outdated", "blind_date",
     ]
 
+    /// Blind date (#311) only for somebody in a group that has them.
+    private var shown: [String] {
+        let blind = GroupsModel.shared.groups?.contains { $0.blindDates == true } == true
+        return Self.kinds.filter { $0 != "blind_date" || blind }
+    }
+
     /// NotificationsGroup: a switch row for each kind (the bell, 15 medium,
     /// iOS's own switch at the end, native on purpose); until iOS has allowed
     /// them one row that asks, after a no one that says where to undo it.
@@ -310,7 +317,7 @@ private struct NotificationsSection: View {
         case .granted:
             CardList(CasyStrings.pushTitle) {
                 if let off = model.off {
-                    ForEach(Self.kinds, id: \.self) { kind in
+                    ForEach(shown, id: \.self) { kind in
                         CardRow(CasyStrings.pushKind(kind), icon: "bell") {
                             Toggle(
                                 CasyStrings.pushKind(kind),
