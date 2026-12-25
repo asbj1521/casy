@@ -49,6 +49,13 @@ export interface AccountCalendars {
   accountLabel: string | null;
 }
 
+/** Busy times keyed by the provider's calendar id, and the calendars that couldn't be read. */
+export interface AccountBusy {
+  busy: Record<string, RawBusyInterval[]>;
+  /** What was stored for these is kept; they aren't free. */
+  failed: string[];
+}
+
 /** What an adapter offers. The token refresh, used only by syncs, has the same shape in both. */
 interface OAuthAdapter {
   consentUrl(redirectUri: string, state: string, lang: Lang): string;
@@ -59,7 +66,7 @@ interface OAuthAdapter {
     calendarIds: string[],
     timeMin: string,
     timeMax: string,
-  ): Promise<Record<string, RawBusyInterval[]>>;
+  ): Promise<AccountBusy>;
 }
 
 const ADAPTERS: Record<OAuthProvider, OAuthAdapter> = { google, outlook };
@@ -150,7 +157,7 @@ export function serveOAuthCallback(provider: OAuthProvider): void {
       if (!tokens.refresh_token) throw new Error(`${provider} did not return a refresh token`);
       const { calendars, accountLabel } = await adapter.listCalendars(tokens.access_token);
       const range = syncWindow();
-      const busy = await adapter.queryFreeBusy(
+      const { busy, failed } = await adapter.queryFreeBusy(
         tokens.access_token,
         calendars.map((c) => c.id),
         range.start.toISOString(),
@@ -167,7 +174,7 @@ export function serveOAuthCallback(provider: OAuthProvider): void {
         calendars: calendars.map((c) => ({
           externalId: c.id,
           displayName: c.name,
-          intervals: busy[c.id] ?? [],
+          intervals: failed.includes(c.id) ? null : (busy[c.id] ?? []),
         })),
       });
       // Several accounts per provider are fine: this replaces an older

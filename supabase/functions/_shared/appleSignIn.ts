@@ -73,6 +73,9 @@ async function appleError(res: Response): Promise<string> {
   return `HTTP ${res.status}`;
 }
 
+/** How long Apple gets to answer one call (#322). */
+const TIMEOUT_MS = 10_000;
+
 /**
  * Trade the sign-in's one-time code (good for five minutes) for a refresh
  * token, and the Apple user it belongs to. The identity token in the answer
@@ -92,6 +95,7 @@ export async function exchangeCode(
       code,
       grant_type: "authorization_code",
     }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Apple refused the code: ${await appleError(res)}`);
   const body = await res.json();
@@ -129,6 +133,7 @@ export async function revokeToken(refreshToken: string, key: AppleKey): Promise<
       token: refreshToken,
       token_type_hint: "refresh_token",
     }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (res.ok) return;
   const error = await appleError(res);

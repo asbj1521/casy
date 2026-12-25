@@ -22,7 +22,8 @@ export interface CalendarToStore {
   displayName: string | null;
   /** Casy may add events to it; left out (all but iCloud) means no. */
   writable?: boolean;
-  intervals: RawBusyInterval[];
+  /** Null when it couldn't be read this time: what was there before, if anything, is kept. */
+  intervals: RawBusyInterval[] | null;
 }
 
 export interface AccountToStore {
@@ -82,7 +83,7 @@ export async function fillConnection(
     const busyRows = account.calendars.flatMap((c) => {
       const sourceId = sourceIdOf.get(c.externalId);
       return sourceId
-        ? c.intervals.map((iv) => ({ source_id: sourceId, start_at: iv.start, end_at: iv.end }))
+        ? (c.intervals ?? []).map((iv) => ({ source_id: sourceId, start_at: iv.start, end_at: iv.end }))
         : [];
     });
     for (let i = 0; i < busyRows.length; i += BUSY_INSERT_CHUNK) {

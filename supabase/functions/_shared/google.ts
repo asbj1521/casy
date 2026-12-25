@@ -10,7 +10,7 @@
 import { requireEnv } from "./env.ts";
 import type { Lang } from "./i18n.ts";
 import type { RawBusyInterval } from "./intervals.ts";
-import type { AccountCalendars, OAuthTokens } from "./oauth.ts";
+import type { AccountBusy, AccountCalendars, OAuthTokens } from "./oauth.ts";
 import { isInvalidGrant, ReauthRequired } from "./reauth.ts";
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -21,6 +21,9 @@ const SCOPES = [
   "https://www.googleapis.com/auth/calendar.freebusy",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
 ].join(" ");
+
+/** How long Google gets to answer one call: a sync must never wait for good (#322). */
+const TIMEOUT_MS = 15_000;
 
 /** The app's OAuth client at Google, from the function's secrets. */
 function client() {
@@ -54,6 +57,7 @@ function tokenRequest(params: Record<string, string>): Promise<Response> {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ ...client(), ...params }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 }
 
@@ -121,6 +125,7 @@ export async function listCalendars(accessToken: string): Promise<AccountCalenda
 
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) {
       throw new Error(`Google calendarList failed: ${res.status} ${await res.text()}`);
@@ -149,15 +154,25 @@ export async function listCalendars(accessToken: string): Promise<AccountCalenda
  * smaller windows run sequentially, with each calendar's results merged
  * across chunks. Callers never see the chunking; they get back the same
  * shape as a single query over the whole range.
+ *
+ * A good answer can still say of one calendar that it couldn't be worked out
+ * (`errors`, with no busy times beside it). That one is `failed`, so its old
+ * busy times are kept (#318); only "notFound", a calendar that is gone, is
+ * empty. Failing for every calendar is the account's failure.
  */
 const MAX_CHUNK_DAYS = 90;
+
+interface FreeBusyEntry {
+  busy?: RawBusyInterval[];
+  errors?: { reason?: string }[];
+}
 
 async function queryFreeBusyChunk(
   accessToken: string,
   calendarIds: string[],
   timeMin: string,
   timeMax: string,
-): Promise<Record<string, RawBusyInterval[]>> {
+): Promise<Record<string, FreeBusyEntry>> {
   const res = await fetch(FREEBUSY_URL, {
     method: "POST",
     headers: {
@@ -169,18 +184,12 @@ async function queryFreeBusyChunk(
       timeMax,
       items: calendarIds.map((id) => ({ id })),
     }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`Google freeBusy failed: ${res.status} ${await res.text()}`);
   }
-  const body = await res.json();
-  const out: Record<string, RawBusyInterval[]> = {};
-  for (const [calendarId, entry] of Object.entries<{ busy?: RawBusyInterval[] }>(
-    body.calendars ?? {},
-  )) {
-    out[calendarId] = entry.busy ?? [];
-  }
-  return out;
+  return (await res.json()).calendars ?? {};
 }
 
 export async function queryFreeBusy(
@@ -188,9 +197,10 @@ export async function queryFreeBusy(
   calendarIds: string[],
   timeMin: string,
   timeMax: string,
-): Promise<Record<string, RawBusyInterval[]>> {
+): Promise<AccountBusy> {
   const merged: Record<string, RawBusyInterval[]> = {};
   for (const id of calendarIds) merged[id] = [];
+  const errors = new Map<string, string>();
 
   let chunkStart = new Date(timeMin);
   const end = new Date(timeMax);
@@ -204,10 +214,17 @@ export async function queryFreeBusy(
       chunkStart.toISOString(),
       chunkEnd.toISOString(),
     );
-    for (const [calendarId, intervals] of Object.entries(chunkResult)) {
-      (merged[calendarId] ??= []).push(...intervals);
+    for (const [calendarId, entry] of Object.entries(chunkResult)) {
+      const error = entry.errors?.[0];
+      if (error && error.reason !== "notFound") errors.set(calendarId, error.reason ?? "unknown");
+      (merged[calendarId] ??= []).push(...(entry.busy ?? []));
     }
     chunkStart = chunkEnd;
   }
-  return merged;
+  if (errors.size > 0) {
+    const reasons = [...new Set(errors.values())].join(", ");
+    if (errors.size === calendarIds.length) throw new Error(`Google freeBusy failed: ${reasons}`);
+    console.error(`Google couldn't work out ${errors.size} of the calendars: ${reasons}`);
+  }
+  return { busy: merged, failed: [...errors.keys()] };
 }

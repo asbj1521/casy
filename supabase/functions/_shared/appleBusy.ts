@@ -16,9 +16,8 @@ import {
   mapPool,
   type CalDavCredentials,
 } from "./caldav.ts";
-import { fetchFeedText, parseBusyIntervals } from "./ics.ts";
+import { blocksOf, fetchFeedText, parseBusyIntervals } from "./ics.ts";
 import { mergeIntervals, type RawBusyInterval } from "./intervals.ts";
-import { addMissingTimezones } from "./timezones.ts";
 
 // Calendars fetched at once: fast enough, gentle enough not to trip rate limits.
 const CALENDAR_CONCURRENCY = 4;
@@ -56,12 +55,52 @@ async function fetchSubscribedFeed(
   windowEnd: Date,
 ): Promise<RawBusyInterval[] | null> {
   try {
-    const text = addMissingTimezones(await fetchFeedText(feedUrl), windowStart, windowEnd);
-    return parseBusyIntervals(text, windowStart, windowEnd).intervals;
+    return parseBusyIntervals(await fetchFeedText(feedUrl), windowStart, windowEnd).intervals;
   } catch (err) {
     console.error("iCloud subscription feed failed", err instanceof Error ? err.message : err);
     return null;
   }
+}
+
+/**
+ * One calendar's event documents, read as one text: half the time of one at a
+ * time (#322). Documents that define time zones of their own are read together
+ * only with those that define them alike, as two may mean different things by
+ * one name. A text that can't be read is read document by document, so one odd
+ * event never sinks the others.
+ */
+export function readDocuments(
+  documents: string[],
+  windowStart: Date,
+  windowEnd: Date,
+): { intervals: RawBusyInterval[]; skipped: number } {
+  const byZones = new Map<string, string[]>();
+  for (const doc of documents) {
+    const zones = blocksOf(doc, "VTIMEZONE").join("\r\n");
+    byZones.set(zones, [...(byZones.get(zones) ?? []), doc]);
+  }
+  const intervals: RawBusyInterval[] = [];
+  let skipped = 0;
+  const read = (text: string) => {
+    const parsed = parseBusyIntervals(text, windowStart, windowEnd);
+    intervals.push(...parsed.intervals);
+    skipped += parsed.skipped;
+  };
+  for (const [zones, docs] of byZones) {
+    const events = docs.flatMap((doc) => blocksOf(doc, "VEVENT"));
+    try {
+      read(["BEGIN:VCALENDAR", zones, ...events, "END:VCALENDAR"].filter(Boolean).join("\r\n"));
+    } catch {
+      for (const doc of docs) {
+        try {
+          read(doc);
+        } catch {
+          skipped++;
+        }
+      }
+    }
+  }
+  return { intervals: mergeIntervals(intervals), skipped };
 }
 
 export async function fetchAppleBusy(
@@ -86,24 +125,15 @@ export async function fetchAppleBusy(
       return { id: cal.id, name: cal.name, writable: cal.writable, intervals: intervals ?? [] };
     }
     const documents = await fetchEventDocuments(creds, cal.url, windowStart, windowEnd);
-    const intervals: RawBusyInterval[] = [];
-    for (const doc of documents) {
-      for (const uid of eventUids(doc)) uids.add(uid);
-      try {
-        // iCloud names time zones without defining them; fill those in first.
-        const complete = addMissingTimezones(doc, windowStart, windowEnd);
-        intervals.push(...parseBusyIntervals(complete, windowStart, windowEnd).intervals);
-      } catch {
-        // One unreadable event (an odd time zone, say) must not sink the
-        // whole account. It is counted so the user is told, not hidden.
-        skippedEvents++;
-      }
-    }
+    for (const doc of documents) for (const uid of eventUids(doc)) uids.add(uid);
+    const { intervals, skipped } = readDocuments(documents, windowStart, windowEnd);
+    // Counted so the user is told, not hidden.
+    skippedEvents += skipped;
     return {
       id: cal.id,
       name: cal.name,
       writable: cal.writable,
-      intervals: mergeIntervals(intervals),
+      intervals,
     };
   });
   return { calendars: fetched, skippedEvents, uids, failedFeeds };

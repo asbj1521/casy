@@ -17,7 +17,7 @@
  */
 import ICAL from "npm:ical.js@2.2.1";
 import { mergeIntervals, type RawBusyInterval } from "./intervals.ts";
-import { DEFAULT_ZONE, wallClockToUtc } from "./timezones.ts";
+import { addMissingTimezones, DEFAULT_ZONE, wallClockToUtc } from "./timezones.ts";
 
 /** A problem with the feed or URL that is safe to show to the user as-is. */
 export class IcsError extends Error {}
@@ -63,7 +63,8 @@ export function stripToTimingLines(raw: string): string {
   let skipDepth = 0; // >0 while inside a component we are dropping
   for (const line of unfolded.split(/\r?\n/)) {
     const m = line.match(/^([A-Za-z0-9-]+)/);
-    if (!m) continue;
+    // A line without a colon has no value, and would stop the whole feed.
+    if (!m || !line.includes(":")) continue;
     const name = m[1].toUpperCase();
     if (name === "BEGIN") {
       const component = line
@@ -90,7 +91,12 @@ export function stripToTimingLines(raw: string): string {
 // ---------------------------------------------------------------------------
 
 // Hard stops so a hostile or odd feed can't make us loop or allocate forever.
+// Occurrences before the window have a limit of their own: counted together, a
+// daily event begun in 2012 used up its share before it reached today.
 const MAX_OCCURRENCES_PER_EVENT = 5000;
+const MAX_OCCURRENCES_BEFORE = 20_000;
+// And one for the whole feed, about half a second's work: a call may use two.
+const MAX_OCCURRENCES_BEFORE_IN_ALL = 100_000;
 const MAX_INTERVALS = 50_000;
 
 export interface ParsedFeed {
@@ -98,13 +104,32 @@ export interface ParsedFeed {
   calendarName: string | null;
   /** Merged busy intervals clipped to the requested window, UTC ISO strings. */
   intervals: RawBusyInterval[];
+  /** Events left out because they can't be read: no start, a bad date, a zone nobody knows. */
+  skipped: number;
+}
+
+/** The whole components of one kind in an ICS text, as written. */
+export function blocksOf(text: string, component: "VEVENT" | "VTIMEZONE"): string[] {
+  const block = `^BEGIN:${component}[ \\t]*\\r?\\n[\\s\\S]*?^END:${component}`;
+  return text.match(new RegExp(block, "gim")) ?? [];
+}
+
+function canParse(event: string): boolean {
+  try {
+    ICAL.parse(["BEGIN:VCALENDAR", event, "END:VCALENDAR"].join("\r\n"));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Busy intervals in [windowStart, windowEnd) from raw ICS text. Every event
- * blocks time unless it is TRANSPARENT (shown as free) or CANCELLED. Throws
- * IcsError for feeds that aren't calendars or that use a time zone we can't
- * resolve (rather than silently placing events at the wrong hour).
+ * blocks time unless it is TRANSPARENT (shown as free) or CANCELLED. An event
+ * that can't be read, or that names a time zone we can't resolve, is left out
+ * and counted, rather than placed at the wrong hour or stopping the rest
+ * (#319). Throws IcsError for feeds that aren't calendars, and when not one
+ * event could be read: that is a feed we don't understand, not an empty one.
  */
 export function parseBusyIntervals(raw: string, windowStart: Date, windowEnd: Date): ParsedFeed {
   if (!/BEGIN:VCALENDAR/i.test(raw)) {
@@ -112,8 +137,28 @@ export function parseBusyIntervals(raw: string, windowStart: Date, windowEnd: Da
   }
 
   let root: InstanceType<typeof ICAL.Component>;
+  let skipped = 0;
   try {
-    root = new ICAL.Component(ICAL.parse(stripToTimingLines(raw)));
+    // Zones named but not defined are filled in, as iCloud's never are defined.
+    const lines = addMissingTimezones(stripToTimingLines(raw), windowStart, windowEnd);
+    try {
+      root = new ICAL.Component(ICAL.parse(lines));
+    } catch (err) {
+      // One bad value (a repeat rule that isn't one) stops the library altogether:
+      // the events it can't read are found one at a time and left out.
+      const events = blocksOf(lines, "VEVENT");
+      const good = events.filter(canParse);
+      if (good.length === 0) throw err;
+      skipped = events.length - good.length;
+      const zones = blocksOf(lines, "VTIMEZONE");
+      const own = lines
+        .slice(0, lines.search(/^BEGIN:(VEVENT|VTIMEZONE)/im))
+        .split("\r\n")
+        .filter(Boolean);
+      root = new ICAL.Component(
+        ICAL.parse([...own, ...zones, ...good, "END:VCALENDAR"].join("\r\n")),
+      );
+    }
   } catch (err) {
     console.error("ICS parse failed", err);
     throw new IcsError("Couldn't read that calendar feed. Is it a valid .ics link?");
@@ -138,23 +183,40 @@ export function parseBusyIntervals(raw: string, windowStart: Date, windowEnd: Da
   // event with the same UID.
   const events: InstanceType<typeof ICAL.Event>[] = [];
   const exceptions: InstanceType<typeof ICAL.Event>[] = [];
-  for (const vevent of root.getAllSubcomponents("vevent")) {
-    // TZID is single-valued; the library types it as string | string[].
-    const tzid = vevent.getFirstProperty("dtstart")?.getParameter("tzid") as string | undefined;
-    if (tzid && !knownZones.has(tzid)) {
-      throw new IcsError(
-        `This feed uses the time zone "${tzid}" without defining it, so event times can't be placed reliably.`,
-      );
+  let unread: unknown;
+  /** Do something with one event; one that can't be read is counted, and the rest go on. */
+  const each = (read: () => void) => {
+    try {
+      read();
+    } catch (err) {
+      if (err instanceof IcsError) throw err;
+      skipped++;
+      unread = err;
     }
-    const ev = new ICAL.Event(vevent);
-    (vevent.hasProperty("recurrence-id") ? exceptions : events).push(ev);
+  };
+  const vevents = root.getAllSubcomponents("vevent");
+  const total = vevents.length + skipped;
+  for (const vevent of vevents) {
+    each(() => {
+      const start = vevent.getFirstProperty("dtstart");
+      if (!start?.getFirstValue()) throw new Error("no start");
+      // TZID is single-valued; the library types it as string | string[].
+      const tzid = start.getParameter("tzid") as string | undefined;
+      if (tzid && !knownZones.has(tzid)) throw new Error(`unknown time zone "${tzid}"`);
+      // `exceptions: []`: left to itself, the library ties every moved meeting in
+      // the feed to every series, and other meetings at that time are lost.
+      const ev = new ICAL.Event(vevent, { exceptions: [] });
+      (vevent.hasProperty("recurrence-id") ? exceptions : events).push(ev);
+    });
   }
   const byUid = new Map(events.map((e) => [e.uid, e]));
   const standalone = [...events];
   for (const ex of exceptions) {
     const master = byUid.get(ex.uid);
-    if (master && master.isRecurring()) master.relateException(ex);
-    else standalone.push(ex); // orphan exception: treat as a normal event
+    each(() => {
+      if (master && master.isRecurring()) master.relateException(ex);
+      else standalone.push(ex); // orphan exception: treat as a normal event
+    });
   }
 
   const toDate = (t: InstanceType<typeof ICAL.Time>): Date => {
@@ -192,28 +254,51 @@ export function parseBusyIntervals(raw: string, windowStart: Date, windowEnd: Da
     if (e > s) collected.push({ start: s.toISOString(), end: e.toISOString() });
   };
 
+  let beforeInAll = 0;
   for (const ev of standalone) {
-    if (!ev.isRecurring()) {
-      if (blocks(ev, ev.startDate.isDate)) add(toDate(ev.startDate), toDate(ev.endDate));
-    } else {
-      const it = ev.iterator();
-      for (
-        let n = 0, next = it.next();
-        next && n < MAX_OCCURRENCES_PER_EVENT;
-        n++, next = it.next()
-      ) {
-        const d = ev.getOccurrenceDetails(next);
-        const start = toDate(d.startDate);
-        if (start >= windowEnd) break; // occurrences come in ascending order
-        if (blocks(d.item, d.startDate.isDate)) add(start, toDate(d.endDate));
+    each(() => {
+      if (!ev.isRecurring()) {
+        if (blocks(ev, ev.startDate.isDate)) add(toDate(ev.startDate), toDate(ev.endDate));
+        return;
       }
-    }
+      const it = ev.iterator();
+      let before = 0;
+      let within = 0;
+      for (let next = it.next(); next; next = it.next()) {
+        // By when each was meant to be, which comes in ascending order: one
+        // moved past the window must not end the series.
+        const planned = toDate(next);
+        if (planned >= windowEnd) break;
+        if (planned >= windowStart) {
+          if (++within > MAX_OCCURRENCES_PER_EVENT) break;
+        } else {
+          if (++before > MAX_OCCURRENCES_BEFORE) throw new Error("begun too long ago");
+          if (++beforeInAll > MAX_OCCURRENCES_BEFORE_IN_ALL) {
+            throw new IcsError("That feed has too many events to import.");
+          }
+        }
+        const d = ev.getOccurrenceDetails(next);
+        if (blocks(d.item, d.startDate.isDate)) add(toDate(d.startDate), toDate(d.endDate));
+      }
+    });
     if (collected.length > MAX_INTERVALS) {
       throw new IcsError("That feed has too many events to import.");
     }
   }
 
-  return { calendarName, intervals: mergeIntervals(collected) };
+  if (skipped > 0) {
+    // What the library says can quote the feed; how many is enough for the logs.
+    console.error(`ICS: ${skipped} of ${total} events couldn't be read`);
+    if (skipped >= total) {
+      const zone = /unknown time zone "(.*)"/.exec(String(unread))?.[1];
+      throw new IcsError(
+        zone
+          ? `This feed uses the time zone "${zone}" without defining it, so event times can't be placed reliably.`
+          : "Couldn't read that calendar feed. Is it a valid .ics link?",
+      );
+    }
+  }
+  return { calendarName, intervals: mergeIntervals(collected), skipped };
 }
 
 // ---------------------------------------------------------------------------

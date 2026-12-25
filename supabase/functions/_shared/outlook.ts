@@ -29,7 +29,7 @@
 import { requireEnv } from "./env.ts";
 import type { Lang } from "./i18n.ts";
 import { mergeIntervals, type RawBusyInterval } from "./intervals.ts";
-import type { AccountCalendars, OAuthTokens } from "./oauth.ts";
+import type { AccountBusy, AccountCalendars, OAuthTokens } from "./oauth.ts";
 import { isInvalidGrant, ReauthRequired } from "./reauth.ts";
 import { DEFAULT_ZONE, wallClockToUtc } from "./timezones.ts";
 
@@ -52,6 +52,9 @@ const SCOPES = [
   "https://graph.microsoft.com/Calendars.Read",
   "https://graph.microsoft.com/User.Read",
 ].join(" ");
+
+/** How long Microsoft gets to answer one call: a sync must never wait for good (#322). */
+const TIMEOUT_MS = 15_000;
 
 /** The app's OAuth client at Microsoft, from the function's secrets. */
 function client() {
@@ -82,6 +85,7 @@ function tokenRequest(params: Record<string, string>): Promise<Response> {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ ...client(), scope: SCOPES, ...params }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 }
 
@@ -133,6 +137,16 @@ export interface GraphEvent {
   isAllDay?: boolean;
 }
 
+/** Graph answered, and the answer was an error. */
+class GraphError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** GET a Graph URL as JSON, backing off on throttling (429) a couple of times. */
 async function graphGet<T>(accessToken: string, url: string): Promise<T> {
   for (let attempt = 0; ; attempt++) {
@@ -143,6 +157,7 @@ async function graphGet<T>(accessToken: string, url: string): Promise<T> {
         // "append Z" normalisation below honest if a default ever changes.
         Prefer: 'outlook.timezone="UTC"',
       },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.status === 429 && attempt < 2) {
       const waitSec = Math.min(Number(res.headers.get("Retry-After")) || 2, 20);
@@ -153,7 +168,8 @@ async function graphGet<T>(accessToken: string, url: string): Promise<T> {
       // Graph often answers 401 with an empty body; the reason then lives in
       // WWW-Authenticate, so include it (never the token) in the error.
       const wwwAuth = res.headers.get("WWW-Authenticate");
-      throw new Error(
+      throw new GraphError(
+        res.status,
         `Microsoft Graph ${res.status} for ${new URL(url).pathname}: ${await res.text()}` +
           (wwwAuth ? ` [WWW-Authenticate: ${wwwAuth}]` : "") +
           ` [request-id: ${res.headers.get("request-id") ?? "n/a"}]`,
@@ -276,27 +292,49 @@ async function queryCalendarChunk(
  * Calendars are queried sequentially rather than in parallel: Outlook limits
  * concurrent requests per mailbox (documented as 4), and throttling costs
  * more than it saves.
+ *
+ * One calendar that can't be read fails alone (#318): it is `failed`, and its
+ * old busy times are kept. Failing for every calendar is the account's failure.
  */
 export async function queryFreeBusy(
   accessToken: string,
   calendarIds: string[],
   timeMin: string,
   timeMax: string,
-): Promise<Record<string, RawBusyInterval[]>> {
+): Promise<AccountBusy> {
   const result: Record<string, RawBusyInterval[]> = {};
+  const failed: string[] = [];
+  let lastError: unknown;
   const rangeEnd = new Date(timeMax);
 
   for (const calendarId of calendarIds) {
     const collected: RawBusyInterval[] = [];
     let chunkStart = new Date(timeMin);
-    while (chunkStart < rangeEnd) {
-      const chunkEnd = new Date(
-        Math.min(chunkStart.getTime() + MAX_CHUNK_DAYS * 24 * 60 * 60 * 1000, rangeEnd.getTime()),
-      );
-      collected.push(...(await queryCalendarChunk(accessToken, calendarId, chunkStart, chunkEnd)));
-      chunkStart = chunkEnd;
+    try {
+      while (chunkStart < rangeEnd) {
+        const chunkEnd = new Date(
+          Math.min(chunkStart.getTime() + MAX_CHUNK_DAYS * 24 * 60 * 60 * 1000, rangeEnd.getTime()),
+        );
+        collected.push(
+          ...(await queryCalendarChunk(accessToken, calendarId, chunkStart, chunkEnd)),
+        );
+        chunkStart = chunkEnd;
+      }
+    } catch (err) {
+      // No answer at all, a refused login or too many calls: the account's
+      // trouble, and the next calendar would only meet it again.
+      if (!(err instanceof GraphError) || err.status === 401 || err.status === 429) throw err;
+      if (err.status !== 404) {
+        console.error("one Outlook calendar couldn't be read", err);
+        failed.push(calendarId);
+        lastError = err;
+        continue;
+      }
+      // Deleted in Outlook: nothing in it any more.
+      collected.length = 0;
     }
     result[calendarId] = mergeIntervals(collected);
   }
-  return result;
+  if (calendarIds.length > 0 && failed.length === calendarIds.length) throw lastError;
+  return { busy: result, failed };
 }

@@ -1,6 +1,7 @@
 // Run with: deno test --node-modules-dir=none --allow-all supabase/functions/_shared/
-import { assertEquals } from "jsr:@std/assert@1";
-import { parseBusyIntervals } from "./ics.ts";
+import { assertEquals, assertThrows } from "jsr:@std/assert@1";
+import { readDocuments } from "./appleBusy.ts";
+import { IcsError, parseBusyIntervals } from "./ics.ts";
 import { wallClockToUtc } from "./timezones.ts";
 
 const FROM = new Date("2026-01-01T00:00:00Z");
@@ -94,4 +95,130 @@ Deno.test("wall-clock times convert across daylight saving changes", () => {
   assertEquals(cph(2026, 3, 29, 2, 30), "2026-03-29T01:30:00.000Z"); // skipped hour lands an hour later
   assertEquals(cph(2026, 10, 25), "2026-10-24T22:00:00.000Z");
   assertEquals(cph(2026, 10, 26), "2026-10-25T23:00:00.000Z");
+});
+
+const LUNCH = ["DTSTART:20261001T100000Z", "DTEND:20261001T110000Z"];
+const LUNCH_BUSY = { start: "2026-10-01T10:00:00.000Z", end: "2026-10-01T11:00:00.000Z" };
+
+Deno.test("moving one weekly meeting leaves another at the same time alone (#319)", () => {
+  const weekly = (uid: string, ...more: string[]) => [
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    "DTSTART:20261005T100000Z",
+    "DTEND:20261005T110000Z",
+    ...more,
+    "END:VEVENT",
+  ];
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    ...weekly("moved", "RRULE:FREQ=WEEKLY;COUNT=2"),
+    ...weekly("other", "RRULE:FREQ=WEEKLY;COUNT=2"),
+    "BEGIN:VEVENT",
+    "UID:moved",
+    "RECURRENCE-ID:20261012T100000Z",
+    "DTSTART:20261013T140000Z",
+    "DTEND:20261013T150000Z",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  assertEquals(busy(ics), [
+    { start: "2026-10-05T10:00:00.000Z", end: "2026-10-05T11:00:00.000Z" },
+    { start: "2026-10-12T10:00:00.000Z", end: "2026-10-12T11:00:00.000Z" }, // the other one
+    { start: "2026-10-13T14:00:00.000Z", end: "2026-10-13T15:00:00.000Z" }, // the moved one
+  ]);
+});
+
+Deno.test("a meeting moved past the window doesn't end its series", () => {
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "BEGIN:VEVENT",
+    "UID:a",
+    "DTSTART:20261005T100000Z",
+    "DTEND:20261005T110000Z",
+    "RRULE:FREQ=WEEKLY;COUNT=2",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:a",
+    "RECURRENCE-ID:20261005T100000Z",
+    "DTSTART:20270205T100000Z",
+    "DTEND:20270205T110000Z",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  assertEquals(busy(ics), [{ start: "2026-10-12T10:00:00.000Z", end: "2026-10-12T11:00:00.000Z" }]);
+});
+
+Deno.test("one event that can't be read is counted, and the rest are used (#319)", () => {
+  const odd: Record<string, string[]> = {
+    "no start": ["DTEND:20261002T110000Z"],
+    "a bad date": ["DTSTART:not-a-date", "DTEND:20261002T110000Z"],
+    "a line without a value": ["DTSTART", "DTEND:20261002T110000Z"],
+    "a zone nobody knows": ["DTSTART;TZID=Mars/Base:20261002T100000", "DTEND:20261002T110000Z"],
+    "a bad rule": ["DTSTART:20261002T100000Z", "RRULE:FREQ=SOMETIMES"],
+  };
+  for (const [name, lines] of Object.entries(odd)) {
+    const parsed = parseBusyIntervals(feed(LUNCH, lines), FROM, TO);
+    assertEquals([parsed.intervals, parsed.skipped], [[LUNCH_BUSY], 1], name);
+  }
+});
+
+Deno.test("a feed where nothing can be read isn't an empty calendar", () => {
+  assertThrows(() => busy(feed(["DTSTART;TZID=Mars/Base:20261002T100000"])), IcsError, "Mars/Base");
+});
+
+Deno.test("a zone named but not defined is filled in", () => {
+  const cph = "TZID=Europe/Copenhagen";
+  const ics = feed([`DTSTART;${cph}:20261001T120000`, `DTEND;${cph}:20261001T130000`]);
+  assertEquals(busy(ics), [LUNCH_BUSY]);
+});
+
+Deno.test("a daily event begun in 2012 still counts today", () => {
+  const ics = feed(["DTSTART:20120101T100000Z", "DTEND:20120101T110000Z", "RRULE:FREQ=DAILY"]);
+  assertEquals(busy(ics).length, 365);
+});
+
+Deno.test("Apple's events read as one text are the same as one at a time (#322)", () => {
+  const zone = (offset: string) => [
+    "BEGIN:VTIMEZONE",
+    "TZID:Customized Time Zone",
+    "BEGIN:STANDARD",
+    "DTSTART:19700101T000000",
+    `TZOFFSETFROM:${offset}`,
+    `TZOFFSETTO:${offset}`,
+    "END:STANDARD",
+    "END:VTIMEZONE",
+  ];
+  const doc = (uid: string, zones: string[], ...lines: string[]) =>
+    [
+      "BEGIN:VCALENDAR",
+      ...zones,
+      "BEGIN:VEVENT",
+      `UID:${uid}`,
+      ...lines,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+  const own = ["DTSTART;TZID=Customized Time Zone:20261003T100000", "DURATION:PT1H"];
+  const { intervals, skipped } = readDocuments(
+    [
+      doc("a", [], ...LUNCH),
+      doc("b", [], "DTSTART;TZID=Europe/Copenhagen:20261002T120000", "DURATION:PT1H"),
+      // The same name for two zones: each keeps its own.
+      doc("c", zone("+0200"), ...own),
+      doc("d", zone("-0500"), ...own),
+      doc("e", [], "DTEND:20261002T110000Z"),
+      "not a calendar",
+    ],
+    FROM,
+    TO,
+  );
+  assertEquals(intervals, [
+    LUNCH_BUSY,
+    { start: "2026-10-02T10:00:00.000Z", end: "2026-10-02T11:00:00.000Z" },
+    { start: "2026-10-03T08:00:00.000Z", end: "2026-10-03T09:00:00.000Z" },
+    { start: "2026-10-03T15:00:00.000Z", end: "2026-10-03T16:00:00.000Z" },
+  ]);
+  assertEquals(skipped, 1);
 });

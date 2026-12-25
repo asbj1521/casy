@@ -226,6 +226,97 @@ Deno.test(
   },
 );
 
+/* ---- One calendar in the account that can't be read (#318) ---- */
+
+const TWO = [
+  { id: "source-a", external_calendar_id: "a" },
+  { id: "source-b", external_calendar_id: "b" },
+];
+const OLD_B = {
+  source_id: "source-b",
+  start_at: "2026-10-05T08:00:00.000Z",
+  end_at: "2026-10-05T09:00:00.000Z",
+};
+const tokens = async () => ({
+  access_token: await encryptSecret("good-access", KEY),
+  refresh_token: await encryptSecret("refresh", KEY),
+  expires_at: "2026-09-20T12:30:00.000Z",
+});
+
+/** The sources with a busy time after a sync of `provider`, or null if nothing was replaced. */
+async function syncedSources(
+  provider: "google" | "outlook",
+  respond: (url: string) => Response,
+): Promise<{ ok: boolean; sources: string[] | null }> {
+  const { db, rpcs } = fakeDb(await tokens(), TWO, [OLD_B]);
+  const net = stubFetch(respond);
+  try {
+    const { ok } = await syncConnection(db, { id: "conn-1", provider }, KEY, NOW);
+    const blocks = rpcs[0]?.args.p_blocks as { source_id: string }[] | undefined;
+    return { ok, sources: blocks ? [...new Set(blocks.map((b) => b.source_id))] : null };
+  } finally {
+    net.restore();
+  }
+}
+
+const BUSY = [{ start: "2026-10-02T08:00:00Z", end: "2026-10-02T09:00:00Z" }];
+const googleAnswer = (a: unknown, b: unknown) => () =>
+  new Response(JSON.stringify({ calendars: { a, b } }), { status: 200 });
+const trouble = (reason: string) => ({ errors: [{ domain: "global", reason }], busy: [] });
+
+Deno.test("a Google calendar Google can't work out keeps its busy times", async () => {
+  assertEquals(
+    await syncedSources("google", googleAnswer({ busy: BUSY }, trouble("internalError"))),
+    { ok: true, sources: ["source-a", "source-b"] },
+  );
+});
+
+Deno.test("a Google calendar that is gone is emptied", async () => {
+  assertEquals(await syncedSources("google", googleAnswer({ busy: BUSY }, trouble("notFound"))), {
+    ok: true,
+    sources: ["source-a"],
+  });
+});
+
+Deno.test("Google failing for every calendar is a failed sync that replaces nothing", async () => {
+  const all = googleAnswer(trouble("internalError"), trouble("internalError"));
+  assertEquals(await syncedSources("google", all), { ok: false, sources: null });
+});
+
+const outlookAnswer = (statusOfB: number) => (url: string) =>
+  url.includes("/calendars/b/")
+    ? new Response("{}", { status: statusOfB })
+    : new Response(
+        JSON.stringify({
+          value: [
+            {
+              start: { dateTime: "2026-10-02T08:00:00.0000000" },
+              end: { dateTime: "2026-10-02T09:00:00.0000000" },
+              showAs: "busy",
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+
+Deno.test("an Outlook calendar that fails keeps its busy times; the rest still syncs", async () => {
+  assertEquals(await syncedSources("outlook", outlookAnswer(500)), {
+    ok: true,
+    sources: ["source-a", "source-b"],
+  });
+});
+
+Deno.test("an Outlook calendar deleted there is emptied; the rest still syncs", async () => {
+  assertEquals(await syncedSources("outlook", outlookAnswer(404)), {
+    ok: true,
+    sources: ["source-a"],
+  });
+});
+
+Deno.test("Microsoft refusing the login is the account's failure", async () => {
+  assertEquals(await syncedSources("outlook", outlookAnswer(401)), { ok: false, sources: null });
+});
+
 /* ---- iCloud: subscriptions read from their own feed ---- */
 
 const multistatus = (responses: string) =>

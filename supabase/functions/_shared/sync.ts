@@ -216,7 +216,7 @@ interface Fresh {
   writable?: Record<string, boolean>;
   /** Every event UID in the whole account (iCloud only), for markGoneEntries. */
   seenUids?: Set<string>;
-  /** Calendar ids that couldn't be read this time (iCloud subscriptions); their old blocks are kept. */
+  /** Calendar ids that couldn't be read this time; their old blocks are kept. */
   failed?: string[];
 }
 
@@ -244,7 +244,7 @@ async function fetchFresh(
         now,
         google.refreshAccessToken,
       );
-      return { busy: await google.queryFreeBusy(accessToken, externalIds, from, to) };
+      return await google.queryFreeBusy(accessToken, externalIds, from, to);
     }
     case "outlook": {
       const accessToken = await oauthAccess(
@@ -255,7 +255,7 @@ async function fetchFresh(
         now,
         outlook.refreshAccessToken,
       );
-      return { busy: await outlook.queryFreeBusy(accessToken, externalIds, from, to) };
+      return await outlook.queryFreeBusy(accessToken, externalIds, from, to);
     }
     case "apple": {
       if (!secrets.caldav_username || !secrets.caldav_password) {

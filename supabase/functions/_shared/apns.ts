@@ -111,6 +111,9 @@ const WAKE: Push = {
   body: { aps: { "content-available": 1 }, wake: "calendars" },
 };
 
+/** How long Apple gets to answer one push (#322). */
+const TIMEOUT_MS = 10_000;
+
 /** What Apple made of one push. */
 type Outcome =
   | { result: "sent" }
@@ -124,18 +127,27 @@ async function sendTo(
   push: Push,
   key: ApnsKey,
 ): Promise<Outcome> {
-  const res = await fetch(`${HOSTS[environment]}/3/device/${deviceToken}`, {
-    method: "POST",
-    headers: {
-      authorization: `bearer ${await providerToken(key)}`,
-      "apns-topic": APPLE_CLIENT_ID,
-      "apns-push-type": push.type,
-      "apns-priority": push.priority,
-      "apns-expiration": String(Math.floor(Date.now() / 1000) + push.keepS),
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(push.body),
-  });
+  // Outside the try: a key we can't use is ours to hear about.
+  const token = await providerToken(key);
+  let res: Response;
+  try {
+    res = await fetch(`${HOSTS[environment]}/3/device/${deviceToken}`, {
+      method: "POST",
+      headers: {
+        authorization: `bearer ${token}`,
+        "apns-topic": APPLE_CLIENT_ID,
+        "apns-push-type": push.type,
+        "apns-priority": push.priority,
+        "apns-expiration": String(Math.floor(Date.now() / 1000) + push.keepS),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(push.body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (err) {
+    // This phone's push only: the next one's still goes out.
+    return { result: "failed", reason: err instanceof Error ? err.name : "no answer" };
+  }
   if (res.ok) return { result: "sent" };
   let reason = `HTTP ${res.status}`;
   try {
