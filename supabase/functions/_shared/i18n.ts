@@ -79,6 +79,7 @@ export const DANISH: Record<string, string> = {
   "You have looked up too many email addresses today. Try again tomorrow.":
     "Du har slået for mange e-mailadresser op i dag. Prøv igen i morgen.",
   "This group is full (20 members).": "Gruppen er fuld (20 medlemmer).",
+  "That person isn't one of your friends.": "Personen er ikke en af dine venner.",
   "You can only share calendars with your friends.": "Du kan kun dele kalender med dine venner.",
   "That question is no longer open.": "Spørgsmålet er ikke åbent længere.",
   "Say yes or no.": "Svar ja eller nej.",
