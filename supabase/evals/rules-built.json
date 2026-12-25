@@ -6,7 +6,7 @@
     "Familien": ["Karen", "Ole", "Sofie"],
     "Sejlgruppen": ["Per", "Bo", "Lis", "Kim", "Eva", "Tom", "Mia"],
     "Kollegerne": ["Lars", "Nina", "Omar"],
-    "Ikke Almene Ha'ere": ["Sara", "Malte", "Liv"]
+    "Ikke Enige Fa'ere": ["Sara", "Malte", "Liv"]
   },
   "own": {
     "busy": [
@@ -2520,41 +2520,41 @@
     },
     {
       "lang": "da",
-      "say": "Jeg vil ikke mødes med ikke almene i vinterferien",
+      "say": "Jeg vil ikke mødes med ikke enige i vinterferien",
       "when": [
-        ["2028-02-16 18:00-20:00", "block", "Ikke Almene Ha'ere"],
+        ["2028-02-16 18:00-20:00", "block", "Ikke Enige Fa'ere"],
         ["2028-02-16 18:00-20:00", "ok", "Fodbold"],
-        ["2027-05-12 18:00-20:00", "ok", "Ikke Almene Ha'ere"]
+        ["2027-05-12 18:00-20:00", "ok", "Ikke Enige Fa'ere"]
       ]
     },
     {
       "lang": "da",
       "say": "min gruppe",
-      "earlier": ["Jeg vil ikke mødes med ikke almene i vinterferien"],
-      "asked": "Hvem er \"ikke almene\": en gruppe, en person eller noget andet?",
+      "earlier": ["Jeg vil ikke mødes med ikke enige i vinterferien"],
+      "asked": "Hvem er \"ikke enige\": en gruppe, en person eller noget andet?",
       "when": [
-        ["2028-02-16 18:00-20:00", "block", "Ikke Almene Ha'ere"],
+        ["2028-02-16 18:00-20:00", "block", "Ikke Enige Fa'ere"],
         ["2028-02-16 18:00-20:00", "ok", "Fodbold"],
-        ["2027-05-12 18:00-20:00", "ok", "Ikke Almene Ha'ere"]
+        ["2027-05-12 18:00-20:00", "ok", "Ikke Enige Fa'ere"]
       ]
     },
     {
       "lang": "da",
-      "say": "ikke almene",
-      "earlier": ["Jeg vil ikke mødes med ikke almene i vinterferien", "min gruppe"],
-      "asked": "Hvilken gruppe mener du med \"min gruppe\": Fodbold, Brætspil, Familien, Sejlgruppen, Kollegerne eller Ikke Almene Ha'ere?",
+      "say": "ikke enige",
+      "earlier": ["Jeg vil ikke mødes med ikke enige i vinterferien", "min gruppe"],
+      "asked": "Hvilken gruppe mener du med \"min gruppe\": Fodbold, Brætspil, Familien, Sejlgruppen, Kollegerne eller Ikke Enige Fa'ere?",
       "when": [
-        ["2028-02-16 18:00-20:00", "block", "Ikke Almene Ha'ere"],
+        ["2028-02-16 18:00-20:00", "block", "Ikke Enige Fa'ere"],
         ["2028-02-16 18:00-20:00", "ok", "Fodbold"],
-        ["2027-05-12 18:00-20:00", "ok", "Ikke Almene Ha'ere"]
+        ["2027-05-12 18:00-20:00", "ok", "Ikke Enige Fa'ere"]
       ]
     },
     {
       "lang": "da",
-      "say": "Kun weekender med Ikke Almene Ha'ere",
+      "say": "Kun weekender med Ikke Enige Fa'ere",
       "when": [
-        ["2027-05-12 18:00-20:00", "block", "Ikke Almene Ha'ere"],
-        ["2027-05-15 12:00-14:00", "ok", "Ikke Almene Ha'ere"],
+        ["2027-05-12 18:00-20:00", "block", "Ikke Enige Fa'ere"],
+        ["2027-05-15 12:00-14:00", "ok", "Ikke Enige Fa'ere"],
         ["2027-05-12 18:00-20:00", "ok", "Fodbold"]
       ]
     },

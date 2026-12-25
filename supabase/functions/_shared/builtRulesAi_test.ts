@@ -808,18 +808,18 @@ Deno.test("their groups go to the AI as numbers, where the words name one for ce
   const theirs = {
     groups: [
       ...world.groups,
-      { id: "g-odd", name: "Ikke Almene Ha'ere", memberIds: ["me"] },
+      { id: "g-odd", name: "Ikke Enige Fa'ere", memberIds: ["me"] },
       { id: "g-sail", name: "Sejl Holdet", memberIds: ["me"] },
       { id: "g-sail2", name: "Sejl Klubben", memberIds: ["me"] },
     ],
   };
   const mark = (text: string, extra: Record<string, unknown> = {}) =>
     marked(readBuiltRequest({ text, built: true, ...extra })!, theirs);
-  const odd = mark("jeg vil ikke mødes med ikke almene i vinterferien");
+  const odd = mark("jeg vil ikke mødes med ikke enige i vinterferien");
   assertEquals(odd.request.text, "jeg vil ikke mødes med #1 i vinterferien");
   assertEquals(odd.ids, ["g-odd"]);
   // The whole name, a word with the ending it is spoken with, and both at once.
-  const both = mark("Ikke Almene Ha'ere og fodbolden, ikke familien om mandagen");
+  const both = mark("Ikke Enige Fa'ere og fodbolden, ikke familien om mandagen");
   assertEquals(both.request.text, "#1 og #2, ikke #3 om mandagen");
   assertEquals(both.ids, ["g-odd", "g-football", "g-family"]);
   // One word of a longer name is no name, and words that fit two groups are asked about.
@@ -828,8 +828,8 @@ Deno.test("their groups go to the AI as numbers, where the words name one for ce
   assertEquals(mark("ikke sejl klubben om mandagen").request.text, "ikke #1 om mandagen");
   // What they wrote before, and our question, the same way, with the numbers of the proposal first.
   const answered = mark("min gruppe", {
-    earlier: ["ikke med ikke almene"],
-    asked: 'Hvem er "ikke almene": en gruppe eller en person?',
+    earlier: ["ikke med ikke enige"],
+    asked: 'Hvem er "ikke enige": en gruppe eller en person?',
     current: {
       rules: [],
       built: [
@@ -854,7 +854,7 @@ Deno.test("their groups go to the AI as numbers, where the words name one for ce
   );
   assertEquals(message.includes("#1 is one of their groups, #2 is one of their groups"), true);
   assertEquals(message.includes("What we asked them, which they answer now"), true);
-  assertEquals(message.includes("Almene"), false);
+  assertEquals(message.includes("Enige"), false);
 });
 
 Deno.test("a group's number is never a person, nor a person's a group", () => {

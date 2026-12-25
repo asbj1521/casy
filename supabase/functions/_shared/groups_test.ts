@@ -45,7 +45,7 @@ Deno.test("the invite link points at the join page", () => {
 });
 
 Deno.test("group names are tidied, capped and never left blank", () => {
-  assertEquals(cleanGroupName("  Ikke Almene HA'ere  "), "Ikke Almene HA'ere");
+  assertEquals(cleanGroupName("  Ikke Enige FA'ere  "), "Ikke Enige FA'ere");
   assertEquals(cleanGroupName("Two\nlines\tand\u0000nulls"), "Twolinesandnulls");
   assertEquals(cleanGroupName("   "), null);
   assertEquals(cleanGroupName(""), null);

@@ -561,8 +561,8 @@ function testToWire(
 
 /**
  * Their groups, where the words name one, as the number they go to the AI as
- * ("#2"): the AI never sees a name, and one like "Ikke almene" would be read as
- * words ("not common") and asked about. Only a group named for certain: its
+ * ("#2"): the AI never sees a name, and one like "Ikke enige" would be read as
+ * words ("not agreed") and asked about. Only a group named for certain: its
  * whole name, or its first two words or more; words that could be two groups
  * are left as they are, for the AI to ask about. `ids` begins with the proposal's.
  */
