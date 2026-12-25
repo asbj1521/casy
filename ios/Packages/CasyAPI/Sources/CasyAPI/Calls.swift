@@ -151,6 +151,8 @@ private struct PushToken: Encodable, Sendable {
     let action: String
     let token: String
     let lang: String?
+    /// This app has the page a blind date (#311) opens, so its phone may be told of one.
+    var blind: Bool?
 }
 
 private struct AppleToken: Encodable, Sendable {
@@ -333,6 +335,21 @@ private struct AdminUser: Encodable, Sendable {
 private struct EventAction: Encodable, Sendable {
     let action: String
     let proposalId: String
+}
+
+/// What a blind date's event is, where, and a note (#311): anyone on it may write them.
+private struct EventDetails: Encodable, Sendable {
+    let action = "edit"
+    let proposalId: String
+    let title: String
+    let place: String
+    let note: String
+}
+
+private struct BlindAnswer: Encodable, Sendable {
+    let action: String
+    let id: String
+    let yes: Bool
 }
 
 private struct EventChoice: Encodable, Sendable {
@@ -793,7 +810,7 @@ extension EdgeFunctions {
     /// notifications are written in (#202, the web's registerPushToken).
     public func registerPushToken(_ token: String, lang: Lang, errorMessage: String? = nil) async throws {
         let _: Ignored = try await call(
-            "account", body: PushToken(action: "push-register", token: token, lang: lang.rawValue),
+            "account", body: PushToken(action: "push-register", token: token, lang: lang.rawValue, blind: true),
             errorMessage: errorMessage)
     }
 
@@ -1098,7 +1115,7 @@ extension EdgeFunctions {
         return answer.groups ?? []
     }
 
-    /// Tid til hinanden (#171) on or off for you; answers your groups.
+    /// Blind date (#311) on or off for you; answers your groups.
     public func setPrimeDates(
         _ groupId: String, on: Bool, errorMessage: String? = nil
     ) async throws -> [Group] {
@@ -1558,6 +1575,37 @@ extension EdgeFunctions {
         let answer: EventsAnswer = try await call(
             "events", body: EventAction(action: "leave", proposalId: id), errorMessage: errorMessage)
         return answer.events
+    }
+
+    /// What a blind date's event is, where, and a note (#311); empty is none.
+    public func editBlindEvent(
+        _ id: String, title: String, place: String, note: String, errorMessage: String? = nil
+    ) async throws -> [SuggestedEvent] {
+        let answer: EventsAnswer = try await call(
+            "events", body: EventDetails(proposalId: id, title: title, place: place, note: note),
+            errorMessage: errorMessage)
+        return answer.events
+    }
+
+    /// The blind dates you are asked about (#311).
+    public func blindDates(errorMessage: String? = nil) async throws -> [BlindDate] {
+        let answer: BlindDatesAnswer = try await call(
+            "blind-dates", body: Action(action: "list"), errorMessage: errorMessage)
+        return answer.blindDates
+    }
+
+    /// Whether you are on if the others are; it can be changed until it is settled.
+    public func answerBlindDate(_ id: String, yes: Bool, errorMessage: String? = nil) async throws -> [BlindDate] {
+        let answer: BlindDatesAnswer = try await call(
+            "blind-dates", body: BlindAnswer(action: "answer", id: id, yes: yes), errorMessage: errorMessage)
+        return answer.blindDates
+    }
+
+    /// "Er du med?", once it has become something.
+    public func joinBlindDate(_ id: String, yes: Bool, errorMessage: String? = nil) async throws -> [BlindDate] {
+        let answer: BlindDatesAnswer = try await call(
+            "blind-dates", body: BlindAnswer(action: "join", id: id, yes: yes), errorMessage: errorMessage)
+        return answer.blindDates
     }
 
     /// What people reported, newest first (#142).

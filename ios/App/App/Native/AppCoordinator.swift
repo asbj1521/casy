@@ -20,9 +20,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     /// The screens this app draws.
     private static let nativeScreens: [String] = {
         [
-            "settings", "profile", "events", "calendars", "tell", "trip", "prime", "aiConsent", "push", "update",
+            "settings", "profile", "events", "calendars", "tell", "trip", "blind", "aiConsent", "push", "update",
             "home", "plan", "signIn", "welcome", "invitePaste", "join", "friend",
-        ] + (nativeLabels ? ["labels", "dayFacts", "categorize", "tripLegs", "phoneSync", "stars", "votes", "trips", "asks", "notifications"] : [])
+        ] + (nativeLabels ? ["labels", "dayFacts", "categorize", "tripLegs", "phoneSync", "votes", "trips", "asks", "notifications"] : [])
     }()
 
     /// The background work the app does: the event labels and the day facts made of them
@@ -317,8 +317,6 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                 self?.dismissOpenScreen(["accountDeleted": true])
             case .added(let start):
                 self?.dismissOpenScreen(["added": start])
-            case .plan:
-                self?.dismissOpenScreen(["plan": true])
             case .findDates:
                 self?.showPile()
             }
@@ -408,17 +406,16 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                 UpdateRequiredScreen(
                     preferences: NativePreferences.shared,
                     storeURL: (state["storeUrl"] as? String).flatMap(URL.init(string:))))
-            : screen == "prime"
+            : screen == "blind"
             ? AnyView(
-                PrimeDateSheet(
-                    preferences: NativePreferences.shared, prime: Self.decode(PrimeDate.self, state["prime"]) ?? Self.testPrime,
-                    onDone: onDone, leave: leave
-                )
-                .environment(\.fitSheet) { [weak self] height in self?.fitOpenSheet(height, fit) })
+                BlindModel.shared.date(state["blind"] as? String ?? "").map { blind in
+                    BlindSheet(preferences: NativePreferences.shared, blind: blind, onDone: onDone)
+                        .environment(\.fitSheet) { [weak self] height in self?.fitOpenSheet(height, fit) }
+                })
             : screen == "plan"
             ? AnyView(
                 Self.planSheet(
-                    Self.decode(PrimeDate.self, state["prime"]) ?? Self.testPrime, keep: state["keep"] as? Bool == true,
+                    keep: state["keep"] as? Bool == true,
                     nudge: (state["nudge"] as? String).map { ($0, state["day"] as? String) },
                     onDone: { [weak self] in
                         // A vote searched again goes back to the vote (#240).
@@ -494,7 +491,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         }
         // A trip's sheet, as the web's BottomSheet: as tall as what is in it,
         // in iOS's glass, never whole (where iOS would draw it solid).
-        if ["trip", "prime", "aiConsent", "push", "invitePaste"].contains(screen) {
+        if ["trip", "blind", "aiConsent", "push", "invitePaste"].contains(screen) {
             host.view.backgroundColor = .clear
             host.sheetPresentationController?.detents = [
                 .custom(identifier: .init("casy.fit")) { context in
@@ -540,31 +537,20 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
 
     private static func decodeMark(_ object: Any?) -> TripMark? { decode(TripMark.self, object) }
 
-    /// Planlæg, begun from a starred day when the page sends one (#171),
-    /// else the plan as it was left.
+    /// Planlæg, the plan as it was left.
     /// `keep`: back from the pile (Ret planen), the plan as it was there.
     /// `nudge`: from a rule's notification (#299), its group and the day it found.
     @MainActor private static func planSheet(
-        _ prime: PrimeDate?, keep: Bool, nudge: (group: String, day: String?)?, onDone: @escaping () -> Void, leave: @escaping (LeavingProfile) -> Void,
+        keep: Bool, nudge: (group: String, day: String?)?, onDone: @escaping () -> Void, leave: @escaping (LeavingProfile) -> Void,
         onFind: @escaping () -> Void
     ) -> PlanSheet {
         if keep {
         } else if let nudge {
             PlanModel.shared.begin(nudge: nudge.group, day: nudge.day)
-        } else if let prime {
-            PlanModel.shared.begin(prime: prime)
         } else {
             PlanModel.shared.forgetStart()
         }
         return PlanSheet(preferences: NativePreferences.shared, onDone: onDone, leave: leave, onFind: onFind)
-    }
-
-    private static var testPrime: PrimeDate? {
-        #if DEBUG
-            TestLaunch.prime
-        #else
-            nil
-        #endif
     }
 
     /// What the page sent as a JSON object, read as `type`.
@@ -786,8 +772,24 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
 
     /// The build, for Profil's last line and the feedback mail.
     private let appBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "dev"
-    /// The star a Tid til hinanden sheet opened here is about: its Planlæg begins from it.
-    private var openedPrime: Any?
+
+    /// A blind date's address (#311), from its notification: the question while it is asked, else
+    /// the event it became, or whether you are on it too. Read first: it may be news to the phone.
+    private func openBlind(_ id: String) async {
+        async let blind: Void = BlindModel.shared.load()
+        async let events: Void = EventsModel.shared.load()
+        _ = await (blind, events)
+        guard openScreen == nil, let presenter = root, HomeModel.shared.shown else { return }
+        let found = BlindModel.shared.date(id)
+        if found?.state == .asking {
+            present("blind", on: presenter, state: ["blind": id])
+        } else if let event = EventsModel.shared.events?.first(where: { $0.blind?.id == id && $0.status == .scheduled }) {
+            present("events", on: presenter, state: ["vote": event.id])
+        } else {
+            // Settled as nothing, or over: the list, as everything else.
+            present("events", on: presenter, state: found == nil ? [:] : ["vote": EventsSheet.blind + id])
+        }
+    }
 
     private func open(path: String) -> Bool {
         guard let route = appRoute(path), let presenter = root, openScreen == nil,
@@ -821,6 +823,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             return true
         case .plan(let group, let day):
             return sheet("plan", ["nudge": group, "day": day].compactMapValues { $0 })
+        case .blind(let id):
+            Task { await openBlind(id) }
+            return true
         case .settings:
             return sheet("settings", [:])
         case .calendars(let accounts):
@@ -892,6 +897,16 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             present("profile", on: presenter, state: ["start": "friends"])
             return true
         }
+        // A blind date's day or its pill (#311): the question, or "Er du med?" in Mine aftaler.
+        if action == "blind" {
+            guard let presenter = root, openScreen == nil, let day, let blind = BlindModel.shared.date(on: day) else { return false }
+            if blind.state == .asking {
+                present("blind", on: presenter, state: ["blind": blind.id])
+            } else {
+                present("events", on: presenter, state: ["vote": EventsSheet.blind + blind.id])
+            }
+            return true
+        }
         guard Self.nativeScreens.contains(action), let presenter = root, openScreen == nil else {
             return false
         }
@@ -901,12 +916,6 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             break
         case "calendars":
             state = calendarsState
-        case "prime":
-            guard let day, let star = HomeStars.shared.star(on: day), let data = try? JSONEncoder().encode(star),
-                let object = try? JSONSerialization.jsonObject(with: data)
-            else { return false }
-            state["prime"] = object
-            openedPrime = object
         default:
             return false
         }
@@ -915,11 +924,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     }
 
     /// A sheet the app opened has closed: what it asks for next, done here where the app
-    /// can (the month to what was added, Planlæg from a star); the rest is still the
+    /// can (the month to what was added, Planlæg); the rest is still the
     /// page's (signing out, a page it draws, the notifications' ask), told with `leave`.
     private func closedHere(_ then: [String: Any]) {
-        let prime = openedPrime
-        openedPrime = nil
         if let added = then["added"] as? String, let start = parseInstant(added) {
             HomeModel.shared.focus = startOfMonth(start, appTimeZone)
             // What was added drawn at once: the calendar read again (the page did it before, #202).
@@ -929,7 +936,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         // Hjem from an invite or a friend link: the home page is under it already.
         if then["next"] as? String == "/" { return }
         if then["plan"] as? Bool == true, let presenter = root {
-            present("plan", on: presenter, state: prime.map { ["prime": $0] } ?? [:])
+            present("plan", on: presenter, state: [:])
             return
         }
         // The next thing you do with a friend, from their sheet in Venner (#306): the event itself.

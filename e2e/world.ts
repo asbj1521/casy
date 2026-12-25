@@ -10,6 +10,7 @@
  */
 import type { MyData } from "@/api/account";
 import type { AdminOverview, AdminReport } from "@/api/admin";
+import type { BlindDate } from "@/api/blindDates";
 import type { CalendarConnectionStatus } from "@/api/calendars";
 import type { EventResponse, SuggestedEvent } from "@/api/events";
 import type { Friend, Group, GroupBusy, Invitation } from "@/api/groups";
@@ -633,6 +634,8 @@ export interface World {
   /** All-day events in Mia's calendars, with what the AI took each for (#310): only the app draws it. */
   guessed?: { calendarId: string; start: string; end: string; guess?: string }[];
   events: SuggestedEvent[];
+  /** Blind dates (#311) Mia is asked about; none until a test adds one (addBlindDate). */
+  blindDates: BlindDate[];
   /** Bumped on every change, so the live-update pulse moves like the real one. */
   version: number;
   /** The oldest app release Casy still works with (#143); none unless a test sets one. */
@@ -682,7 +685,66 @@ export function makeWorld(options: WorldOptions): World {
     groups: withGroups ? groups() : [],
     invitations: invitations(),
     events: withGroups ? events() : [],
+    blindDates: [],
     version: 1,
+  };
+}
+
+/** The Friday a blind date is about, from 17:00. */
+const BLIND = { start: cph("2026-10-09", "17:00"), end: cph("2026-10-09", "22:00") };
+
+/**
+ * A blind date (#311) for Fredagsbar on Friday 9 October: `asking` Mia and the
+ * other three; `on` with Jonas and Sara, Mia not yet; or `in`, Mia on it too.
+ */
+export function addBlindDate(world: World, state: "asking" | "on" | "in"): void {
+  if (state === "in") {
+    world.events.push(blindEvent([ME, PEOPLE.jonas, PEOPLE.sara]));
+    return;
+  }
+  const group = { id: "g-friday", name: "Fredagsbar", pictureUrl: null };
+  const asked = [PEOPLE.emil, PEOPLE.jonas, PEOPLE.sara, ME];
+  world.blindDates.push({
+    id: "blind-1",
+    group,
+    ...BLIND,
+    state,
+    ...(state === "asking"
+      ? {
+          answered: false,
+          everyone: true,
+          people: asked.map((p) => ({
+            profileId: p.id,
+            name: p.name,
+            isYou: p.id === ME.id,
+            avatarUrl: null,
+          })),
+        }
+      : { going: 2 }),
+  });
+}
+
+/** What a blind date becomes: an event nobody suggested, with those who are on. */
+export function blindEvent(people: Person[]): SuggestedEvent {
+  return {
+    id: "ev-blind",
+    group: { id: "g-friday", name: "Fredagsbar" },
+    title: "Fredagsbar",
+    blind: { id: "blind-1", named: false },
+    place: null,
+    note: null,
+    settings: { kind: "single", durationMinutes: 300, startHour: 17 },
+    status: "scheduled",
+    mode: "single",
+    answerBy: null,
+    createdBy: { id: null, name: "Ukendt", isYou: false },
+    createdAt: "2026-10-07T07:00:00.000Z",
+    updatedAt: "2026-10-07T07:00:00.000Z",
+    currentDate: { id: "d-blind-1", ...BLIND },
+    declinedDates: [],
+    candidates: [],
+    invitees: people.map((p) => invitee(p, "accepted")),
+    myCalendar: null,
   };
 }
 
@@ -828,6 +890,7 @@ export function myData(world: World): MyData {
     },
     safety: { blocked: world.blocked.length, reportsSent: world.reports.length },
     friends: { count: world.friends.length },
+    blindDates: { count: world.blindDates.length },
     calendarShares: {
       sharing: world.friends.filter((f) => f.share === "on").length,
       asked: world.friends.filter((f) => f.share === "asked").length,

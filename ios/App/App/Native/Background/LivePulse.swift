@@ -5,8 +5,7 @@ import UIKit
 /// Keeps what the app shows up to date with what other people do (#202, the
 /// web's useLiveUpdates and livePace): watches the pulse, a hash of everything
 /// you can see that others change, and when it moves fetches your events,
-/// invitations and groups again (and the starred days when someone joined or
-/// left a group).
+/// invitations, groups and blind dates again.
 ///
 /// When to ask the pulse: while the app is open it listens on Realtime
 /// (`PulseSocket`), which says when something changed, and asks on its own
@@ -247,20 +246,11 @@ final class LivePulse {
         #endif
         await SharedAnswers.shared.forget()
         let groups = GroupsModel.shared
-        let before = Self.membership(groups.groups)
         async let events: Void = EventsModel.shared.load()
         async let profile: Void = ProfileModel.shared.load()
         async let mine: Void = groups.groups == nil ? () : groups.load()
-        _ = await (events, profile, mine)
+        async let blind: Void = BlindModel.shared.load()
+        _ = await (events, profile, mine, blind)
         TogetherModel.shared.changed()
-        if groups.groups != nil, Self.membership(groups.groups) != before {
-            HomeStars.shared.refresh(force: true)
-        }
-    }
-
-    /// Who is in which group: someone joining or leaving changes the stars.
-    private static func membership(_ groups: [CasyAPI.Group]?) -> String {
-        (groups ?? []).map { g in "\(g.id):\(g.members.map(\.profileId).sorted().joined(separator: ","))" }
-            .sorted().joined(separator: "|")
     }
 }

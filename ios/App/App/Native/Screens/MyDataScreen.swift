@@ -388,7 +388,7 @@ struct MyDataScreen: View {
                     // The web's lines under the name, each its own line.
                     let lines = [
                         g.createdByYou ? CasyStrings.myDataGroupDetailYours(members) : members,
-                        g.description, g.primeDates == false ? CasyStrings.primeOff : nil,
+                        g.description, g.primeDates == false ? CasyStrings.blindOff : nil,
                     ].compactMap { $0 }.filter { !$0.isEmpty }
                     CardRow(g.name, detail: lines.joined(separator: "\n"), wrap: lines.count > 1)
                 }
@@ -407,6 +407,7 @@ struct MyDataScreen: View {
                     CasyStrings.friendsLinksInData,
                     CasyStrings.myDataInviteLinksValue(made: links.made, active: links.active))
             }
+            if let blind = data.blindDates, blind.count > 0 { fact(CasyStrings.blindInData, "\(blind.count)") }
             if let friends = data.friends, friends.count > 0 {
                 fact(CasyStrings.friendsInData, "\(friends.count)")
             }

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 
 import { eventsQuery } from "@/api/events";
+import BlindJoinScreen from "@/components/blind/BlindJoinScreen";
 import DatedScreen from "@/components/myEvents/phone/DatedScreen";
 import EventRowsPage from "@/components/myEvents/phone/EventRowsPage";
 import VoteScreen from "@/components/myEvents/phone/VoteScreen";
@@ -13,7 +14,9 @@ import BottomSheet from "@/components/ui/BottomSheet";
 import Notice from "@/components/ui/Notice";
 import { PUSH, pushTransition } from "@/components/ui/push";
 import { useSignedInUser } from "@/context/auth";
+import { useBlindDates } from "@/hooks/useBlindDates";
 import { useT } from "@/i18n/lang";
+import { BLIND_JOIN } from "@/lib/blindDates";
 import { dayParam } from "@/lib/dayView";
 import { phoneEventGroups } from "@/lib/myEvents";
 
@@ -31,13 +34,16 @@ interface SheetState {
  * sheet does (#174): "‹ Aftaler" back, the event's name as the title, in
  * the address as `?events=<id>`, so the phone's back steps out of it. An
  * agreed event's screen is DatedScreen, a vote's VoteScreen; a vote to
- * answer goes straight to answering it, over the day view.
+ * answer goes straight to answering it, over the day view. A blind date that
+ * is on without you (#311) is pushed too, at `?events=blind:<id>`
+ * (BlindJoinScreen), and becomes the event's own screen with a yes.
  */
 export default function EventsSheet({
   open,
   onClose,
   origin,
   arrived,
+  onJoined,
 }: {
   open: boolean;
   onClose: () => void;
@@ -45,6 +51,8 @@ export default function EventsSheet({
   origin?: RefObject<HTMLElement | null>;
   /** Open already as the home page appears: shown in place (BottomSheet). */
   arrived?: boolean;
+  /** You joined a blind date, now this event of yours: no news to say over the month. */
+  onJoined: (eventId: string) => void;
 }) {
   const t = useT();
   const location = useLocation();
@@ -52,6 +60,7 @@ export default function EventsSheet({
   const reduce = useReducedMotion();
   const userId = useSignedInUser().id;
   const { data: events, isPending, isError } = useQuery(eventsQuery(userId));
+  const blindDates = useBlindDates();
   const key = new URLSearchParams(location.search).get("events") ?? "";
   const state = (location.state as SheetState | null) ?? {};
   const depth = state.sheetDepth ?? 0;
@@ -65,6 +74,11 @@ export default function EventsSheet({
   const back = () => {
     if (depth > 0) navigate(-1);
     else navigate("/?events", { replace: true, state });
+  };
+  // The same place, now with the event's own screen.
+  const joined = (id: string) => {
+    onJoined(id);
+    navigate(`/?events=${id}`, { replace: true, state });
   };
   // Out of the sheet onto the home page: the way back from there is still
   // where the sheet was opened from (closeOverlay steps back over the
@@ -82,8 +96,15 @@ export default function EventsSheet({
     ? [...(groups?.answer ?? []), ...(groups?.coming ?? [])].find((s) => s.event.id === key)
     : undefined;
 
+  const joinable = blindDates.joinable.find((b) => BLIND_JOIN + b.id === key);
+
   let screen: { title: string; body: ReactNode };
-  if (staged?.stage === "scheduled") {
+  if (joinable) {
+    screen = {
+      title: joinable.group.name,
+      body: <BlindJoinScreen blind={joinable} onJoined={joined} onNo={back} />,
+    };
+  } else if (staged?.stage === "scheduled") {
     // The group in the header; the event's name is beside its date (#258).
     screen = {
       title: staged.event.group.name,
@@ -110,20 +131,27 @@ export default function EventsSheet({
               {t.events.loadFailed}
             </Notice>
           ) : (
-            <EventRowsPage events={events} onAnswer={answer} onOpen={openEvent} />
+            <EventRowsPage
+              events={events}
+              joinable={blindDates.joinable}
+              onAnswer={answer}
+              onOpen={openEvent}
+              onJoin={(id) => openEvent(BLIND_JOIN + id)}
+            />
           )}
         </div>
       ),
     };
   }
-  const inEvent = staged !== undefined;
+  const inEvent = staged !== undefined || joinable !== undefined;
 
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
       title={screen.title}
-      doneLabel={t.swipe.done}
+      // Nothing is done yet while it asks.
+      doneLabel={joinable ? t.invite.close : t.swipe.done}
       origin={origin}
       arrived={arrived}
       stacked

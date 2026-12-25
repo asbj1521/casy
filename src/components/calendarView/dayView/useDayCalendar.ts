@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { VoteView } from "@/components/calendarView/HomeVote";
 import type { Pencil } from "@/components/swipe/DayColumns";
 import type { MyCalendarDays } from "@/hooks/useMyCalendarDays";
-import { eventTitle } from "@/i18n/eventTitle";
-import { useT } from "@/i18n/lang";
+import { eventTitle, shownTitle } from "@/i18n/eventTitle";
+import { useLang, useT } from "@/i18n/lang";
 import type { DaySegment } from "@/lib/calendarOverview";
 import { CASY_CALENDAR_ID } from "@/lib/casyEntries";
 import { segmentOnDay } from "@/lib/dayView";
@@ -54,6 +54,7 @@ export function useDayCalendar({
   onTrip: (mark: TripMark) => void;
 }) {
   const t = useT();
+  const { lang } = useLang();
   // Casy's blocks are made afresh on each read, so they are told apart by
   // the block itself, not an id: forgotten as soon as nothing draws them.
   const casyBlocks = useRef(new WeakMap<DaySegment, CasyBlock>());
@@ -89,13 +90,13 @@ export function useDayCalendar({
         if (!seg) continue;
         casy.push(seg);
         casyBlocks.current.set(seg, {
-          label: eventTitle(c.event.title, t),
+          label: shownTitle(c.event, t, lang),
           open: () => open.current.onEvents(),
         });
       }
       return casy.length === 0 ? own : [...casy, ...own];
     },
-    [ownOn, casyOn, marks, t],
+    [ownOn, casyOn, marks, t, lang],
   );
   const labelOf = useCallback(
     (segment: DaySegment) => casyBlocks.current.get(segment)?.label ?? ownLabel(segment),

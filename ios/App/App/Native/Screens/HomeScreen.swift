@@ -57,7 +57,10 @@ struct HomeScreen: View {
     @State private var voteOnMonth = false
     /// Færdig on a vote (#241): the pill stays away until the app is opened
     /// again, or back after half an hour away (the web's voteLater.ts).
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var votesAway = false
+    /// How often a blind date still knocks.
+    @State private var knocks = 3
     @State private var awaySince: Date?
     /// The app is in front. Told by iOS's notifications: `scenePhase` says "background" for as
     /// long as a screen lives in a UIHostingController, as this one does.
@@ -184,15 +187,15 @@ struct HomeScreen: View {
         .task {
             // Nobody remembered on this phone yet (#288): asked for at once, not once it has settled.
             if !together.offered { Task { await together.loadPeople() } }
+            async let blind: Void = BlindModel.shared.load()
             if EventsModel.shared.events == nil { await EventsModel.shared.load() }
+            await blind
             // As the web's SHEETS_AFTER_MS: the home page settles before anything is said over it.
             try? await Task.sleep(for: .milliseconds(1200))
             settled = true
             model.onSettled?()
             // Who can be laid on your calendar (#288), and their times, before they are asked for.
             Task { await together.warm() }
-            // Tid til hinanden's stars, once the home page has settled (the page's usePrimeDates).
-            if HomeStars.on { HomeStars.shared.refresh() }
             // Your AI setting and invitations, for Tilføj til kalender and Profil's count.
             if HomeModel.ownData || Asks.on { await ProfileModel.shared.load() }
             // Your available windows (#66), drawn behind the day's hours.
@@ -206,6 +209,16 @@ struct HomeScreen: View {
         .onChange(of: idle) { _, _ in sayAgreed() }
         .onChange(of: idle && !model.sheetOver && inFront, initial: true) { _, inView in
             HomeTrips.shared.show(inView)
+        }
+        // A blind date you haven't answered knocks three times, then rests until you come back.
+        .task(id: mayKnock) {
+            guard mayKnock else { return }
+            try? await Task.sleep(for: .seconds(1))
+            while knocks > 0, !Task.isCancelled {
+                knocks -= 1
+                BlindKnock.shared.knock()
+                try? await Task.sleep(for: .seconds(5))
+            }
         }
         .onChange(of: mayAsk) { _, may in
             model.free = may
@@ -225,6 +238,7 @@ struct HomeScreen: View {
         }
         .onChange(of: inFront) { _, inFront in
             if !inFront { awaySince = Date() }
+            if inFront { knocks = 3 }
             if inFront, let since = awaySince {
                 if Date().timeIntervalSince(since) >= 30 * 60 { votesAway = false }
                 awaySince = nil
@@ -264,7 +278,7 @@ struct HomeScreen: View {
                     // under it, part of the 18 Nov 2026 freeze).
                     MonthList(
                         months: model.months, column: column, today: startOfDay(Native.now, appTimeZone),
-                        starred: model.starred, lang: lang, dark: scheme == .dark, color: model.color,
+                        marks: BlindModel.shared.marks, lang: lang, dark: scheme == .dark, color: model.color,
                         headerBottom: headerBottom, pick: pick,
                         reach: { month, now in
                             if now { reached.insert(month) } else { reached.remove(month) }
@@ -323,7 +337,7 @@ struct HomeScreen: View {
                 .refreshable {
                     if together.isOpen { await together.read() }
                     await model.reload()
-                    if HomeStars.on { HomeStars.shared.refresh(force: true) }
+                    await BlindModel.shared.load()
                 }
                 .accessibilityIdentifier("home.months")
                 .modifier(TapBesideTheList())
@@ -373,7 +387,7 @@ struct HomeScreen: View {
     // MARK: The day view
 
     /// A tap on a day: the page's when it has something there (a trip
-    /// waiting, a vote's date, a starred day), else its day view, zoomed out of its cell.
+    /// waiting, a vote's date, a blind date), else its day view, zoomed out of its cell.
     private func pick(_ day: Int64, _ from: CGRect?) {
         // Everyone's calendars on it (#288): the day spread out side by side.
         if together.isOpen {
@@ -396,9 +410,9 @@ struct HomeScreen: View {
             openVote(vote, from: from)
             return
         }
-        // A star of the app's own: Tid til hinanden's sheet, which the page opens.
-        if HomeStars.on, HomeStars.shared.star(on: day) != nil {
-            model.press("prime", day)
+        // A blind date (#311): the question, or what is on without you. One you are on is an event.
+        if BlindModel.shared.date(on: day) != nil {
+            model.press("blind", day)
             return
         }
         if model.dayIsPlayed(day) {
@@ -754,6 +768,11 @@ struct HomeScreen: View {
             && pendingLanding == nil
     }
 
+    /// A blind date to answer, and the month in sight for its knock to be seen on.
+    private var mayKnock: Bool {
+        idle && !model.sheetOver && inFront && !reduceMotion && BlindModel.shared.unanswered != nil
+    }
+
     /// A calendar connected and nothing over the month, no sheet either: the AI's question may
     /// come (#120), once it is known whether they have answered it.
     private var mayAsk: Bool {
@@ -1002,6 +1021,30 @@ struct HomeScreen: View {
     /// a 16 chevron, 8 between.
     private func bottom(safe: CGFloat) -> some View {
         VStack(spacing: 12) {
+            if let ask = BlindModel.shared.unanswered, deck == nil {
+                Button { model.press("blind", ask.day) } label: {
+                    HStack(spacing: 8) {
+                        // The day as on the month, knocking with it.
+                        BlindDay(
+                            mark: BlindMark(lines: ask.people?.count ?? 2, closed: false, knocks: true),
+                            size: min(34, TextSize.scaled(26.7))
+                        ) {
+                            Text(verbatim: "\(localDate(ask.starts, appTimeZone).day)").foregroundStyle(Theme.foreground.color)
+                        }
+                        .accessibilityHidden(true)
+                        Text(CasyStrings.blindPill(ask.dayWords)).lineLimit(1)
+                        LucideIcon("chevron-right", size: 16)
+                    }
+                    .font(.casy(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.primary.color)
+                    .padding(.leading, 10)
+                    .padding(.trailing, 12)
+                    .frame(height: 44)
+                    .casyGlass()
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.blind")
+            }
             if let pill = model.pill, !votesAway, deck == nil, let first = waiting.first {
                 Button { openVote(first, from: nil) } label: {
                     HStack(spacing: 8) {
@@ -1078,7 +1121,7 @@ private struct MonthList: View, Equatable {
     let months: [HomeMonth]
     let column: CGFloat
     let today: Int64
-    let starred: Set<Int64>
+    let marks: [Int64: BlindMark]
     let lang: Lang
     let dark: Bool
     let color: (String) -> String
@@ -1089,7 +1132,7 @@ private struct MonthList: View, Equatable {
     let reach: (Int64, Bool) -> Void
 
     nonisolated static func == (a: MonthList, b: MonthList) -> Bool {
-        a.months == b.months && a.column == b.column && a.today == b.today && a.starred == b.starred
+        a.months == b.months && a.column == b.column && a.today == b.today && a.marks == b.marks
             && a.lang == b.lang && a.dark == b.dark && a.headerBottom == b.headerBottom
     }
 
@@ -1102,7 +1145,7 @@ private struct MonthList: View, Equatable {
                         headerBottom: headerBottom)
                 } else {
                     MonthBlock(
-                        month: row.month, column: column, today: today, starred: starred, lang: lang, dark: dark,
+                        month: row.month, column: column, today: today, marks: marks, lang: lang, dark: dark,
                         color: color, pick: pick
                     )
                     .equatable()
@@ -1186,14 +1229,14 @@ private struct MonthBlock: View, Equatable {
     let month: HomeMonth
     let column: CGFloat
     let today: Int64
-    let starred: Set<Int64>
+    let marks: [Int64: BlindMark]
     let lang: Lang
     let dark: Bool
     let color: (String) -> String
     let pick: (Int64, CGRect?) -> Void
 
     nonisolated static func == (a: MonthBlock, b: MonthBlock) -> Bool {
-        a.month == b.month && a.column == b.column && a.today == b.today && a.starred == b.starred
+        a.month == b.month && a.column == b.column && a.today == b.today && a.marks == b.marks
             && a.lang == b.lang && a.dark == b.dark
     }
 
@@ -1201,7 +1244,7 @@ private struct MonthBlock: View, Equatable {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(month.weeks) { week in
                 WeekRow(
-                    month: month.id, week: week, column: column, today: today, starred: starred, lang: lang,
+                    month: month.id, week: week, column: column, today: today, marks: marks, lang: lang,
                     dark: dark, color: color, pick: pick)
                     // Found by the first day that works for everyone (#308).
                     .id(HomeFrames.key(month.id, week.id))
@@ -1217,7 +1260,7 @@ private struct WeekRow: View {
     let week: HomeWeek
     let column: CGFloat
     let today: Int64
-    let starred: Set<Int64>
+    let marks: [Int64: BlindMark]
     let lang: Lang
     let dark: Bool
     let color: (String) -> String
@@ -1278,8 +1321,8 @@ private struct WeekRow: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(
                                 togetherDayWords(day.date).map { "\(dayLabel(day.date, lang)), \($0)" }
-                                    ?? (starred.contains(day.date)
-                                        ? "\(dayLabel(day.date, lang)), \(CasyStrings.homeStarred)" : dayLabel(day.date, lang)))
+                                    ?? (marks[day.date] != nil
+                                        ? "\(dayLabel(day.date, lang)), \(CasyStrings.blindTitle)" : dayLabel(day.date, lang)))
                             .accessibilityIdentifier("day.\(dayKey(day.date, appTimeZone))")
                         } else {
                             Color.clear.accessibilityHidden(true)
@@ -1296,22 +1339,20 @@ private struct WeekRow: View {
     }
 
     @ViewBuilder private func number(_ day: MonthDay, _ c: Int) -> some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack {
             if day.inMonth {
                 let isToday = day.date == today
-                Text(verbatim: "\(day.dayOfMonth)")
+                let number = Text(verbatim: "\(day.dayOfMonth)")
                     .font(.casy(size: 18, weight: isToday ? .semibold : .regular))
                     .foregroundStyle(
                         isToday ? .white : c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color)
-                    .frame(width: 32, height: 32)
-                    .background(isToday ? Theme.cta.color : .clear, in: Circle())
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if starred.contains(day.date), !TogetherModel.shared.laid {
-                    Image(systemName: "star.fill")
-                        .font(.casy(size: 8))
-                        .foregroundStyle(Theme.primary.color)
-                        .padding(.top, 2)
-                        .padding(.trailing, max(0, column / 2 - 20))
+                // A blind date's ring; today keeps its own circle.
+                if let mark = marks[day.date], !isToday, !TogetherModel.shared.laid {
+                    BlindDay(mark: mark, size: min(40, TextSize.scaled(32))) { number }
+                } else {
+                    number
+                        .frame(width: 32, height: 32)
+                        .background(isToday ? Theme.cta.color : .clear, in: Circle())
                 }
             }
         }

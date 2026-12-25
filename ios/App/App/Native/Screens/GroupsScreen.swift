@@ -158,7 +158,7 @@ final class GroupsModel {
         return (groups[index], index)
     }
 
-    /// Tid til hinanden (#171), your own choice for this group.
+    /// Blind date (#311), your own choice for this group.
     func setPrimeDates(_ group: CasyAPI.Group, on: Bool) async throws {
         let api = try await signedIn(CasyStrings.groupPrimeFailed)
         groups = try await api.setPrimeDates(group.id, on: on, errorMessage: CasyStrings.groupPrimeFailed)

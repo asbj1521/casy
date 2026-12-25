@@ -27,7 +27,17 @@ import { said, saidState } from "../supabase/functions/_shared/saidRule.ts";
 import { winterWeekOf } from "../supabase/functions/_shared/schoolHolidays.ts";
 import { TOWNS, townOf } from "../supabase/functions/_shared/towns.ts";
 import { homeOf, travelByOf } from "../supabase/functions/_shared/travel.ts";
-import { adminOverview, groupBusy, ME, myData, myOverview, NOW, type World } from "./world";
+import {
+  adminOverview,
+  blindEvent,
+  groupBusy,
+  ME,
+  myData,
+  myOverview,
+  NOW,
+  PEOPLE,
+  type World,
+} from "./world";
 
 /** One transparent pixel, for an invite with a picture. */
 const PICTURE =
@@ -123,6 +133,8 @@ export class FakeBackend {
         return this.groups(action, body);
       case "events":
         return this.events(action, body);
+      case "blind-dates":
+        return this.blindDates(action, body);
       case "calendar-status":
         return ok({ connections: w.connections });
       case "calendar-busy": {
@@ -1282,7 +1294,7 @@ export class FakeBackend {
         group.name = String(body.name);
         this.changed();
         return ok({ groups: w.groups });
-      // Tid til hinanden on or off for a group (#171): the caller's own choice.
+      // Blind date on or off for a group (#311): the caller's own choice.
       case "set-prime-dates":
         if (!group) return fail(404, "Group not found");
         group.primeDates = body.on === true;
@@ -1437,6 +1449,26 @@ export class FakeBackend {
     }
   }
 
+  /** Blind date (#311): your own list after every action, whatever you answered. */
+  private blindDates(action: string, body: Record<string, unknown>): Answer | undefined {
+    const w = this.world;
+    const list = () => ok({ blindDates: w.blindDates });
+    if (action === "list") return list();
+    if (action !== "answer" && action !== "join") return undefined;
+    if (typeof body.yes !== "boolean") return fail(400, "yes must be true or false");
+    const state = action === "answer" ? "asking" : "on";
+    const found = w.blindDates.find((b) => b.id === body.id && b.state === state);
+    if (!found) return fail(409, "Det er for sent at svare på den her.");
+    if (action === "answer") {
+      found.answered = true;
+    } else {
+      w.blindDates = w.blindDates.filter((b) => b !== found);
+      if (body.yes) w.events.push(blindEvent([ME, PEOPLE.jonas, PEOPLE.sara]));
+      this.changed();
+    }
+    return list();
+  }
+
   private events(action: string, body: Record<string, unknown>): Answer | undefined {
     const w = this.world;
     const list = () => ({ events: w.events });
@@ -1491,7 +1523,12 @@ export class FakeBackend {
         this.changed();
         return ok(list());
       case "edit": {
-        if (!event.createdBy.isYou)
+        // Nobody suggested a blind date (#311): anyone on it writes what they will do.
+        if (event.blind) {
+          const title = typeof body.title === "string" ? body.title.trim() : "";
+          event.title = title || event.group.name;
+          event.blind = { ...event.blind, named: title !== "" };
+        } else if (!event.createdBy.isYou)
           return fail(403, "Only the person who suggested this event can change it.");
         const detail = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
         event.place = detail(body.place);

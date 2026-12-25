@@ -74,6 +74,14 @@ struct AgreedCard: View {
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
+    /// Everyone has answered; or a blind date (#311) is on, where nobody says who has.
+    private var said: String {
+        guard event.blind != nil, let start = event.currentDate.flatMap({ parseInstant($0.start) }) else {
+            return CasyStrings.agreedEveryone
+        }
+        return CasyStrings.blindHappening(capitalize(blindDay(start, now: Native.now, lang)))
+    }
+
     var body: some View {
         let date = event.currentDate
         let headline = date.map {
@@ -88,8 +96,8 @@ struct AgreedCard: View {
             // Apple's thinnest blur is lighter than the web's in dark: darkened to match.
             Color.black.opacity(scheme == .dark ? 0.5 : 0.25).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 0) {
-                Text(CasyStrings.agreedEveryone.uppercased())
-                    .accessibilityLabel(CasyStrings.agreedEveryone)
+                Text(said.uppercased())
+                    .accessibilityLabel(said)
                     .font(.casy(size: 12, weight: .bold))
                     .tracking(0.3)
                     .foregroundStyle(Theme.primary.color)

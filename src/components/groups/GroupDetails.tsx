@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlignLeft,
-  CalendarHeart,
+  CircleDashed,
   Flag,
   LogOut,
   Pencil,
@@ -34,7 +34,7 @@ import { ListGroup, ListRow, ListSwitchRow } from "@/components/ui/ListGroup";
 import { useLang, useT } from "@/i18n/lang";
 import { formatMonthYear } from "@/lib/format";
 import { MAX_GROUP_NAME_LENGTH } from "@/lib/groups";
-import { MIN_GROUP_SIZE } from "@/lib/primeDates";
+import { MIN_BLIND_GROUP } from "@/lib/blindDates";
 
 /**
  * One group: who's in it, and inviting, renaming, leaving or deleting it. A
@@ -97,13 +97,13 @@ export default function GroupDetails({
       setRenaming(false);
     },
   });
-  // Tid til hinanden (#171): your own home page's stars for this group, on
-  // the switch at once while the choice is saved.
-  const prime = useMutation({
+  // Blind date (#311): whether you are asked with this group, on the switch at
+  // once while the choice is saved. (Its stored name is the star's before it.)
+  const blind = useMutation({
     mutationFn: (on: boolean) => setPrimeDates(group.id, on),
     onSuccess: groupsChanged,
   });
-  const primeOn = prime.isPending ? prime.variables : group.primeDates !== false;
+  const blindOn = blind.isPending ? blind.variables : group.primeDates !== false;
   // Leaving a group you're the only member of already deletes it (see
   // leave_friend_group), so a separate delete would be the same thing twice.
   const soleMember = group.members.length <= 1;
@@ -247,15 +247,15 @@ export default function GroupDetails({
         </ListGroup>
       )}
 
-      {/* Stars are the phone's home page's (#171), and only groups of four or more get them. */}
-      {centred && group.members.length >= MIN_GROUP_SIZE && (
-        <ListGroup footnote={prime.error?.message ?? t.prime.switchFootnote}>
+      {/* With two, a yes would tell who said it: only groups of three or more are asked (#311). */}
+      {centred && group.members.length >= MIN_BLIND_GROUP && (
+        <ListGroup footnote={blind.error?.message ?? t.blind.switchFootnote}>
           <ListSwitchRow
-            icon={CalendarHeart}
-            label={t.prime.title}
-            checked={primeOn}
-            disabled={prime.isPending}
-            onChange={(on) => prime.mutate(on)}
+            icon={CircleDashed}
+            label={t.blind.title}
+            checked={blindOn}
+            disabled={blind.isPending}
+            onChange={(on) => blind.mutate(on)}
           />
         </ListGroup>
       )}

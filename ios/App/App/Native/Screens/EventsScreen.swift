@@ -148,6 +148,8 @@ struct EventsSheet: View {
     /// Opened on this vote (back from searching it again, #240), or an agreed event
     /// (its chip in the day view, #202).
     var vote: String?
+    /// Before a blind date's id in `vote` (#311): one that is on without you.
+    static let blind = "blind:"
     @State private var path: [String] = []
 
     var body: some View {
@@ -155,7 +157,9 @@ struct EventsSheet: View {
             EventsScreen(leave: leave)
                 .navigationDestination(for: String.self) { id in
                     // An agreed event opens as one; a vote as its vote.
-                    if EventsModel.shared.events?.first(where: { $0.id == id })?.status == .scheduled {
+                    if id.hasPrefix(Self.blind) {
+                        BlindJoinScreen(blindId: String(id.dropFirst(Self.blind.count)), leave: leave)
+                    } else if EventsModel.shared.events?.first(where: { $0.id == id })?.status == .scheduled {
                         DatedScreen(eventId: id, leave: leave)
                     } else {
                         VoteScreen(eventId: id, leave: leave)
@@ -178,6 +182,7 @@ struct EventsScreen: View {
     let leave: (LeavingProfile) -> Void
 
     private let model = EventsModel.shared
+    private let blinds = BlindModel.shared
     @Environment(\.closeSheet) private var closeSheet
     @State private var cancelling: SuggestedEvent?
     @State private var failure: String?
@@ -192,20 +197,22 @@ struct EventsScreen: View {
                 }
                 if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 16) }
                 if let groups = model.groups {
-                    if groups.answer.isEmpty && groups.coming.isEmpty && groups.past.isEmpty {
+                    let answering = !groups.answer.isEmpty || !blinds.joinable.isEmpty
+                    if !answering && groups.coming.isEmpty && groups.past.isEmpty {
                         empty
                     } else {
-                        if !groups.answer.isEmpty {
+                        if answering {
                             CardList(CasyStrings.eventsGroupAnswer, spaced: false) {
+                                joinable
                                 rows(groups.answer, answering: true)
                             }
                             .padding(.top, 16)
                         }
                         if !groups.coming.isEmpty {
-                            CardList(CasyStrings.eventsGroupComing, spaced: !groups.answer.isEmpty) {
+                            CardList(CasyStrings.eventsGroupComing, spaced: answering) {
                                 rows(groups.coming)
                             }
-                            .padding(.top, groups.answer.isEmpty ? 16 : 0)
+                            .padding(.top, answering ? 0 : 16)
                         }
                         if !groups.past.isEmpty {
                             CardList(CasyStrings.eventsGroupPast) {
@@ -233,16 +240,52 @@ struct EventsScreen: View {
         }
         .accessibilityIdentifier("events.list")
         .casySheetBar(CasyStrings.eventsTitle, close: CasyStrings.done, action: closeSheet)
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .task { await load() }
+        .refreshable { await load() }
         .askFirst(
             isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil; swiped = nil } }),
             presenting: cancelling,
-            words: { _ in
+            words: { event in
                 // The web's list says Annuller here, its event screen Behold den.
-                AskWords(message: CasyStrings.eventsCancelConfirm, confirm: CasyStrings.eventsCancelEvent)
+                event.blind == nil
+                    ? AskWords(message: CasyStrings.eventsCancelConfirm, confirm: CasyStrings.eventsCancelEvent)
+                    : AskWords(message: CasyStrings.blindCantConfirm, confirm: CasyStrings.blindCantYes)
             }
-        ) { try await model.cancel($0.id) }
+        ) { try await $0.blind == nil ? model.cancel($0.id) : model.leave($0.id) }
+    }
+
+    private func load() async {
+        async let blind: Void = blinds.load()
+        await model.load()
+        await blind
+    }
+
+    /// Blind dates (#311) that are on without you: "Er du med fredag?", first under Svar nu.
+    private var joinable: some View {
+        ForEach(blinds.joinable) { blind in
+            NavigationLink(value: EventsSheet.blind + blind.id) {
+                CardRow(
+                    CasyStrings.blindJoin(blind.dayWords),
+                    detail: "\(blind.group.name). \(CasyStrings.blindIn(blind.going ?? 0))"
+                ) {
+                    DateTile(start: blind.starts)
+                } trailing: {
+                    cueLabel(CasyStrings.eventsAnswerNow)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .buttonStyle(.cardRow)
+            .accessibilityIdentifier("events.blind")
+        }
+    }
+
+    /// What a press does: "Svar", 15 semibold orange with its chevron.
+    private func cueLabel(_ words: String) -> some View {
+        HStack(spacing: 0) {
+            Text(words).font(.casy(size: 15, weight: .semibold))
+            LucideIcon("chevron-right", size: 16)
+        }
+        .foregroundStyle(Theme.primary.color)
     }
 
     /// Whether this phone's clock isn't Danish time, so every time needs saying so.
@@ -262,7 +305,8 @@ struct EventsScreen: View {
                     get: { swiped == s.event.id },
                     set: { open in swiped = open ? s.event.id : (swiped == s.event.id ? nil : swiped) }),
                 onPress: {
-                    if mine { cancelling = s.event } else { run { try await model.leave(s.event.id) } }
+                    // One out of a blind date may call it off, so it is asked first too.
+                    if mine || s.event.blind != nil { cancelling = s.event } else { run { try await model.leave(s.event.id) } }
                 }
             ) {
                 if s.stage == .scheduled {
@@ -296,15 +340,11 @@ struct EventsScreen: View {
     /// 15 semibold orange with its chevron) or the muted chevron, nothing
     /// for what is over.
     private func row(_ s: StagedEvent, cue: String? = nil, past: Bool = false) -> some View {
-        CardRow(CasyStrings.eventTitle(s.event.title), detail: s.event.group.name, tone: past ? .muted : .standard) {
+        CardRow(s.event.shownTitle, detail: s.event.groupLine, tone: past ? .muted : .standard) {
             EventRowTile(staged: s, past: past)
         } trailing: {
             if let cue {
-                HStack(spacing: 0) {
-                    Text(cue).font(.casy(size: 15, weight: .semibold))
-                    LucideIcon("chevron-right", size: 16)
-                }
-                .foregroundStyle(Theme.primary.color)
+                cueLabel(cue)
             } else if !past {
                 LucideIcon("chevron-right", size: 16)
                     .foregroundStyle(Theme.mutedForeground.color.opacity(0.6))

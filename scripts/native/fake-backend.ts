@@ -19,6 +19,7 @@
  * Brætspilsaften, `"outdated"` for none as a calendar is out of date,
  * and `{ ruleAsks: true }` with a question of hers and something she wanted to know (#296),
  * `{ store: "da" | "en", scene: "find" | "agreed" }` for the App Store's pictures (store-world.ts, #202),
+ * `{ blind: "asking" | "on" | "in" }` with a blind date for Fredagsbar (#311),
  * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
  * POST /rules-reads makes the reads of what stands beside the rules (#303)
@@ -48,7 +49,7 @@ import process from "node:process";
 import { addReviews } from "../../e2e/adminReviews";
 import { FakeBackend } from "../../e2e/backend";
 import { CORS, session, user } from "../../e2e/session";
-import { DEFAULT_WORLD, makeWorld, PEOPLE, drawBusy } from "../../e2e/world";
+import { addBlindDate, DEFAULT_WORLD, makeWorld, PEOPLE, drawBusy } from "../../e2e/world";
 import { makeStoreWorld, type StoreScene } from "./store-world";
 
 const PORT = Number(process.env.PORT ?? 4318);
@@ -206,6 +207,7 @@ createServer((request, response) => {
         ruleNotes?: boolean;
         ruleAsks?: boolean;
         ruleYes?: boolean | "five" | "outdated";
+        blind?: "asking" | "on" | "in";
       };
       backend = new FakeBackend(
         makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
@@ -214,6 +216,7 @@ createServer((request, response) => {
       if (seed.store) makeStoreWorld(backend.world, seed.store, seed.scene ?? "find");
       if (seed.friends) backend.world.friends = seed.friends;
       if (seed.busy) backend.world.moreBusy = seed.busy;
+      if (seed.blind) addBlindDate(backend.world, seed.blind);
       if (seed.guessed) backend.world.guessed = seed.guessed;
       if (seed.comesIn) backend.world.comesIn = seed.comesIn;
       if (seed.phones) backend.world.adminConnections = adminPhones();

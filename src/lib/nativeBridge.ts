@@ -1,4 +1,3 @@
-import type { PrimeDate } from "@/lib/primeDates";
 /**
  * The bridge to the iPhone app's native screens (NativeBridgePlugin in ios/,
  * #192, #198). Until the home page is native, the page keeps the login, the
@@ -31,7 +30,6 @@ export type NativeScreen =
   | "calendars"
   | "tell"
   | "trip"
-  | "prime"
   | "aiConsent"
   | "push"
   | "update"
@@ -48,8 +46,6 @@ export type NativeScreen =
   | "labels"
   /** The day facts (#119), shared by the app from its own labels. */
   | "dayFacts"
-  /** Tid til hinanden's stars on the home page (#171, #202), found by the app. */
-  | "stars"
   /** Casy's own events on the home page's month (#172, #202), drawn by the app from its own events. */
   | "votes"
   /** The trips Casy found, paired, asked and drawn by the app (#202). */
@@ -81,8 +77,6 @@ export interface NativeHomeState {
   extras: GridItem[];
   /** Their colours, "r, g, b", by calendar id. */
   colors: Record<string, string>;
-  /** Starred days (Tid til hinanden), local midnights. */
-  starred: number[];
   /** The vote pill's words, when votes are waiting. */
   pill: string | null;
   /** Tilføj til kalender is offered. */
@@ -116,19 +110,8 @@ export interface NativeHomeAction {
    * the month ("landed", the rating ask).
    */
   action:
-    | "day"
-    | "calendars"
-    | "tell"
-    | "events"
-    | "plan"
-    | "profile"
-    | "pill"
-    | "answered"
-    | "landed"
-    | "prime";
+    "day" | "calendars" | "tell" | "events" | "plan" | "profile" | "pill" | "answered" | "landed";
   day?: number;
-  /** A star tapped ("prime"): the stretch the app found, for its sheet. */
-  prime?: PrimeDate;
 }
 
 interface LentSession {
@@ -152,8 +135,6 @@ export interface NativeClosed {
   added?: string;
   /** The app's sign-in screen (#282) closed because the page is now signed in. */
   signedIn?: boolean;
-  /** Tid til hinanden's Planlæg was pressed (#200): the page's own, with the group and the day. */
-  plan?: boolean;
   /** An invite's page (#282): already a member, into this group. */
   group?: string;
   /** An invite's page, signed out (#282): Bliv medlem, so an account first. */

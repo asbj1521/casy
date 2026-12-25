@@ -77,7 +77,7 @@ export default function PlanFromCalendar({
   onClosed: () => void;
   /** The home page's Planlæg pill, which the sheet grows out of (#169). */
   origin?: RefObject<HTMLElement | null>;
-  /** Begin with this group and these settings (a starred day, #171), read as it opens. */
+  /** Begin with this group and these settings (a vote searched again, #240), read as it opens. */
   start?: PlanStart | null;
 }) {
   const t = useT();

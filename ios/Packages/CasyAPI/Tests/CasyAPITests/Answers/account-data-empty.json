@@ -92,6 +92,9 @@
   "friends": {
     "count": 0
   },
+  "blindDates": {
+    "count": 0
+  },
   "calendarShares": {
     "sharing": 0,
     "asked": 0,

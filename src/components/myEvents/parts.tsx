@@ -52,13 +52,19 @@ export function EdgeWarnings({ event, className }: { event: DatedEvent; classNam
 export function ExitConfirm({ event, onCancel }: { event: SuggestedEvent; onCancel: () => void }) {
   const t = useT();
   const isCancel = event.createdBy.isYou;
+  // Out of a blind date (#311): off for everyone once there are under two.
+  const words = event.blind
+    ? { message: t.blind.cantConfirm, yes: t.blind.cantYes, no: t.common.cancel }
+    : isCancel
+      ? { message: t.events.cancelConfirm, yes: t.events.cancelEvent, no: t.events.keepIt }
+      : { message: t.events.leaveConfirm, yes: t.events.leaveEvent, no: t.events.stayIn };
   // Either way the event then leaves your list, and this card with it.
   const exit = useEventChange(() => (isCancel ? cancelEvent : leaveEvent)(event.id));
   return (
     <ConfirmPanel
-      message={isCancel ? t.events.cancelConfirm : t.events.leaveConfirm}
-      confirmLabel={isCancel ? t.events.cancelEvent : t.events.leaveEvent}
-      cancelLabel={isCancel ? t.events.keepIt : t.events.stayIn}
+      message={words.message}
+      confirmLabel={words.yes}
+      cancelLabel={words.no}
       busy={exit.isPending}
       error={exit.error?.message}
       onConfirm={() => exit.mutate()}

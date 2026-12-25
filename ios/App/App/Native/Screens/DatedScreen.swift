@@ -20,6 +20,8 @@ struct DatedScreen: View {
     @State private var reporting = false
     @State private var working = false
     @State private var failure: String?
+    /// What a blind date's two rows open.
+    @State private var editing: BlindEdit.What?
 
     private enum Asking: Hashable { case exit, backOut }
 
@@ -45,7 +47,7 @@ struct DatedScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 header(event, date).padding(.top, 8)
                 if let start = parseInstant(date.start), let end = parseInstant(date.end) {
-                    DaySlice(start: start, end: end, label: CasyStrings.eventTitle(event.title)) { day in
+                    DaySlice(start: start, end: end, label: event.shownTitle) { day in
                         leave(.webScreen("/?day=\(dayKey(day, appTimeZone))"))
                     }
                     .padding(.top, 20)
@@ -56,13 +58,21 @@ struct DatedScreen: View {
                     optional: event.settings.people?.optional ?? []
                 )
                 .padding(.top, 20)
+                if event.blind != nil {
+                    // Always so, whoever has said what: it gives nobody away.
+                    Text(CasyStrings.blindAskedAll)
+                        .font(.casy(size: 13))
+                        .foregroundStyle(Theme.mutedForeground.color)
+                        .padding(.top, 10)
+                }
                 RuleNoteLine(event: event, dateId: date.id).padding(.top, 12)
                 if event.settings.repeat != nil { comingWeeks(event).padding(.top, 20) }
                 ChatBack(event: event).padding(.top, 20)
-                if event.place != nil || event.note != nil {
+                if event.blind == nil, event.place != nil || event.note != nil {
                     PlaceNoteView(event: event).padding(.top, 16)
                 }
                 if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 16) }
+                if event.blind != nil { blindDetails(event) }
                 CardList {
                     if event.mode == .vote {
                         Button {
@@ -72,7 +82,8 @@ struct DatedScreen: View {
                         }
                         .buttonStyle(.cardRow)
                     }
-                    if !mine {
+                    // Nobody suggested a blind date: there is nobody to report for it.
+                    if !mine, event.blind == nil {
                         Button {
                             reporting = true
                         } label: {
@@ -84,7 +95,9 @@ struct DatedScreen: View {
                         asking = .exit
                     } label: {
                         CardRow(
-                            mine ? CasyStrings.eventsCancelEvent : CasyStrings.eventsLeaveEvent, icon: "log-out",
+                            event.blind != nil
+                                ? CasyStrings.blindCant
+                                : mine ? CasyStrings.eventsCancelEvent : CasyStrings.eventsLeaveEvent, icon: "log-out",
                             tone: .danger)
                     }
                     .buttonStyle(.cardRow)
@@ -109,6 +122,8 @@ struct DatedScreen: View {
                     ? AskWords(
                         message: CasyStrings.eventsMoveConfirm, confirm: CasyStrings.eventsMoveYes,
                         cancel: CasyStrings.eventsMoveKeep)
+                    : event.blind != nil
+                    ? AskWords(message: CasyStrings.blindCantConfirm, confirm: CasyStrings.blindCantYes)
                     : AskWords(
                         message: mine ? CasyStrings.eventsCancelConfirm : CasyStrings.eventsLeaveConfirm,
                         confirm: mine ? CasyStrings.eventsCancelEvent : CasyStrings.eventsLeaveEvent,
@@ -121,10 +136,38 @@ struct DatedScreen: View {
                 run { try await mine ? model.cancel(event.id) : model.leave(event.id) }
             }
         }
+        .sheet(item: $editing) { what in
+            BlindEdit(event: event, editing: what).nativeSheetLook(NativePreferences.shared)
+        }
         .sheet(isPresented: $reporting) {
             ReportSheet(event: event)
                 .nativeSheetLook(NativePreferences.shared)
         }
+    }
+
+    /// What you will do and where (#311), for anyone on it to write: nobody suggested it.
+    private func blindDetails(_ event: SuggestedEvent) -> some View {
+        CardList {
+            blindRow(.what, CasyStrings.blindWhat, icon: "pencil", written: event.blindTitle)
+            blindRow(.place, CasyStrings.blindWhere, icon: "map-pin", written: event.place)
+        }
+    }
+
+    private func blindRow(_ what: BlindEdit.What, _ label: String, icon: String, written: String?) -> some View {
+        Button {
+            editing = what
+        } label: {
+            // Once written, that is the row, over what it is.
+            CardRow(written ?? label, detail: written == nil ? nil : label, chevron: true) {
+                CardRowIcon(icon)
+            } trailing: {
+                if written == nil {
+                    Text(CasyStrings.blindAdd).font(.casy(size: 14)).foregroundStyle(Theme.primary.color)
+                }
+            }
+        }
+        .buttonStyle(.cardRow)
+        .accessibilityIdentifier("dated.\(what.rawValue)")
     }
 
     /// The group is the bar's title; here what it is, and when.
@@ -139,7 +182,7 @@ struct DatedScreen: View {
             DateTile(start: parseInstant(date.start), size: .hero)
             // The web's: the name 17 semibold, the time 15 muted, the viewer's own 13.
             VStack(alignment: .leading, spacing: 0) {
-                Text(CasyStrings.eventTitle(event.title))
+                Text(event.shownTitle)
                     .font(.casy(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .lineLimit(1)

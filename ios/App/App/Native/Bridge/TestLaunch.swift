@@ -57,8 +57,8 @@
         /// calendar it fills on this simulator, which the fake backend is told is
         /// this phone's (connection `conn-phone`).
         static var seedPhone: Bool { defaults.bool(forKey: "casySeedPhone") }
-        /// `-casyNativeHome YES`: the home page with a vote's pencilled date, a
-        /// starred day and the vote pill played here (`HomePlayed`), and
+        /// `-casyNativeHome YES`: the home page with a vote's pencilled date
+        /// and the vote pill played here (`HomePlayed`), and
         /// each press written where the test can read it (`home.lastAction`).
         static var nativeHome: Bool { defaults.bool(forKey: "casyNativeHome") }
         /// `-casyPageAuth YES`: sign-in's steps go to the page, signed out, as in real use (#282).
@@ -103,7 +103,6 @@
                 MonthItem(calendarId: casyCalendarId, start: day(11, 12), end: day(13, 13), label: "Rejse til Oslo"),
             ]
             page.colors = ["vote:v1": "234, 88, 12"]
-            page.starred = [startOfDay(day(16, 12), appTimeZone)]
             page.pill = CasyStrings.homeVoteAnswer("Fredagsbar")
             // `-casyImportant YES`: a critical exam the morning after the vote's first date (#114).
             if defaults.bool(forKey: "casyImportant") {
@@ -147,14 +146,6 @@
                     kind: "question", id: out.id, trip: nil, question: question, start: out.start, end: home.end,
                     city: "Rom")
             default: return nil
-            }
-        }
-
-        /// `-casyPrime <group id>`: Tid til hinanden's sheet on Friday 16 October, 18:00 to 22:00.
-        static var prime: PrimeDate? {
-            defaults.string(forKey: "casyPrime").map {
-                PrimeDate(
-                    groupId: $0, kind: "hours", day: day(16, 0), start: day(16, 18), end: day(16, 22), value: 1)
             }
         }
 

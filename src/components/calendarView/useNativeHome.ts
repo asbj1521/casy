@@ -13,7 +13,7 @@ import {
  * The home page drawn in Swift while it is built (#201), in a Debug build of
  * the app with Admin's "Native forside" on: the app draws your calendar
  * itself, and this page tells it what the page still works out (the votes'
- * dates, the trips, the starred days, the vote pill) and when something only
+ * dates, the trips, the vote pill) and when something only
  * the page draws is over the month, so the native one steps aside for it.
  * Each press on the native page arrives here and is done as from the page's
  * own buttons (`onAction`), which open their sheets, native ones included.
@@ -32,8 +32,7 @@ export function useNativeHome(
   if (seen.items !== items) setSeen({ items, dataAt: seen.dataAt + 1 });
   const dataAt = seen.dataAt;
 
-  const { covered, extras, colors, starred, pill, tell, holidaysHidden, important, tourSeen } =
-    state;
+  const { covered, extras, colors, pill, tell, holidaysHidden, important, tourSeen } = state;
   // By value: a new object with the same counts sends nothing.
   const { calendars, events, profile } = state.badges;
   useEffect(() => {
@@ -43,7 +42,6 @@ export function useNativeHome(
       covered,
       extras,
       colors,
-      starred,
       pill,
       tell,
       holidaysHidden,
@@ -59,7 +57,6 @@ export function useNativeHome(
     covered,
     extras,
     colors,
-    starred,
     pill,
     tell,
     holidaysHidden,
@@ -77,7 +74,6 @@ export function useNativeHome(
         covered: false,
         extras: [],
         colors: {},
-        starred: [],
         pill: null,
         tell: false,
         holidaysHidden: false,

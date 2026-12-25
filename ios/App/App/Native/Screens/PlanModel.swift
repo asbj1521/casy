@@ -38,9 +38,6 @@ final class PlanModel {
     private(set) var peopleChoices: [String: PeopleChoice] = [:]
     private(set) var steps = AnswerSteps.restart()
     private(set) var selectedGroupId: String?
-    /// The starred day Planlæg was begun from (#171, #243), said at the top
-    /// while its day is still the one planned (`shownPrime`).
-    private(set) var prime: PrimeDate?
     /// A vote searched again (#240), for as long as this plan is open: its
     /// answers count in the search, and sending gives it the dates.
     private(set) var again: AgainStart?
@@ -84,7 +81,6 @@ final class PlanModel {
     // MARK: Groups
 
     func reset() {
-        prime = nil
         again = nil
         beforeAgain = nil
         name = ""
@@ -124,28 +120,6 @@ final class PlanModel {
     /// nothing until the app started anew.
     func rulesChanged() { busyStale = true }
 
-    /// Begun from a starred day (the web's PlanStart with `prime`): its group,
-    /// a fresh plan with the day's settings over it.
-    func begin(prime: PrimeDate) {
-        fillTask?.cancel()
-        fill = nil
-        questions = []
-        aiFailure = nil
-        name = ""
-        extras = .defaults
-        settings = primeDatePlan(prime, zone, onto: Self.randomSettings())
-        // The starred day is when; how long and where a rule may still say.
-        filling = PlanFilling(yours: [.days, .starts])
-        peopleChoices = [:]
-        extraTimes = []
-        steps = .restart()
-        selectedGroupId = prime.groupId
-        self.prime = prime
-        nudged = nil
-        closedAt = nil
-        fitSetup()
-    }
-
     /// Begun from the notification of a rule that finds a day (#299): its group and
     /// that day, with what else the rule says of the plan filled in. A day that has
     /// been is no day, so then the whole search is open.
@@ -165,16 +139,14 @@ final class PlanModel {
         peopleChoices = [:]
         extraTimes = []
         steps = .restart()
-        prime = nil
         nudged = group
         closedAt = nil
         fitSetup()
     }
 
-    /// Opened from the pill: no starred day said, the plan as it was left
+    /// Opened from the pill: the plan as it was left
     /// (a vote searched again leaves it as it was before).
     func forgetStart() {
-        prime = nil
         endAgain()
     }
 
@@ -202,7 +174,6 @@ final class PlanModel {
         peopleChoices = [group.id: plan.people]
         selectedGroupId = group.id
         if !(groups?.contains { $0.id == group.id } ?? false) { groups = (groups ?? []) + [group] }
-        prime = nil
         again = AgainStart(eventId: event.id, add: add, before: invited, dates: event.candidates)
         steps = .restart()
         closedAt = nil
@@ -219,12 +190,6 @@ final class PlanModel {
         }
         beforeAgain = nil
         restart()
-    }
-
-    /// The starred day, while it is the day being planned.
-    var shownPrime: PrimeDate? {
-        guard let prime, let from = settings.period?.from, parseInstant(from) == prime.day else { return nil }
-        return prime
     }
 
     /// The day a rule found (#299), while it is the day being planned.

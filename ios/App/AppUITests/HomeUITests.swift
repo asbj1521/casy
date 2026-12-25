@@ -1,9 +1,8 @@
 import XCTest
 
 /// The native home page (#201) on Mia's calendar from the fake backend, the
-/// home page's votes, stars and trips played by the test launch (`-casyNativeHome`): a vote's
-/// pencilled date on Wednesday 14 October, a starred Friday the 16th, and the
-/// vote pill. A vote is answered here (#282); every other press is written down
+/// home page's votes and trips played by the test launch (`-casyNativeHome`): a vote's
+/// pencilled date on Wednesday 14 October, and the vote pill. A vote is answered here (#282); every other press is written down
 /// (`home.lastAction`) for the test to read.
 final class HomeUITests: XCTestCase {
     override func setUp() async throws {
@@ -54,7 +53,6 @@ final class HomeUITests: XCTestCase {
         XCTAssertEqual(title(app).label, "Oktober")
         XCTAssertTrue(text(app, containing: "Fredagsbar").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["day.2026-10-14"].exists)
-        XCTAssertTrue(app.buttons["day.2026-10-16"].label.contains("Tid til hinanden"))
         shot("home")
     }
 
@@ -278,17 +276,12 @@ final class HomeUITests: XCTestCase {
         shot("home-dark")
     }
 
-    /// A starred day is the page's; a vote's date is answered here (#282).
-    func testADayOfThePagesIsHandedToIt() {
+    /// A vote's date is answered here (#282).
+    func testAVotesDateIsAnsweredHere() {
         let app = launch()
-        let starred = app.buttons["day.2026-10-16"]
-        XCTAssertTrue(starred.waitForExistence(timeout: 10))
-        starred.tap()
-        XCTAssertEqual(pressed(app), "day 2026-10-16")
-        XCTAssertFalse(app.buttons["day.back"].exists)
+        XCTAssertTrue(app.buttons["day.2026-10-14"].waitForExistence(timeout: 10))
         app.buttons["day.2026-10-14"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["vote.panel"].waitForExistence(timeout: 5))
-        XCTAssertEqual(pressed(app), "day 2026-10-16", "the vote's date isn't handed to the page")
     }
 
     /// The pill answers the soonest vote over the day view: a date answered

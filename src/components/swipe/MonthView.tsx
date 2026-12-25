@@ -11,10 +11,11 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Star } from "lucide-react";
 
+import BlindRing from "@/components/blind/BlindRing";
 import type { MyCalendarDays } from "@/hooks/useMyCalendarDays";
 import { LOCALE, useLang, useT } from "@/i18n/lang";
+import type { BlindMark } from "@/lib/blindDates";
 import { buildMonthLayout } from "@/lib/calendarOverview";
 import { SEARCH_MONTHS, SEARCH_WINDOW } from "@/lib/eventSearch";
 import { glideScroll, stopGlide } from "@/lib/glideScroll";
@@ -81,7 +82,8 @@ export default function MonthView({
   calendar,
   pencil,
   marked,
-  starred,
+  rings,
+  knocking = false,
   todayTone = "red",
   reveal = null,
   header,
@@ -111,8 +113,10 @@ export default function MonthView({
   pencil?: { start: number; end: number; label: string };
   /** The vote's dates, as local midnights; none on My calendar. */
   marked?: ReadonlySet<number>;
-  /** Tid til hinanden (#171): days a whole group is free, as local midnights; a star by the number. */
-  starred?: ReadonlySet<number>;
+  /** Blind dates (#311) by local midnight: a ring round the number, a line for each asked. */
+  rings?: ReadonlyMap<number, BlindMark>;
+  /** The unanswered ones' rings turn and knock. */
+  knocking?: boolean;
   /** How today is drawn: Apple's red circle, or a grey one (My calendar, the paper pile). */
   todayTone?: "red" | "orange";
   /**
@@ -318,7 +322,8 @@ export default function MonthView({
         today={today}
         todayTone={todayTone}
         marked={marked}
-        starred={starred}
+        rings={rings}
+        knocking={knocking}
         onPickDay={onPickDay}
         register={register}
       />
@@ -453,7 +458,8 @@ interface MonthSectionProps {
   today: number;
   todayTone: "red" | "orange";
   marked?: ReadonlySet<number>;
-  starred?: ReadonlySet<number>;
+  rings?: ReadonlyMap<number, BlindMark>;
+  knocking?: boolean;
   onPickDay: (day: number) => void;
   register: (month: number, el: HTMLElement | null) => void;
   shine?: ReadonlySet<number>;
@@ -486,7 +492,8 @@ const MonthSection = memo(function MonthSection({
   today,
   todayTone,
   marked,
-  starred,
+  rings,
+  knocking,
   onPickDay,
   register,
   shine,
@@ -555,32 +562,32 @@ const MonthSection = memo(function MonthSection({
               {week.map((d, c) => (
                 <span key={d.key} className="relative flex h-10 items-center justify-center">
                   {d.inMonth && (
-                    <span
-                      // The paper pile's dates fly up out of their green circle (#126).
-                      data-shine={shine?.has(days[c]) ? days[c] : undefined}
-                      className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded-full text-[1.125rem]",
-                        shine?.has(days[c])
-                          ? "bg-emerald-500 font-semibold text-white shadow-[0_0_14px_rgba(16,185,129,0.7)]"
-                          : days[c] === today
-                            ? todayTone === "red"
-                              ? "bg-red-500 font-semibold text-white"
-                              : "bg-cta font-semibold text-white"
-                            : marked?.has(days[c])
-                              ? "font-bold text-primary"
-                              : c >= 5
-                                ? "text-muted-foreground"
-                                : "text-foreground",
-                      )}
+                    <BlindRing
+                      // Today keeps its own circle.
+                      mark={days[c] === today ? undefined : rings?.get(days[c])}
+                      knocking={knocking}
                     >
-                      {d.dayOfMonth}
-                    </span>
-                  )}
-                  {d.inMonth && starred?.has(days[c]) && (
-                    <Star
-                      aria-hidden
-                      className="absolute right-[calc(50%-1.25rem)] top-0.5 h-2.5 w-2.5 fill-current text-primary"
-                    />
+                      <span
+                        // The paper pile's dates fly up out of their green circle (#126).
+                        data-shine={shine?.has(days[c]) ? days[c] : undefined}
+                        className={cn(
+                          "flex h-8 w-8 items-center justify-center rounded-full text-[1.125rem]",
+                          shine?.has(days[c])
+                            ? "bg-emerald-500 font-semibold text-white shadow-[0_0_14px_rgba(16,185,129,0.7)]"
+                            : days[c] === today
+                              ? todayTone === "red"
+                                ? "bg-red-500 font-semibold text-white"
+                                : "bg-cta font-semibold text-white"
+                              : marked?.has(days[c])
+                                ? "font-bold text-primary"
+                                : c >= 5
+                                  ? "text-muted-foreground"
+                                  : "text-foreground",
+                        )}
+                      >
+                        {d.dayOfMonth}
+                      </span>
+                    </BlindRing>
                   )}
                 </span>
               ))}
@@ -665,9 +672,7 @@ const MonthSection = memo(function MonthSection({
                     data-day={days[c]}
                     onClick={() => onPickDay(days[c])}
                     aria-label={
-                      starred?.has(days[c])
-                        ? `${dayLabels[w][c]}, ${t.prime.dayMark}`
-                        : dayLabels[w][c]
+                      rings?.has(days[c]) ? `${dayLabels[w][c]}, ${t.blind.title}` : dayLabels[w][c]
                     }
                   />
                 ) : (

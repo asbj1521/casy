@@ -33,6 +33,8 @@ public enum AppRoute: Equatable, Sendable {
     case together(String)
     /// Planlæg for a group, on a day one of your rules found (`/plan/<id>/2026-11-14`, #299), or on none.
     case plan(group: String, day: String?)
+    /// A blind date (`/blind/<id>`, #311): asked about, or become something.
+    case blind(String)
 }
 
 /// The app's screen for an in-app path, or nil when the page still has it
@@ -66,6 +68,7 @@ public func appRoute(_ path: String) -> AppRoute? {
     case 2 where parts == ["profile", "password"]: return .profile("newPassword")
     case 2 where parts[0] == "groups": return .profile("group:\(parts[1])")
     case 2 where parts[0] == "invited": return .profile("invitation:\(parts[1])")
+    case 2 where parts[0] == "blind": return .blind(parts[1])
     case 2 where parts[0] == "plan": return .plan(group: parts[1], day: nil)
     case 3 where parts[0] == "plan": return .plan(group: parts[1], day: parts[2])
     case 3 where parts[0] == "events" && parts[2] == "dates": return .vote(parts[1])

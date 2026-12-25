@@ -10,9 +10,10 @@ import Avatar from "@/components/ui/Avatar";
 import FlowButton from "@/components/ui/FlowButton";
 import { ListGroup, ListSwitchRow } from "@/components/ui/ListGroup";
 import { useSignedInUser } from "@/context/auth";
-import { eventTitle } from "@/i18n/eventTitle";
+import { shownTitle } from "@/i18n/eventTitle";
 import { useLang, useT } from "@/i18n/lang";
-import { formatHeadline } from "@/lib/format";
+import { blindDayFrom } from "@/lib/blindDates";
+import { capitalize, formatHeadline } from "@/lib/format";
 
 /**
  * A date the group has agreed on, said before it flies into its day on the
@@ -46,6 +47,7 @@ export default function AgreedCard({
   const headline = formatHeadline(event.settings, event.currentDate, lang, t);
   const going = event.invitees.filter((i) => i.response !== "declined");
   const words = t.primaryCalendar;
+  const title = shownTitle(event, t, lang);
 
   return createPortal(
     <motion.div
@@ -57,18 +59,19 @@ export default function AgreedCard({
       <motion.div
         role="dialog"
         aria-modal
-        aria-label={eventTitle(event.title, t)}
+        aria-label={title}
         initial={reduce ? false : { scale: 0.85, opacity: 0, y: 24 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 380, damping: 26 }}
         className="glass w-full max-w-sm rounded-[28px] p-5"
       >
         <p className="text-xs font-bold uppercase tracking-wide text-primary">
-          {t.homeVote.everyone}
+          {/* A blind date (#311): nobody says who has answered. */}
+          {event.blind
+            ? t.blind.happening(capitalize(blindDayFrom(event.currentDate.start, lang)))
+            : t.homeVote.everyone}
         </p>
-        <p className="mt-1 text-[1.0625rem] font-semibold text-foreground">
-          {eventTitle(event.title, t)}
-        </p>
+        <p className="mt-1 text-[1.0625rem] font-semibold text-foreground">{title}</p>
         <p
           ref={date}
           className="mt-1 text-[1.75rem] font-extrabold leading-[1.1] tracking-tight text-foreground"

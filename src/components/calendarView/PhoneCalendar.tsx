@@ -1,11 +1,10 @@
 import NativeCalendars from "@/components/calendarView/NativeCalendars";
-import NativePrimeDate from "@/components/calendarView/NativePrimeDate";
 import NativeEvents from "@/components/myEvents/phone/NativeEvents";
 import NativePlan from "@/components/planFromCalendar/NativePlan";
 import NativeTell from "@/components/tellCasy/NativeTell";
 import NativeTrip from "@/components/trips/NativeTrip";
 import NativeProfile from "@/components/profile/NativeProfile";
-import { useNativeScreen, useNativeScreenKnown } from "@/hooks/useNativeScreen";
+import { useNativeScreen } from "@/hooks/useNativeScreen";
 import { CASY_CALENDAR } from "@/lib/homeVotes";
 import { useNativeHome } from "@/components/calendarView/useNativeHome";
 import { useAppLeaves } from "@/components/calendarView/useAppLeaves";
@@ -24,7 +23,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useReducedMotion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 
+import type { BlindDate } from "@/api/blindDates";
 import { invitationsQuery } from "@/api/groups";
+import BlindPill from "@/components/blind/BlindPill";
 import AgreedCard from "@/components/calendarView/AgreedCard";
 import { readTourSeen, rememberTourSeen, unsortedCalendars } from "@/lib/calendarTour";
 import CalendarsSheet from "@/components/calendarView/CalendarsSheet";
@@ -57,7 +58,7 @@ import { useStatusTap } from "@/hooks/useStatusTap";
 import { askForReview } from "@/lib/appReview";
 import { useLabelledEvents } from "@/hooks/useEventLabels";
 import { usePhoneImport } from "@/hooks/usePhoneImport";
-import { usePrimeDates } from "@/hooks/usePrimeDates";
+import { useBlindDates } from "@/hooks/useBlindDates";
 import { tripReveal, useGuessStep, useTrips } from "@/hooks/useTrips";
 import { eventTitle } from "@/i18n/eventTitle";
 import type { VoteEvent } from "@/lib/vote";
@@ -69,6 +70,7 @@ import { APP_CALENDAR_MONTHS } from "@/lib/eventSearch";
 import type { PlanStart } from "@/hooks/usePlanning";
 import { isNativeApp } from "@/lib/nativeApp";
 import { askForPush, onPushAskOpenChange, pushAskOpen } from "@/lib/pushAsk";
+import { BLIND_JOIN } from "@/lib/blindDates";
 import { onVotesAwayChange, votesAway } from "@/lib/voteLater";
 import {
   isPending,
@@ -79,7 +81,6 @@ import {
   withoutTripsInCalendar,
   type TripMark,
 } from "@/lib/tripView";
-import { primeDatePlan, type PrimeDate } from "@/lib/primeDates";
 import { APP_TIME_ZONE, startOfDay } from "@/lib/zone";
 import { HOLIDAY_CALENDAR_ID } from "@/lib/calendarOverview";
 import { useOnceTrue } from "@/hooks/useOnceTrue";
@@ -87,7 +88,7 @@ import { useOnceTrue } from "@/hooks/useOnceTrue";
 // Sheets fetched the first time they open (#157).
 const TellCasySheet = lazy(() => import("@/components/tellCasy/TellCasySheet"));
 const TripSheet = lazy(() => import("@/components/trips/TripSheet"));
-const PrimeDateSheet = lazy(() => import("@/components/calendarView/PrimeDateSheet"));
+const BlindSheet = lazy(() => import("@/components/blind/BlindSheet"));
 // The home page's sheets (#169). Each is put on the page, closed, ahead of
 // its first press (see below): a lazy component waits for its code on its
 // first render, and React then holds back what it shows by up to 300 ms,
@@ -116,6 +117,9 @@ const PlanFromCalendar = lazy(() => import("@/components/planFromCalendar/PlanFr
  */
 /** How long after the home page opens its small sheets are fetched. */
 const SHEETS_AFTER_MS = 1500;
+
+/** Blind date's three knocks (index.css, `blind-`). */
+const KNOCKS_MS = 15_000;
 
 /** "Not now" on the import card (#132), kept until the app is opened again. */
 /** How long after a date flies into the calendar the App Store's rating is asked for (#256). */
@@ -240,8 +244,6 @@ export default function PhoneCalendar() {
   const nativeTell = useNativeScreen("tell");
   // And a trip's sheet.
   const nativeTrip = useNativeScreen("trip");
-  // And Tid til hinanden's.
-  const nativePrime = useNativeScreen("prime");
   // Planlæg (#126), in the address too, so the phone's back closes it.
   const planOpen = params.has("plan");
   // Planlæg stays on the page until its sheet has shrunk back into the pill
@@ -261,23 +263,17 @@ export default function PhoneCalendar() {
     setPlan((p) => (p.was ? p : { ...p, shown: false }));
     setPlanTouched(false);
   }, []);
-  // What Planlæg begins with when a starred day opens it (#171); none from the pill.
-  const [planStart, setPlanStart] = useState<PrimeDate | null>(null);
-  const openPlan = () => {
-    setPlanStart(null);
-    navigate({ search: "?plan" }, { state: { fromMonth: true } });
-  };
-  // Tid til hinanden (#171): a starred day's sheet, its date kept while it slides away.
-  const [prime, setPrime] = useState<{ date: PrimeDate | null; open: boolean }>({
+  const openPlan = () => navigate({ search: "?plan" }, { state: { fromMonth: true } });
+  // Blind date (#311): the question's sheet, its date kept while it slides away,
+  // and started over each time it opens.
+  const blindDates = useBlindDates();
+  const [blind, setBlind] = useState<{ date: BlindDate | null; open: boolean; key: number }>({
     date: null,
     open: false,
+    key: 0,
   });
-  const primeNow = useRef<PrimeDate[]>([]);
-  const planPrime = (date: PrimeDate) => {
-    setPrime((p) => ({ ...p, open: false }));
-    setPlanStart(date);
-    navigate({ search: "?plan" }, { state: { fromMonth: true } });
-  };
+  const askBlind = (date: BlindDate) => setBlind((b) => ({ date, open: true, key: b.key + 1 }));
+  const openBlindNow = useRef<(day: number) => boolean>(() => false);
   // Planlæg's sent dates bring the buttons back, to fly into Aftaler (#169).
   const flight = useHomeBarFlight();
   // Aftaler and the profile, sheets over the home page (#169), in the address
@@ -291,7 +287,7 @@ export default function PhoneCalendar() {
   const nativeProfile = useNativeScreen("profile");
   // And Aftaler's list (#199); an event's screen is still the sheet's, at `?events=<id>`.
   const nativeEvents = useNativeScreen("events");
-  // And Planlæg (#282), from the pill or a starred day; a vote searched
+  // And Planlæg (#282), from the pill; a vote searched
   // again still opens the page's own, which begins with its group and dates.
   const nativePlan = useNativeScreen("plan");
   const openProfile = () => navigate({ search: "?profile" }, { state: { fromMonth: true } });
@@ -382,12 +378,8 @@ export default function PhoneCalendar() {
         openVoteNow.current(vote.id);
         return;
       }
-      // A starred day says who is free then (#171), unless a vote is being answered.
-      const date = primeNow.current.find((p) => p.day === day);
-      if (date && !votingNow.current) {
-        setPrime({ date, open: true });
-        return;
-      }
+      // A blind date (#311): the question, or what is on without you. One you are on is an event.
+      if (!votingNow.current && openBlindNow.current(day)) return;
       openDayNow.current(day);
     },
     [openTrip],
@@ -450,14 +442,25 @@ export default function PhoneCalendar() {
     months,
     idle: bare && !importShown && !aiAsking && !nativeHome,
   });
-  // Times a whole group is free (#171), once the page has settled.
-  // Found by the app itself when it can (#202): the page leaves them then.
-  const nativeStars = useNativeScreenKnown("stars");
-  const primeDates = usePrimeDates(settled && nativeStars === false);
-  const starred = useMemo(() => new Set(primeDates.map((p) => p.day)), [primeDates]);
+  // A blind date you haven't answered knocks three times once the month is
+  // in sight, its day and the pill together, then rests until you come back.
+  const unanswered = blindDates.unanswered;
+  const [knocks, setKnocks] = useState<"waiting" | "knocking" | "over">("waiting");
+  if (knocks === "waiting" && bare && unanswered) setKnocks("knocking");
   useEffect(() => {
-    primeNow.current = primeDates;
-  }, [primeDates]);
+    if (knocks !== "knocking") return;
+    const id = window.setTimeout(() => setKnocks("over"), KNOCKS_MS);
+    return () => window.clearTimeout(id);
+  }, [knocks]);
+  useEffect(() => {
+    openBlindNow.current = (day) => {
+      const date = blindDates.onDay.get(day);
+      if (!date) return false;
+      if (date.state === "asking") askBlind(date);
+      else navigate({ search: `?events=${BLIND_JOIN}${date.id}` }, { state: { fromMonth: true } });
+      return true;
+    };
+  });
   const voteEvent = homeVotes.voteById(voteId);
   const voteOpen = voteEvent !== null;
   // From the day view, a step more to go back past (closeOverlay's `sheetDepth`).
@@ -598,7 +601,6 @@ export default function PhoneCalendar() {
     () => Object.fromEntries(homeExtras.map((i) => [i.calendarId, month.colorOf(i.calendarId)])),
     [homeExtras, month],
   );
-  const starredDays = useMemo(() => [...starred], [starred]);
   const tourSeenList = useMemo(() => [...tourSeen], [tourSeen]);
   // HomeBar's counts, the same queries, for the native home page's buttons.
   const eventsBadge = useEventsBadge();
@@ -626,7 +628,6 @@ export default function PhoneCalendar() {
         inviteAsking,
       extras: homeExtras,
       colors: homeColors,
-      starred: starredDays,
       pill:
         firstWaiting && !votesPutAway
           ? homeVotes.waiting.length > 1
@@ -640,10 +641,8 @@ export default function PhoneCalendar() {
       tourSeen: tourSeenList,
     },
     calendar.items,
-    ({ action, day, prime: star }) => {
+    ({ action, day }) => {
       if (action === "day" && day !== undefined) pickDay(day);
-      // A star the app found (#202): its sheet, as a starred day of the page's.
-      else if (action === "prime" && star) setPrime({ date: star, open: true });
       else if (action === "calendars") openList();
       else if (action === "tell") setTellOpen(true);
       else if (action === "events") openEvents();
@@ -677,7 +676,8 @@ export default function PhoneCalendar() {
           focus={focus}
           calendar={month}
           reveal={reveal}
-          starred={starred}
+          rings={blindDates.marks}
+          knocking={knocks === "knocking"}
           todayTone="orange"
           onPickDay={pickDay}
           maxMonths={isNativeApp ? APP_CALENDAR_MONTHS : undefined}
@@ -759,8 +759,18 @@ export default function PhoneCalendar() {
           onOpen={() => openVote(homeVotes.waiting[0].id)}
         />
       )}
-      {/* No name yet (#170), or nobody else in (#210): the same spot, when no vote needs it. */}
-      {homeVotes.waiting.length === 0 && (
+      {unanswered && (
+        <BlindPill
+          blind={unanswered}
+          knocking={knocks === "knocking"}
+          raised={homeVotes.waiting.length > 0 && !votesPutAway}
+          hidden={overMonth || dayOpen || flight}
+          zoomingOut={dayShown !== null && !dayOpen}
+          onOpen={() => askBlind(unanswered)}
+        />
+      )}
+      {/* No name yet (#170), or nobody else in (#210): the same spot, when nothing needs it. */}
+      {homeVotes.waiting.length === 0 && !unanswered && (
         <HomeNextStep
           hidden={!bare || importShown || importPending || aiAsking || flight || !!homeVotes.agreed}
         />
@@ -799,6 +809,7 @@ export default function PhoneCalendar() {
               onClose={closeOverlay}
               origin={eventsButton}
               arrived={arrived.has("events")}
+              onJoined={homeVotes.markSeen}
             />
           </Suspense>
         )
@@ -818,7 +829,7 @@ export default function PhoneCalendar() {
         )
       )}
       {nativePlan && !(location.state as { planStart?: PlanStart } | null)?.planStart ? (
-        <NativePlan open={planOpen} prime={planStart} onClose={closeOverlay} />
+        <NativePlan open={planOpen} onClose={closeOverlay} />
       ) : (
         (plan.shown || planTouched) && (
           <Suspense fallback={null}>
@@ -830,12 +841,7 @@ export default function PhoneCalendar() {
               origin={planButton}
               start={
                 // A vote searched again (#240) hands its plan over in the address's state.
-                (location.state as { planStart?: PlanStart } | null)?.planStart ??
-                (planStart && {
-                  groupId: planStart.groupId,
-                  settings: primeDatePlan(planStart, APP_TIME_ZONE),
-                  prime: planStart,
-                })
+                (location.state as { planStart?: PlanStart } | null)?.planStart
               }
             />
           </Suspense>
@@ -881,24 +887,16 @@ export default function PhoneCalendar() {
         )
       )}
 
-      {nativePrime ? (
-        <NativePrimeDate
-          open={prime.open}
-          prime={prime.date}
-          onClose={() => setPrime((p) => ({ ...p, open: false }))}
-          onPlan={planPrime}
-        />
-      ) : (
-        prime.date && (
-          <Suspense fallback={null}>
-            <PrimeDateSheet
-              open={prime.open}
-              prime={prime.date}
-              onClose={() => setPrime((p) => ({ ...p, open: false }))}
-              onPlan={planPrime}
-            />
-          </Suspense>
-        )
+      {/* Blind date's question (#311). */}
+      {blind.date && (
+        <Suspense fallback={null}>
+          <BlindSheet
+            key={blind.key}
+            open={blind.open}
+            blind={blind.date}
+            onClose={() => setBlind((b) => ({ ...b, open: false }))}
+          />
+        </Suspense>
       )}
 
       {/* On the page ahead of its first press, like the home page's sheets (#169). */}

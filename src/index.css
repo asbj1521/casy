@@ -274,6 +274,76 @@
     animation: trip-pulse 1.8s ease-in-out infinite;
   }
 
+  /* Blind date's ring (#311) turns and knocks: it winds back a little and
+     clicks one line round (--blind-step), and as it lands the day bumps and a
+     thin ring spreads out of it. Three times, then it rests. The same on the
+     month and in the pill, which start together (BlindRing). */
+  @keyframes blind-turn {
+    0%,
+    40% {
+      transform: rotate(0);
+    }
+    44% {
+      transform: rotate(-9deg);
+    }
+    53% {
+      transform: rotate(calc(var(--blind-step) + 7deg));
+    }
+    57%,
+    100% {
+      transform: rotate(var(--blind-step));
+    }
+  }
+  @keyframes blind-bump {
+    0%,
+    51% {
+      transform: scale(1);
+    }
+    55% {
+      transform: scale(1.16);
+    }
+    62% {
+      transform: scale(0.98);
+    }
+    67%,
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes blind-spread {
+    0%,
+    52% {
+      transform: scale(1);
+      opacity: 0;
+    }
+    54% {
+      opacity: 0.65;
+    }
+    78%,
+    100% {
+      transform: scale(1.85);
+      opacity: 0;
+    }
+  }
+  .animate-blind-turn {
+    animation: blind-turn 5s ease-in-out 3;
+  }
+  .animate-blind-bump {
+    animation: blind-bump 5s ease-out 3;
+  }
+  .animate-blind-spread {
+    animation: blind-spread 5s ease-out 3;
+  }
+  /* Its answer, as the leaf turns over. */
+  @keyframes blind-kept {
+    from {
+      opacity: 0;
+    }
+  }
+  .animate-blind-kept {
+    animation: blind-kept 0.6s ease-in;
+  }
+
   /* A vote's answer stamped into its day (#172): it lands with a small bounce. */
   @keyframes stamp {
     from {
@@ -310,6 +380,10 @@
   @media (prefers-reduced-motion: reduce) {
     .animate-date-pop,
     .animate-stamp,
+    .animate-blind-turn,
+    .animate-blind-bump,
+    .animate-blind-spread,
+    .animate-blind-kept,
     .animate-trip-pulse,
     .animate-connect-highlight,
     .animate-ai-shimmer,

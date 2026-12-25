@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { addReviews } from "./adminReviews";
 import { FakeBackend } from "./backend";
-import { DEFAULT_WORLD, makeWorld, ME, type World, type WorldOptions } from "./world";
+import { addBlindDate, DEFAULT_WORLD, makeWorld, ME, type World, type WorldOptions } from "./world";
 
 const ANSWERS = resolve(process.cwd(), "ios/Packages/CasyAPI/Tests/CasyAPITests/Answers");
 const EMPTY: WorldOptions = { calendars: "none", groups: "none" };
@@ -46,6 +46,9 @@ const withShares = (w: World) => {
   });
 };
 
+/** A blind date (#311) asked about, on without Mia, or with her. */
+const withBlind = (state: "asking" | "on" | "in") => (w: World) => addBlindDate(w, state);
+
 const ASKED: [
   file: string,
   world: WorldOptions,
@@ -56,6 +59,22 @@ const ASKED: [
   params?: Record<string, string>,
 ][] = [
   ["whoami", DEFAULT_WORLD, "groups", { action: "whoami" }],
+  ["blind-asking", DEFAULT_WORLD, "blind-dates", { action: "list" }, withBlind("asking")],
+  [
+    "blind-answer",
+    DEFAULT_WORLD,
+    "blind-dates",
+    { action: "answer", id: "blind-1", yes: true },
+    withBlind("asking"),
+  ],
+  ["blind-on", DEFAULT_WORLD, "blind-dates", { action: "list" }, withBlind("on")],
+  [
+    "events-edit-blind",
+    DEFAULT_WORLD,
+    "events",
+    { action: "edit", proposalId: "ev-blind", title: "Bowling", place: "Valby", note: "" },
+    withBlind("in"),
+  ],
   ["groups-list", DEFAULT_WORLD, "groups", { action: "list" }],
   ["groups-list-empty", EMPTY, "groups", { action: "list" }],
   ["groups-invitations", DEFAULT_WORLD, "groups", { action: "invitations" }],

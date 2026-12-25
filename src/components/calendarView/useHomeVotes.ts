@@ -6,8 +6,8 @@ import type { MonthViewHandle } from "@/components/swipe/MonthView";
 import { useSignedInUser } from "@/context/auth";
 import type { MyCalendarDays } from "@/hooks/useMyCalendarDays";
 import { useIsDark } from "@/hooks/useIsDark";
-import { eventTitle } from "@/i18n/eventTitle";
-import { useT } from "@/i18n/lang";
+import { shownTitle } from "@/i18n/eventTitle";
+import { useLang, useT } from "@/i18n/lang";
 import { flyIntoDay } from "@/lib/dateFlight";
 import { APP_BUILD } from "@/lib/feedback";
 import {
@@ -77,11 +77,12 @@ export function useHomeVotes({
   idle: boolean;
 }) {
   const t = useT();
+  const { lang } = useLang();
   const dark = useIsDark();
   const userId = useSignedInUser().id;
   const { data, isSuccess } = useQuery(eventsQuery(userId));
   const events = data ?? NO_EVENTS;
-  const titleOf = useCallback((e: SuggestedEvent) => eventTitle(e.title, t), [t]);
+  const titleOf = useCallback((e: SuggestedEvent) => shownTitle(e, t, lang), [t, lang]);
 
   const waiting = useMemo(() => waitingVotes(events), [events]);
   const pencils = useMemo(() => pencilItems(waiting, titleOf), [waiting, titleOf]);
@@ -187,6 +188,8 @@ export function useHomeVotes({
     onDay,
     agreed,
     flyIn,
+    /** You know of this one: a blind date you joined yourself (#311). */
+    markSeen: (id: string) => setSeen((s) => new Set([...(s ?? []), id])),
     celebrations,
   };
 }

@@ -16,6 +16,7 @@ export default function FlowButton({
   busy = false,
   quiet = false,
   danger = false,
+  tall = false,
   children,
 }: {
   onClick?: () => void;
@@ -28,6 +29,8 @@ export default function FlowButton({
   quiet?: boolean;
   /** What is lost for good (a yes in ConfirmPanel): the same capsule, its text red. */
   danger?: boolean;
+  /** Two lines: as tall as they are (blind date's answers). */
+  tall?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -36,7 +39,8 @@ export default function FlowButton({
       onClick={onClick}
       disabled={disabled || busy}
       className={cn(
-        "glass-pill inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-[1.0625rem] transition active:scale-[0.98] disabled:opacity-50",
+        "glass-pill inline-flex w-full items-center justify-center gap-2 rounded-full text-[1.0625rem] transition active:scale-[0.98] disabled:opacity-50",
+        tall ? "min-h-12 py-3" : "h-12",
         quiet
           ? "font-semibold text-foreground"
           : danger

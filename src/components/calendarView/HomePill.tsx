@@ -7,11 +7,13 @@ import { cn } from "@/lib/utils";
 /**
  * The glass capsule just above the home page's bottom buttons: what is
  * waiting for you (VotePill) or the next step (HomeNextStep). Never both.
- * `raised`: a second, for the one case with two next steps (someone with no
- * group may make one or have an invitation, #237), standing over the first.
+ * `raised`: a second, standing over the first: a blind date (BlindPill) over a
+ * vote, or the one case with two next steps (someone with no group may make
+ * one or have an invitation, #237).
  */
 export default function HomePill({
   icon: Icon,
+  leading,
   hidden,
   zoomingOut = false,
   raised = false,
@@ -19,7 +21,9 @@ export default function HomePill({
   buttonRef,
   children,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  /** In place of the icon: a blind date's day (BlindPill). */
+  leading?: ReactNode;
   hidden: boolean;
   /** A day is zooming back into the month: the fade-in takes as long as the zoom. */
   zoomingOut?: boolean;
@@ -46,9 +50,13 @@ export default function HomePill({
         ref={buttonRef}
         type="button"
         onClick={onClick}
-        className="glass-pill flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full pl-4 pr-3 text-[0.9375rem] font-semibold text-primary"
+        className={cn(
+          "glass-pill flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full pr-3 text-[0.9375rem] font-semibold text-primary",
+          leading ? "pl-2.5" : "pl-4",
+        )}
       >
-        <Icon className="h-5 w-5 shrink-0" />
+        {Icon && <Icon className="h-5 w-5 shrink-0" />}
+        {leading}
         <span className="truncate">{children}</span>
         <ChevronRight className="h-4 w-4 shrink-0" />
       </button>

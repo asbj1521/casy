@@ -99,6 +99,11 @@ export interface SuggestedEvent {
    * you suggested the event, otherwise only your own. Missing when there are none.
    */
   reasons?: { profileId: string; kind: string; line: string | null }[];
+  /**
+   * It came from a blind date (#311): nobody suggested it, and its title is the
+   * group's name until somebody writes what they will do (`named`).
+   */
+  blind?: { id: string; named: boolean };
   /** Your own rules a date no longer fits (#293); the app shows them. */
   ruleNotes?: { dateId: string; say: string; missing: string[] }[];
   /** What your own rules ask or tell you of a date (#296); the app shows them. */
@@ -271,10 +276,13 @@ export async function settleVote(proposalId: string): Promise<{ events: Suggeste
   return await eventsCall({ action: "settle", proposalId }, currentMessages().api.settleVote);
 }
 
-/** The suggester changes the place and the note (#84); empty clears one. */
+/**
+ * The suggester changes the place and the note (#84); empty clears one. On a
+ * blind date (#311) anyone may, and write what they will do (`title`).
+ */
 export async function editEventDetails(
   proposalId: string,
-  details: { place: string; note: string },
+  details: { place: string; note: string; title?: string },
 ): Promise<{ events: SuggestedEvent[] }> {
   return await eventsCall(
     { action: "edit", proposalId, ...details },

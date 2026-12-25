@@ -356,3 +356,15 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     let saved = try readsWithNothingLost("calendar-entries-add", as: EntriesAnswer.self).entries
     #expect(saved.first?.entry.allDay == true)
 }
+
+/// Blind date (#311): asked, answered (what never comes back), on without you, and its event.
+@Test func blindDatesRead() throws {
+    let asked = try #require(try readsWithNothingLost("blind-asking", as: BlindDatesAnswer.self).blindDates.first)
+    #expect(asked.state == .asking && asked.answered == false && asked.everyone == true)
+    #expect(asked.people?.last?.isYou == true)
+    #expect(try readsWithNothingLost("blind-answer", as: BlindDatesAnswer.self).blindDates.first?.answered == true)
+    let on = try #require(try readsWithNothingLost("blind-on", as: BlindDatesAnswer.self).blindDates.first)
+    #expect(on.state == .on && on.going == 2 && on.people == nil)
+    let events = try readsWithNothingLost("events-edit-blind", as: EventsAnswer.self)
+    #expect(events.events.first { $0.blind != nil }?.blind?.named == true)
+}

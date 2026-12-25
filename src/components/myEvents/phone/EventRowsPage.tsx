@@ -1,3 +1,4 @@
+import type { BlindDate } from "@/api/blindDates";
 import { type SuggestedEvent } from "@/api/events";
 import NoEvents from "@/components/myEvents/NoEvents";
 import EventRows from "@/components/myEvents/phone/EventRows";
@@ -9,14 +10,28 @@ import { phoneEventGroups } from "@/lib/myEvents";
  */
 export default function EventRowsPage({
   events,
+  joinable,
   onAnswer,
   onOpen,
+  onJoin,
 }: {
   events: SuggestedEvent[];
+  /** Blind dates on without you (#311). */
+  joinable: BlindDate[];
   onAnswer: (id: string) => void;
   onOpen: (id: string) => void;
+  onJoin: (id: string) => void;
 }) {
   const groups = phoneEventGroups(events);
-  if (groups.answer.length + groups.coming.length + groups.past.length === 0) return <NoEvents />;
-  return <EventRows {...groups} onAnswer={onAnswer} onOpen={onOpen} />;
+  const rows = [joinable, groups.answer, groups.coming, groups.past];
+  if (rows.every((r) => r.length === 0)) return <NoEvents />;
+  return (
+    <EventRows
+      {...groups}
+      joinable={joinable}
+      onAnswer={onAnswer}
+      onOpen={onOpen}
+      onJoin={onJoin}
+    />
+  );
 }

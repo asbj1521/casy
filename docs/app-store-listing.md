@@ -68,6 +68,9 @@ The name, subtitle and keywords only change with a new version.
 6. **Add for Review**, then **Submit**. When Apple has approved it, it waits
    for "Release This Version".
 
+Blind date (#311) is not in the texts below while it is only on for some groups
+(`BLIND_DATE_GROUPS`); add a line once it is `all`.
+
 ## Danish (primary)
 
 **Name** (21/30): Vi finder lige en dag
@@ -229,7 +232,7 @@ stores": change all three together.
 | Identifiers > User ID | The account id |
 | Identifiers > Device ID | The phone's random id for its calendar connection, and the push token |
 | User Content > Photos or Videos | Profile, group and genvej pictures, if chosen |
-| User Content > Other User Content | Group and event names, places, notes, rules and periods (with the town a rule asks for, picked from a list), text for the AI |
+| User Content > Other User Content | Group and event names, places, notes, rules and periods (with the town a rule asks for, picked from a list), a blind date's answer until it is settled, text for the AI |
 | Other Data > Other Data Types | Busy times: start and end only, never titles |
 | Usage Data > Product Interaction | Each AI call noted (when, which feature, for whom, never text), 30 days, for the daily limit |
 
@@ -256,7 +259,7 @@ nonce), which is exempt; no encryption of its own.
 
 ## Notes for App Review
 
-Paste into the review notes field (at most 4000 characters, these are 2448):
+Paste into the review notes field (at most 4000 characters, these are 2928):
 
 > We'll find a day (Danish: Vi finder lige en dag) helps groups of friends
 > find a date everyone can make. Version 2.0.0 is the same service with the
@@ -283,9 +286,15 @@ Paste into the review notes field (at most 4000 characters, these are 2448):
 > when an AI button is pressed; "Not now" leaves the app fully usable, and the
 > yes can be withdrawn under Profile, Your data. Background modes: the app
 > reads the phone's calendars with EventKit in the background, and a silent
-> notification asks it to do so when somebody in the group is planning, so the
-> dates found are up to date; without a yes to the AI only busy times are
-> sent. Friends can share calendars: both say yes, each sees only when the
+> notification asks it to do so when somebody in the group is planning, or
+> before the app itself looks for a day for them, so the dates found are up to
+> date; without a yes to the AI only busy times are sent. "Blind date" is a
+> new feature, switched on from our server for a few groups at first, so the
+> demo account may not see it: the app asks a group whether they want to meet
+> on a day most of them can, everyone answers in secret, and only when at
+> least two have said yes are those told. It is about friends in a group they
+> already share, never strangers, and is not a dating feature; each person can
+> switch it off on the group's page. Friends can share calendars: both say yes, each sees only when the
 > other is busy, and either can stop at any time. Words that break the terms
 > are refused when text is saved, and a report alerts the developer by email.
 > Reporting and blocking are under the group's "Report or block" (Rapportér

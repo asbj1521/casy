@@ -31,6 +31,7 @@ export const ICONS = {
   "calendar-check": [2],
   "calendar-days": [2],
   "calendar-heart": [2],
+  "circle-dashed": [2],
   "calendar-plus": [2],
   "calendar-range": [2],
   "calendar-search": [2],

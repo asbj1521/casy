@@ -52,7 +52,6 @@ export default function TimeRows({
   onChange,
   lit = null,
   drive = null,
-  anyTimeLabel,
   fixedKind = false,
 }: {
   settings: SchedulerSettings;
@@ -61,8 +60,6 @@ export default function TimeRows({
   lit?: FillKey | null;
   /** While Casy fills the sheet in: the row's sheet it has open, the button it presses. */
   drive?: { sheet: FillSheet | null; press: FillPress | null } | null;
-  /** Said for "any time" instead (#243: a starred day's free hours, which it searches within). */
-  anyTimeLabel?: string | null;
   /** No Aftale or Tur / ferie: a vote searched again stays the kind it is (#264). */
   fixedKind?: boolean;
 }) {
@@ -199,7 +196,7 @@ export default function TimeRows({
                     clock(settings.startHour * 60),
                     clock(settings.startHour * 60 + settings.durationMinutes),
                   )
-                : `${(settings.anyTime && anyTimeLabel) || startLabel}, ${t.common.duration(settings.durationMinutes)}`
+                : `${startLabel}, ${t.common.duration(settings.durationMinutes)}`
             }
             chevron
             onClick={() => setOpen("time")}

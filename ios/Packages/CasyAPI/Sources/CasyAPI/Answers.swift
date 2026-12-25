@@ -174,6 +174,39 @@ public struct JoinedByLink: Codable, Sendable, Equatable {
     public var joinedId: String?
 }
 
+/// A blind date you are asked about (#311), as only you are shown it: `asking`, whether you have
+/// answered (never what, or that anybody else has), or `on`, with how many are, not who.
+public struct BlindDate: Codable, Sendable, Equatable, Identifiable {
+    public struct Group: Codable, Sendable, Equatable {
+        public var id: String
+        public var name: String
+        public var pictureUrl: String?
+    }
+    public struct Person: Codable, Sendable, Equatable {
+        public var profileId: String
+        public var name: String
+        public var isYou: Bool
+        public var avatarUrl: String?
+    }
+    public enum State: String, Codable, Sendable { case asking, on }
+
+    public var id: String
+    public var group: Group
+    public var start: String
+    public var end: String
+    public var state: State
+    public var answered: Bool?
+    /// Whether everyone in the group can that day.
+    public var everyone: Bool?
+    /// Those asked, you last.
+    public var people: [Person]?
+    public var going: Int?
+}
+
+public struct BlindDatesAnswer: Codable, Sendable, Equatable {
+    public var blindDates: [BlindDate]
+}
+
 public struct GroupsAnswer: Codable, Sendable, Equatable {
     public var groups: [Group]?
 }
@@ -599,6 +632,8 @@ public struct MyData: Codable, Sendable, Equatable {
     public var ruleAnswers: Count?
     /// Groups a rule of yours told you it has been a while since (#299); missing from an older function.
     public var ruleNudges: Count?
+    /// Blind dates (#311) you are asked about now; missing from an older function.
+    public var blindDates: Count?
     /// The town you picked for the weather in your rules (#297), by name.
     public var weatherTown: String?
     /// The week you picked for the winter holiday in your rules (#298).

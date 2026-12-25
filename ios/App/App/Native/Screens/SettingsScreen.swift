@@ -299,7 +299,7 @@ private struct NotificationsSection: View {
 
     private static let kinds = [
         "vote_invited", "vote_decided", "event_changed", "group_invitation", "deadline_near",
-        "calendar_outdated",
+        "calendar_outdated", "blind_date",
     ]
 
     /// NotificationsGroup: a switch row for each kind (the bell, 15 medium,

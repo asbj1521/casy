@@ -46,8 +46,8 @@ export interface Group {
   /** A link to the group's picture (#188), set by any member; null or missing for none. */
   pictureUrl?: string | null;
   /**
-   * Your own choice (#171): whether your home page stars the days the group
-   * is all free (Tid til hinanden). Missing from answers cached before it existed: on.
+   * Your own choice: whether you are asked for a blind date with this group
+   * (#311; named after the star before it, #171). Missing from older answers: on.
    */
   primeDates?: boolean;
   /**
@@ -338,7 +338,7 @@ export async function describeGroup(
   });
 }
 
-/** Tid til hinanden on or off for a group, on your own home page only (#171). */
+/** Blind date on or off with a group, for you only (#311). */
 export async function setPrimeDates(groupId: string, on: boolean): Promise<{ groups: Group[] }> {
   return await callFunction("groups", {
     body: { action: "set-prime-dates", groupId, on },

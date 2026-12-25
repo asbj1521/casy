@@ -30,12 +30,12 @@ struct GroupScreen: View {
     @State private var inviting = false
     @State private var aboutMembers = false
     /// The switch moves at once while the choice is saved (as the web's).
-    @State private var primeSaving: Bool?
-    @State private var primeFailure: String?
+    @State private var blindSaving: Bool?
+    @State private var blindFailure: String?
     @State private var kept: Shown?
 
-    /// Stars are only drawn for groups of four or more (`MIN_GROUP_SIZE`, #171).
-    private static let primeMinimum = 4
+    /// With only two, one that came to nothing would tell what the other answered (#311).
+    private static let blindMinimum = 3
 
     private var found: Shown? {
         model.indexed(groupId).map { Shown(group: $0.group, index: $0.index) }
@@ -105,19 +105,18 @@ struct GroupScreen: View {
                     .accessibilityIdentifier("group.timeZone")
                 }
 
-                // Stars are the home page's (#171), only for groups of four or more.
-                if group.members.count >= Self.primeMinimum {
-                    CardList(footnote: primeFailure ?? CasyStrings.groupPrimeFootnote) {
-                        CardRow(CasyStrings.groupPrimeTitle, icon: "calendar-heart") {
+                if group.members.count >= Self.blindMinimum {
+                    CardList(footnote: blindFailure ?? CasyStrings.blindSwitchFootnote) {
+                        CardRow(CasyStrings.blindTitle, icon: "circle-dashed") {
                             Toggle(
-                                CasyStrings.groupPrimeTitle,
+                                CasyStrings.blindTitle,
                                 isOn: Binding(
-                                    get: { primeSaving ?? (group.primeDates != false) },
-                                    set: { setPrime(group, on: $0) })
+                                    get: { blindSaving ?? (group.primeDates != false) },
+                                    set: { setBlind(group, on: $0) })
                             )
                             .labelsHidden()
                             .tint(Theme.primary.color)
-                            .disabled(primeSaving != nil)
+                            .disabled(blindSaving != nil)
                         }
                     }
                 }
@@ -285,15 +284,15 @@ struct GroupScreen: View {
         }
     }
 
-    private func setPrime(_ group: CasyAPI.Group, on: Bool) {
-        primeSaving = on
-        primeFailure = nil
+    private func setBlind(_ group: CasyAPI.Group, on: Bool) {
+        blindSaving = on
+        blindFailure = nil
         Task {
-            defer { primeSaving = nil }
+            defer { blindSaving = nil }
             do {
                 try await model.setPrimeDates(group, on: on)
             } catch {
-                primeFailure = error.localizedDescription
+                blindFailure = error.localizedDescription
             }
         }
     }

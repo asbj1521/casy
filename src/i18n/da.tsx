@@ -333,7 +333,7 @@ export const da = {
       any: "når som helst",
       one: (month: string) => `i ${month}`,
       range: (from: string, to: string) => `${from} til ${to}`,
-      // Exact days, set by Planlæg med AI (#134) or a starred day (#171).
+      // Exact days, set by Planlæg med AI (#134).
       until: (day: string) => `til ${day}`,
       day: (day: string) => `den ${day}`,
       // A Danish short date ends in a full stop already ("25. okt."): no second one.
@@ -1908,6 +1908,8 @@ export const da = {
     shareStop: "Vi kunne ikke stoppe det. Prøv igen.",
     describeGroup: "Kunne ikke gemme beskrivelsen",
     setPrimeDates: "Kunne ikke gemme valget",
+    blindDates: "Kunne ikke hente jeres blind dates",
+    blindAnswer: "Kunne ikke gemme dit svar",
     // The request never got an answer (callFunction): no connection, or too slow.
     offline: "Vi kan ikke finde internettet. Tjek din forbindelse, og prøv igen.",
     timeout: "Svaret fandt ikke frem i tide. Prøv igen.",
@@ -1936,7 +1938,7 @@ export const da = {
     relabel: "Kunne ikke vurdere aftalen igen",
     cancelEvent: "Kunne ikke aflyse aftalen",
     searchAgain: "Kunne ikke søge igen. Prøv igen.",
-    editEvent: "Kunne ikke gemme sted og note",
+    editEvent: "Kunne ikke gemme ændringen",
     leaveEvent: "Kunne ikke forlade aftalen",
     answerDate: "Kunne ikke gemme dit svar",
     chooseDate: "Kunne ikke vælge datoen",
@@ -1981,6 +1983,7 @@ export const da = {
       group_invitation: "Du bliver inviteret til en gruppe eller til at dele kalender",
       deadline_near: "Du mangler at svare",
       calendar_outdated: "Din kalender er ikke opdateret",
+      blind_date: "Blind date",
     } as Record<string, string>,
     testButton: "Send en test-notifikation",
     testSending: "Sender",
@@ -2095,23 +2098,49 @@ export const da = {
       device: "Telefon",
     } as Record<string, string>,
   },
-  // Tid til hinanden (#171): times a whole group is free, found by Casy and starred on the home page.
-  prime: {
-    title: "Tid til hinanden",
-    /** Added to a starred day's name on the month, for screen readers. */
-    dayMark: "Tid til hinanden",
-    allFree: (count: number) => `Alle ${count} er fri`,
-    you: "dig",
-    weekend: "Hele weekenden",
-    allDay: "Hele dagen",
-    from: (time: string) => `fra ${time}`,
-    until: (from: string, to: string) => `${from} til ${to}`,
-    plan: "Planlæg",
-    footnote: "Fundet i jeres kalendere. Ingen får besked, før du sender noget.",
-    /** Under the group's switch: what it does, and that it is yours alone. */
-    switchFootnote: "Stjerner på din kalender, når I alle er fri. Kun du ser dem.",
-    /** Your data: a group whose stars you switched off. */
-    off: "Tid til hinanden er slået fra",
+  // Blind date (#311): the app asks a group in secret whether they are to meet. `day` is
+  // lib/blindDates.ts's ("fredag", "fredag den 15."), `count` its number in words.
+  blind: {
+    title: "Blind date",
+    pill: (day: string) => `Skal I ses ${day}?`,
+    found: "Vi har fundet en mulig dato",
+    heading: "Skal det blive til noget?",
+    /** Under the heading: "Fredagsklubben, fra kl. 17." and who can. */
+    when: (group: string, hour: number) => `${group}, fra kl. ${hour}.`,
+    allCan: (count: string) => `Alle ${count} kan.`,
+    someCan: (count: string) => `${count} af jer kan.`,
+    secret: "Ingen kan se, hvem der har svaret",
+    yes: "Jeg er på, hvis I er",
+    yesSeen: "Vises kun, når I er mindst to",
+    no: "Ikke denne gang",
+    noSeen: "Vises aldrig",
+    kept: "Dit svar er gemt væk",
+    keptBody: (group: string, day: string) => `Vi siger til, hvis ${group} ses ${day}.`,
+    change: "Ret svar",
+    same: "Her ser det ens ud, uanset hvad du svarede.",
+    /** It became something: the event's name until somebody writes what they will do. */
+    meeting: (day: string) => `I ses ${day}`,
+    going: (count: number) => `${count} er med`,
+    in: (count: number) => `${count} er på`,
+    join: (day: string) => `Er du med ${day}?`,
+    happening: (day: string) => `${day} bliver til noget`,
+    joinBody: (hour: number, count: string) =>
+      `Blind date fra kl. ${hour}. ${count} er på. Er du med?`,
+    joinYes: "Jeg er med",
+    joinSeen: "Du ser, hvem de er, når du selv er med.",
+    askedAll: "Vi har spurgt alle, der kan.",
+    what: "Hvad skal I",
+    where: "Hvor",
+    add: "Tilføj",
+    cant: "Jeg kan ikke alligevel",
+    cantConfirm: "Skal vi melde dig fra? Er der under to tilbage, bliver aftalen aflyst.",
+    cantYes: "Meld mig fra",
+    /** Under the group's switch. */
+    switchFootnote:
+      "Om søndagen spørger vi jer hver for sig, om I skal ses en dag, de fleste kan. Ingen ser, hvad du svarer.",
+    /** Your data: a group you switched it off for, and the ones you are asked about now. */
+    off: "Blind date er slået fra",
+    inData: "Blind dates, du er spurgt om",
   },
 };
 

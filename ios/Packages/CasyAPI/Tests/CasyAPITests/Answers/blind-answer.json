@@ -1,0 +1,43 @@
+{
+  "blindDates": [
+    {
+      "id": "blind-1",
+      "group": {
+        "id": "g-friday",
+        "name": "Fredagsbar",
+        "pictureUrl": null
+      },
+      "start": "2026-10-09T15:00:00.000Z",
+      "end": "2026-10-09T20:00:00.000Z",
+      "state": "asking",
+      "answered": true,
+      "everyone": true,
+      "people": [
+        {
+          "profileId": "p-emil",
+          "name": "Emil",
+          "isYou": false,
+          "avatarUrl": null
+        },
+        {
+          "profileId": "p-jonas",
+          "name": "Jonas",
+          "isYou": false,
+          "avatarUrl": null
+        },
+        {
+          "profileId": "p-sara",
+          "name": "Sara",
+          "isYou": false,
+          "avatarUrl": null
+        },
+        {
+          "profileId": "p-mia",
+          "name": "Mia Jensen",
+          "isYou": true,
+          "avatarUrl": null
+        }
+      ]
+    }
+  ]
+}

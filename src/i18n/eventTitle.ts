@@ -1,4 +1,7 @@
+import type { SuggestedEvent } from "@/api/events";
 import type { Messages } from "@/i18n/da";
+import type { Lang } from "@/i18n/locale";
+import { blindDay } from "@/lib/blindDates";
 
 type EventTypeId = keyof Messages["eventTypes"];
 
@@ -35,6 +38,21 @@ export function eventTitle(stored: string, t: Messages): string {
     (Object.keys(STORED_TITLES) as EventTypeId[]).find((k) => STORED_TITLES[k] === stored) ??
     FORMER_NAMES[stored];
   return id ? t.eventTypes[id] : stored;
+}
+
+/**
+ * An event's name on a screen: one from a blind date (#311) has none until
+ * somebody writes what they will do, and says "I ses fredag" until it has been.
+ */
+export function shownTitle(
+  event: Pick<SuggestedEvent, "title" | "blind" | "currentDate">,
+  t: Messages,
+  lang: Lang,
+): string {
+  if (!event.blind || event.blind.named) return eventTitle(event.title, t);
+  const start = event.currentDate ? Date.parse(event.currentDate.start) : 0;
+  const now = Date.now();
+  return start > now ? t.blind.meeting(blindDay(start, now, lang)) : t.blind.title;
 }
 
 /** The title to store for an event type: its English name, see above. */

@@ -3,6 +3,7 @@ import { CalendarX, LogOut } from "lucide-react";
 
 import { answerDate } from "@/api/events";
 import AddToCalendar from "@/components/AddToCalendar";
+import BlindDetails from "@/components/blind/BlindDetails";
 import EventImpactDetails from "@/components/myEvents/EventImpactDetails";
 import { EdgeWarnings, ExitConfirm } from "@/components/myEvents/parts";
 import DateTile from "@/components/myEvents/phone/DateTile";
@@ -16,7 +17,7 @@ import ConfirmPanel from "@/components/ui/ConfirmPanel";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import Notice from "@/components/ui/Notice";
 import { useEventChange } from "@/hooks/useEventChange";
-import { eventTitle } from "@/i18n/eventTitle";
+import { shownTitle } from "@/i18n/eventTitle";
 import { useLang, useT } from "@/i18n/lang";
 import { formatEventDate, formatTime } from "@/lib/format";
 import type { DatedEvent } from "@/lib/myEvents";
@@ -29,6 +30,8 @@ import type { DatedEvent } from "@/lib/myEvents";
  * can do last, as rows: say you can't after all (an agreed vote, asked
  * first, moving it for everyone, #74), report it, cancel or leave. Its one
  * main action, pinned along the bottom, puts it in your calendar.
+ * A blind date (#311) nobody suggested: anyone on it writes what and where
+ * (BlindDetails), and there is nobody to report for it.
  */
 export default function DatedScreen({
   event,
@@ -42,6 +45,8 @@ export default function DatedScreen({
   const [exiting, setExiting] = useState(false);
   const [backingOut, setBackingOut] = useState(false);
   const backOut = useEventChange(() => answerDate(event.id, event.currentDate.id, "declined"));
+  const blind = event.blind !== undefined;
+  const title = shownTitle(event, t, lang);
   const start = Date.parse(event.currentDate.start);
   const end = Date.parse(event.currentDate.end);
   const when =
@@ -55,9 +60,7 @@ export default function DatedScreen({
         <DateTile start={start} size="hero" />
         <div className="min-w-0">
           {/* The group is the sheet's title; here what it is, and when. */}
-          <p className="truncate text-[1.0625rem] font-semibold text-foreground">
-            {eventTitle(event.title, t)}
-          </p>
+          <p className="truncate text-[1.0625rem] font-semibold text-foreground">{title}</p>
           <p className="text-[0.9375rem] tabular-nums text-muted-foreground">{when}</p>
           {/* The time in the viewer's own clock, where it isn't Danish time. */}
           <YourTime
@@ -69,7 +72,7 @@ export default function DatedScreen({
       </div>
 
       <div className="mt-5">
-        <DaySlice start={start} end={end} label={eventTitle(event.title, t)} onOpen={onOpenDay} />
+        <DaySlice start={start} end={end} label={title} onOpen={onOpenDay} />
       </div>
 
       <div className="mt-5">
@@ -79,10 +82,18 @@ export default function DatedScreen({
           standing={(p) => p.response ?? "waiting"}
           optional={event.settings.people?.optional}
         />
+        {/* Always so, whoever has said what: it gives nobody away. */}
+        {blind && (
+          <p className="mt-2.5 text-[0.8125rem] text-muted-foreground">{t.blind.askedAll}</p>
+        )}
       </div>
 
       <EdgeWarnings event={event} className="mt-4" />
-      <PlaceNote event={event} readOnly className="mt-4" />
+      {blind ? (
+        <BlindDetails event={event} />
+      ) : (
+        <PlaceNote event={event} readOnly className="mt-4" />
+      )}
       <EventImpactDetails event={event} className="mt-4" />
 
       {backOut.error && (
@@ -111,10 +122,16 @@ export default function DatedScreen({
               onClick={() => setBackingOut(true)}
             />
           )}
-          <ReportEventButton event={event} as="row" />
+          {!blind && <ReportEventButton event={event} as="row" />}
           <ListRow
             icon={LogOut}
-            label={event.createdBy.isYou ? t.events.cancelEvent : t.events.leaveEvent}
+            label={
+              blind
+                ? t.blind.cant
+                : event.createdBy.isYou
+                  ? t.events.cancelEvent
+                  : t.events.leaveEvent
+            }
             tone="danger"
             onClick={() => setExiting(true)}
           />

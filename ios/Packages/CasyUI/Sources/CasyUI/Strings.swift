@@ -154,8 +154,6 @@ public enum CasyStrings {
         String(format: text("group.leaveSole"), value) + eventsCancelled(coming)
     }
     public static var groupDeleteForAll: String { text("group.deleteForAll") }
-    public static var groupPrimeTitle: String { text("group.primeTitle") }
-    public static var groupPrimeFootnote: String { text("group.primeFootnote") }
     public static var groupRenameFailed: String { text("group.renameFailed") }
     public static var groupDescribeFailed: String { text("group.describeFailed") }
     public static var groupPrimeFailed: String { text("group.primeFailed") }
@@ -374,7 +372,6 @@ public enum CasyStrings {
     public static var blockedUnblock: String { text("blocked.unblock") }
     public static var blockedUnknownName: String { text("blocked.unknownName") }
     public static var guessed: String { text("words.guessed") }
-    public static var primeOff: String { text("words.primeOff") }
     /// "1 konto" / "3 konti", and the other counts Dine data shows.
     private static func count(_ key: String, _ n: Int) -> String {
         n == 1 ? text("\(key).one") : String(format: text("\(key).many"), n)
@@ -941,7 +938,6 @@ public enum CasyStrings {
     }
     public static var homePlan: String { text("planFromCalendar.button") }
     public static var homeTell: String { text("tellCasy.button") }
-    public static var homeStarred: String { text("prime.dayMark") }
     public static func homeVoteAnswer(_ title: String) -> String { format("homeVote.answer", title) }
     public static func homeVotesWaiting(_ n: Int) -> String { format("homeVote.waiting.many", n) }
 
@@ -1337,16 +1333,43 @@ public enum CasyStrings {
     public static var updateBody: String { text("updateRequired.body") }
     public static var updateButton: String { text("updateRequired.button") }
 
-    // Tid til hinanden (#171, #200): a starred day.
-    public static var primeTitle: String { text("prime.title") }
-    public static func primeAllFree(_ n: Int) -> String { format("prime.allFree", n) }
-    public static var primeYou: String { text("prime.you") }
-    public static var primeWeekend: String { text("prime.weekend") }
-    public static var primeAllDay: String { text("prime.allDay") }
-    public static func primeFrom(_ time: String) -> String { format("prime.from", time) }
-    public static func primeUntil(_ from: String, _ to: String) -> String { format("prime.until", from, to) }
-    public static var primePlan: String { text("prime.plan") }
-    public static var primeFootnote: String { text("prime.footnote") }
+    // Blind date (#311): the app asks a group in secret whether they are to meet.
+    public static var blindTitle: String { text("blind.title") }
+    public static func blindPill(_ words: String) -> String { format("blind.pill", words) }
+    public static var blindFound: String { text("blind.found") }
+    public static var blindHeading: String { text("blind.heading") }
+    public static func blindWhen(_ group: String, _ hour: Int) -> String { format("blind.when", group, hour) }
+    public static func blindAllCan(_ words: String) -> String { format("blind.allCan", words) }
+    public static func blindSomeCan(_ words: String) -> String { format("blind.someCan", words) }
+    public static var blindSecret: String { text("blind.secret") }
+    public static var blindYes: String { text("blind.yes") }
+    public static var blindYesSeen: String { text("blind.yesSeen") }
+    public static var blindNo: String { text("blind.no") }
+    public static var blindNoSeen: String { text("blind.noSeen") }
+    public static var blindKept: String { text("blind.kept") }
+    public static func blindKeptBody(_ group: String, _ day: String) -> String { format("blind.keptBody", group, day) }
+    public static var blindChange: String { text("blind.change") }
+    public static var blindSame: String { text("blind.same") }
+    public static func blindMeeting(_ words: String) -> String { format("blind.meeting", words) }
+    public static func blindGoing(_ n: Int) -> String { format("blind.going", n) }
+    public static func blindIn(_ n: Int) -> String { format("blind.in", n) }
+    public static func blindJoin(_ words: String) -> String { format("blind.join", words) }
+    public static func blindHappening(_ words: String) -> String { format("blind.happening", words) }
+    public static func blindJoinBody(_ hour: Int, _ count: String) -> String { format("blind.joinBody", hour, count) }
+    public static var blindJoinYes: String { text("blind.joinYes") }
+    public static var blindJoinSeen: String { text("blind.joinSeen") }
+    public static var blindAskedAll: String { text("blind.askedAll") }
+    public static var blindWhat: String { text("blind.what") }
+    public static var blindWhere: String { text("blind.where") }
+    public static var blindAdd: String { text("blind.add") }
+    public static var blindCant: String { text("blind.cant") }
+    public static var blindCantConfirm: String { text("blind.cantConfirm") }
+    public static var blindCantYes: String { text("blind.cantYes") }
+    public static var blindSwitchFootnote: String { text("blind.switchFootnote") }
+    public static var blindOff: String { text("blind.off") }
+    public static var blindInData: String { text("blind.inData") }
+    public static var blindEditFailed: String { text("blind.editFailed") }
+    public static var blindAnswerFailed: String { text("blind.answerFailed") }
 
     // A trip found in the calendar (#115, #200).
     public static func tripTitle(_ city: String) -> String { format("trips.title", city) }

@@ -338,7 +338,7 @@ function GroupsPart({ data }: { data: MyData }) {
                   </span>
                   {g.description && <span className="block truncate">{g.description}</span>}
                   {/* Your own choice for the group (#171), kept on your membership. */}
-                  {g.primeDates === false && <span className="block truncate">{t.prime.off}</span>}
+                  {g.primeDates === false && <span className="block truncate">{t.blind.off}</span>}
                 </>
               ) : (
                 w.groupDetail(t.counts.members(g.members), g.createdByYou)
@@ -374,6 +374,9 @@ function GroupsPart({ data }: { data: MyData }) {
           label={t.friends.asksInData}
           value={data.calendarShares!.asked + data.calendarShares!.asking}
         />
+      )}
+      {(data.blindDates?.count ?? 0) > 0 && (
+        <Fact label={t.blind.inData} value={data.blindDates!.count} />
       )}
       {data.safety.reportsSent > 0 && (
         <Fact label={w.reportsSent} value={data.safety.reportsSent} />

@@ -147,7 +147,7 @@ final class GroupsUITests: XCTestCase {
 
     func testTimeForEachOtherIsASwitchThatSticks() {
         let app = openFriday()
-        let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Tid til hinanden"))
+        let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Blind date"))
             .firstMatch
         for _ in 0..<4 where !toggle.isHittable { app.screenList.swipeUp(velocity: .slow) }
         XCTAssertEqual(toggle.value as? String, "1")

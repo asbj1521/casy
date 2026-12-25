@@ -1,6 +1,7 @@
 /** calendarOverview.ts's list rules, calendarTour.ts, syncedAgo and the Apple password check, for Calendars.swift (#200). */
 import { syncedAgo } from "@/lib/accountSummary";
 import { looksLikeAppSpecificPassword } from "@/lib/appleCredentials";
+import { blindDay, countWord } from "@/lib/blindDates";
 import { entryWhen, type CasyEntry } from "@/lib/casyEntries";
 import {
   EMPTY_TRANSCRIPT,
@@ -8,9 +9,6 @@ import {
   transcriptText,
   type Transcript,
 } from "@/lib/speechTranscript";
-import { LOCALE } from "@/i18n/locale";
-import { primeDatePlan, stretchShape, type PrimeDate } from "@/lib/primeDates";
-import type { SchedulerSettings } from "@/lib/scheduler";
 import { dayOptions, type Leg } from "@/lib/trips";
 import { cityName } from "@/lib/tripView";
 import { addDays, startOfDay } from "@/lib/zone";
@@ -251,43 +249,22 @@ export function calendarsCases(): ParityCase[] {
       : { kind: "outbound" as const, id: "q", legs: [], earliest: bound, latest: at };
     add("dayOptions", { question, now: TRIP_NOW }, dayOptions(question, TRIP_NOW));
   }
-  // primeDates.ts, for Tid til hinanden's sheet: how a stretch is said, and everyone named.
-  for (let i = 0; i < 40; i++) {
-    const day = startOfDay(Date.UTC(2026, 9, 20) + int(0, 14) * 86_400_000, TZ);
-    const hour = (h: number) => day + h * 3_600_000;
-    const prime: PrimeDate = {
-      groupId: "g",
-      kind: flag(0.2) ? "weekend" : "hours",
-      day,
-      start: pick([day, hour(10), hour(14), hour(17)]),
-      end: pick([hour(22), hour(20), hour(23)]),
-      value: 1,
-    };
-    add("stretchShape", { prime }, stretchShape(prime, TZ));
-    // Planlæg begun from it (#171): the plan as it was, the day's settings over it.
-    const base: SchedulerSettings = {
-      multiDay: flag(0.3),
-      startHour: int(8, 20),
-      durationMinutes: pick([60, 120, 180]),
-      dows: [1, 2, 3],
-      anyTime: false,
-      startWindow: null,
-      days: int(2, 5),
-      startDow: flag(0.5) ? null : 5,
-      period: null,
-    };
-    add("primeDatePlan", { prime, base }, { ...base, ...primeDatePlan(prime, TZ) });
-  }
-  const PEOPLE = ["Ana", "Bo", "Cille", "Dan", "dig"];
-  for (let n = 0; n <= PEOPLE.length; n++) {
-    for (const lang of ["da", "en"] as const) {
-      const names = PEOPLE.slice(0, n);
-      add(
-        "everyone",
-        { names, lang },
-        new Intl.ListFormat(LOCALE[lang], { type: "conjunction" }).format(names),
-      );
+  // blindDates.ts, for Blind.swift: how a blind date's day and its counts are said (#311).
+  const SUNDAY = Date.UTC(2027, 0, 3, 16);
+  for (const lang of ["da", "en"] as const) {
+    for (const [ahead, hour] of [
+      [0, 18],
+      [5, 16],
+      [6, 9],
+      [6, 16],
+      [7, 16],
+      [14, 9],
+      [29, 10],
+    ]) {
+      const at = SUNDAY + ahead * 86_400_000 + (hour - 16) * 3_600_000;
+      add("blindDay", { at, now: SUNDAY, lang }, blindDay(at, SUNDAY, lang));
     }
+    for (const n of [2, 3, 5, 12, 13, 20]) add("countWord", { n, lang }, countWord(n, lang));
   }
   return cases;
 }

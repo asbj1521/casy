@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
+import type { BlindDate } from "@/api/blindDates";
 import { cancelEvent, leaveEvent } from "@/api/events";
-
 import DateTile from "@/components/myEvents/phone/DateTile";
 import ConfirmPanel from "@/components/ui/ConfirmPanel";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
@@ -10,8 +10,9 @@ import Notice from "@/components/ui/Notice";
 import SwipeReveal from "@/components/ui/SwipeReveal";
 import { useDecidingRefresh } from "@/hooks/useDecidingRefresh";
 import { useEventChange } from "@/hooks/useEventChange";
-import { eventTitle } from "@/i18n/eventTitle";
-import { useT } from "@/i18n/lang";
+import { shownTitle } from "@/i18n/eventTitle";
+import { useLang, useT } from "@/i18n/lang";
+import { blindDayFrom } from "@/lib/blindDates";
 import type { StagedEvent } from "@/lib/myEvents";
 import { upcomingDates, type VoteEvent } from "@/lib/vote";
 
@@ -26,28 +27,47 @@ import { upcomingDates, type VoteEvent } from "@/lib/vote";
  * A row to come slides left (#223): your own event to cancel, asked first
  * since it goes for everyone, anyone else's to leave at the press. Their
  * screens keep both, for anyone who can't swipe. What is over has neither.
+ * One out of a blind date (#311) may call it off, so it is asked first too;
+ * those on without you come first of all (`joinable`).
  */
 export default function EventRows({
+  joinable,
   answer,
   coming,
   past,
   onAnswer,
   onOpen,
+  onJoin,
 }: {
+  joinable: BlindDate[];
   answer: StagedEvent[];
   coming: StagedEvent[];
   past: StagedEvent[];
   onAnswer: (id: string) => void;
   onOpen: (id: string) => void;
+  onJoin: (id: string) => void;
 }) {
   const t = useT();
+  const { lang } = useLang();
+  const answering = joinable.length + answer.length > 0;
   // One row swiped open at a time.
   const [swiped, setSwiped] = useState<string | null>(null);
   const swipe = { swiped, setSwiped };
   return (
     <>
-      {answer.length > 0 && (
+      {answering && (
         <ListGroup title={t.events.groupAnswer} className="mt-4">
+          {joinable.map((b) => (
+            <ListRow
+              key={b.id}
+              leading={<DateTile start={Date.parse(b.start)} />}
+              label={t.blind.join(blindDayFrom(b.start, lang))}
+              detail={`${b.group.name}. ${t.blind.in(b.going ?? 0)}`}
+              onClick={() => onJoin(b.id)}
+              chevron={false}
+              trailing={<Cue>{t.events.answerNow}</Cue>}
+            />
+          ))}
           {answer.map((s) => (
             <EventRow
               key={s.event.id}
@@ -60,7 +80,7 @@ export default function EventRows({
         </ListGroup>
       )}
       {coming.length > 0 && (
-        <ListGroup title={t.events.groupComing} className={answer.length > 0 ? undefined : "mt-4"}>
+        <ListGroup title={t.events.groupComing} className={answering ? undefined : "mt-4"}>
           {coming.map((s) => (
             <EventRow
               key={s.event.id}
@@ -99,10 +119,12 @@ function EventRow({
   };
 }) {
   const t = useT();
+  const { lang } = useLang();
   const { stage, event } = staged;
   const mine = event.createdBy.isYou;
+  const blind = event.blind !== undefined;
   const [asking, setAsking] = useState(false);
-  const cancel = useEventChange(() => cancelEvent(event.id));
+  const cancel = useEventChange(() => (blind ? leaveEvent : cancelEvent)(event.id));
   const leave = useEventChange(() => leaveEvent(event.id));
   const past = stage === "closed";
   const voting = stage === "voting" || stage === "toSwipe";
@@ -121,10 +143,12 @@ function EventRow({
         leading={<DateTile start={start} more={Math.max(0, dates.length - 1)} past={past} />}
         label={
           <span className={past ? "text-muted-foreground" : undefined}>
-            {eventTitle(event.title, t)}
+            {shownTitle(event, t, lang)}
           </span>
         }
-        detail={event.group.name}
+        detail={
+          blind ? `${event.group.name}. ${t.blind.going(event.invitees.length)}` : event.group.name
+        }
         onClick={onClick}
         chevron={false}
         wrap={
@@ -138,7 +162,7 @@ function EventRow({
                       swipe.setSwiped((now) => (open ? event.id : now === event.id ? null : now))
                     }
                     onPress={() => {
-                      if (mine) setAsking(true);
+                      if (mine || blind) setAsking(true);
                       else leave.mutate();
                     }}
                   >
@@ -146,8 +170,8 @@ function EventRow({
                   </SwipeReveal>
                   {asking && (
                     <ConfirmPanel
-                      message={t.events.cancelConfirm}
-                      confirmLabel={t.events.cancelEvent}
+                      message={blind ? t.blind.cantConfirm : t.events.cancelConfirm}
+                      confirmLabel={blind ? t.blind.cantYes : t.events.cancelEvent}
                       busy={cancel.isPending}
                       error={cancel.error?.message}
                       onConfirm={() => cancel.mutate()}
@@ -169,16 +193,23 @@ function EventRow({
         trailing={
           onClick &&
           (cue ? (
-            <span className="flex shrink-0 items-center text-[0.9375rem] font-semibold text-primary">
-              {cue}
-              <ChevronRight className="h-4 w-4" />
-            </span>
+            <Cue>{cue}</Cue>
           ) : (
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" />
           ))
         }
       />
     </>
+  );
+}
+
+/** What a press does, in orange at a row's end. */
+function Cue({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex shrink-0 items-center text-[0.9375rem] font-semibold text-primary">
+      {children}
+      <ChevronRight className="h-4 w-4" />
+    </span>
   );
 }
 

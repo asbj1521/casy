@@ -424,10 +424,9 @@ private struct SpanAnswer: Encodable {
         case "cityName":
             return try json(cityName(try text(a, "key"), legs: try a["legs"].decoded(), try lang(a)))
         case "dayOptions": return try json(dayOptions(try a["question"].decoded(), now: try milliseconds(a, "now")))
-        case "stretchShape": return try json(stretchShape(try a["prime"].decoded(), appTimeZone))
-        case "primeDatePlan":
-            return try json(primeDatePlan(try a["prime"].decoded(), appTimeZone, onto: try a["base"].decoded()))
-        case "everyone": return try json(everyone(try a["names"].decoded(), try lang(a)))
+        case "blindDay":
+            return .string(blindDay(try milliseconds(a, "at"), now: try milliseconds(a, "now"), try lang(a)))
+        case "countWord": return .string(countWord(try a["n"].decoded(), try lang(a)))
         case "entryWhen": return try json(entryWhen(try a["entry"].decoded(), try lang(a)))
         case "holidaysInYearAhead":
             return try json(holidaysInYearAhead(try text(a, "timeZone"), now: try milliseconds(a, "now")))
@@ -907,20 +906,6 @@ private struct CalendarKind: Decodable {
         case "tidyLegBook":
             let tidy = tidyLegBook(try a["book"].decoded(), present: Set(try a["present"].decoded() as [String]))
             return try tidy.map { try json($0) } ?? .string("same")
-        default: return unknown(fn)
-        }
-    }
-}
-
-@Test func primeDatesGiveTheTypeScriptAnswers() throws {
-    try check("primeDates", atLeast: 90) { fn, a in
-        switch fn {
-        case "primeCandidates":
-            return try json(primeCandidates(try a["group"].decoded(), now: try milliseconds(a, "now"), "Europe/Copenhagen")).rounded
-        case "pickPrimeDates":
-            let raw: [String: [String: Double]] = try a["scores"].decoded()
-            let scores = raw.mapValues { Dictionary(uniqueKeysWithValues: $0.map { (Int64($0.key)!, $0.value) }) }
-            return try json(pickPrimeDates(try a["candidates"].decoded(), scores: scores)).rounded
         default: return unknown(fn)
         }
     }

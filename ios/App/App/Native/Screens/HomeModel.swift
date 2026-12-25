@@ -23,15 +23,13 @@ struct HomeMonth: Identifiable, Equatable {
     let firstColumn: Int
 }
 
-/// What a UI test plays on the home page, whose finding out of votes, stars, trips and
+/// What a UI test plays on the home page, whose finding out of votes, trips and
 /// labels is switched off under test (`-casyNativeHome YES`, TestLaunch): empty in real use.
 struct HomePlayed: Equatable {
     /// A vote's pencilled date, a trip's bar.
     var extras: [MonthItem] = []
     /// Their colours, "r, g, b".
     var colors: [String: String] = [:]
-    /// Days a whole group is free (Tid til hinanden), local midnights.
-    var starred: Set<Int64> = []
     /// The vote pill's words.
     var pill: String?
     /// Tilføj til kalender is offered.
@@ -609,17 +607,19 @@ final class HomeModel {
 
     // MARK: What the app works out itself (#202), else as a UI test plays it
 
-    /// The home page's data found here rather than played by a UI test: as its stars.
-    static var ownData: Bool { HomeStars.on }
+    /// The home page's data found here rather than played by a UI test: as the rest of the
+    /// app's own background work.
+    static var ownData: Bool { AppCoordinator.nativeLabels }
 
     /// The counts on Kalendere (calendars still wanting a look in the tour), Aftaler
-    /// (votes waiting for your answer) and Profil (invitations, and friends asking to share calendars).
+    /// (votes waiting for your answer, and blind dates on without you) and Profil (invitations, and friends asking to share calendars).
     var badges: HomeBadges {
-        guard Self.ownData else { return HomeBadges() }
+        guard Self.ownData else { return HomeBadges(events: BlindModel.shared.joinable.count) }
         let now = Native.now
         return HomeBadges(
             calendars: calendars.isEmpty ? 0 : unsortedCalendars(calendars, seen: tourSeen).count,
-            events: EventsModel.shared.events.map { $0.filter { needsYourAnswer($0, now: now) }.count } ?? 0,
+            events: (EventsModel.shared.events.map { $0.filter { needsYourAnswer($0, now: now) }.count } ?? 0)
+                + BlindModel.shared.joinable.count,
             profile: ProfileModel.shared.whoAmI == nil ? 0
                 : ProfileModel.shared.invitations + GroupsModel.shared.shareAsks)
     }
@@ -673,18 +673,14 @@ final class HomeModel {
         UserDefaults.standard.set(Array(tourSeen), forKey: Self.tourKey(userId))
     }
 
-    /// Tid til hinanden's starred days: the app's own (HomeStars) when it finds them, else a UI test's.
-    var starred: Set<Int64> { HomeStars.on ? Set(HomeStars.shared.stars.map(\.day)) : played.starred }
-
     /// A day a UI test plays something on: a press on it is only written down.
     func dayIsPlayed(_ midnight: Int64) -> Bool {
-        if !HomeStars.on && played.starred.contains(midnight) { return true }
         let next = addDays(midnight, 1, appTimeZone)
         return played.extras.contains { ($0.pencil == true || $0.pulse == true) && $0.end > midnight && $0.start < next }
     }
 
     func reset() {
-        HomeStars.shared.reset()
+        BlindModel.shared.reset()
         TogetherModel.shared.reset()
         months = []
         own = []

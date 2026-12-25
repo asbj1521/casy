@@ -291,6 +291,8 @@ public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var seriesWeeks: [SeriesWeek]?
     /// Why people can't (#66): everyone's when you suggested it, otherwise only your own.
     public var reasons: [EventReason]?
+    /// It came from a blind date (#311): nobody suggested it.
+    public var blind: EventBlind?
     /// Your own rules that a date no longer fits (#293); missing from an older function.
     public var ruleNotes: [RuleNote]?
     /// What your own rules ask or tell you of its dates (#296); missing from an older function.
