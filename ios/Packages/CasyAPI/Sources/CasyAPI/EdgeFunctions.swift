@@ -108,7 +108,8 @@ public enum APIError: LocalizedError, Equatable, Sendable {
     }
 }
 
-private func offlineWords(_ lang: Lang) -> String {
+/// No internet, as every call says it, and signing in too.
+public func offlineWords(_ lang: Lang) -> String {
     lang == .da
         ? "Vi kan ikke finde internettet. Tjek din forbindelse, og prøv igen."
         : "We can't find the internet. Check your connection and try again."

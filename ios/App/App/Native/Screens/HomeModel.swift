@@ -237,8 +237,9 @@ final class HomeModel {
     func calendarsSent() { readAgain(after: .zero) }
 
     private func readAgain(after wait: Duration) {
-        // Nothing read and nothing on its way: whoever reads first gets it.
-        guard !months.isEmpty || reading else { return }
+        // Nothing read and nothing on its way: whoever reads first gets it. A first read that
+        // failed (no internet as the app opened, #313) is tried again.
+        guard !months.isEmpty || reading || failure != nil else { return }
         settle?.cancel()
         settle = Task {
             try? await Task.sleep(for: wait)
@@ -309,13 +310,13 @@ final class HomeModel {
         // Opened again: the calendar as it was last read, at once, while the
         // server is asked; the answer then quietly takes its place.
         // (The months are laid out before anything is read: nothing read yet is no calendars.)
-        if calendars.isEmpty, let kept = HomeKept.read(userId, from: from) { await show(kept, from: from, to: to, fresh: false) }
+        if calendars.isEmpty, let kept = HomeKept.read(userId) { await show(kept, from: from, to: to, fresh: false) }
         loading = months.isEmpty
         defer { loading = false }
         do {
             let data = try await api.calendarBusy(
                 from: isoString(from), to: isoString(to), errorMessage: CasyStrings.loadCalendarsFailed)
-            HomeKept.write(data, userId, from: from)
+            HomeKept.write(data, userId)
             await show(data, from: from, to: to)
         } catch {
             if months.isEmpty { failure = error.localizedDescription }
@@ -707,41 +708,35 @@ struct HomeDay {
 /// The home calendar as last read from the server, kept on this phone for
 /// the one signed in (Caches, so iOS may clear it), so the month is drawn at
 /// once when the app opens rather than after the network (#202). Only ever
-/// the signed-in person's own; forgotten when they sign out.
+/// the signed-in person's own; forgotten when they sign out. One kept in another
+/// month does as well (#313): the months are laid out from today's, and only the
+/// last of them waits for the server.
 enum HomeKept {
-    private struct Saved: Codable {
-        var from: Int64
-        var data: OverviewData
-    }
-
     private static var folder: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
             .appendingPathComponent("home-calendar", isDirectory: true)
     }
 
     private static func file(_ userId: String) -> URL? {
-        // A test's made-up worlds share one login: nothing is carried between them.
+        // A test's made-up worlds share one login: nothing is carried between them unless it asks.
         #if DEBUG
-            if TestLaunch.isActive { return nil }
+            if TestLaunch.isActive && !TestLaunch.keepHome { return nil }
         #endif
         // The id is a uuid; anything else is never made a path.
         guard userId.allSatisfy({ $0.isHexDigit || $0 == "-" }) else { return nil }
         return folder?.appendingPathComponent("\(userId).json")
     }
 
-    static func read(_ userId: String?, from: Int64) -> OverviewData? {
-        guard let userId, let url = file(userId), let bytes = try? Data(contentsOf: url),
-            let saved = try? JSONDecoder().decode(Saved.self, from: bytes), saved.from == from
-        else { return nil }
-        return saved.data
+    static func read(_ userId: String?) -> OverviewData? {
+        guard let userId, let url = file(userId), let bytes = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(OverviewData.self, from: bytes)
     }
 
-    static func write(_ data: OverviewData, _ userId: String?, from: Int64) {
+    static func write(_ data: OverviewData, _ userId: String?) {
         guard let userId, let folder, let url = file(userId) else { return }
-        let saved = Saved(from: from, data: data)
         Task.detached(priority: .utility) {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            guard let bytes = try? JSONEncoder().encode(saved) else { return }
+            guard let bytes = try? JSONEncoder().encode(data) else { return }
             try? bytes.write(to: url, options: [.atomic, .completeFileProtection])
         }
     }

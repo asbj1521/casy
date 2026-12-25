@@ -12,14 +12,14 @@ final class SignInUITests: XCTestCase {
         _ = try await URLSession.shared.data(for: reset)
     }
 
-    private func launch() -> XCUIApplication {
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-casyBackend", testBackend,
             "-casyOpenScreen", "signIn",
             "-casyLang", "da",
             "-casyNow", "2026-10-07T08:00:00.000Z",
-        ]
+        ] + extra
         app.launch()
         XCTAssertTrue(app.buttons["signin.apple"].waitForExistence(timeout: 20))
         return app
@@ -63,6 +63,20 @@ final class SignInUITests: XCTestCase {
             XCTAssertTrue(signIn.isSelected)
             _ = XCTWaiter.wait(for: [expectation(description: "glide")], timeout: 1.2)
         }
+    }
+
+    /// Without internet it says so (#313), not something about groups.
+    @MainActor func testNoInternetSaysSo() async throws {
+        var ask = URLRequest(url: URL(string: "\(testBackend)/offline")!)
+        ask.httpMethod = "POST"
+        ask.httpBody = Data(#"{"on":true}"#.utf8)
+        _ = try await URLSession.shared.data(for: ask)
+        // Signed out, so signing in is the real thing and not the test's made-up answer.
+        let app = launch(["-casyPageAuth", "YES"])
+        type(app, "signin.email", "mia@example.com")
+        type(app, "signin.password", "password2")
+        app.buttons["signin.submit"].tap()
+        XCTAssertTrue(any(app, "Vi kan ikke finde internettet").waitForExistence(timeout: 30))
     }
 
     /// A wrong password says so in the page's words; a right one closes the screen.

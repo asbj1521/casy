@@ -125,7 +125,7 @@ final class AppAuth: NSObject {
         case "identity_already_exists": CasyStrings.authError("appleTaken")
         case "manual_linking_disabled": CasyStrings.authError("linkingOff")
         case "otp_expired": CasyStrings.authError("linkExpired")
-        case "network": CasyStrings.groupsLoadFailed
+        case "network": offlineWords(CasyStrings.language == "en" ? .en : .da)
         default: error.message
         }
     }

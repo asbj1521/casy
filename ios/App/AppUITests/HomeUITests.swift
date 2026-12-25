@@ -31,6 +31,13 @@ final class HomeUITests: XCTestCase {
     }
 
 
+    private func offline(_ on: Bool) async throws {
+        var ask = URLRequest(url: URL(string: "\(testBackend)/offline")!)
+        ask.httpMethod = "POST"
+        ask.httpBody = Data(#"{"on":\#(on)}"#.utf8)
+        _ = try await URLSession.shared.data(for: ask)
+    }
+
     private func title(_ app: XCUIApplication) -> XCUIElement { app.staticTexts["home.title"] }
 
     private func pressed(_ app: XCUIApplication) -> String {
@@ -49,6 +56,43 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["day.2026-10-14"].exists)
         XCTAssertTrue(app.buttons["day.2026-10-16"].label.contains("Tid til hinanden"))
         shot("home")
+    }
+
+    /// Without internet on the 1st of the next month (#313): the calendar kept in the last one shows.
+    @MainActor func testTheKeptCalendarShowsInANewMonth() async throws {
+        let session = try await URLSession.shared.data(from: URL(string: "\(testBackend)/parity/session")!).0
+        // A calendar is only kept for a real id, which the made-up world's "p-mia" isn't.
+        let real = String(decoding: session, as: UTF8.self)
+            .replacingOccurrences(of: "p-mia", with: "00000000-0000-4000-8000-000000000313")
+        let mia = ["-casyWebSession", Data(real.utf8).base64EncodedString(), "-casyKeepHome", "YES"]
+        var app = launch(mia)
+        XCTAssertTrue(app.buttons["day.2026-11-04"].waitForExistence(timeout: 10))
+        // Kept in the background, once it is drawn.
+        try await Task.sleep(for: .seconds(1))
+        app.terminate()
+
+        try await offline(true)
+        app = launch(mia + ["-casyNow", "2026-11-01T08:00:00.000Z"])
+        XCTAssertEqual(title(app).label, "November")
+        shot("home-kept-new-month")
+    }
+
+    /// Opened without internet with nothing kept (#313): read again on coming back once there is some.
+    @MainActor func testComingBackReadsAgainAfterNoInternet() async throws {
+        try await offline(true)
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyNativeHome", "YES", "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        XCTAssertTrue(text(app, containing: "Vi kan ikke finde internettet").waitForExistence(timeout: 30))
+        try await offline(false)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(app.buttons["day.2026-10-14"].waitForExistence(timeout: 15))
+        XCTAssertFalse(text(app, containing: "Vi kan ikke finde internettet").exists)
     }
 
     /// The vote's card says when a date no longer fits your own rule about who comes (#293).

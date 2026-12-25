@@ -24,6 +24,9 @@
  * POST /rules-reads makes the reads of what stands beside the rules (#303)
  * `{ as: "slow" }` or `{ as: "failing" }`, until the next reset.
  *
+ * POST /offline drops every connection from the app unanswered (#313), as a phone
+ * without internet has it: `{ on: true }`, until `{ on: false }` or the next reset.
+ *
  * POST /someone makes a change as someone else would (#202): with `{ trips:
  * true }` two agreed events over several days, with `{ weekly: true }` the
  * agreed Løbetur every week (#94), otherwise a new vote from
@@ -53,6 +56,7 @@ const SLOW = new Set((process.env.SLOW_ACTIONS ?? "").split(",").filter(Boolean)
 const PAUSE_MS = 3000;
 const RULE_READS = new Set(["available", "built", "states", "town", "winter-week"]);
 let ruleReads: "slow" | "failing" | null = null;
+let offline = false;
 
 let backend = new FakeBackend(makeWorld(DEFAULT_WORLD));
 
@@ -170,8 +174,14 @@ createServer((request, response) => {
       ruleReads = (JSON.parse(text) as { as: "slow" | "failing" }).as;
       return send(200, {});
     }
+    if (url.pathname === "/offline") {
+      offline = (JSON.parse(text) as { on: boolean }).on;
+      return send(200, {});
+    }
+    if (offline && /^\/(auth|functions)\//.test(url.pathname)) return void request.socket.destroy();
     if (url.pathname === "/reset") {
       ruleReads = null;
+      offline = false;
       const seed = (text ? JSON.parse(text) : {}) as {
         friends?: typeof backend.world.friends;
         /** More in the others' calendars than the world has (#308). */

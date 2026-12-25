@@ -34,6 +34,8 @@
         static var path: String? { defaults.string(forKey: "casyOpenPath") }
         /// `-casyAsks YES`: the app decides when to ask for notifications and a rating (#202).
         static var asks: Bool { defaults.bool(forKey: "casyAsks") }
+        /// `-casyKeepHome YES`: the calendar is kept on the phone between launches (#313), as in real use.
+        static var keepHome: Bool { defaults.bool(forKey: "casyKeepHome") }
         /// `-casyLive YES`: the app listens for others' changes itself (#202), on the fake backend's socket.
         static var live: Bool { defaults.bool(forKey: "casyLive") }
         /// `-casyPush YES`: notifications are the app's own (#202), a tap opening its screens.
