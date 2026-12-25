@@ -1,44 +1,64 @@
 #!/usr/bin/env bash
 # CI's quick checks, on this Mac (npm run check, #208): the type check,
 # ESLint, knip, Prettier, the unit tests and the Edge Functions' check and
-# tests. A minute or two, so a mistake fails here rather than in CI after
-# five. npm run finish runs it before pushing. The browser tests are left to
-# CI (npm run e2e runs them here).
+# tests, side by side (#328), so a mistake fails here in seconds rather than
+# in CI after five minutes. npm run finish runs it before pushing. The
+# browser tests are left to CI (npm run e2e runs them here).
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-step() { echo "check: $*"; }
-die() {
-  echo "check: $*" >&2
-  exit 1
+OUT="$(mktemp -d)"
+trap 'rm -rf "$OUT"' EXIT
+
+names=()
+failures=()
+pids=()
+# check <name> <what to say when it fails> <command...>: started now, its output kept.
+check() {
+  local n=${#pids[@]}
+  names+=("$1")
+  failures+=("$2")
+  shift 2
+  "$@" >"$OUT/$n" 2>&1 &
+  pids+=($!)
 }
 
-step "type check"
-npx tsc -b || die "the type check failed"
-step "ESLint"
-npx eslint . || die "ESLint failed"
-step "knip"
-npx knip || die "knip found unused files, exports or dependencies"
-step "Prettier"
-npx prettier --check . >/dev/null || die "formatting differs; run npm run format"
-step "unit tests"
-npx vitest run --reporter=dot || die "a unit test failed"
-
-if command -v deno >/dev/null; then
-  # Deno rewrites deno.lock to match package.json; that rewrite is never the
-  # point, so it is undone, but only when the file was unchanged before.
-  lock_clean=false
-  git diff --quiet -- deno.lock && lock_clean=true
-  step "Edge Functions"
+edge_functions() {
   (
     cd supabase/functions
     deno check --node-modules-dir=none -q */index.ts _shared/*.ts ../review/*.ts &&
-      deno test --node-modules-dir=none --allow-all -q _shared/ ../review/ >/dev/null
-  ) || die "the Edge Functions' check or tests failed"
-  [ "$lock_clean" = true ] && git checkout -q -- deno.lock
+      deno test --node-modules-dir=none --allow-all -q _shared/ ../review/
+  )
+}
+
+check "type check" "the type check failed" npx tsc -b
+check "ESLint" "ESLint failed" npx eslint .
+check "knip" "knip found unused files, exports or dependencies" npx knip
+check "Prettier" "formatting differs; run npm run format" npx prettier --check .
+check "unit tests" "a unit test failed" npx vitest run --reporter=dot
+
+lock_clean=false
+if command -v deno >/dev/null; then
+  # Deno rewrites deno.lock to match package.json; that rewrite is never the
+  # point, so it is undone, but only when the file was unchanged before.
+  git diff --quiet -- deno.lock && lock_clean=true
+  check "Edge Functions" "the Edge Functions' check or tests failed" edge_functions
 else
-  step "Edge Functions skipped: Deno isn't installed (CI still runs them)"
+  echo "check: Edge Functions skipped: Deno isn't installed (CI still runs them)"
 fi
 
-step "all passed"
+failed=0
+for n in "${!pids[@]}"; do
+  if wait "${pids[$n]}"; then
+    echo "check: ${names[$n]}"
+  else
+    failed=1
+    cat "$OUT/$n" >&2
+    echo "check: ${failures[$n]}" >&2
+  fi
+done
+[ "$lock_clean" = true ] && git checkout -q -- deno.lock
+
+[ "$failed" = 0 ] || exit 1
+echo "check: all passed"

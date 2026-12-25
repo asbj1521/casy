@@ -26,6 +26,7 @@ import { catchUpWrites } from "../_shared/calendarWrites.ts";
 import { watchSeries } from "./series.ts";
 import { forgetPastStates } from "./states.ts";
 import { afterResponse, HttpError, json, serve } from "../_shared/http.ts";
+import { sameSecret } from "../_shared/pushQueue.ts";
 import { claimDue, syncAll } from "../_shared/scheduledSync.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { type Db, supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -37,15 +38,6 @@ const MANUAL_COOLDOWN_MS = 60_000;
 const MANUAL_WRITES_BUDGET_MS = 30_000;
 /** How long the scheduler's call gives them; the runtime's own limit is higher. */
 const SCHEDULED_WRITES_BUDGET_MS = 100_000;
-
-/** Compare secrets without leaking, through timing, how much of a guess was right. */
-function sameSecret(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
 
 serve("calendar-sync", async (req, body) => {
   const key = encryptionKeyFromEnv();

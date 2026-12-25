@@ -54,7 +54,7 @@ In `src/`: `api/` (every Edge Function call), `components/`, `context/` (sign-in
 
 ```bash
 npm run dev              # The site on port 8080 (the user runs this in their own terminal)
-npm run check            # tsc, ESLint, knip, Prettier, Vitest and Deno in about 35 s; finish runs it first
+npm run check            # tsc, ESLint, knip, Prettier, Vitest and Deno, side by side in about 15 s; finish runs it first
 npm run e2e              # Browser tests (builds into dist-e2e/, port 4317)
 npm run format           # Prettier
 npm run finish           # Merge: every check, the iPhone app's on this Mac, then main (only when the user says so)

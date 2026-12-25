@@ -1235,7 +1235,11 @@ private struct PlanNameField: View {
                 model.name = String((before.isEmpty ? heard : "\(before) \(heard)").prefix(limit))
             }
         }
-        .onDisappear { Task { await speech.stop() } }
+        .onDisappear {
+            // Let go of: it holds this view's state, which holds the microphone (#328).
+            speech.onHeard = nil
+            Task { await speech.stop() }
+        }
     }
 
     /// A spinner while the AI thinks, ✨ once something is written, else the microphone.

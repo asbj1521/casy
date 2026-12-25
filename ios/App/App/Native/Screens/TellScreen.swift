@@ -531,7 +531,11 @@ struct TellComposer: View {
                 draft = before.isEmpty ? heard : "\(before) \(heard)"
             }
         }
-        .onDisappear { Task { await speech.stop() } }
+        .onDisappear {
+            // Let go of: it holds this view's state, which holds the microphone (#328).
+            speech.onHeard = nil
+            Task { await speech.stop() }
+        }
     }
 
     private func submit() {
