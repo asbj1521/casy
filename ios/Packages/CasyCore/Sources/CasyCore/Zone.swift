@@ -197,37 +197,108 @@ public func isoString(_ ms: Int64) -> String {
     let minute = rest / 60_000 % 60
     let second = rest / 1000 % 60
     let milli = rest % 1000
-    return String(
-        format: "%04lld-%02lld-%02lldT%02lld:%02lld:%02lld.%03lldZ",
-        date.year, date.month, date.day, hour, minute, second, milli
-    )
+    guard (0...9999).contains(date.year) else {
+        return String(
+            format: "%04lld-%02lld-%02lldT%02lld:%02lld:%02lld.%03lldZ",
+            date.year, date.month, date.day, hour, minute, second, milli
+        )
+    }
+    // Written digit by digit: `String(format:)` is many times slower, and a year of
+    // calendar is thousands of these (#315).
+    return String(unsafeUninitializedCapacity: 24) { out in
+        var i = 0
+        func put(_ value: Int64, _ digits: Int, _ after: Unicode.Scalar) {
+            var rest = value
+            for at in stride(from: i + digits - 1, through: i, by: -1) {
+                out[at] = UInt8(48 + rest % 10)
+                rest /= 10
+            }
+            out[i + digits] = UInt8(ascii: after)
+            i += digits + 1
+        }
+        put(date.year, 4, "-")
+        put(date.month, 2, "-")
+        put(date.day, 2, "T")
+        put(hour, 2, ":")
+        put(minute, 2, ":")
+        put(second, 2, ".")
+        put(milli, 3, "Z")
+        return i
+    }
+}
+
+/// `count` digits from `at` as a number, or nil if one of them is no digit or past the end.
+private func digits(_ text: UnsafeBufferPointer<UInt8>, _ at: Int, _ count: Int) -> Int? {
+    guard at + count <= text.count else { return nil }
+    var value = 0
+    for i in at..<at + count {
+        guard (48...57).contains(text[i]) else { return nil }
+        value = value * 10 + Int(text[i] - 48)
+    }
+    return value
+}
+
+/// The year, month (1-based) and day a text starts with as `2026-06-20`, or nil.
+private func dayDigits(_ text: UnsafeBufferPointer<UInt8>) -> (year: Int, month: Int, day: Int)? {
+    guard let year = digits(text, 0, 4), let month = digits(text, 5, 2), let day = digits(text, 8, 2),
+        text[4] == UInt8(ascii: "-"), text[7] == UInt8(ascii: "-")
+    else { return nil }
+    return (year, month, day)
+}
+
+/// A day by its name and nothing else, `2026-06-20` (the month 1-based), or nil if it isn't one.
+func parseDay(_ text: String) -> (year: Int, month: Int, day: Int)? {
+    var text = text
+    return text.withUTF8 { $0.count == 10 ? dayDigits($0) : nil }
 }
 
 /// An ISO 8601 instant as epoch ms, or nil if it isn't one. It must name its
 /// offset (`Z` or `+02:00`); digits past the milliseconds are dropped, as
 /// `Date.parse` does with what Postgres sends.
+///
+/// Read byte by byte: a `Regex` took 88 µs a date, and with a full calendar that
+/// was most of the time the app stood still (#315).
 public func parseInstant(_ text: String) -> Int64? {
-    let pattern =
-        /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:\d{2})$/.asciiOnlyDigits()
-    guard let m = text.wholeMatch(of: pattern),
-        let year = Int(m.1), let month = Int(m.2), let day = Int(m.3),
-        let hour = Int64(m.4), let minute = Int64(m.5),
-        (1...12).contains(month), (1...31).contains(day), hour < 24, minute < 60
-    else { return nil }
-    let second = m.6.flatMap { Int64($0) } ?? 0
-    guard second < 60 else { return nil }
-    let fraction = m.7.map { String($0.prefix(3)).padding(toLength: 3, withPad: "0", startingAt: 0) }
-    let milli = fraction.flatMap { Int64($0) } ?? 0
-    var offset: Int64 = 0
-    if m.8 != "Z" {
-        let parts = m.8.dropFirst().split(separator: ":")
-        guard parts.count == 2, let h = Int64(parts[0]), let min = Int64(parts[1]) else {
-            return nil
+    var text = text
+    return text.withUTF8 { u -> Int64? in
+        guard let date = dayDigits(u), let hour = digits(u, 11, 2), let minute = digits(u, 14, 2),
+            u[10] == UInt8(ascii: "T"), u[13] == UInt8(ascii: ":"),
+            (1...12).contains(date.month), (1...31).contains(date.day), hour < 24, minute < 60
+        else { return nil }
+        var i = 16
+        var second = 0
+        var milli = 0
+        if i < u.count, u[i] == UInt8(ascii: ":") {
+            guard let read = digits(u, i + 1, 2), read < 60 else { return nil }
+            second = read
+            i += 3
+            if i < u.count, u[i] == UInt8(ascii: ".") {
+                i += 1
+                let first = i
+                var worth = 100
+                while i < u.count, let digit = digits(u, i, 1) {
+                    milli += digit * worth
+                    worth /= 10
+                    i += 1
+                }
+                guard i > first else { return nil }
+            }
         }
-        offset = (h * 60 + min) * 60_000 * (m.8.first == "-" ? -1 : 1)
+        // What is left names the offset, and nothing follows it.
+        guard i < u.count else { return nil }
+        var offset = 0
+        if u[i] == UInt8(ascii: "Z") {
+            guard i == u.count - 1 else { return nil }
+        } else {
+            let behind = u[i] == UInt8(ascii: "-")
+            guard behind || u[i] == UInt8(ascii: "+"), i == u.count - 6, u[i + 3] == UInt8(ascii: ":"),
+                let hours = digits(u, i + 1, 2), let minutes = digits(u, i + 4, 2)
+            else { return nil }
+            offset = (hours * 60 + minutes) * (behind ? -1 : 1)
+        }
+        let ofDay = ((hour * 60 + minute - offset) * 60 + second) * 1000 + milli
+        return utcMilliseconds(year: date.year, month: date.month - 1, day: date.day) + Int64(ofDay)
     }
-    return utcMilliseconds(year: year, month: month - 1, day: day)
-        + hour * 3_600_000 + minute * 60_000 + second * 1000 + milli - offset
 }
 
 /// The day containing an instant, named by its local midnight as an ISO

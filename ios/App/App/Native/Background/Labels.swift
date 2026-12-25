@@ -44,6 +44,8 @@ final class LabelsWork {
     }
     /// Your events that matter (high or critical, #114), for a vote's date to be warned against.
     private(set) var important: [LabelledEvent] = []
+    /// Counts the asks for them, so a slow read never overwrites a newer one's.
+    private var importantAsked = 0
 
     /// This phone's connection for the signed-in person, as the page knows it.
     var thisPhone: String? {
@@ -134,6 +136,7 @@ final class LabelsWork {
             book = [:]
             corrections = []
             asked = []
+            importantAsked += 1
             important = []
         }
     }
@@ -192,7 +195,8 @@ final class LabelsWork {
         for c in overview.calendars where c.connectionId == thisPhone && c.included {
             if let id = c.externalId { names[id] = c.name }
         }
-        let events = Self.readEvents(from: window.start, to: window.end)
+        let events = await Self.readEvents(from: window.start, to: window.end)
+        guard userId == self.userId else { return }
         let candidates = labelCandidates(events, names, now: now)
         if let tidy = tidyBook(book, present: presentKeys(events), candidates) { save(tidy) }
         refreshImportant(events: events)
@@ -262,14 +266,22 @@ final class LabelsWork {
     }
 
     /// The labelled events that matter, from the phone's events as they are now.
+    /// Read from the phone when they aren't given, which takes a moment; the newest ask wins.
     private func refreshImportant(events: [PhoneEventWithDetails]?) {
+        importantAsked += 1
         guard !book.isEmpty else {
             important = []
             return
         }
-        let window = searchWindow(now: Native.now)
-        let all = events ?? Self.readEvents(from: window.start, to: window.end)
-        important = labelledEvents(all, book).filter { $0.label.importance == "high" || $0.label.importance == "critical" }
+        let (window, book, ask) = (searchWindow(now: Native.now), book, importantAsked)
+        Task {
+            var all = events
+            if all == nil { all = await Self.readEvents(from: window.start, to: window.end) }
+            guard ask == importantAsked, let all else { return }
+            important = labelledEvents(all, book).filter {
+                $0.label.importance == "high" || $0.label.importance == "critical"
+            }
+        }
     }
 
     /// One of the phone's events as CasyCore reads it.
@@ -280,10 +292,16 @@ final class LabelsWork {
     /// This phone's events with their titles, as the page reads them (readDetails).
     /// A store of its own each time: one made before the calendars were allowed
     /// goes on seeing none of them.
-    private static func readEvents(from: String, to: String) -> [PhoneEventWithDetails] {
+    /// Off the main thread, as a full calendar takes a tenth of a second or more (#315).
+    nonisolated static func readEvents(from: Int64, to: Int64) async -> [PhoneEventWithDetails] {
+        await Task.detached(priority: .userInitiated) {
+            PhoneCalendarReader.readDetails(store: EKEventStore(), from: Double(from), to: Double(to)).map(withDetails)
+        }.value
+    }
+
+    private nonisolated static func readEvents(from: String, to: String) async -> [PhoneEventWithDetails] {
         guard let start = parseInstant(from), let end = parseInstant(to) else { return [] }
-        let store = EKEventStore()
-        return PhoneCalendarReader.readDetails(store: store, from: Double(start), to: Double(end)).map(withDetails)
+        return await readEvents(from: start, to: end)
     }
 
     // MARK: Kept on the phone, per account

@@ -58,9 +58,7 @@ final class RuleTimesWork {
         else { return false }
         let calendars = Set(
             overview.calendars.filter { $0.connectionId == phone && $0.included }.compactMap(\.externalId))
-        let events = PhoneCalendarReader.readDetails(
-            store: EKEventStore(), from: Double(Native.now - ruleTimesLookBackMs), to: Double(end)
-        ).map(LabelsWork.withDetails)
+        let events = await LabelsWork.readEvents(from: Native.now - ruleTimesLookBackMs, to: end)
         let times = ruleTimes(asks, events, LabelsWork.shared.book, calendars: calendars, now: Native.now)
         guard again || times != sent else { return false }
         do {

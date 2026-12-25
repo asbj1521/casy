@@ -171,11 +171,13 @@ final class PhoneSyncWork {
         }
 
         let window = phoneWindow(Native.now)
-        // A store of its own: one made before the calendars were allowed sees none.
-        let store = EKEventStore()
-        let read = PhoneCalendarReader.read(
-            store: store, from: Double(window.from), to: Double(window.to), takes: LabelsWork.takes())
-        let pushes = phoneBusy(read, window)
+        // Off the main thread: a full calendar takes a tenth of a second or more to read (#315).
+        let pushes = await Task.detached(priority: .userInitiated) {
+            // A store of its own: one made before the calendars were allowed sees none.
+            let read = PhoneCalendarReader.read(
+                store: EKEventStore(), from: Double(window.from), to: Double(window.to), takes: LabelsWork.takes())
+            return phoneBusy(read, window)
+        }.value
         // No calendars at all is more likely a hiccup than the truth.
         if !create && pushes.isEmpty { return PhoneSyncOutcome(state: "skipped") }
 
@@ -212,7 +214,7 @@ final class PhoneSyncWork {
         LabelsWork.shared.kick()
         RuleTimesWork.shared.kick()
         // Agreed events for a primary calendar on this phone (#105): never at the cost of the send.
-        await writeCalendar(api, store: store)
+        await writeCalendar(api, store: EKEventStore())
         return PhoneSyncOutcome(
             state: "synced", calendars: result.calendars ?? 0, busyBlocks: result.busyBlocks ?? 0,
             connectionId: result.connectionId)

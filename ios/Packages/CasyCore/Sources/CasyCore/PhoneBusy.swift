@@ -125,11 +125,8 @@ public func phoneWindow(_ now: Int64) -> PhoneWindow {
 }
 
 private func danishMidnight(_ day: String?) -> Int64? {
-    guard let day,
-        let m = day.wholeMatch(of: /(\d{4})-(\d{2})-(\d{2})/.asciiOnlyDigits()),
-        let year = Int(m.1), let month = Int(m.2), let date = Int(m.3)
-    else { return nil }
-    return wallTime(year, month - 1, date, 0, appTimeZone)
+    guard let date = day.flatMap(parseDay) else { return nil }
+    return wallTime(date.year, date.month - 1, date.day, 0, appTimeZone)
 }
 
 /// The instants an event keeps busy, or nil if it doesn't block at all.

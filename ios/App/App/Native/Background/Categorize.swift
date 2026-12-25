@@ -75,9 +75,7 @@ final class CategorizeWork {
             let now = Native.now
             // A store of its own: one made before the calendars were allowed sees none.
             let store = EKEventStore()
-            let events = PhoneCalendarReader.readDetails(
-                store: store, from: Double(now - 60 * 86_400_000), to: Double(now + 120 * 86_400_000)
-            ).map(LabelsWork.withDetails)
+            let events = await LabelsWork.readEvents(from: now - 60 * 86_400_000, to: now + 120 * 86_400_000)
             titles = sampleTitles(events, ids, wanted: Set(pending), now: now)
             kinds = accountKindsFor(
                 PhoneCalendarReader.readable(store).map { ($0.calendarIdentifier, PhoneCalendarReader.accountKind(of: $0.source)) },
