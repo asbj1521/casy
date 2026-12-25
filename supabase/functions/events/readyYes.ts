@@ -44,6 +44,7 @@ export interface Ready {
 export async function readyYes(
   db: Db,
   me: string,
+  mine: RulesRow | null,
   events: readonly Event[],
   invitedTo: ReadonlyMap<string, string[]>,
   answerOf: ReadonlyMap<string, string>,
@@ -54,13 +55,6 @@ export async function readyYes(
     e.status === "pending" ? openDates(e, now).filter((d) => !answerOf.has(`${d.id}:${me}`)) : [];
   const open = events.filter((e) => unanswered(e).length > 0);
   if (open.length === 0) return out;
-  const { data, error } = await db
-    .from("personal_rules")
-    .select(RULES)
-    .eq("profile_id", me)
-    .maybeSingle();
-  if (error) throw error;
-  const mine = data as unknown as RulesRow | null;
   const rules = answering(storedBuilt(mine?.built));
   if (!mine || rules.length === 0) return out;
   const [members, mineTold, [facts]] = await Promise.all([
@@ -130,11 +124,12 @@ export async function readyIn(
   // Most have no such rule, and then the event isn't read at all.
   const { data: row, error: rulesErr } = await db
     .from("personal_rules")
-    .select("built")
+    .select(RULES)
     .eq("profile_id", me)
     .maybeSingle();
   if (rulesErr) throw rulesErr;
-  if (answering(storedBuilt(row?.built)).length === 0) return none;
+  const mine = row as unknown as RulesRow | null;
+  if (answering(storedBuilt(mine?.built)).length === 0) return none;
   const { data, error } = await db
     .from("event_proposals")
     .select(EVENT)
@@ -144,6 +139,14 @@ export async function readyIn(
   const event = data as unknown as EventRow | null;
   if (!event) return none;
   const { invited, answerOf } = await around(db, event);
-  const ready = await readyYes(db, me, [event], new Map([[event.id, invited]]), answerOf, now);
+  const ready = await readyYes(
+    db,
+    me,
+    mine,
+    [event],
+    new Map([[event.id, invited]]),
+    answerOf,
+    now,
+  );
   return { ready: ready.get(event.id)?.dates.length ?? 0, of: openDates(event, now).length };
 }

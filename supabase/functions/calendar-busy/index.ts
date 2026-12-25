@@ -21,6 +21,7 @@ import {
 } from "../_shared/eventPriority.ts";
 import { ENTRY_COLUMNS, type EntryRow, storedFrom } from "../_shared/entries.ts";
 import { readRange, serve } from "../_shared/http.ts";
+import { readPages } from "../_shared/pages.ts";
 import { supabaseAdmin, type Db } from "../_shared/supabaseAdmin.ts";
 
 /** A calendar_sources row joined to its connection, as selected below. */
@@ -45,7 +46,6 @@ interface SourceRow {
   };
 }
 
-const PAGE_SIZE = 1000; // PostgREST's default row cap per request
 const MAX_PAGES = 10; // stop at 10k blocks rather than build an unbounded response
 
 serve(
@@ -144,44 +144,38 @@ serve(
 /**
  * Every block of the caller's connected calendars that overlaps the range.
  * Reached through a join on the owner rather than by source id, so it can
- * run alongside the sources query. The first page also says how many there
- * are, so every other page is asked for at once rather than one after
- * another (#158), as the groups function does for a group.
+ * run alongside the sources query.
  */
 async function fetchBlocks(db: Db, profileId: string, from: Date, to: Date) {
   // Overlap test: a block belongs to the range if it starts before the
   // range ends and ends after the range starts.
-  const fetchPage = (page: number, withCount = false) =>
-    db
-      .from("calendar_busy_cache")
-      .select(
-        "source_id, start_at, end_at, guess, calendar_sources!inner(calendar_connections!inner(profile_id, status))",
-        withCount ? { count: "exact" } : undefined,
-      )
-      .eq("calendar_sources.calendar_connections.profile_id", profileId)
-      .eq("calendar_sources.calendar_connections.status", "connected")
-      .lt("start_at", to.toISOString())
-      .gt("end_at", from.toISOString())
-      .order("start_at", { ascending: true })
-      .order("id", { ascending: true }) // stable paging when start times tie
-      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
-
-  const first = await fetchPage(0, true);
-  if (first.error) throw first.error;
-  const pagesNeeded = Math.ceil((first.count ?? first.data.length) / PAGE_SIZE);
-  const extraPages = Math.max(0, Math.min(pagesNeeded, MAX_PAGES) - 1);
-  const rest = await Promise.all(Array.from({ length: extraPages }, (_, i) => fetchPage(i + 1)));
-  const blocks: { calendarId: string; start: string; end: string; guess?: string }[] = [];
-  for (const page of [first, ...rest]) {
-    if (page.error) throw page.error;
-    for (const r of page.data)
-      blocks.push({
-        calendarId: r.source_id,
-        start: r.start_at,
-        end: r.end_at,
-        // What the phone's AI takes an all-day event for (#310), to show and correct.
-        ...(r.guess ? { guess: r.guess } : {}),
-      });
-  }
-  return { blocks, truncated: pagesNeeded > MAX_PAGES };
+  const { rows, truncated } = await readPages<{
+    source_id: string;
+    start_at: string;
+    end_at: string;
+    guess: string | null;
+  }>(
+    (count) =>
+      db
+        .from("calendar_busy_cache")
+        .select(
+          "source_id, start_at, end_at, guess, calendar_sources!inner(calendar_connections!inner(profile_id, status))",
+          count,
+        )
+        .eq("calendar_sources.calendar_connections.profile_id", profileId)
+        .eq("calendar_sources.calendar_connections.status", "connected")
+        .lt("start_at", to.toISOString())
+        .gt("end_at", from.toISOString())
+        .order("start_at", { ascending: true })
+        .order("id", { ascending: true }), // stable paging when start times tie
+    MAX_PAGES,
+  );
+  const blocks = rows.map((r) => ({
+    calendarId: r.source_id,
+    start: r.start_at,
+    end: r.end_at,
+    // What the phone's AI takes an all-day event for (#310), to show and correct.
+    ...(r.guess ? { guess: r.guess } : {}),
+  }));
+  return { blocks, truncated };
 }

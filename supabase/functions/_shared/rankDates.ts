@@ -17,6 +17,7 @@ import { type DayFact, impactOn, matchScore, type PlannedProfile } from "./daySc
 import { EFFECTS, type Effect } from "./eventVocabulary.ts";
 import { runSkill } from "./ai.ts";
 import { eventInfo, ownersAsking, type Plan } from "./eventReads.ts";
+import { readPages } from "./pages.ts";
 import { encryptionKeyFromEnv } from "./secretBox.ts";
 import { forecastsNear } from "./forecasts.ts";
 import { homeOf } from "./travel.ts";
@@ -39,19 +40,23 @@ export async function groupMemberIds(db: Db, groupId: string): Promise<string[]>
 /** The facts each member has shared, one list per member in the order given (empty for none). */
 export async function factsOfMembers(db: Db, memberIds: string[]): Promise<DayFact[][]> {
   if (memberIds.length === 0) return [];
-  const { data, error } = await db
-    .from("ai_day_facts")
-    .select("profile_id, starts_at, level, avoid, prep_days")
-    .in("profile_id", memberIds);
-  if (error) throw error;
-  const byMember = new Map<string, DayFact[]>();
-  for (const row of (data ?? []) as {
+  const { rows } = await readPages<{
     profile_id: string;
     starts_at: string;
     level: "high" | "critical";
     avoid: string[];
     prep_days: number;
-  }[]) {
+  }>((count) =>
+    db
+      .from("ai_day_facts")
+      .select("profile_id, starts_at, level, avoid, prep_days", count)
+      .in("profile_id", memberIds)
+      .order("profile_id")
+      .order("starts_at")
+      .order("id"),
+  );
+  const byMember = new Map<string, DayFact[]>();
+  for (const row of rows) {
     const list = byMember.get(row.profile_id) ?? [];
     list.push({
       start: Date.parse(row.starts_at),

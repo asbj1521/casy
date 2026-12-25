@@ -12,49 +12,41 @@ import { repeatAt, repeatKeeps, ruleOf } from "./series.ts";
 /** At most this many times of a repeating event are counted: a daily one's two years. */
 const MAX_TIMES = 800;
 
-export interface AgreedInvite {
-  profile_id: string;
-  event_proposals: {
-    group_id?: string;
-    /** A repeating event (#94) is busy every time from its agreed date. */
-    settings?: { repeat?: unknown; timeZone?: string } | null;
-    event_proposal_dates: {
-      id: string;
-      starts_at: string;
-      ends_at: string;
-      declined_at: string | null;
-      created_at: string;
-      chosen_at: string | null;
-    }[];
-  };
+/** One agreed event, read once for everyone who is in it. */
+export interface AgreedEvent {
+  group_id?: string;
+  /** A repeating event (#94) is busy every time from its agreed date. */
+  settings?: { repeat?: unknown; timeZone?: string } | null;
+  event_invitees: { profile_id: string }[];
+  dates: {
+    starts_at: string;
+    ends_at: string;
+    declined_at: string | null;
+    created_at: string;
+    chosen_at: string | null;
+    /** Those who said no to it. */
+    event_responses: { profile_id: string }[];
+  }[];
 }
 
-/**
- * The busy blocks agreed events give each member within [from, to): `declined`
- * holds "dateId:profileId" for every no.
- */
+/** The busy blocks agreed events give each member within [from, to). */
 export function agreedBusy(
-  invites: AgreedInvite[],
-  declined: ReadonlySet<string>,
+  events: readonly AgreedEvent[],
   from: Date,
   to: Date,
   withGroup = false,
 ): Map<string, { start: string; end: string; groupId?: string }[]> {
   const busy = new Map<string, { start: string; end: string; groupId?: string }[]>();
-  for (const invite of invites) {
-    const date = currentDate(invite.event_proposals.event_proposal_dates);
+  for (const event of events) {
+    const date = currentDate(event.dates);
     if (!date) continue;
-    if (declined.has(`${date.id}:${invite.profile_id}`)) continue;
     const start = Date.parse(date.starts_at);
     const length = Date.parse(date.ends_at) - start;
-    const settings = invite.event_proposals.settings;
+    const { settings } = event;
     const rule = settings?.repeat ? ruleOf(settings.repeat) : null;
-    const blocks = busy.get(invite.profile_id) ?? [];
+    const blocks: { start: string; end: string; groupId?: string }[] = [];
     // Which group, only for rules (#294); never sent with the busy times.
-    const group =
-      withGroup && invite.event_proposals.group_id
-        ? { groupId: invite.event_proposals.group_id }
-        : {};
+    const group = withGroup && event.group_id ? { groupId: event.group_id } : {};
     for (let k = 0; k < (rule ? MAX_TIMES : 1); k++) {
       const s = k === 0 ? start : repeatAt(start, k, rule!, settings?.timeZone);
       if (s >= to.getTime()) break;
@@ -66,7 +58,11 @@ export function agreedBusy(
           : { start: new Date(s).toISOString(), end: new Date(s + length).toISOString(), ...group },
       );
     }
-    if (blocks.length > 0) busy.set(invite.profile_id, blocks);
+    if (blocks.length === 0) continue;
+    for (const { profile_id } of event.event_invitees) {
+      if (date.event_responses.some((no) => no.profile_id === profile_id)) continue;
+      busy.set(profile_id, [...(busy.get(profile_id) ?? []), ...blocks]);
+    }
   }
   return busy;
 }

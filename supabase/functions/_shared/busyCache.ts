@@ -3,9 +3,8 @@
  * (sync.ts) and when an account is connected (storeCalendars.ts).
  */
 import type { RawBusyInterval } from "./intervals.ts";
+import { readPages } from "./pages.ts";
 import type { Db } from "./supabaseAdmin.ts";
-
-const KEEP_PAGE = 1000;
 
 /** What was just read of an account, by the provider's calendar id. */
 export interface FreshBusy {
@@ -34,18 +33,16 @@ export async function storeBusy(
   const keepIds = sources
     .filter((s) => fresh.failed?.includes(s.external_calendar_id))
     .map((s) => s.id);
-  // Paged: the API returns at most 1000 rows per request (max_rows).
-  for (let from = 0; keepIds.length > 0; from += KEEP_PAGE) {
-    const { data: kept, error } = await db
-      .from("calendar_busy_cache")
-      .select("source_id, start_at, end_at")
-      .in("source_id", keepIds)
-      .gt("end_at", windowStart.toISOString())
-      .order("id")
-      .range(from, from + KEEP_PAGE - 1);
-    if (error) throw error;
-    blocks.push(...(kept ?? []));
-    if ((kept ?? []).length < KEEP_PAGE) break;
+  if (keepIds.length > 0) {
+    const { rows } = await readPages<(typeof blocks)[number]>((count) =>
+      db
+        .from("calendar_busy_cache")
+        .select("source_id, start_at, end_at", count)
+        .in("source_id", keepIds)
+        .gt("end_at", windowStart.toISOString())
+        .order("id"),
+    );
+    blocks.push(...rows);
   }
   const { data: stored, error } = await db.rpc("replace_busy_blocks", {
     p_connection_id: connectionId,

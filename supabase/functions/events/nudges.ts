@@ -8,13 +8,13 @@
 import { storedBuilt } from "../_shared/builtRules.ts";
 import { currentDate, type EventMode } from "../_shared/events.ts";
 import { freeDay, isDue, LAST_DAY, type Nudge, nudgesOf, type Seen } from "../_shared/nudges.ts";
+import { readPages } from "../_shared/pages.ts";
 import type { Db } from "../_shared/supabaseAdmin.ts";
 import { groupBusy } from "../groups/busy.ts";
 
 const DAY_MS = 86_400_000;
 /** The check runs at about the same time each day: an hour's slip is not a day more. */
 const SLACK_MS = 3_600_000;
-const PAGE = 500;
 
 const span = (d: { starts_at: string; ends_at: string }) => ({
   start: Date.parse(d.starts_at),
@@ -23,21 +23,16 @@ const span = (d: { starts_at: string; ends_at: string }) => ({
 
 /** Everyone whose rules find a day, and the groups they watch. */
 async function watching(db: Db): Promise<{ me: string; nudges: Nudge[] }[]> {
-  const out: { me: string; nudges: Nudge[] }[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db
+  const { rows } = await readPages<{ profile_id: string; built: unknown }>((count) =>
+    db
       .from("personal_rules")
-      .select("profile_id, built")
+      .select("profile_id, built", count)
       .contains("built", JSON.stringify([{ effect: "nudge" }]))
-      .order("profile_id")
-      .range(from, from + PAGE - 1);
-    if (error) throw error;
-    for (const row of data) {
-      const nudges = nudgesOf(storedBuilt(row.built));
-      if (nudges.length > 0) out.push({ me: row.profile_id, nudges });
-    }
-    if (data.length < PAGE) return out;
-  }
+      .order("profile_id"),
+  );
+  return rows
+    .map((row) => ({ me: row.profile_id, nudges: nudgesOf(storedBuilt(row.built)) }))
+    .filter(({ nudges }) => nudges.length > 0);
 }
 
 /** The person's own events with these groups that are agreed or voted about, by group. */

@@ -14,7 +14,9 @@
  * A skill's text is built by its own module (planAi.ts, categorizeAi.ts),
  * which says what is sent and treats the answer as untrusted input.
  */
-import Anthropic from "npm:@anthropic-ai/sdk@0.132.1";
+// Only the types here: the library is loaded when a skill is run, so the calls
+// that never ask the AI don't wait for it on a cold start (#330).
+import type Anthropic from "npm:@anthropic-ai/sdk@0.132.1";
 
 import { aiContentAllowed, aiTesterAllowed, CONTENT_NOT_ALLOWED } from "./aiAccess.ts";
 import { requireEnv } from "./env.ts";
@@ -154,8 +156,11 @@ export type CreateMessage = (
   options: { maxRetries: number; timeout: number },
 ) => Promise<Anthropic.Message>;
 
-const anthropic: CreateMessage = (params, options) =>
-  new Anthropic({ apiKey: requireEnv("ANTHROPIC_API_KEY"), ...options }).messages.create(params);
+const anthropic: CreateMessage = async (params, options) => {
+  const { default: Anthropic } = await import("npm:@anthropic-ai/sdk@0.132.1");
+  const client = new Anthropic({ apiKey: requireEnv("ANTHROPIC_API_KEY"), ...options });
+  return client.messages.create(params);
+};
 
 /**
  * What a skill asks the model, exactly: shared by runSkill and the eval sets

@@ -5,7 +5,7 @@ import { pictureLinks } from "../_shared/pictures.ts";
 import { cleanProfile } from "../_shared/profileAi.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 import { type Ready, readyYes } from "./readyYes.ts";
-import { ruleNotes } from "./ruleNotes.ts";
+import { ruleNotes, RULES, type RulesRow } from "./ruleNotes.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
 
 /** How many events the list returns, newest first. Plenty for a person's groups. */
@@ -19,6 +19,7 @@ export type DateRow = {
   declined_at: string | null;
   created_at: string;
   chosen_at: string | null;
+  event_responses: { profile_id: string; response: string }[];
   /** How well the date suits the group by their important events, 0 to 100 (#119). */
   match_score: number | null;
 };
@@ -42,6 +43,9 @@ export type ProposalRow = {
   updated_at: string;
   friend_groups: { name: string } | null;
   event_proposal_dates: DateRow[];
+  event_invitees: { profile_id: string }[];
+  /** A weekly event's weeks with something to say (#94). */
+  event_series_weeks: { starts_at: string; ends_at: string; cant: string[]; cancelled: boolean }[];
 };
 
 export type WriteRow = {
@@ -60,9 +64,10 @@ export type MyCalendar =
  * Every event the caller was invited to, in groups they are still in, or
  * just the one with the id `only`.
  *
- * Four round trips whatever the number of events: the caller's groups, the
- * events with their dates embedded, everyone invited with their answers to
- * each current date (and to every date of a vote), and the names.
+ * Three round trips whatever the number of events: the events with everyone
+ * invited, their dates and the answers to them embedded, what is the caller's
+ * own, and the names. Embedded, as the database hands back at most 1,000 rows
+ * per question and counts only the events (#317).
  */
 export async function listEvents(
   db: Db,
@@ -71,29 +76,23 @@ export async function listEvents(
   lang: Lang,
   only?: string,
 ) {
-  const { data: memberships, error: memErr } = await db
-    .from("group_members")
-    .select("group_id")
-    .eq("profile_id", profileId);
-  if (memErr) throw memErr;
-  const groupIds = memberships.map((m) => m.group_id);
-  if (groupIds.length === 0) return [];
-
   let query = db
     .from("event_proposals")
     .select(
       "id, group_id, created_by, title, place, note, settings, status, mode, answer_by, " +
         "reminded_at, impact, " +
         "created_at, " +
-        "updated_at, friend_groups(name), " +
+        "updated_at, friend_groups!inner(name, group_members!inner(profile_id)), " +
         "event_proposal_dates(id, starts_at, ends_at, declined_by, declined_at, created_at, " +
-        "chosen_at, match_score), " +
-        "event_invitees!inner(profile_id)",
+        "chosen_at, match_score, event_responses(profile_id, response)), " +
+        "event_series_weeks(starts_at, ends_at, cant, cancelled), " +
+        "mine:event_invitees!inner(profile_id), event_invitees(profile_id)",
     )
-    .in("group_id", groupIds)
-    // Only events this person was asked about. The !inner join filters on
-    // their invitee row, so the embedded invitees are fetched separately below.
-    .eq("event_invitees.profile_id", profileId);
+    // Only in groups they are still in.
+    .eq("friend_groups.group_members.profile_id", profileId)
+    // Only events this person was asked about: `mine` is their own row, and
+    // everyone invited is embedded beside it.
+    .eq("mine.profile_id", profileId);
   if (only) query = query.eq("id", only);
   const { data: rows, error: rowsErr } = await query
     .order("updated_at", { ascending: false })
@@ -106,36 +105,14 @@ export async function listEvents(
   const current = new Map(
     proposals.map((p) => [p.id, currentDate(p.event_proposal_dates, p.mode)]),
   );
-  // The answers wanted: to each current date, and to every date of a vote.
-  const answeredIds = [
-    ...new Set([
-      ...[...current.values()].filter((d) => d !== null).map((d) => d.id),
-      ...proposals
-        .filter((p) => p.mode === "vote")
-        .flatMap((p) => p.event_proposal_dates.map((d) => d.id)),
-    ]),
-  ];
-
-  // Everyone invited, their answers to each current date, and whether Casy
-  // put each event into the caller's own calendar: none needs another, so
-  // all are asked at once. Every accept and decline waits on this list.
-  const [invitees, answers, writes, weekRows, reasons] = await Promise.all([
-    db.from("event_invitees").select("proposal_id, profile_id").in("proposal_id", proposalIds),
-    answeredIds.length > 0
-      ? db
-          .from("event_responses")
-          .select("date_id, profile_id, response")
-          .in("date_id", answeredIds)
-      : { data: [], error: null },
+  // Whether Casy put each event into the caller's own calendar, and what else
+  // is only theirs: none needs another, so all are asked at once. Every accept
+  // and decline waits on this list.
+  const [writes, reasons, own] = await Promise.all([
     db
       .from("calendar_event_writes")
       .select("proposal_id, wanted, added, last_error, gone_at, on_phone")
       .eq("profile_id", profileId)
-      .in("proposal_id", proposalIds),
-    // A weekly event's weeks with something to say (#94).
-    db
-      .from("event_series_weeks")
-      .select("proposal_id, starts_at, ends_at, cant, cancelled")
       .in("proposal_id", proposalIds),
     // Why people can't (#66): your own, and everyone's on what you suggested.
     readReasons(
@@ -143,33 +120,21 @@ export async function listEvents(
       profileId,
       proposals.map((p) => ({ id: p.id, mine: p.created_by === profileId })),
     ),
+    // Your own rules, for the notes and the yes that is ready below.
+    db.from("personal_rules").select(RULES).eq("profile_id", profileId).maybeSingle(),
   ]);
-  if (invitees.error) throw invitees.error;
-  if (answers.error) throw answers.error;
+  if (own.error) throw own.error;
+  const mine = own.data as unknown as RulesRow | null;
   if (writes.error) throw writes.error;
 
-  if (weekRows.error) throw weekRows.error;
-  const weeksOf = new Map<
-    string,
-    { start: string; end: string; cant: string[]; cancelled: boolean }[]
-  >();
-  for (const w of weekRows.data ?? []) {
-    const list = weeksOf.get(w.proposal_id) ?? [];
-    list.push({
-      start: w.starts_at,
-      end: w.ends_at,
-      cant: w.cant as string[],
-      cancelled: w.cancelled,
-    });
-    weeksOf.set(w.proposal_id, list);
-  }
   const writeOf = new Map(writes.data.map((w) => [w.proposal_id, w]));
-  const inviteesOf = new Map<string, string[]>();
-  for (const r of invitees.data) {
-    inviteesOf.set(r.proposal_id, [...(inviteesOf.get(r.proposal_id) ?? []), r.profile_id]);
-  }
-  const answerOf = new Map<string, string>(
-    answers.data.map((a) => [`${a.date_id}:${a.profile_id}`, a.response]),
+  const inviteesOf = new Map(
+    proposals.map((p) => [p.id, p.event_invitees.map((i) => i.profile_id)]),
+  );
+  const answerOf = new Map(
+    proposals
+      .flatMap((p) => p.event_proposal_dates)
+      .flatMap((d) => d.event_responses.map((a) => [`${d.id}:${a.profile_id}`, a.response])),
   );
 
   const peopleIds = new Set<string>();
@@ -203,9 +168,9 @@ export async function listEvents(
   // Your own rules on these dates (#293, #296): one that now says no, a question, what you
   // wanted to know. Yours alone.
   const [notes, ready] = await Promise.all([
-    ruleNotes(db, profileId, proposals, inviteesOf, answerOf, nameOf, lang),
+    ruleNotes(db, profileId, mine, proposals, inviteesOf, answerOf, nameOf, lang),
     // The dates their yes is ready for (#299). Without it the vote is answered as any other.
-    readyYes(db, profileId, proposals, inviteesOf, answerOf).catch((err) => {
+    readyYes(db, profileId, mine, proposals, inviteesOf, answerOf).catch((err) => {
       console.error("events: no yes could be made ready", err);
       return new Map<string, Ready>();
     }),
@@ -284,14 +249,13 @@ export async function listEvents(
       // Their rule has a yes, but nothing tells us whether they are free.
       ...(ready.get(p.id)?.off ? { ruleYesOff: ready.get(p.id)!.off } : {}),
       // Weekly (#94): the coming weeks someone can't make (named) or that are off.
-      ...(weeksOf.has(p.id)
+      ...(p.event_series_weeks.length > 0
         ? {
-            seriesWeeks: weeksOf
-              .get(p.id)!
-              .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+            seriesWeeks: [...p.event_series_weeks]
+              .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
               .map((w) => ({
-                start: w.start,
-                end: w.end,
+                start: w.starts_at,
+                end: w.ends_at,
                 cant: w.cant.map((id) => nameOf(id)),
                 cancelled: w.cancelled,
               })),

@@ -24,12 +24,20 @@ function fakeDb(rows: unknown[], rules: unknown[] = []) {
           Promise.resolve({ data: ["a", "b", "c"].map((id) => ({ profile_id: id })), error: null }),
         in: (_column: string, ids: string[]) => {
           if (table !== "personal_rules") Object.assign(asked, { table, ids });
-          return Promise.resolve({
-            data: (table === "personal_rules" ? rules : rows).filter((r) =>
-              ids.includes((r as { profile_id: string }).profile_id),
-            ),
-            error: null,
-          });
+          const data = (table === "personal_rules" ? rules : rows).filter((r) =>
+            ids.includes((r as { profile_id: string }).profile_id),
+          );
+          // Read page by page (pages.ts), as the API never hands back more than 1,000.
+          const sorted = {
+            order: () => sorted,
+            range: (from: number, to: number) =>
+              Promise.resolve({
+                data: data.slice(from, Math.min(to + 1, from + 1000)),
+                error: null,
+                count: data.length,
+              }),
+          };
+          return Object.assign(Promise.resolve({ data, error: null }), sorted);
         },
       }),
     }),
@@ -54,6 +62,17 @@ Deno.test("each member's facts come back in the order the members were given", a
     avoid: ["alcohol"],
     prepDays: 0,
   });
+});
+
+Deno.test("everyone's facts are read when there are more than 1,000 of them (#324)", async () => {
+  const many = ["a", "b", "c"].flatMap((id) =>
+    Array.from({ length: 400 }, () => row(id, "2026-10-10T07:00:00Z", "high")),
+  );
+  const facts = await factsOfMembers(fakeDb(many).db, ["a", "b", "c"]);
+  assertEquals(
+    facts.map((f) => f.length),
+    [400, 400, 400],
+  );
 });
 
 Deno.test("nobody sharing anything scores every date 100", async () => {

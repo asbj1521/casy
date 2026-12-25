@@ -325,73 +325,13 @@ export async function takeOutGone(db: Db): Promise<void> {
  * "Add automatically" on and don't have it queued or added already. Returns
  * how many were queued.
  */
-export async function queueAutoAdds(db: Db, scope: WriteScope, now = Date.now()): Promise<number> {
-  let primaries = db.from("primary_calendars").select("profile_id, source_id").eq("auto_add", true);
-  if (scope.profileId) primaries = primaries.eq("profile_id", scope.profileId);
-  const { data: auto, error: autoErr } = await primaries;
-  if (autoErr) throw autoErr;
-  if (!auto || auto.length === 0) return 0;
-  const sourceOf = new Map<string, string>(
-    auto.map((p: { profile_id: string; source_id: string }) => [p.profile_id, p.source_id]),
-  );
-
-  let invited = db
-    .from("event_invitees")
-    .select(
-      "proposal_id, profile_id, event_proposals!inner(status, event_proposal_dates(ends_at, declined_at, created_at, chosen_at))",
-    )
-    .in("profile_id", [...sourceOf.keys()])
-    .eq("event_proposals.status", "scheduled");
-  if (scope.proposalId) invited = invited.eq("proposal_id", scope.proposalId);
-  const { data: invites, error: invitesErr } = await invited;
-  if (invitesErr) throw invitesErr;
-
-  type Invite = {
-    proposal_id: string;
-    profile_id: string;
-    event_proposals: {
-      event_proposal_dates: {
-        ends_at: string;
-        declined_at: string | null;
-        created_at: string;
-        chosen_at: string | null;
-      }[];
-    };
-  };
-  // Upcoming only: the current date (the chosen one, else the newest not declined) hasn't ended.
-  const upcoming = ((invites ?? []) as unknown as Invite[]).filter((i) => {
-    const current = currentDate(i.event_proposals.event_proposal_dates);
-    return !!current && Date.parse(current.ends_at) > now;
+export async function queueAutoAdds(db: Db, scope: WriteScope): Promise<number> {
+  const { data, error } = await db.rpc("queue_auto_adds", {
+    p_profile_id: scope.profileId ?? null,
+    p_proposal_id: scope.proposalId ?? null,
   });
-  if (upcoming.length === 0) return 0;
-
-  // Anything already queued, added, or taken out again is left as it is.
-  const { data: known, error: knownErr } = await db
-    .from("calendar_event_writes")
-    .select("proposal_id, profile_id")
-    .in("proposal_id", [...new Set(upcoming.map((i) => i.proposal_id))]);
-  if (knownErr) throw knownErr;
-  const seen = new Set(
-    (known ?? []).map(
-      (k: { proposal_id: string; profile_id: string }) => `${k.proposal_id}:${k.profile_id}`,
-    ),
-  );
-
-  const rows = upcoming
-    .filter((i) => !seen.has(`${i.proposal_id}:${i.profile_id}`))
-    .map((i) => ({
-      proposal_id: i.proposal_id,
-      profile_id: i.profile_id,
-      source_id: sourceOf.get(i.profile_id),
-      wanted: true,
-    }));
-  if (rows.length === 0) return 0;
-  // ignoreDuplicates: a click or another run may have queued one meanwhile.
-  const { error } = await db
-    .from("calendar_event_writes")
-    .upsert(rows, { onConflict: "proposal_id,profile_id", ignoreDuplicates: true });
   if (error) throw error;
-  return rows.length;
+  return data as number;
 }
 
 /**

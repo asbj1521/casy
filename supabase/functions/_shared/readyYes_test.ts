@@ -101,6 +101,9 @@ const calendar = (synced = new Date().toISOString(), priority = "normal") => ({
   },
 });
 
+/** Someone who told us nothing but their rules. */
+const none = { states: [], named: null, town: null, winter_week: null, travel_by: null };
+
 async function ready(
   built: (BuiltRule | null)[],
   {
@@ -124,6 +127,7 @@ async function ready(
   const found = await readyYes(
     db,
     "me",
+    { ...none, profile_id: "me", built: kept },
     [{ ...event, ...change }],
     new Map([["e1", ["me", "ida"]]]),
     new Map(Object.entries(answers)),
@@ -255,7 +259,8 @@ Deno.test(
   async () => {
     const tables = (built: unknown[]) => ({
       personal_rules: [{ profile_id: "me", built, states: [], named: null, rules: [] }],
-      event_proposals: [event],
+      // Not agreed on, so of no date when busy times are read.
+      event_proposals: [{ ...event, dates: [] }],
       group_members: ["me", "ida"].map((profile_id) => ({ group_id: "g1", profile_id })),
       calendar_sources: [calendar()],
       event_responses: [{ date_id: "tue", profile_id: "me", response: "maybe" }],

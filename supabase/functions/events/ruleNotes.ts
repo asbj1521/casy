@@ -265,6 +265,7 @@ export async function membersOf(db: Db, groupIds: string[]): Promise<Map<string,
 export async function ruleNotes(
   db: Db,
   me: string,
+  mine: RulesRow | null,
   events: readonly Event[],
   invitedTo: ReadonlyMap<string, string[]>,
   answerOf: ReadonlyMap<string, string>,
@@ -275,14 +276,7 @@ export async function ruleNotes(
   const out = new Map<string, Notes>();
   const open = events.filter((e) => openDates(e, now).length > 0);
   if (open.length === 0) return out;
-  const { data, error } = await db
-    .from("personal_rules")
-    .select(RULES)
-    .eq("profile_id", me)
-    .maybeSingle();
-  if (error) throw error;
-  if (!data || checkedRules(data).length === 0) return out;
-  const mine = data as RulesRow;
+  if (!mine || checkedRules(mine).length === 0) return out;
   const [members, world, mineTold] = await Promise.all([
     membersOf(db, [...new Set(open.map((e) => e.group_id))]),
     ruleWorld(db, me),

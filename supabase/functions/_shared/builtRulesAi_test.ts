@@ -1,4 +1,4 @@
-import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { cleanBuilt, type Test } from "./builtRules.ts";
 import {
@@ -635,6 +635,39 @@ Deno.test("readings that take different plans are told apart", () => {
   assertEquals(compare([long, longer], world, now).readings.length, 2);
   assertEquals(compare([dinner, structuredClone(dinner)], world, now).readings.length, 1);
 });
+
+Deno.test("how long or how far is told apart beside what else the plan is (#332)", () => {
+  const than = (fact: string, from: string) =>
+    read(never([[wire("event", { list: ["dinner"] }), wire(fact, { from })]]));
+  for (const [a, b] of [
+    [than("length", "181"), than("length", "241")],
+    [than("travel", "31"), than("travel", "61")],
+  ]) {
+    assertEquals(compare([a, a, b], world, now).readings.length, 2);
+    assertEquals(compare([a, structuredClone(a), a], world, now).readings.length, 1);
+  }
+});
+
+Deno.test(
+  "the slowest kind of rule is compared well within the server's two seconds (#332)",
+  () => {
+    const rule = () =>
+      read(
+        never([[friday]], [[wire("travel", { to: "30" }), wire("workDay", { list: ["work"] })]]),
+      );
+    const others = ["Løb", "Padel", "Bogklub", "Kollegaer"].map((name, i) => ({
+      id: `g-${i}`,
+      name,
+      memberIds: ["me", "p-anna"],
+    }));
+    const six = { ...world, groups: [...world.groups, ...others] };
+    const began = performance.now();
+    assertEquals(compare([rule(), rule(), rule()], six, now).readings.length, 1);
+    const took = performance.now() - began;
+    // About 0.1 s on a Mac, and 2.6 s before each kind of situation was worked out once.
+    assert(took < 1000, `took ${Math.round(took)} ms`);
+  },
+);
 
 Deno.test("a work day that doesn't say which is work or school", () => {
   assertEquals(read(never([[wire("workDay")]])).built[0].any, [

@@ -28,6 +28,7 @@ import { afterResponse, HttpError, requireString, serve } from "../_shared/http.
 import { deletePictures, groupPicturePath, pictureLinks } from "../_shared/pictures.ts";
 import { apnsKeyFromEnv } from "../_shared/apns.ts";
 import { wake } from "../_shared/phoneWakes.ts";
+import { readPages } from "../_shared/pages.ts";
 import { pushToProfile } from "../_shared/push.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { type Db, supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -61,40 +62,66 @@ async function allUsers(db: Db): Promise<{ users: AuthUserRow[]; truncated: bool
   return { users, truncated: true };
 }
 
+interface ConnectionRow {
+  id: string;
+  profile_id: string;
+  provider: string;
+  status: string;
+  created_at: string;
+  last_synced_at: string | null;
+  last_sync_attempt_at: string | null;
+  sync_error: string | null;
+  needs_reconnect: boolean;
+  wake_token: string | null;
+  woken_at: string | null;
+  wake_answered_at: string | null;
+  calendar_sources: { count: number }[];
+}
+
 /** Everything admin mode shows, in one round trip. */
 async function overview(db: Db) {
   const [
     { users, truncated },
-    { data: profiles, error: profilesErr },
-    { data: groups, error: groupsErr },
-    { data: members, error: membersErr },
-    { data: connections, error: connectionsErr },
+    { rows: profiles },
+    { rows: groups },
+    { rows: memberRows },
+    { rows: connectionRows },
     { count: busyBlocks, error: busyErr },
     { data: aiAccess, error: aiAccessErr },
   ] = await Promise.all([
     allUsers(db),
-    db.from("profiles").select("id, display_name"),
-    db
-      .from("friend_groups")
-      .select("id, name, created_at, created_by")
-      .order("created_at", { ascending: false }),
-    db
-      .from("group_members")
-      .select("group_id, profile_id, joined_at")
-      .order("joined_at", { ascending: true }),
-    db
-      .from("calendar_connections")
-      .select(
-        "id, profile_id, provider, status, created_at, last_synced_at, last_sync_attempt_at, sync_error, needs_reconnect, wake_token, woken_at, wake_answered_at, calendar_sources(count)",
-      )
-      .order("created_at", { ascending: false }),
+    readPages<{ id: string; display_name: string | null }>((count) =>
+      db.from("profiles").select("id, display_name", count).order("id"),
+    ),
+    readPages<{ id: string; name: string; created_at: string; created_by: string | null }>(
+      (count) =>
+        db
+          .from("friend_groups")
+          .select("id, name, created_at, created_by", count)
+          .order("created_at", { ascending: false })
+          .order("id"),
+    ),
+    readPages<{ group_id: string; profile_id: string; joined_at: string }>((count) =>
+      db
+        .from("group_members")
+        .select("group_id, profile_id, joined_at", count)
+        .order("joined_at", { ascending: true })
+        .order("group_id")
+        .order("profile_id"),
+    ),
+    readPages<ConnectionRow>((count) =>
+      db
+        .from("calendar_connections")
+        .select(
+          "id, profile_id, provider, status, created_at, last_synced_at, last_sync_attempt_at, sync_error, needs_reconnect, wake_token, woken_at, wake_answered_at, calendar_sources(count)",
+          count,
+        )
+        .order("created_at", { ascending: false })
+        .order("id"),
+    ),
     db.from("calendar_busy_cache").select("id", { count: "exact", head: true }),
     db.from("ai_access").select("profile_id, tester"),
   ]);
-  if (profilesErr) throw profilesErr;
-  if (groupsErr) throw groupsErr;
-  if (membersErr) throw membersErr;
-  if (connectionsErr) throw connectionsErr;
   if (busyErr) throw busyErr;
   // Before the migration that adds it, nobody but admins has AI: said as such.
   if (aiAccessErr) console.error("admin: couldn't read who has AI", aiAccessErr);
@@ -105,34 +132,10 @@ async function overview(db: Db) {
 
   // The name people chose shows in groups (profiles); anyone who never used
   // groups falls back to the same rule that fills profiles in the first place.
-  const storedName = new Map(
-    (profiles ?? []).map((p: { id: string; display_name: string | null }) => [
-      p.id,
-      p.display_name,
-    ]),
-  );
+  const storedName = new Map(profiles.map((p) => [p.id, p.display_name]));
   const nameOf = new Map(users.map((u) => [u.id, storedName.get(u.id) ?? displayNameFor(u)]));
   const name = (id: string | null) =>
     id ? (nameOf.get(id) ?? "Deleted account") : "Deleted account";
-
-  type MemberRow = { group_id: string; profile_id: string; joined_at: string };
-  type ConnectionRow = {
-    id: string;
-    profile_id: string;
-    provider: string;
-    status: string;
-    created_at: string;
-    last_synced_at: string | null;
-    last_sync_attempt_at: string | null;
-    sync_error: string | null;
-    needs_reconnect: boolean;
-    wake_token: string | null;
-    woken_at: string | null;
-    wake_answered_at: string | null;
-    calendar_sources: { count: number }[];
-  };
-  const memberRows = (members ?? []) as MemberRow[];
-  const connectionRows = (connections ?? []) as unknown as ConnectionRow[];
 
   const groupsJoined = new Map<string, number>();
   for (const m of memberRows)
@@ -151,7 +154,7 @@ async function overview(db: Db) {
   if (aiError) console.error("admin: couldn't read the AI's usage", aiError);
   const coming = await comingPerGroup(
     db,
-    (groups ?? []).map((g: { id: string }) => g.id),
+    groups.map((g) => g.id),
   );
   const failing = connectionRows.filter(
     (c) => c.status === "connected" && (c.needs_reconnect || c.sync_error),
@@ -437,19 +440,20 @@ serve("admin", async (req, body) => {
     // (#309): nothing is shown on it. Whether each answers is in the overview a moment later. Those that can't be
     // woken yet have an app from before it could.
     case "wakePhones": {
-      const { data, error } = await db
-        .from("calendar_connections")
-        .select("id, wake_token, wake_environment")
-        .eq("provider", "device")
-        .eq("status", "connected")
-        .lt("last_synced_at", new Date(Date.now() - 15 * 60_000).toISOString());
-      if (error) throw error;
-      type Row = {
+      const before = new Date(Date.now() - 15 * 60_000).toISOString();
+      const { rows: old } = await readPages<{
         id: string;
         wake_token: string | null;
         wake_environment: "production" | "sandbox" | null;
-      };
-      const old = data as Row[];
+      }>((count) =>
+        db
+          .from("calendar_connections")
+          .select("id, wake_token, wake_environment", count)
+          .eq("provider", "device")
+          .eq("status", "connected")
+          .lt("last_synced_at", before)
+          .order("id"),
+      );
       const phones = old.flatMap((c) =>
         c.wake_token ? [{ id: c.id, token: c.wake_token, environment: c.wake_environment }] : [],
       );
@@ -457,10 +461,10 @@ serve("admin", async (req, body) => {
         const { error: markErr } = await db
           .from("calendar_connections")
           .update({ woken_at: new Date().toISOString() })
-          .in(
-            "id",
-            phones.map((p) => p.id),
-          );
+          .eq("provider", "device")
+          .eq("status", "connected")
+          .lt("last_synced_at", before)
+          .not("wake_token", "is", null);
         if (markErr) throw markErr;
       }
       const woken = phones.length > 0 ? await wake(db, phones, apnsKeyFromEnv()) : 0;

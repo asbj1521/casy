@@ -95,6 +95,32 @@ Deno.test("an AI tester gets a larger budget per skill, under the same ceiling",
   assertEquals(calls.rpc?.p_global_limit, SPARE_ONLY_DAILY_AI_CALLS);
 });
 
+Deno.test("the AI library is loaded when a skill runs, and asks Anthropic (#330)", async () => {
+  const [realFetch, key] = [globalThis.fetch, Deno.env.get("ANTHROPIC_API_KEY")];
+  const asked: string[] = [];
+  // Stands in for Anthropic: nothing is sent.
+  globalThis.fetch = (input) => {
+    asked.push(new URL(input instanceof Request ? input.url : input).pathname);
+    const message = {
+      type: "message",
+      role: "assistant",
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: "ok" }],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    };
+    return Promise.resolve(Response.json(message));
+  };
+  Deno.env.set("ANTHROPIC_API_KEY", "made-up");
+  try {
+    const { result } = await runSkill(fakeDb({ id: 7, userLeft: 12 }).db, "user-1", call);
+    assertEquals([result, asked], ["ok", ["/v1/messages"]]);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (key === undefined) Deno.env.delete("ANTHROPIC_API_KEY");
+    else Deno.env.set("ANTHROPIC_API_KEY", key);
+  }
+});
+
 Deno.test("a used-up budget says whose, and never asks the model", async () => {
   let asked = false;
   const create: CreateMessage = () => {

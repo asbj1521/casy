@@ -8,6 +8,7 @@ import { encodeBase64Url } from "jsr:@std/encoding@1/base64url";
 
 import { HttpError } from "./http.ts";
 import { NO_NAME } from "./i18n.ts";
+import { readPages } from "./pages.ts";
 import type { Db } from "./supabaseAdmin.ts";
 import { cleanText } from "./text.ts";
 
@@ -167,10 +168,11 @@ export async function requireMember(db: Db, groupId: string, profileId: string):
  * asked about first (#320). A group with none is left out.
  */
 export async function comingPerGroup(db: Db, groupIds: string[]): Promise<Map<string, number>> {
-  const { data, error } = await db.rpc("coming_events", { p_group_ids: groupIds });
-  if (error) throw error;
+  const { rows } = await readPages<{ group_id: string }>((count) =>
+    db.rpc("coming_events", { p_group_ids: groupIds }, count).order("event_id"),
+  );
   const coming = new Map<string, number>();
-  for (const { group_id } of data as { group_id: string }[]) {
+  for (const { group_id } of rows) {
     coming.set(group_id, (coming.get(group_id) ?? 0) + 1);
   }
   return coming;

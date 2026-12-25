@@ -10,6 +10,7 @@
  */
 import { CONSENT_STILL_GOOD } from "./aiAccess.ts";
 import type { Caller } from "./auth.ts";
+import { readPages } from "./pages.ts";
 import { type Share, sharesOf } from "./calendarShares.ts";
 import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
@@ -610,9 +611,6 @@ async function savedRules(
   };
 }
 
-/** The most rows the database hands back at once. */
-const PAGE = 1000;
-
 /** The download: the screen's data and every stored busy time, page by page. */
 export async function exportMyData(
   db: Db,
@@ -637,31 +635,27 @@ export async function exportMyData(
 
   const busyTimes: MyDataExport["busyTimes"] = [];
   if (names.size > 0) {
-    for (let from = 0; ; from += PAGE) {
-      const { data: page, error: pageError } = await db
+    const { rows } = await readPages<{
+      source_id: string;
+      start_at: string;
+      end_at: string;
+      guess: string | null;
+    }>((count) =>
+      db
         .from("calendar_busy_cache")
-        .select("source_id, start_at, end_at, guess")
+        .select("source_id, start_at, end_at, guess", count)
         .in("source_id", [...names.keys()])
         .order("start_at", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, from + PAGE - 1);
-      if (pageError) throw pageError;
-      const rows = page as {
-        source_id: string;
-        start_at: string;
-        end_at: string;
-        guess: string | null;
-      }[];
-      for (const r of rows) {
-        busyTimes.push({
-          calendar: names.get(r.source_id) ?? null,
-          start: r.start_at,
-          end: r.end_at,
-          // What the phone's AI takes an all-day event for (#310).
-          ...(r.guess ? { guess: r.guess } : {}),
-        });
-      }
-      if (rows.length < PAGE) break;
+        .order("id", { ascending: true }),
+    );
+    for (const r of rows) {
+      busyTimes.push({
+        calendar: names.get(r.source_id) ?? null,
+        start: r.start_at,
+        end: r.end_at,
+        // What the phone's AI takes an all-day event for (#310).
+        ...(r.guess ? { guess: r.guess } : {}),
+      });
     }
   }
 

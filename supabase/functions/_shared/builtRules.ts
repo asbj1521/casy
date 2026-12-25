@@ -752,6 +752,8 @@ export class Days {
   readonly zone: string;
   private readonly days: LocalDay[] = [];
   private readonly known = new Map<string, Moments>();
+  /** What tests say of someone's own time, their named things and their weather. */
+  private readonly of = new Map<object, Map<string, Truth>>();
 
   constructor(from: number, to: number, zone = DEFAULT_ZONE) {
     this.zone = zone;
@@ -784,6 +786,16 @@ export class Days {
     return at(this.zone, time < DAY_STARTS ? addDays(day, 1) : day, h, m);
   }
 
+  /** The same for the same `thing`: a search asks it once for each group. */
+  private once(thing: object, test: Test, group: string | null, truth: () => Truth): Truth {
+    const known = this.of.get(thing) ?? new Map<string, Truth>();
+    this.of.set(thing, known);
+    const key = JSON.stringify([{ ...test, not: undefined }, group]);
+    const said = known.get(key) ?? truth();
+    known.set(key, said);
+    return said;
+  }
+
   truth(test: Test, context: Context): Truth {
     switch (test.fact) {
       case "coming":
@@ -808,19 +820,23 @@ export class Days {
       case "keepFree":
       case "away": {
         if (!context.own) return { yes: [], may: [this.range] };
-        const moments = overlap(
-          union(ownMoments(test, context.own, this.days, this.zone, context.groupId)),
-          [this.range],
-        );
-        return { yes: moments, may: moments };
+        const { own, groupId } = context;
+        return this.once(own, test, groupId, () => {
+          const moments = overlap(union(ownMoments(test, own, this.days, this.zone, groupId)), [
+            this.range,
+          ]);
+          return { yes: moments, may: moments };
+        });
       }
       case "named": {
         const spans = context.named?.get(namedKey(test));
         if (!spans) return { yes: [], may: [this.range] };
-        const moments = overlap(union(namedMoments(test, spans, this.days, this.zone)), [
-          this.range,
-        ]);
-        return { yes: moments, may: moments };
+        return this.once(spans, test, null, () => {
+          const moments = overlap(union(namedMoments(test, spans, this.days, this.zone)), [
+            this.range,
+          ]);
+          return { yes: moments, may: moments };
+        });
       }
       case "event":
       case "place":
@@ -838,13 +854,14 @@ export class Days {
       case "sky":
       case "temperature":
       case "wind": {
-        const parts = context.weather ?? [];
+        const parts = context.weather;
+        if (!parts) return { yes: [], may: [this.range] };
         const where = (is: boolean): Moments =>
           union(parts.filter((p) => fits(test, p) === is).map((p) => [p.start, p.end]));
-        return {
+        return this.once(parts, test, null, () => ({
           yes: overlap(where(true), [this.range]),
           may: outside(where(false), this.range),
-        };
+        }));
       }
       case "schoolHoliday": {
         const week = context.winterWeek;

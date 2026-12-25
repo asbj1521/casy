@@ -26,6 +26,7 @@ import {
   cleanBuilt,
   type Context,
   Days,
+  dependsOnOwn,
   dependsOnPeople,
   EFFECTS,
   type Effect,
@@ -1449,23 +1450,24 @@ function madeUpEvents(rules: readonly BuiltRule[]): EventInfo[] {
   const far = tests.flatMap((t) => (t.fact === "travel" ? [t.min, t.max, t.max + 1] : []));
   const lengths = tests.flatMap((t) => (t.fact === "length" ? [t.min, t.max, t.max + 1] : []));
   const by = tests.flatMap((t) => (t.fact === "by" ? t.people : []));
+  const every: EventInfo = {
+    by: by[0] ?? "nobody",
+    minutes: 600,
+    repeats: true,
+    reads: reads(() => true),
+    travel: travel(600),
+  };
   return [
     none,
-    {
-      by: by[0] ?? "nobody",
-      minutes: 600,
-      repeats: true,
-      reads: reads(() => true),
-      travel: travel(600),
-    },
+    every,
     ...asks.map((one) => ({ ...none, reads: reads((k) => k === one) })),
     ...[...new Set([30, 60, 90, 180, 240, 480, 4320, ...lengths])]
       .filter((n) => lengths.length > 0 && n <= MAX_LENGTH)
-      .map((minutes) => ({ ...none, minutes })),
+      .flatMap((minutes) => [none, every].map((plan) => ({ ...plan, minutes }))),
     ...[...new Set([15, 30, 45, 60, 90, 180, ...far])]
       .filter((n) => far.length > 0 && n <= MAX_TRAVEL)
       .flatMap((n) => [travel(n), travel(n, 5), travel(5, n)])
-      .map((t) => ({ ...none, travel: t })),
+      .flatMap((t) => [none, every].map((plan) => ({ ...plan, travel: t }))),
     ...[...new Set(by)].map((id) => ({ ...none, by: id })),
     { ...none, repeats: true },
   ];
@@ -1622,7 +1624,8 @@ function withOwn(
   now: number,
   rules: readonly BuiltRule[],
 ): Context[] {
-  const [own, named] = [madeUpTime(world, now), madeUpNamed(rules, now)];
+  const own = rules.some(dependsOnOwn) ? madeUpTime(world, now) : undefined;
+  const named = madeUpNamed(rules, now);
   const weather = rules.some(asksWeather) ? madeUpWeather(now) : undefined;
   return contexts.map((c) => ({ ...c, own, named, weather }));
 }
@@ -1751,12 +1754,29 @@ export function compare(all: readonly Reading[], kept: RuleWorld, now: number): 
   const contexts = trials(world, all, now);
   const bare = (list: { id: string }[]) =>
     JSON.stringify(list.map((x) => JSON.stringify({ ...x, id: "" })).sort());
+  // Most situations say the same to every test a reading has: each kind is worked out once.
+  const says = new Map<unknown, number>();
+  const number = (x: unknown) => says.get(x) ?? (says.set(x, says.size), says.size - 1);
+  const takenOnce = (reading: Reading, c: Context): number => {
+    const tests = inNumbers(aboutTime(reading.built)).flatMap((r) =>
+      [...r.any, ...r.except].flat(),
+    );
+    const told = tests.map((t) => days.truth(t, c)).flatMap((t) => [t.yes, t.may]);
+    const kind = told.map((m) => (m.length > 1 ? number(m) : JSON.stringify(m))).join();
+    const known = worked.get(`${number(reading)}:${kind}`);
+    if (known !== undefined) return known;
+    const made = number(JSON.stringify(taken(reading, days, c)));
+    worked.set(`${number(reading)}:${kind}`, made);
+    return made;
+  };
+  const worked = new Map<string, number>();
   type Group = { reading: Reading; but: string; votes: number };
   const groups = new Map<string, Group>();
   for (const reading of all) {
+    const times = inStates(contexts, world, reading).map((c) => takenOnce(reading, c));
     const key = (rules: Reading["rules"], withParts = true) =>
       [
-        ...inStates(contexts, world, reading).map((c) => JSON.stringify(taken(reading, days, c))),
+        ...times,
         // A state a rule asks about is in what the rule does. Of the others, their
         // days; what one is called is the person's to change.
         JSON.stringify(
@@ -1820,13 +1840,12 @@ function firstDoubt(
   const waking: Moments = days.all.map((d) => [d.start + 4 * 3_600_000, d.start + 17 * 3_600_000]);
   const rules = aboutTime([...a.built, ...b.built]);
   const answers = madeUpAnswers([a, b]);
+  const groups = withOwn(contextsIn(world, now), world, now, rules);
   const contexts = madeUpEvents([
     ...inNumbers(aboutTime(a.built)),
     ...inNumbers(aboutTime(b.built)),
   ])
-    .flatMap((event) =>
-      withOwn(contextsIn(world, now), world, now, rules).map((c) => ({ ...c, event })),
-    )
+    .flatMap((event) => groups.map((c) => ({ ...c, event })))
     .flatMap((c) => (answers.length > 0 ? answers.map((said) => ({ ...c, answers: said })) : c));
   const [statesA, statesB] = [a, b].map((r) => statesById(statesWith(world, r)));
   const first = contexts.map((context) => {

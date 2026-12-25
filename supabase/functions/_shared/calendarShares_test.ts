@@ -48,6 +48,8 @@ function memory(tables: Record<string, Row[]>) {
     let clash = false;
     const keep = (test: (r: Row) => boolean) => (tests.push(test), query);
     const condition = (text: string): ((r: Row) => boolean) => {
+      const there = /^(.+)\.not\.is\.null$/.exec(text)?.[1].replace("->", ".");
+      if (there) return (r) => (at(r, there) ?? null) !== null;
       const [, path, value] = /^(\w+)\.eq\.(.+)$/.exec(text)!;
       return (r) => at(r, path) === value;
     };
