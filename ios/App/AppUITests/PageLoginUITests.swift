@@ -85,6 +85,64 @@ final class PageLoginUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["welcome.screen"].exists)
     }
 
+    // MARK: Someone else on the same phone (#312)
+
+    /// Mia signs out and Oda, who is new, signs in: nothing of Mia's is left, not her votes, not
+    /// her group in Planlæg. And Mia back again has it all.
+    @MainActor func testTheNextPersonSeesNothingOfTheLast() {
+        // `-casySeedPhone`: the app finds its votes and stars itself, as in real use.
+        let app = launch(["-casyPageAuth", "YES", "-casySeedPhone", "YES", "-casyNow", "2026-10-07T08:00:00.000Z"])
+        logIn(app, "mia@eksempel.dk")
+        XCTAssertTrue(app.buttons["home.pill"].waitForExistence(timeout: 20), "Mia's vote")
+        XCTAssertTrue(planShows(app, "Fredagsbar"), "Mia's group")
+        signOut(app)
+
+        logIn(app, "oda@eksempel.dk")
+        // Long enough for an answer of Mia's still on its way to have landed.
+        XCTAssertFalse(app.buttons["home.pill"].waitForExistence(timeout: 5), "Mia's vote is gone")
+        XCTAssertFalse(planShows(app, "Fredagsbar"), "and her group")
+        signOut(app)
+
+        // The made-up world is Mia's again the moment she signs in.
+        logIn(app, "mia@eksempel.dk")
+        XCTAssertTrue(app.buttons["home.pill"].waitForExistence(timeout: 20), "Mia's vote is back")
+    }
+
+    @MainActor private func logIn(_ app: XCUIApplication, _ email: String) {
+        let start = app.buttons["welcome.signIn"]
+        XCTAssertTrue(start.waitForExistence(timeout: 45), "the welcome")
+        start.tap()
+        for (id, text) in [("signin.email", email), ("signin.password", "hemmelig12")] {
+            let field = app.descendants(matching: .any)[id].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 10), id)
+            field.tap()
+            field.typeText(text)
+        }
+        app.buttons["signin.submit"].tap()
+        XCTAssertTrue(app.buttons["signin.apple"].waitForNonExistence(timeout: 20), "signed in, it closes")
+        XCTAssertTrue(app.staticTexts["home.title"].waitForExistence(timeout: 20), "home")
+    }
+
+    /// Whether Planlæg would plan with `group`, given a moment to read the groups.
+    @MainActor private func planShows(_ app: XCUIApplication, _ group: String) -> Bool {
+        app.buttons["home.plan"].tap()
+        let bar = app.navigationBars["Planlæg"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        let row = app.buttons.matching(
+            NSPredicate(format: "identifier == 'plan.group' AND label CONTAINS %@", group)).firstMatch
+        let said = row.waitForExistence(timeout: 5)
+        bar.buttons["Annuller"].firstMatch.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 10))
+        return said
+    }
+
+    @MainActor private func signOut(_ app: XCUIApplication) {
+        app.buttons["home.profile"].tap()
+        let out = app.buttons["Log ud"]
+        for _ in 0..<6 where !(out.exists && out.isHittable) { app.screenList.swipeUp(velocity: .fast) }
+        out.tap()
+    }
+
     // MARK: An auth email's link (#202)
 
     /// Signed out, the sign-in link from the email: signed in, the welcome gone.

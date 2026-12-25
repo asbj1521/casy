@@ -54,7 +54,7 @@ import { makeStoreWorld, type StoreScene } from "./store-world";
 const PORT = Number(process.env.PORT ?? 4318);
 const SLOW = new Set((process.env.SLOW_ACTIONS ?? "").split(",").filter(Boolean));
 const PAUSE_MS = 3000;
-const RULE_READS = new Set(["available", "built", "states", "town", "winter-week"]);
+const RULE_READS = new Set(["rules-all", "built", "states"]);
 let ruleReads: "slow" | "failing" | null = null;
 let offline = false;
 
@@ -309,7 +309,16 @@ createServer((request, response) => {
     }
     if (url.pathname === "/auth/v1/user") return send(200, user);
     if (url.pathname === "/auth/v1/logout") return send(204);
-    if (url.pathname === "/auth/v1/token") return send(200, session());
+    if (url.pathname === "/auth/v1/token") {
+      // Someone else on Mia's phone (#312): Oda, new here, with no calendars and no groups.
+      const { email } = (text ? JSON.parse(text) : {}) as { email?: string };
+      if (email !== "oda@eksempel.dk") {
+        if (!backend.world.groups.length) backend = new FakeBackend(makeWorld(DEFAULT_WORLD));
+        return send(200, session());
+      }
+      backend = new FakeBackend(makeWorld({ calendars: "none", groups: "none" }));
+      return send(200, session({ id: "p-oda", email }));
+    }
     // An auth email's link used (#202): "expired" is one used already, anything else signs Mia in.
     if (url.pathname === "/auth/v1/verify") {
       const { token_hash } = (text ? JSON.parse(text) : {}) as { token_hash?: string };

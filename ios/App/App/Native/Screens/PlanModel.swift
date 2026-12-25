@@ -102,10 +102,20 @@ final class PlanModel {
         filling = PlanFilling()
         groups = nil
         groupsFailed = false
+        friends = nil
+        planWithFailure = nil
+        fillTask?.cancel()
+        fill = nil
+        questions = []
+        aiFailure = nil
+        busyTask?.cancel()
         busy = nil
         busyFor = nil
         busyPlan = nil
         rereadTask?.cancel()
+        searchTask?.cancel()
+        countsTask?.cancel()
+        counts = nil
         found = nil
     }
 
@@ -274,9 +284,12 @@ final class PlanModel {
         if friends == nil, let kept = PhoneKept.read("friends", as: [Friend].self) { friends = kept }
         fitSetup()
         guard let api = await Native.api() else { return }
+        let reader = PhoneKept.userId
         async let friendsRead = try? api.friends()
         do {
             var read = try await api.groups(errorMessage: CasyStrings.groupsLoadFailed)
+            // Signed out meanwhile: not the next person's (#312).
+            guard PhoneKept.userId == reader else { return }
             // The plan with friends may have been made while this was on its way.
             if let mine = groups?.first(where: { $0.id == selectedGroupId && $0.isHidden }), !read.contains(where: { $0.id == mine.id }) {
                 read.append(mine)
@@ -288,7 +301,7 @@ final class PlanModel {
         } catch {
             if groups == nil { groupsFailed = true }
         }
-        if let read = await friendsRead { friendsNow(read) }
+        if let read = await friendsRead, PhoneKept.userId == reader { friendsNow(read) }
         await loadBusy()
     }
 

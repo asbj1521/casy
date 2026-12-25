@@ -16,6 +16,13 @@ final class ShortcutsModel {
     /// One that didn't make it: a tap tries again.
     private(set) var failed: (name: String, retry: () -> Void)?
 
+    func reset() {
+        list = nil
+        failure = nil
+        savingId = nil
+        failed = nil
+    }
+
     /// Read as Planlæg opens, so Genveje is there with its pictures when it is pressed.
     func loadAhead() {
         if list == nil { Task { await load() } }

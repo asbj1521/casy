@@ -257,9 +257,12 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     /// A login (or none) passed on to every part of the app: the page's
     /// (`setSession`) or, without the page, the app's own (`AppSession`).
     private func apply(_ next: SessionBox.Connection?, phone: String? = nil, device: String? = nil) async {
-        let before = await SessionBox.shared.current()?.userId
         await SessionBox.shared.set(next)
         await MainActor.run {
+            // Someone else on this phone must never see the last person's choices (#312). Before
+            // the new login is told of, so what is kept for them is read into empty models.
+            if let lastPerson, lastPerson != next?.userId { forgetPerson() }
+            lastPerson = next?.userId
             HomeModel.shared.signedIn(next?.userId)
             if PhoneSyncWork.on {
                 // The app keeps the phone's id and connection, the page's taken over once.
@@ -273,21 +276,28 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             PushWork.shared.takeTaps()
             PushWork.shared.signedIn(next?.userId)
         }
-        // Someone else on this phone must never see the last person's choices.
-        if before != next?.userId {
-            await MainActor.run {
-                NotificationsModel.shared.reset()
-                ProfileModel.shared.reset()
-                GroupsModel.shared.reset()
-                MyDataModel.shared.reset()
-                AdminModel.shared.reset()
-                AdminReviewsModel.shared.reset()
-                EventsModel.shared.reset()
-                RulesModel.shared.reset()
-                CalendarsModel.shared.reset()
-                HomeModel.shared.reset()
-            }
-        }
+    }
+
+    /// Whose data the models hold. Asked of `SessionBox` it was always the new person:
+    /// `AppSession` puts the login there before it tells the rest of the app (#312).
+    private var lastPerson: String?
+
+    /// Every model emptied: nothing of the last person's is left on a screen.
+    @MainActor private func forgetPerson() {
+        NotificationsModel.shared.reset()
+        ProfileModel.shared.reset()
+        GroupsModel.shared.reset()
+        MyDataModel.shared.reset()
+        AdminModel.shared.reset()
+        AdminReviewsModel.shared.reset()
+        EventsModel.shared.reset()
+        RulesModel.shared.reset()
+        CalendarsModel.shared.reset()
+        PlanModel.shared.reset()
+        ShortcutsModel.shared.reset()
+        PileModel.shared.reset()
+        HomeModel.shared.reset()
+        DayOfCalendar.forgetDays()
     }
 
     private func present(

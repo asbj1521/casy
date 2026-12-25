@@ -303,6 +303,7 @@ final class HomeModel {
             }
         }
         guard let api = await Native.api() else { return }
+        let reader = userId
         loadedAt = page.dataAt
         let from = startOfMonth(Native.now, appTimeZone)
         DayHours.prepareDates(from: from)
@@ -316,6 +317,8 @@ final class HomeModel {
         do {
             let data = try await api.calendarBusy(
                 from: isoString(from), to: isoString(to), errorMessage: CasyStrings.loadCalendarsFailed)
+            // Signed out meanwhile: neither shown to nor kept for the next person (#312).
+            guard userId == reader else { return }
             HomeKept.write(data, userId)
             await show(data, from: from, to: to)
         } catch {

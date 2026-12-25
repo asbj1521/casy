@@ -171,9 +171,12 @@ final class TogetherModel {
     func loadPeople() async {
         remembered()
         guard let api = await Native.api() else { return }
+        let reader = PhoneKept.userId
         async let groupsRead = try? api.groups()
         async let friendsRead = try? api.friends()
         let (read, friends) = await (groupsRead, friendsRead)
+        // Signed out meanwhile: not the next person's (#312).
+        guard PhoneKept.userId == reader else { return }
         if let read {
             PhoneKept.write("groups", read)
             know(read)
