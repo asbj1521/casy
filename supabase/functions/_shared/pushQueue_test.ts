@@ -265,3 +265,33 @@ Deno.test("an event deleted with its group is told of by the name in the row (#3
   const back = again.writes.find((x) => x.table === "push_queue")!;
   assertEquals((back.payload as { event_title: string }).event_title, "Middag");
 });
+
+Deno.test("a blind date only goes to a phone whose app has its page", async () => {
+  const key = await newKey();
+  const phone = { profile_id: "p1", environment: "production", lang: "da" };
+  const w = world({
+    queue: [
+      row({
+        kind: "blind_date",
+        topic: "blind_ask",
+        proposal_id: null,
+        group_id: "g1",
+        actor_name: null,
+        blind_id: "b1",
+        week_at: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+      }),
+    ],
+    devices: [
+      { ...phone, token: "a".repeat(64), knows_blind: false },
+      { ...phone, token: "b".repeat(64), knows_blind: true },
+    ],
+  });
+  const seen = await withApple(ok, async () => {
+    assertEquals((await drainQueue(fakeDb(w), key)).sent, 1);
+  });
+  assertEquals(
+    seen.map((r) => r.url.split("/").pop()),
+    ["b".repeat(64)],
+  );
+  assertEquals((await seen[0].json()).url, "/blind/b1");
+});

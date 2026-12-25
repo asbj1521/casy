@@ -621,3 +621,14 @@ verify_jwt = false
 # (_shared/auth.ts). The gateway check stays off because the publishable key
 # is not a JWT.
 verify_jwt = false
+
+[functions.blind-dates]
+# Called by the signed-in app and site with fetch(); checks the login itself in
+# code (_shared/auth.ts). The gateway check stays off because the publishable
+# key is not a JWT.
+verify_jwt = false
+
+[functions.blind-dates-run]
+# Asks the groups on Sundays and tells when it becomes something (#311). Only
+# the database calls it, with the shared secret in x-sync-secret.
+verify_jwt = false

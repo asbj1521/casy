@@ -112,6 +112,7 @@ export const DANISH: Record<string, string> = {
   "You weren't asked about that event.": "Du blev ikke spurgt om den aftale.",
   "That question is no longer asked.": "Det spørgsmål bliver ikke stillet længere.",
   "That event is no longer waiting for answers.": "Aftalen venter ikke længere på svar.",
+  "It's too late to answer this one.": "Det er for sent at svare på den her.",
   "That date has already begun.": "Den dato er allerede begyndt.",
   "Those dates aren't valid any more. Search again.": "Datoerne er ikke gyldige længere. Søg igen.",
   "Only the person who suggested this event can choose its date.":

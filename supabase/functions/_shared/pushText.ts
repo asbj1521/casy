@@ -13,7 +13,8 @@ export type PushKind =
   | "event_changed"
   | "group_invitation"
   | "deadline_near"
-  | "calendar_outdated";
+  | "calendar_outdated"
+  | "blind_date";
 
 export type PushTopic =
   | "invited"
@@ -38,7 +39,9 @@ export type PushTopic =
   | "share_ask"
   | "share_yes"
   | "calendar_open"
-  | "calendar_reconnect";
+  | "calendar_reconnect"
+  | "blind_ask"
+  | "blind_on";
 
 type Lang = "da" | "en";
 
@@ -58,11 +61,15 @@ export interface PushFacts {
   chosenAt: number | null;
   /**
    * A weekly event's week (#94) that someone can't make, or that is off; the day a rule
-   * found (#299); when a calendar was last up to date (#309).
+   * found (#299); when a calendar was last up to date (#309); a blind date's day (#311).
    */
   weekAt?: number | null;
+  /** The blind date (#311) it is about, for opening it; its day is in `weekAt`. */
+  blindId?: string | null;
   /** How many of the suggested dates their own yes is ready for (#299), and of how many. */
   yes?: { ready: number; of: number };
+  /** The event came from a blind date (#311). */
+  blind?: boolean;
 }
 
 const TIME_ZONE = "Europe/Copenhagen";
@@ -130,8 +137,22 @@ function readyText(yes: PushFacts["yes"], lang: Lang): string | null {
     : `Your yes to ${yes.ready} of ${yes.of} is ready to send.`;
 }
 
+/** "fredag" within a week, else "fredag den 15.": a day near enough to be known by its name. */
+function blindDay(at: number, lang: Lang, now: number): string {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(lang === "da" ? "da-DK" : "en-GB", { ...options, timeZone: TIME_ZONE })
+      .format(at)
+      .replace(/\.$/, "");
+  const weekday = part({ weekday: "long" });
+  if (at - now < 6.5 * 86_400_000) return weekday;
+  const day = part({ day: "numeric" });
+  return lang === "da"
+    ? `${weekday} den ${day}.`
+    : `${weekday} ${part({ day: "numeric", month: "long" })}`;
+}
+
 /** The notification for these facts, in this language. */
-export function composePush(facts: PushFacts, lang: Lang): PushMessage {
+export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): PushMessage {
   const actor = facts.actorName?.trim();
   const who = actor && actor !== NO_NAME ? actor : NAMES[lang].someone;
   const event = facts.eventTitle?.trim() || NAMES[lang].event;
@@ -194,7 +215,14 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
     case "cancelled":
       return {
         title: event,
-        body: da ? `${who} aflyste aftalen.` : `${who} cancelled the event.`,
+        // A blind date (#311) goes by itself when fewer than two are left: nobody cancelled it.
+        body: facts.blind
+          ? da
+            ? "Aftalen er aflyst. Der er ikke nok, der kan."
+            : "The event is off. Too few can come."
+          : da
+            ? `${who} aflyste aftalen.`
+            : `${who} cancelled the event.`,
         url: details,
         thread,
       };
@@ -340,6 +368,26 @@ export function composePush(facts: PushFacts, lang: Lang): PushMessage {
         body: `${old} ${what}`,
         url: open ? undefined : "/calendar-overview/accounts",
         thread: "calendar",
+      };
+    }
+    // A blind date (#311): the same words to everyone asked, whatever they answered.
+    case "blind_ask":
+    case "blind_on": {
+      const day = facts.weekAt == null ? "" : blindDay(facts.weekAt, lang, now);
+      const start = `${day.charAt(0).toUpperCase()}${day.slice(1)}`;
+      const title =
+        facts.topic === "blind_ask"
+          ? da
+            ? `Skal I ses ${day}?`
+            : `Meet up on ${day}?`
+          : da
+            ? `${start} bliver til noget`
+            : `${start} is happening`;
+      return {
+        title,
+        body: da ? `Blind date med ${group}` : `Blind date with ${group}`,
+        url: `/blind/${facts.blindId ?? ""}`,
+        thread: `blind-${facts.blindId ?? ""}`,
       };
     }
     case "reminder":

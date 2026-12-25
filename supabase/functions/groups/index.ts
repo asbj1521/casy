@@ -377,8 +377,8 @@ serve("groups", async (req, body) => {
       return await list();
     }
 
-    // Tid til hinanden (#171): whether your own home page stars the days
-    // this group is all free. Yours alone: nobody else sees it.
+    // Blind date (#311; Tid til hinanden's switch, #171): whether you are asked in
+    // this group. Yours alone: nobody else sees it.
     case "set-prime-dates": {
       const groupId = requireString(body, "groupId");
       if (typeof body.on !== "boolean") throw new HttpError(400, "Say on or off.");
@@ -389,6 +389,15 @@ serve("groups", async (req, body) => {
         .eq("group_id", groupId)
         .eq("profile_id", profileId);
       if (error) throw error;
+      if (!body.on) {
+        // Off a question that is open too, with whatever they answered.
+        const { error: askedErr } = await db
+          .from("blind_date_people")
+          .delete()
+          .eq("group_id", groupId)
+          .eq("profile_id", profileId);
+        if (askedErr) throw askedErr;
+      }
       return await list();
     }
 

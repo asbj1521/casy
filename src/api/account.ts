@@ -174,6 +174,8 @@ export interface MyData {
   winterWeek?: number | null;
   /** How you get around, for rules about how long it takes to get there (#305). */
   travelBy?: "car" | "transit" | "bike" | null;
+  /** Blind dates (#311) you are asked about right now; missing from an older function. */
+  blindDates?: { count: number };
   /** Why you couldn't make a date (#66, said in the iPhone app); missing from an older function. */
   declineReasons?: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */

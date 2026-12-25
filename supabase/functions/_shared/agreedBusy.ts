@@ -14,6 +14,7 @@ const MAX_TIMES = 800;
 
 /** One agreed event, read once for everyone who is in it. */
 export interface AgreedEvent {
+  id?: string;
   group_id?: string;
   /** A repeating event (#94) is busy every time from its agreed date. */
   settings?: { repeat?: unknown; timeZone?: string } | null;

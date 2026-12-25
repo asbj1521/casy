@@ -26,11 +26,14 @@ export async function registerDevice(
   profileId: string,
   token: string,
   lang: "da" | "en",
+  /** Its app can open a blind date (#311); an older one is never told of any. */
+  knowsBlind = false,
 ): Promise<void> {
   const { error } = await db.from("push_devices").upsert({
     token,
     profile_id: profileId,
     lang,
+    knows_blind: knowsBlind,
     last_seen_at: new Date().toISOString(),
   });
   if (error) throw error;
@@ -54,6 +57,7 @@ export const PUSH_KINDS = [
   "group_invitation",
   "deadline_near",
   "calendar_outdated",
+  "blind_date",
 ] as const;
 export type PushKindName = (typeof PUSH_KINDS)[number];
 

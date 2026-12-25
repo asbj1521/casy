@@ -91,6 +91,39 @@ serve("events", async (req, body) => {
   const checkRulesLater = (proposalId: string) =>
     afterResponse("rules after an answer", () => tellRuleOwners(db, proposalId, profileId));
 
+  // Nobody suggested a blind date (#311): whoever is on may write what and where, and a no
+  // is leaving it, as there is no other date to vote about.
+  const isBlind = async (proposalId: string) => {
+    const { data, error } = await db
+      .from("event_proposals")
+      .select("blind_id")
+      .eq("id", proposalId)
+      .maybeSingle();
+    if (error) throw error;
+    return !!data?.blind_id;
+  };
+  const leave = async (proposalId: string) => {
+    const { data: outcome, error } = await db.rpc("leave_event", {
+      p_proposal_id: proposalId,
+      p_profile_id: profileId,
+    });
+    if (error) throw error;
+    if (outcome === "not_found") throw new HttpError(404, "That event no longer exists.");
+    if (outcome === "creator") {
+      throw new HttpError(403, "You suggested this event, so cancel it instead.");
+    }
+    if (outcome === "closed") throw new HttpError(409, "That event is no longer going ahead.");
+    // "not_invited" is a second click: already gone, so the list without it
+    // is the answer.
+    if (outcome !== "not_invited") {
+      // Out of the leaver's own calendar; if leaving scheduled the event,
+      // in go everyone else's automatic adds.
+      await unwantEverywhere(db, proposalId, profileId);
+      syncCalendarsLater(proposalId);
+      checkRulesLater(proposalId);
+    }
+  };
+
   switch (action) {
     case "list": {
       // Votes past their deadline are decided as soon as anyone in them looks.
@@ -206,6 +239,10 @@ serve("events", async (req, body) => {
       const response = body.response;
       if (response !== "accepted" && response !== "maybe" && response !== "declined") {
         throw new HttpError(400, "response must be accepted, maybe or declined");
+      }
+      if (await isBlind(proposalId)) {
+        if (response === "declined") await leave(proposalId);
+        return { outcome: "scheduled", ...(await list()) };
       }
       const { data: outcome, error } = await db.rpc("respond_to_vote", {
         p_proposal_id: proposalId,
@@ -344,7 +381,25 @@ serve("events", async (req, body) => {
       // Entries already in people's calendars are rewritten with them.
       const proposalId = requireString(body, "proposalId");
       const details = eventDetails(body);
-      refuseBlockedWords(details.place, details.note);
+      const title = cleanEventTitle(body.title);
+      refuseBlockedWords(title, details.place, details.note);
+      if (await isBlind(proposalId)) {
+        const { data: edited, error: editErr } = await db.rpc("edit_blind_event", {
+          p_proposal_id: proposalId,
+          p_profile_id: profileId,
+          p_title: title,
+          p_place: details.place,
+          p_note: details.note,
+        });
+        if (editErr) throw editErr;
+        if (edited === "not_found") throw new HttpError(404, "That event no longer exists.");
+        if (edited === "not_invited") {
+          throw new HttpError(403, "You weren't asked about that event.");
+        }
+        if (edited === "closed") throw new HttpError(409, "That event has been cancelled.");
+        syncCalendarsLater(proposalId);
+        return await list();
+      }
       const { data: outcome, error } = await db.rpc("edit_event_details", {
         p_proposal_id: proposalId,
         p_profile_id: profileId,
@@ -481,26 +536,7 @@ serve("events", async (req, body) => {
     }
 
     case "leave": {
-      const proposalId = requireString(body, "proposalId");
-      const { data: outcome, error } = await db.rpc("leave_event", {
-        p_proposal_id: proposalId,
-        p_profile_id: profileId,
-      });
-      if (error) throw error;
-      if (outcome === "not_found") throw new HttpError(404, "That event no longer exists.");
-      if (outcome === "creator") {
-        throw new HttpError(403, "You suggested this event, so cancel it instead.");
-      }
-      if (outcome === "closed") throw new HttpError(409, "That event is no longer going ahead.");
-      // "not_invited" is a second click: already gone, so the list without it
-      // is the answer.
-      if (outcome !== "not_invited") {
-        // Out of the leaver's own calendar; if leaving scheduled the event,
-        // in go everyone else's automatic adds.
-        await unwantEverywhere(db, proposalId, profileId);
-        syncCalendarsLater(proposalId);
-        checkRulesLater(proposalId);
-      }
+      await leave(requireString(body, "proposalId"));
       return await list();
     }
 

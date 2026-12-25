@@ -29,6 +29,8 @@ interface QueueRow {
   friend_id?: string | null;
   /** The name of an event that is deleted (#320), as there is none to look it up in. */
   event_title?: string | null;
+  /** The blind date (#311) it is about. */
+  blind_id?: string | null;
   attempts: number;
 }
 
@@ -36,6 +38,8 @@ interface Device {
   token: string;
   environment: "production" | "sandbox" | null;
   lang: "da" | "en";
+  /** Its app has the page a blind date (#311) opens. */
+  knows_blind?: boolean;
 }
 
 /** events/readyYes.ts, handed in by the push function. */
@@ -60,7 +64,7 @@ async function readyFor(db: Db, row: QueueRow, readyIn: ReadyIn) {
 async function eventFacts(db: Db, proposalId: string) {
   const { data, error } = await db
     .from("event_proposals")
-    .select("title, event_proposal_dates(starts_at, chosen_at)")
+    .select("title, blind_id, event_proposal_dates(starts_at, chosen_at)")
     .eq("id", proposalId)
     .maybeSingle();
   if (error) throw error;
@@ -70,7 +74,11 @@ async function eventFacts(db: Db, proposalId: string) {
     chosen_at: string | null;
   }[];
   const chosen = dates.find((d) => d.chosen_at !== null);
-  return { title: data.title as string, chosenAt: chosen ? Date.parse(chosen.starts_at) : null };
+  return {
+    title: data.title as string,
+    chosenAt: chosen ? Date.parse(chosen.starts_at) : null,
+    blind: !!data.blind_id,
+  };
 }
 
 async function groupName(db: Db, groupId: string): Promise<string | null> {
@@ -119,11 +127,13 @@ export async function drainQueue(
           row.group_id ? groupName(db, row.group_id) : null,
           db
             .from("push_devices")
-            .select("token, environment, lang")
+            .select("token, environment, lang, knows_blind")
             .eq("profile_id", row.profile_id),
         ]);
         if (devices.error) throw devices.error;
-        const phones = (devices.data ?? []) as Device[];
+        const phones = ((devices.data ?? []) as Device[]).filter(
+          (phone) => !row.blind_id || phone.knows_blind,
+        );
         if (phones.length === 0 || !stillTrue(row, event)) {
           dropped++;
           continue;
@@ -138,6 +148,8 @@ export async function drainQueue(
           friendId: row.friend_id ?? null,
           chosenAt: event?.chosenAt ?? null,
           weekAt: row.week_at ? Date.parse(row.week_at) : null,
+          blindId: row.blind_id ?? null,
+          blind: event?.blind ?? false,
           yes: await readyFor(db, row, readyIn),
         };
         let reached = false;
@@ -176,6 +188,7 @@ export async function drainQueue(
             week_at: row.week_at ?? null,
             friend_id: row.friend_id ?? null,
             event_title: row.event_title ?? null,
+            blind_id: row.blind_id ?? null,
             attempts: row.attempts + 1,
           });
         } else dropped++;

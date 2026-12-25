@@ -11,7 +11,8 @@
  *   one-time `code`, kept (as a refresh token) only so the sign-in can be
  *   revoked when the account is deleted; see _shared/appleSignIn.ts.
  * - push-register: the phone's APNs `token` (#139), after the person said yes
- *   to notifications in the app, with the `lang` to write them in.
+ *   to notifications in the app, with the `lang` to write them in, and `blind`
+ *   from an app that can open a blind date (#311).
  * - push-unregister: forgets the phone's `token` (signing out).
  * - push-settings: which notification kinds are switched off, and for how many
  *   phones; push-set: one `kind` switched on or off (`on`).
@@ -101,7 +102,7 @@ serve("account", async (req, body) => {
     }
     case "push-register": {
       const lang = body.lang === "en" ? "en" : "da";
-      await registerDevice(db, profileId, cleanToken(body.token), lang);
+      await registerDevice(db, profileId, cleanToken(body.token), lang, body.blind === true);
       return { outcome: "registered" };
     }
     case "push-unregister": {

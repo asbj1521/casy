@@ -10,10 +10,12 @@
  */
 import { CONSENT_STILL_GOOD } from "./aiAccess.ts";
 import type { Caller } from "./auth.ts";
+import { saysYes } from "./blindDates.ts";
 import { readPages } from "./pages.ts";
 import { type Share, sharesOf } from "./calendarShares.ts";
 import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
+import { encryptionKeyFromEnv } from "./secretBox.ts";
 import { ENTRY_COLUMNS, type EntryRow, type StoredEntry, storedFrom } from "./entries.ts";
 import { type BuiltRule, storedBuilt } from "./builtRules.ts";
 import { storedTimes } from "./namedTime.ts";
@@ -129,6 +131,8 @@ export interface MyData {
   ruleAnswers: { count: number };
   /** Groups a rule of yours has told you it has been a while since (#299): how many. Missing from an older function. */
   ruleNudges: { count: number };
+  /** Blind dates (#311) you are asked about right now: how many. What you answered is only in the download. */
+  blindDates: { count: number };
   /** Why you couldn't make a date (#66), told to whoever suggested it. Missing from an older function. */
   declineReasons: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
@@ -169,6 +173,17 @@ interface NudgeRow {
   group_members: { friend_groups: { name: string } };
 }
 
+interface BlindRow {
+  blind_id: string;
+  answer: string | null;
+  blind_dates: { starts_at: string; friend_groups: { name: string } };
+}
+
+interface QuietRow {
+  missed: number;
+  group_members: { friend_groups: { name: string } };
+}
+
 /** The full copy: everything above, and every stored busy time. */
 export interface MyDataExport extends MyData {
   exportedAt: string;
@@ -190,6 +205,10 @@ export interface MyDataExport extends MyData {
   ruleAnswersSaved: { question: string; yes: boolean; date: string; answeredAt: string }[];
   /** When a rule of yours last told you it has been a while since a group met (#299). */
   ruleNudgesSaved: { group: string; toldAt: string }[];
+  /** The blind dates (#311) you are asked about, with your own answer; null when you haven't given one. */
+  blindDatesSaved: { group: string; date: string; answer: "yes" | "no" | null }[];
+  /** How many in a row you have left unanswered, by group: after three they come without a notification. */
+  blindDatesUnanswered: { group: string; count: number }[];
   /** Your available windows (#66), as the app keeps them. */
   availableWindowsSaved: AvailableWindow[];
   /** Why you couldn't make a date (#66): for which event, and what you said. */
@@ -389,6 +408,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     reasonsCount,
     ruleAnswers,
     ruleNudges,
+    blindDates,
     blockedCount,
     reportsCount,
     friendsCount,
@@ -470,6 +490,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     count(db.from("event_decline_reasons").select("proposal_id", head).eq("profile_id", me)),
     count(db.from("event_rule_answers").select("question", head).eq("profile_id", me)),
     count(db.from("rule_nudges").select("group_id", head).eq("profile_id", me)),
+    count(db.from("blind_date_people").select("blind_id", head).eq("profile_id", me)),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
     count(db.from("friends").select("friend_id", head).eq("profile_id", me)),
@@ -551,6 +572,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     travelBy: travelByOf(rulesRow.data?.travel_by),
     ruleAnswers: { count: ruleAnswers },
     ruleNudges: { count: ruleNudges },
+    blindDates: { count: blindDates },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
     calendarShares: {
@@ -598,6 +620,12 @@ async function savedRules(
       })),
     ),
   };
+}
+
+/** Your own answer to a blind date (#311), read back for you alone. */
+async function ownAnswer(row: BlindRow, me: string): Promise<"yes" | "no" | null> {
+  if (!row.answer) return null;
+  return (await saysYes(row.answer, row.blind_id, me, encryptionKeyFromEnv())) ? "yes" : "no";
 }
 
 /** The download: the screen's data and every stored busy time, page by page. */
@@ -703,6 +731,19 @@ export async function exportMyData(
     .select("told_at, group_members!inner(friend_groups!inner(name))")
     .eq("profile_id", caller.id);
   if (nudgesError) throw nudgesError;
+  const [blind, quiet] = await Promise.all([
+    db
+      .from("blind_date_people")
+      .select("blind_id, answer, blind_dates!inner(starts_at, friend_groups!inner(name))")
+      .eq("profile_id", caller.id),
+    db
+      .from("blind_date_quiet")
+      .select("missed, group_members!inner(friend_groups!inner(name))")
+      .eq("profile_id", caller.id)
+      .gt("missed", 0),
+  ]);
+  if (blind.error) throw blind.error;
+  if (quiet.error) throw quiet.error;
   return {
     ...data,
     exportedAt: now.toISOString(),
@@ -722,6 +763,17 @@ export async function exportMyData(
     ruleNudgesSaved: (nudges as unknown as NudgeRow[]).map((n) => ({
       group: n.group_members.friend_groups.name,
       toldAt: n.told_at,
+    })),
+    blindDatesSaved: await Promise.all(
+      (blind.data as unknown as BlindRow[]).map(async (b) => ({
+        group: b.blind_dates.friend_groups.name,
+        date: b.blind_dates.starts_at,
+        answer: await ownAnswer(b, caller.id),
+      })),
+    ),
+    blindDatesUnanswered: (quiet.data as unknown as QuietRow[]).map((q) => ({
+      group: q.group_members.friend_groups.name,
+      count: q.missed,
     })),
     availableWindowsSaved: saved.windows,
     declineReasonsSaved: (reasons as unknown as ReasonRow[]).map((r) => ({

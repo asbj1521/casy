@@ -29,6 +29,9 @@ export type ProposalRow = {
   group_id: string;
   created_by: string | null;
   title: string;
+  /** The blind date (#311) it came from, and whether someone has written what they will do. */
+  blind_id: string | null;
+  blind_named: boolean;
   place: string | null;
   note: string | null;
   settings: { kind?: string; repeat?: unknown; timeZone?: string } | null;
@@ -79,7 +82,7 @@ export async function listEvents(
   let query = db
     .from("event_proposals")
     .select(
-      "id, group_id, created_by, title, place, note, settings, status, mode, answer_by, " +
+      "id, group_id, created_by, title, blind_id, blind_named, place, note, settings, status, mode, answer_by, " +
         "reminded_at, impact, " +
         "created_at, " +
         "updated_at, friend_groups!inner(name, group_members!inner(profile_id)), " +
@@ -184,6 +187,7 @@ export async function listEvents(
       id: p.id,
       group: { id: p.group_id, name: p.friend_groups?.name ?? "A group" },
       title: p.title,
+      ...(p.blind_id ? { blind: { id: p.blind_id, named: p.blind_named } } : {}),
       place: p.place,
       note: p.note,
       settings: p.settings,

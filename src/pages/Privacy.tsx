@@ -189,6 +189,18 @@ const da: LegalCopy = {
               og når du sletter din konto.
             </li>
             <li>
+              <Term>Blind date:</Term> om søndagen ser vi efter en dag i de næste to uger, hvor de
+              fleste i en gruppe er ledige, og spørger dem, der kan, om de er på. Vi gemmer, hvem
+              der er spurgt, og dit svar. Svaret er krypteret, ligger uden tidspunkt og læses kun af
+              vores server, når den tæller op. Ingen i gruppen får det at vide, og de kan heller
+              ikke se, om du har svaret. Er mindst to af jer på, bliver det til en aftale mellem
+              jer, og de andre, der er spurgt, får at vide, hvor mange der er på, men ikke hvem.
+              Ellers hører ingen mere om det. Alle svar slettes, så snart det er afgjort, og
+              spørgsmålet senest dagen efter datoen. Vi husker også, hvor mange gange i træk du ikke
+              har svaret, så vi kan holde op med at sende notifikationer om det. Det slettes, når du
+              forlader gruppen eller sletter din konto. Du kan slå Blind date fra for hver gruppe.
+            </li>
+            <li>
               <Term>Regler, der har dit ja klar:</Term> beder du os sige ja for dig, når en gruppe
               eller en bestemt person foreslår datoer, gør vi dit ja klar til de datoer, din
               kalender er fri på. Det bliver først sendt, når du trykker Send, og de andre kan ikke
@@ -487,11 +499,10 @@ const da: LegalCopy = {
             hvad aftalen er. Aftaler, I er blevet enige om i appen, tæller også som optaget for dem,
             der skal med, også i dine andre grupper, men kun som tidsrum, aldrig hvad aftalen er. Er
             din kalender ikke blevet opdateret i to dage eller mere, kan de også se, hvornår den
-            sidst blev det, så de ved, at noget kan have ændret sig. De samme tidsrum bruger vi på
-            din egen enhed til at markere dage i de næste tre uger, hvor hele gruppen er fri (Tid
-            til hinanden). Det regnes ud på din enhed, gemmes ikke, og ingen får besked om det. Du
-            kan slå det fra for hver gruppe på gruppens side; det valg gemmes på dit medlemskab og
-            slettes med det.
+            sidst blev det, så de ved, at noget kan have ændret sig. De samme tidsrum bruger vi til
+            at finde dage til en blind date. En aftale, der kom af en blind date, viser vi ikke for
+            resten af gruppen, heller ikke som optaget tid. Du kan slå Blind date fra for hver
+            gruppe på gruppens side; det valg gemmes på dit medlemskab og slettes med det.
           </p>
           <p>
             Medlemmer kan ikke se din e-mailadresse, navnene på dine kalendere (heller ikke dem, du
@@ -620,6 +631,7 @@ const da: LegalCopy = {
             </li>
             <li>dine svar på spørgsmål i dine egne regler 30 dage efter datoen;</li>
             <li>hvornår en regel sidst fandt en dag med en gruppe, efter et år;</li>
+            <li>blind dates dagen efter datoen. Svarene er slettet, så snart det blev afgjort;</li>
             <li>tider, du selv har tilføjet, 30 dage efter, at de er slut;</li>
             <li>
               rapporter 180 dage efter, de blev sendt, eller før, når den, der driver tjenesten, har
@@ -855,6 +867,19 @@ const en: LegalCopy = {
               nothing is sent to them until you do it yourself. We keep when you were last told
               about the group, so you don&apos;t hear it too often. It is deleted after a year, when
               you leave the group, and when you delete your account.
+            </li>
+            <li>
+              <Term>Blind date:</Term> on Sundays we look for a day in the next two weeks when most
+              of a group is free, and ask those who can if they are up for it. We keep who was
+              asked, and your answer. The answer is encrypted, has no time beside it, and is read
+              only by our server when it counts. Nobody in the group is told what you said, and they
+              can&apos;t see whether you answered either. If at least two of you are up for it, it
+              becomes an event between you, and the others who were asked are told how many are
+              going, but not who. Otherwise nobody hears any more about it. All answers are deleted
+              as soon as it is settled, and the question by the day after the date. We also remember
+              how many times in a row you left it unanswered, so we can stop sending notifications
+              about it. That is deleted when you leave the group or delete your account. You can
+              turn Blind date off for each group.
             </li>
             <li>
               <Term>Rules that have your yes ready:</Term> if you ask us to say yes for you when a
@@ -1157,11 +1182,10 @@ const en: LegalCopy = {
             Plans agreed in the app also count as busy for those going, in your other groups too,
             but only as time ranges, never what the plan is. If your calendar hasn&apos;t been
             updated for two days or more, they also see when it last was, so they know something may
-            have changed. We also use those same times on your own device to mark days in the next
-            three weeks when the whole group is free (Time for each other). That is worked out on
-            your device, not stored, and nobody is told about it. You can switch it off for each
-            group on the group&apos;s page; that choice is kept on your membership and deleted with
-            it.
+            have changed. We also use those same times to find days for a blind date. An event that
+            came from a blind date isn&apos;t shown to the rest of the group, not even as busy time.
+            You can turn Blind date off for each group on the group&apos;s page; that choice is kept
+            on your membership and deleted with it.
           </p>
           <p>
             Members do not see your email address, the names of your calendars (including names you
@@ -1289,6 +1313,9 @@ const en: LegalCopy = {
             <li>how long it takes to the places in plans that rules asked about, after 7 days;</li>
             <li>your answers to questions in your own rules 30 days after the date;</li>
             <li>when a rule last found a day with a group, after a year;</li>
+            <li>
+              blind dates the day after the date. The answers are deleted as soon as it is settled;
+            </li>
             <li>times you added yourself, 30 days after they end;</li>
             <li>
               reports 180 days after they were sent, or sooner once the operator has dealt with

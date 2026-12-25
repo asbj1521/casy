@@ -35,6 +35,41 @@ import { statesById, storedStates } from "../_shared/ruleStates.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 import { type Asking, comingBlocks } from "../_shared/whoComes.ts";
 
+/**
+ * Blind dates that became something (#311), for someone in the group who isn't in it: that
+ * those who are on are busy then would say who said yes. Which events, when, and whose.
+ */
+async function secretEvents(db: Db, viewer: string, from: Date, to: Date) {
+  const { data: blind, error } = await db
+    .from("blind_dates")
+    .select("id, friend_groups!inner(group_members!inner(profile_id))")
+    .eq("status", "on")
+    .eq("friend_groups.group_members.profile_id", viewer)
+    .lt("starts_at", to.toISOString())
+    .gt("ends_at", from.toISOString());
+  if (error) throw error;
+  if (blind.length === 0) return [];
+  const { data, error: eventsErr } = await db
+    .from("event_proposals")
+    .select("id, event_invitees(profile_id), event_proposal_dates(starts_at, ends_at)")
+    .in(
+      "blind_id",
+      blind.map((b) => b.id as string),
+    )
+    .eq("status", "scheduled");
+  if (eventsErr) throw eventsErr;
+  return data
+    .map((e) => ({
+      id: e.id as string,
+      going: new Set(e.event_invitees.map((i) => i.profile_id as string)),
+      times: e.event_proposal_dates.map((d) => ({
+        start: Date.parse(d.starts_at as string),
+        end: Date.parse(d.ends_at as string),
+      })),
+    }))
+    .filter((e) => !e.going.has(viewer));
+}
+
 /** How far before and after a search its rules look at your own time (#294): a month, for "a free weekend a month". */
 const OWN_MARGIN_MS = 32 * 24 * 3600_000;
 
@@ -100,6 +135,9 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  * someone without a calendar, with their ids in `notShared`. `groupId` is null for people
  * picked one by one in the shared calendar, who are read the same way.
  *
+ * A blind date the one asking isn't in (#311) is left out of the others' time, whether we know
+ * of it ourselves or read it back from the calendar we put it in.
+ *
  * `maybe`: whoever asked knows what a "maybe" is (#310), an all-day event nobody can
  * tell about. To everyone else, older apps and our own checks, it is simply taken.
  */
@@ -141,7 +179,8 @@ export async function groupBusy(
     { data: sources, error: sourcesErr },
     { rows: entries },
     { data: ruleRows, error: rulesErr },
-    { rows: agreed },
+    { rows: allAgreed },
+    secrets,
   ] = await Promise.all([
     db
       .from("calendar_sources")
@@ -172,7 +211,7 @@ export async function groupBusy(
       db
         .from("event_proposals")
         .select(
-          "group_id, settings, event_invitees!inner(profile_id), near:event_proposal_dates(id), " +
+          "id, group_id, settings, event_invitees!inner(profile_id), near:event_proposal_dates(id), " +
             "dates:event_proposal_dates(starts_at, ends_at, declined_at, created_at, chosen_at, event_responses(profile_id))",
           count,
         )
@@ -184,7 +223,15 @@ export async function groupBusy(
         .or("near.not.is.null,settings->repeat.not.is.null")
         .order("id"),
     ),
+    seenBy ? secretEvents(db, seenBy, near.from, near.to) : [],
   ]);
+  const agreed = allAgreed.filter((e) => !secrets.some((s) => s.id === e.id));
+  const isSecret = (owner: string, from: string, to: string) =>
+    secrets.some(
+      (s) =>
+        s.going.has(owner) &&
+        s.times.some((t) => t.start === Date.parse(from) && t.end === Date.parse(to)),
+    );
   if (sourcesErr) throw sourcesErr;
   if (rulesErr) throw rulesErr;
 
@@ -264,7 +311,7 @@ export async function groupBusy(
     const repeated = duplicates(cached.rows);
     for (const r of cached.rows) {
       const source = sourceById.get(r.source_id);
-      if (!source) continue;
+      if (!source || isSecret(source.owner, r.start_at, r.end_at)) continue;
       const level = levelOf(
         priorityFor(r.source_id, r.start_at, r.end_at, source.choices, repeated),
         // A yes on someone's behalf (`ownOf`) never rests on a guess.

@@ -208,3 +208,27 @@ Deno.test("an old calendar says since when, and never that somebody planned (#30
     "It hasn't been updated for a while. Connect it again in Calendars.",
   );
 });
+
+Deno.test("a blind date says the day and the group, the same to everyone asked (#311)", () => {
+  const sunday = Date.parse("2027-01-03T16:00:00Z");
+  const friday = Date.parse("2027-01-08T16:00:00Z");
+  const blind = (topic: PushTopic, weekAt = friday) =>
+    facts(topic, { proposalId: null, actorName: null, chosenAt: null, weekAt, blindId: "b1" });
+  assertEquals(composePush(blind("blind_ask"), "da", sunday), {
+    title: "Skal I ses fredag?",
+    body: "Blind date med Fredagsholdet",
+    url: "/blind/b1",
+    thread: "blind-b1",
+  });
+  assertEquals(composePush(blind("blind_on"), "da", sunday).title, "Fredag bliver til noget");
+  assertEquals(composePush(blind("blind_on"), "en", sunday).title, "Friday is happening");
+  // A week or more away the weekday alone could be the wrong one.
+  const later = blind("blind_ask", Date.parse("2027-01-15T16:00:00Z"));
+  assertEquals(composePush(later, "da", sunday).title, "Skal I ses fredag den 15.?");
+  assertEquals(composePush(later, "en", sunday).title, "Meet up on Friday 15 January?");
+});
+
+Deno.test("a blind date that is off was cancelled by nobody (#311)", () => {
+  const off = facts("cancelled", { actorName: null, blind: true });
+  assertEquals(composePush(off, "da").body, "Aftalen er aflyst. Der er ikke nok, der kan.");
+});
