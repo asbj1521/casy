@@ -201,7 +201,10 @@ final class PhoneSyncWork {
         let sent = "\(result.connectionId ?? "") \(Self.mark(pushes))"
         if sent != UserDefaults.standard.string(forKey: Self.sentKey) {
             UserDefaults.standard.set(sent, forKey: Self.sentKey)
-            HomeModel.shared.calendarsSent()
+            HomeModel.shared.calendarsChanged()
+            // Nothing new was sent: the labels and rule times were looked at as the app opened.
+            LabelsWork.shared.kick()
+            RuleTimesWork.shared.kick()
         }
         if let token = result.deviceToken {
             let saved = PhoneCalendarBackground.save(
@@ -211,8 +214,6 @@ final class PhoneSyncWork {
             if saved { PhoneCalendarBackground.schedule() }
         }
         CategorizeWork.shared.kick()
-        LabelsWork.shared.kick()
-        RuleTimesWork.shared.kick()
         // Agreed events for a primary calendar on this phone (#105): never at the cost of the send.
         await writeCalendar(api, store: EKEventStore())
         return PhoneSyncOutcome(

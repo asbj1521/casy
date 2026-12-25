@@ -828,9 +828,10 @@ extension EdgeFunctions {
         return answer.off
     }
 
-    /// Your personal rules (#66), with any of a kind this app doesn't know kept aside.
-    public func personalRules(errorMessage: String? = nil) async throws -> PersonalRules {
-        try await call("account", body: Action(action: "rules"), errorMessage: errorMessage)
+    /// Everything Dine regler shows (#323): your personal rules (#66), with any of a kind this app
+    /// doesn't know kept aside, your windows, built rules and periods in words, the town and the week.
+    public func allRules(errorMessage: String? = nil) async throws -> AllRules {
+        try await call("account", body: Action(action: "rules-all"), errorMessage: errorMessage)
     }
 
     /// Your personal rules replaced by `rules` (the unknown ones sent back as they came),
@@ -838,13 +839,6 @@ extension EdgeFunctions {
     public func savePersonalRules(_ rules: PersonalRules, errorMessage: String? = nil) async throws -> PersonalRules {
         let action = rules.rules.contains { $0.morning != nil } ? "rules-set-times" : "rules-set"
         return try await call("account", body: RulesSet(action: action, rules: rules), errorMessage: errorMessage)
-    }
-
-    /// Your available windows (#66).
-    public func availableWindows(errorMessage: String? = nil) async throws -> [AvailableWindow] {
-        let answer: AvailableWindows = try await call(
-            "account", body: Action(action: "available"), errorMessage: errorMessage)
-        return answer.available
     }
 
     /// Your available windows replaced by `windows`, checked whole; answers them as kept.
@@ -889,16 +883,7 @@ extension EdgeFunctions {
         let _: Ignored = try await call("account", body: RuleTimesSet(times: times), errorMessage: errorMessage)
     }
 
-    /// The town you picked for your rules (#297, #305), how you get around, and the towns to pick from.
-    public func weatherTown(errorMessage: String? = nil) async throws -> WeatherTown {
-        try await call("account", body: Action(action: "town"), errorMessage: errorMessage)
-    }
-
     /// The week the winter holiday is in where you live, for your rules (#298).
-    public func winterWeek(errorMessage: String? = nil) async throws -> WinterWeek {
-        try await call("account", body: Action(action: "winter-week"), errorMessage: errorMessage)
-    }
-
     public func setWinterWeek(_ week: Int, errorMessage: String? = nil) async throws {
         let _: Ignored = try await call("account", body: WinterWeekSet(week: week), errorMessage: errorMessage)
     }

@@ -4,12 +4,13 @@ import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query
 import { eventsQuery, rankDates } from "@/api/events";
 import { groupBusyQuery, groupsQuery, type GroupBusy } from "@/api/groups";
 import { useSignedInUser } from "@/context/auth";
-import { ANY_TIME_EARLIEST_HOUR, SEARCH_WINDOW } from "@/lib/eventSearch";
+import { ANY_TIME_EARLIEST_HOUR } from "@/lib/eventSearch";
 import {
   MIN_GROUP_SIZE,
   MIN_HOURS,
   pickPrimeDates,
   primeCandidates,
+  primeWindow,
   type PrimeDate,
   type PrimeGroup,
 } from "@/lib/primeDates";
@@ -43,7 +44,7 @@ const scoreMaps = (results: UseQueryResult<Map<number, number>>[]) =>
 /**
  * Tid til hinanden (#171) for the home page: the few stretches coming up
  * when a whole group of yours is free (lib/primeDates), each group's busy
- * times read as Planlæg reads them (usually cached already) and its best
+ * times read for the weeks a star can be in and its best
  * stretches scored once (#119's day scores, one call a group). Nothing
  * until `enabled` (the home page has settled), and nothing shown until the
  * scores are in, so the stars don't jump.
@@ -52,9 +53,13 @@ export function usePrimeDates(enabled: boolean): PrimeDate[] {
   const userId = useSignedInUser().id;
   const { data: groups } = useQuery({ ...groupsQuery(userId), enabled });
   const { data: events } = useQuery({ ...eventsQuery(userId), enabled });
+  // Today as the home page opened: the stars are for the weeks from tomorrow.
+  const [now] = useState(() => Date.now());
+  // Only the weeks a star can be in (#323), not the year Planlæg reads.
+  const window = primeWindow(now, APP_TIME_ZONE);
   const busy = useQueries({
     queries: (groups ?? []).map((g) => ({
-      ...groupBusyQuery(userId, g.id, SEARCH_WINDOW.start, SEARCH_WINDOW.end),
+      ...groupBusyQuery(userId, g.id, window.start, window.end),
       // Only groups that can have stars: four or more, not switched off.
       enabled: enabled && g.primeDates !== false && g.members.length >= MIN_GROUP_SIZE,
       staleTime: FRESH_MS,
@@ -62,8 +67,6 @@ export function usePrimeDates(enabled: boolean): PrimeDate[] {
     combine: datas,
   });
 
-  // Today as the home page opened: the stars are for the weeks from tomorrow.
-  const [now] = useState(() => Date.now());
   const candidates = useMemo(
     () =>
       (groups ?? []).map((g, i) => {

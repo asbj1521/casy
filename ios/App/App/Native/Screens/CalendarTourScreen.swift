@@ -64,7 +64,7 @@ struct CalendarTourScreen: View {
         .task {
             if model.data == nil { await model.load() }
             if ids == nil, model.data != nil {
-                ids = tourSteps(model.calendars, seen: model.tourSeen).map(\.id)
+                ids = tourSteps(model.calendars, seen: HomeModel.shared.tourSeen).map(\.id)
             }
         }
         // The list and the month pick it all up on leaving, once everything is saved.

@@ -133,17 +133,20 @@ public struct EdgeFunctions: Sendable {
     private let configuration: APIConfiguration
     private let session: any SessionProviding
     private let transport: any HTTPTransport
+    private let answers: SharedAnswers
     private let language: @Sendable () -> Lang
 
     public init(
         configuration: APIConfiguration,
         session: any SessionProviding,
         transport: any HTTPTransport = URLSessionTransport(),
+        answers: SharedAnswers = SharedAnswers(),
         language: @escaping @Sendable () -> Lang
     ) {
         self.configuration = configuration
         self.session = session
         self.transport = transport
+        self.answers = answers
         self.language = language
     }
 
@@ -158,7 +161,9 @@ public struct EdgeFunctions: Sendable {
     ) async throws -> Answer {
         let lang = language()
         let request = try await makeRequest(name, params: params, body: body, lang: lang)
-        let (data, response) = try await sendWithinTimeout(request, lang: lang)
+        let (data, response) = try await answers.answer(name, request) {
+            try await sendWithinTimeout(request, lang: lang)
+        }
 
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {

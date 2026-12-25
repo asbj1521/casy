@@ -42,14 +42,11 @@ struct HomeFromPage: Equatable {
     var pill: String?
     /// Tilføj til kalender is offered (the AI is there for this person).
     var tell = false
-    var holidaysHidden = false
     /// The counts on the buttons, as the page draws them (#281).
     var badges = HomeBadges()
     /// Your events that matter, with the AI's labels kept by the page (#114):
     /// what a vote's date is warned against.
     var important: [LabelledEvent] = []
-    /// When the page last fetched your calendars: a new one means read again.
-    var dataAt: Double = 0
 }
 
 /// The home page's counts: calendars not set up yet (Kalendere), votes waiting
@@ -201,7 +198,8 @@ final class HomeModel {
     }
 
     private(set) var calendars: [OverviewCalendar] = []
-    private var loadedAt: Double = -1
+    /// Read, or being read, since someone signed in.
+    private var loaded = false
 
     /// When the calendar was last read, and whether this phone's own events
     /// were missing then (EventKit not readable yet, as when iOS starts the
@@ -233,18 +231,27 @@ final class HomeModel {
 
     /// The phone's calendars were sent with something new in them (PhoneSyncWork): the server's
     /// times are read again, or an event just added, or just guessed about (#310), couldn't be
-    /// opened as its own until the app had been away.
-    func calendarsSent() { readAgain(after: .zero) }
+    /// opened as its own until the app had been away. Or they were changed in Kalendere (#314),
+    /// where several ticks in a row make one read.
+    func calendarsChanged(after wait: Duration = .zero) { readAgain(after: wait) }
+
+    /// Your calendar as it is now, and never one read before.
+    func reload() async {
+        DayOfCalendar.forgetDays()
+        await SharedAnswers.shared.forget()
+        await load()
+    }
 
     private func readAgain(after wait: Duration) {
         // Nothing read and nothing on its way: whoever reads first gets it. A first read that
         // failed (no internet as the app opened, #313) is tried again.
         guard !months.isEmpty || reading || failure != nil else { return }
+        // At once, so nobody is given the old one meanwhile.
+        DayOfCalendar.forgetDays()
         settle?.cancel()
         settle = Task {
             try? await Task.sleep(for: wait)
             guard !Task.isCancelled else { return }
-            DayOfCalendar.forgetDays()
             await load()
         }
     }
@@ -267,12 +274,12 @@ final class HomeModel {
         return page.colors[calendarId] ?? colors[calendarId] ?? "113, 113, 122"
     }
 
-    /// What the page sent; a newer fetch of your calendars reads them again.
+    /// What the coordinator sent; your calendar is read the first time the page is shown.
     func update(_ fresh: HomeFromPage) {
-        let relayout = fresh.extras != page.extras || fresh.holidaysHidden != page.holidaysHidden
+        let relayout = fresh.extras != page.extras
         // Only while it is drawn: with the switch off it reads nothing.
-        let reload = fresh.shown && NativeHome.on && fresh.dataAt != loadedAt
-        if fresh.extras != page.extras || fresh.holidaysHidden != page.holidaysHidden || fresh.colors != page.colors {
+        let reload = fresh.shown && NativeHome.on && !loaded
+        if fresh.extras != page.extras || fresh.colors != page.colors {
             dayCache = [:]
         }
         page = fresh
@@ -285,7 +292,7 @@ final class HomeModel {
 
     /// Switched on with the page already sent: read what it hasn't yet.
     func loadIfNeeded() {
-        if page.shown && loadedAt != page.dataAt { Task { await load() } }
+        if page.shown && !loaded { Task { await load() } }
     }
 
     func load() async {
@@ -302,9 +309,9 @@ final class HomeModel {
                 Task { await load() }
             }
         }
-        guard let api = await Native.api() else { return }
+        guard await Native.api() != nil else { return }
         let reader = userId
-        loadedAt = page.dataAt
+        loaded = true
         let from = startOfMonth(Native.now, appTimeZone)
         DayHours.prepareDates(from: from)
         let to = startOfMonth(from, appTimeZone, Self.monthCount)
@@ -315,8 +322,7 @@ final class HomeModel {
         loading = months.isEmpty
         defer { loading = false }
         do {
-            let data = try await api.calendarBusy(
-                from: isoString(from), to: isoString(to), errorMessage: CasyStrings.loadCalendarsFailed)
+            let data = try await CalendarYear.shared.read()
             // Signed out meanwhile: neither shown to nor kept for the next person (#312).
             guard userId == reader else { return }
             HomeKept.write(data, userId)
@@ -329,6 +335,7 @@ final class HomeModel {
     /// The calendar as `data` has it, drawn.
     private func show(_ data: OverviewData, from: Int64, to: Int64, fresh: Bool = true) async {
         let lang = CasyStrings.language == "en" ? Lang.en : Lang.da
+        let oursShown = !holidaysHidden
         let (items, palette, index, cut, missing) = await Task.detached(priority: .userInitiated) {
             let (blocks, phoneColors) = DayOfCalendar.phoneDrawn(data, from: from, to: to)
             // Calendars from a phone, none of them read here: this one's weren't readable yet.
@@ -351,7 +358,6 @@ final class HomeModel {
             // A holiday calendar of your own (the iPhone's "Helligdage i Danmark") whose
             // titles didn't come (read off the server, not the phone): named by the day too,
             // and left out where Casy's own holidays already name the day.
-            let oursShown = data.calendars.first { $0.id == holidayCalendarId }?.included == true
             let holidayish = Set(
                 data.calendars.filter {
                     let n = $0.name.lowercased()
@@ -636,13 +642,22 @@ final class HomeModel {
         return who.aiAllowed == true
     }
 
-    /// The holidays calendar switched off (the web's `!holidays?.included`).
-    var holidaysHidden: Bool {
-        guard Self.ownData, !calendars.isEmpty else { return page.holidaysHidden }
-        return calendars.first { $0.id == holidayCalendarId }?.included != true
+    /// The Danish holidays switched off in Kalendere: kept on this phone per person, as no
+    /// calendar of yours holds them (#314).
+    private(set) var holidaysHidden = false
+
+    func rememberHolidays(hidden: Bool) {
+        guard hidden != holidaysHidden else { return }
+        holidaysHidden = hidden
+        if let userId { UserDefaults.standard.set(hidden, forKey: Self.holidaysKey(userId)) }
+        // Drawn from what is read already: a holiday calendar of your own shows when ours doesn't.
+        dayCache = [:]
+        Task { await load() }
     }
 
-    /// The calendars gone through in the tour, kept here per person; the page's handed over.
+    private static func holidaysKey(_ userId: String) -> String { "casy.holidaysHidden.\(userId)" }
+
+    /// The calendars gone through in the tour, kept here per person.
     private(set) var tourSeen: Set<String> = []
     /// The AI was on for you when the app was last here.
     private var keptTell = false
@@ -658,17 +673,16 @@ final class HomeModel {
             PhoneKept.forgetAll()
         }
         tourSeen = userId.flatMap { UserDefaults.standard.stringArray(forKey: Self.tourKey($0)) }.map(Set.init) ?? []
+        holidaysHidden = userId.map { UserDefaults.standard.bool(forKey: Self.holidaysKey($0)) } ?? false
         keptTell = PhoneKept.read("aiOn", as: Bool.self) == true
         // The faces beside Kalendere are there from the first moment (#288).
         if userId != nil { TogetherModel.shared.remembered() }
     }
 
-    /// The tour's calendars seen, from the page or the app's own tour: kept, and counted again.
-    func rememberTourSeen(_ ids: [String]) {
-        let seen = Set(ids)
-        guard seen != tourSeen else { return }
-        tourSeen = seen
-        if let userId { UserDefaults.standard.set(Array(seen), forKey: Self.tourKey(userId)) }
+    /// The tour has been through a calendar: kept, and counted again.
+    func rememberTourSeen(_ id: String) {
+        guard tourSeen.insert(id).inserted, let userId else { return }
+        UserDefaults.standard.set(Array(tourSeen), forKey: Self.tourKey(userId))
     }
 
     /// Tid til hinanden's starred days: the app's own (HomeStars) when it finds them, else the page's.
@@ -696,7 +710,7 @@ final class HomeModel {
         calendars = []
         colors = [:]
         failure = nil
-        loadedAt = -1
+        loaded = false
         page = HomeFromPage()
     }
 }

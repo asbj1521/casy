@@ -18,15 +18,26 @@ final class HomeTrips {
 
     /// Every trip and question, as marks, less accepted ones your calendar holds as events.
     private(set) var marks: [TripMark] = []
-    /// Which guess the questions' bars show, moving on with each pulse.
-    private(set) var step = 0
+    /// Which guess the questions' bars show. Only the bar itself reads it (`GuessBar`): the
+    /// month is laid out once, for the longest.
+    private(set) var step = HomeTrips.longest
+    /// The bars waiting for an answer glow, and the questions' guess their length: a few seconds
+    /// each time the home page comes into view (#316), or the phone would work for as long as
+    /// the question waits, which can be days.
+    private(set) var glowing = false
     private(set) var answers = TripAnswers()
     private(set) var detected = DetectedTrips(trips: [], questions: [])
 
     @ObservationIgnored private var userId: String?
     /// Which loose ends are still worth asking about: fixed for the launch, as the page's.
     @ObservationIgnored private let now = Native.now
-    @ObservationIgnored private var pulse: Timer?
+    @ObservationIgnored private var inView = false
+    @ObservationIgnored private var playing: Task<Void, Never>?
+    /// The longest guess, where a bar stands still.
+    private static let longest = tripGuessDays.firstIndex(of: tripGuessDays.max() ?? 0) ?? 0
+    /// How long each guess is shown, and how long it all goes on.
+    private static let guessFor = 1.7
+    private static let glowFor = 5.0
     /// The home month has glided to a trip waiting for an answer: once a launch.
     @ObservationIgnored private var revealed = false
 
@@ -90,7 +101,7 @@ final class HomeTrips {
         let fresh = withoutTripsInCalendar(tripMarks(detected, Self.lang), items: HomeModel.shared.ownItems)
         guard fresh != marks else { return }
         marks = fresh
-        pulsing()
+        play()
         HomeModel.shared.tripsChanged()
         // The sheet open on one: as it is now (an answer that doesn't settle it brings its next question).
         if let open = TripModel.shared.mark, let live = fresh.first(where: { $0.id == open.id }) {
@@ -114,8 +125,22 @@ final class HomeTrips {
         change { _ in next }
     }
 
-    /// The bars on the month: a question's guessing length moves on with each pulse.
-    var bars: [MonthItem] {
+    /// The bars on the month, a question's as long as it is ever guessed to be.
+    var bars: [MonthItem] { bars(step: Self.longest) }
+
+    /// `bar` (one of `bars`) as long as it is guessed to be now.
+    func guess(_ bar: MonthItem) -> MonthItem {
+        guard step != Self.longest, let n = bars.firstIndex(of: bar) else { return bar }
+        return bars(step: step)[n]
+    }
+
+    /// Whether a question's bar grows towards the days before it: it is known when they came home,
+    /// not when they left.
+    func growsBackwards(_ bar: MonthItem) -> Bool {
+        marks.contains { $0.question?.kind == "outbound" && $0.start == bar.start && $0.end == bar.end }
+    }
+
+    private func bars(step: Int) -> [MonthItem] {
         tripBars(
             marks,
             TripBarWords(
@@ -124,20 +149,35 @@ final class HomeTrips {
             step: step)
     }
 
-    /// One pulse of a bar (`animate-trip-pulse`); still under reduced motion.
-    private func pulsing() {
-        let asking = marks.contains { $0.kind == "question" } && !UIAccessibility.isReduceMotionEnabled
-        if asking, pulse == nil {
-            pulse = Timer.scheduledTimer(withTimeInterval: 1.8, repeats: true) { _ in
-                MainActor.assumeIsolated {
-                    HomeTrips.shared.step += 1
-                    HomeModel.shared.tripsChanged()
-                }
+    /// The home page came into view, or went out of it: behind a sheet, a day, another app.
+    func show(_ inView: Bool) {
+        guard inView != self.inView else { return }
+        self.inView = inView
+        play()
+    }
+
+    /// The glow and the guesses from the beginning, or at rest; still under reduced motion.
+    private func play() {
+        playing?.cancel()
+        guard inView, marks.contains(where: isPending), !UIAccessibility.isReduceMotionEnabled else { return rest() }
+        glowing = true
+        step = 0
+        playing = Task {
+            var shown = 0.0
+            while shown + Self.guessFor < Self.glowFor {
+                try? await Task.sleep(for: .seconds(Self.guessFor))
+                guard !Task.isCancelled else { return }
+                shown += Self.guessFor
+                step = (step + 1) % Self.longest
             }
-        } else if !asking {
-            pulse?.invalidate()
-            pulse = nil
+            try? await Task.sleep(for: .seconds(Self.glowFor - shown))
+            if !Task.isCancelled { rest() }
         }
+    }
+
+    private func rest() {
+        glowing = false
+        step = Self.longest
     }
 
     /// A tap on a day: the trip waiting for an answer there, if any.

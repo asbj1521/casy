@@ -109,6 +109,11 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     try readsWithNothingLost("account-delete", as: NoAnswer.self)
 }
 
+@Test func allTheRulesAreReadInOne() throws {
+    let all = try JSONDecoder().decode(AllRules.self, from: data("account-rules-all"))
+    #expect(!all.town.towns.isEmpty)
+}
+
 @Test func pushSettingsRead() throws {
     try readsWithNothingLost("account-push-settings", as: PushSettings.self)
 }

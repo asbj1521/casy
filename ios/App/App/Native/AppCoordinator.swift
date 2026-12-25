@@ -86,9 +86,6 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                 await self?.writeOnPhone()
             }
             let calendars = CalendarsModel.shared
-            calendars.onPrefs = { _, seen in
-                if let seen { HomeModel.shared.rememberTourSeen(seen) }
-            }
             calendars.syncPhone = { create in
                 if PhoneSyncWork.on { return await PhoneSyncWork.shared.sync(create: create) }
                 #if DEBUG
@@ -527,8 +524,6 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         _ state: [String: Any], onDone: @escaping () -> Void, leave: @escaping (LeavingProfile) -> Void
     ) -> some View {
         CalendarsModel.shared.begin(
-            holidaysHidden: state["holidaysHidden"] as? Bool ?? false,
-            tourSeen: state["tourSeen"] as? [String] ?? [],
             thisPhone: state["thisPhone"] as? String, connect: state["connect"] as? String)
         let start: CalendarsPage? =
             switch state["start"] as? String {
@@ -940,8 +935,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
 
     /// What Kalendere opens with, as this phone has it.
     private var calendarsState: [String: Any] {
-        let home = HomeModel.shared
-        var state: [String: Any] = ["holidaysHidden": home.holidaysHidden, "tourSeen": Array(home.tourSeen)]
+        var state: [String: Any] = [:]
         if let phone = LabelsWork.shared.thisPhone { state["thisPhone"] = phone }
         return state
     }
@@ -994,8 +988,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         if let added = then["added"] as? String, let start = parseInstant(added) {
             HomeModel.shared.focus = startOfMonth(start, appTimeZone)
             // What was added drawn at once: the calendar read again (the page did it before, #202).
-            DayOfCalendar.forgetDays()
-            Task { await HomeModel.shared.load() }
+            Task { await HomeModel.shared.reload() }
             return
         }
         // Hjem from an invite or a friend link: the home page is under it already.

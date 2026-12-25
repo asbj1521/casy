@@ -245,6 +245,7 @@ final class LivePulse {
         #if DEBUG
             NSLog("LivePulse: the pulse moved")
         #endif
+        await SharedAnswers.shared.forget()
         let groups = GroupsModel.shared
         let before = Self.membership(groups.groups)
         async let events: Void = EventsModel.shared.load()

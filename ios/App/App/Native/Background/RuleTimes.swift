@@ -52,9 +52,8 @@ final class RuleTimesWork {
             sent = nil
             return false
         }
-        let window = searchWindow(now: Native.now)
-        guard let end = parseInstant(window.end),
-            let overview = try? await api.calendarBusy(from: window.start, to: window.end)
+        guard let end = parseInstant(CalendarYear.window.end),
+            let overview = try? await CalendarYear.shared.read()
         else { return false }
         let calendars = Set(
             overview.calendars.filter { $0.connectionId == phone && $0.included }.compactMap(\.externalId))

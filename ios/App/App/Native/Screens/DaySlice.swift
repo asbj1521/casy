@@ -336,21 +336,33 @@ struct DayOfCalendar {
     }
 
     /// Everything read forgotten: your calendar changed (something added, the home page read again).
-    @MainActor static func forgetDays() { days = [:] }
+    @MainActor static func forgetDays() {
+        days = [:]
+        CalendarYear.shared.forget()
+    }
 
     @MainActor static func load(_ midnight: Int64) async -> DayOfCalendar? {
         await loadDays([midnight])?[midnight]
     }
 
-    /// Several days read at once (a trip's, #202): one calendar-busy for all
-    /// of them, each day built as a single day is.
+    /// Several days at once (a trip's, #202), each built as a single day is: out of the
+    /// year everything shares (#323), or read for themselves when they lie outside it.
     @MainActor static func loadDays(_ midnights: [Int64]) async -> [Int64: DayOfCalendar]? {
         guard let first = midnights.min(), let last = midnights.max(), let api = await Native.api() else { return nil }
         let next = addDays(last, 1, appTimeZone)
-        guard let data = try? await api.calendarBusy(from: isoString(first), to: isoString(next)) else {
-            return nil
+        let window = CalendarYear.window
+        let inYear = first >= (parseInstant(window.start) ?? .max) && next <= (parseInstant(window.end) ?? 0)
+        guard
+            var data = inYear
+                ? try? await CalendarYear.shared.read()
+                : try? await api.calendarBusy(from: isoString(first), to: isoString(next))
+        else { return nil }
+        let touches = { (start: String, end: String) in
+            (parseInstant(start) ?? 0) < next && (parseInstant(end) ?? 0) > first
         }
-        let (blocks, own) = await Task.detached(priority: .userInitiated) {
+        data.blocks = data.blocks.filter { touches($0.start, $0.end) }
+        data.entries = data.entries?.filter { touches($0.start, $0.end) }
+        let (blocks, own) = await Task.detached(priority: .userInitiated) { [data] in
             phoneDrawn(data, from: first, to: next)
         }.value
         let included = Set(data.calendars.filter(\.included).map(\.id))

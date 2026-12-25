@@ -44,6 +44,7 @@ final class LabelsWork {
     }
     /// Your events that matter (high or critical, #114), for a vote's date to be warned against.
     private(set) var important: [LabelledEvent] = []
+    private var waiting: Task<Void, Never>?
     /// Counts the asks for them, so a slow read never overwrites a newer one's.
     private var importantAsked = 0
 
@@ -152,7 +153,13 @@ final class LabelsWork {
             again = true
             return
         }
-        Task { await run() }
+        guard waiting == nil else { return }
+        waiting = Task {
+            // Signed in, back on the screen and the phone sent, all in the same moment.
+            try? await Task.sleep(for: .milliseconds(300))
+            waiting = nil
+            await run()
+        }
     }
 
     private func run() async {
@@ -187,7 +194,7 @@ final class LabelsWork {
         }
         let now = Native.now
         let window = searchWindow(now: now)
-        guard let overview = try? await api.calendarBusy(from: window.start, to: window.end) else {
+        guard let overview = try? await CalendarYear.shared.read() else {
             status = "waiting: calendars=NO; last run: \(lastRun)"
             return
         }

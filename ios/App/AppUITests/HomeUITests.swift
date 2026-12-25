@@ -396,6 +396,50 @@ final class HomeUITests: XCTestCase {
         XCTAssertFalse(app.otherElements["window.2026-10-16"].exists, "Friday has none")
     }
 
+    /// Kalendere from the home page, one group unfolded, a calendar's tick pressed, and closed again.
+    private func tick(_ app: XCUIApplication, _ calendar: String, in group: String) {
+        app.buttons["home.calendars"].tap()
+        let bar = app.navigationBars["Kalendere"]
+        let header = app.buttons["calendars.group.\(group)"]
+        XCTAssertTrue(header.waitForExistence(timeout: 10))
+        header.tap()
+        let tick = app.buttons["calendars.tick.\(calendar)"]
+        XCTAssertTrue(tick.waitForExistence(timeout: 5))
+        tick.tap()
+        XCTAssertTrue(tick.waitForNonExistence(timeout: 10), "it no longer counts")
+        bar.buttons["Færdig"].firstMatch.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 10))
+    }
+
+    /// A calendar unticked in Kalendere is gone from the home page as the sheet closes, without
+    /// leaving the app first (#314).
+    func testACalendarUntickedInKalendereLeavesTheHomePage() {
+        let app = launch()
+        let work = app.otherElements["column.2026-10-15"].buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Arbejde")).firstMatch
+        app.buttons["day.2026-10-15"].tap()
+        XCTAssertTrue(work.waitForExistence(timeout: 10))
+        app.buttons["day.back"].tap()
+        tick(app, "cal-work", in: "apple")
+        app.buttons["day.2026-10-15"].tap()
+        XCTAssertTrue(app.otherElements["column.2026-10-15"].waitForExistence(timeout: 5))
+        XCTAssertTrue(work.waitForNonExistence(timeout: 10))
+    }
+
+    /// The Danish holidays show with calendars linked too, until they are unticked (#314).
+    func testTheDanishHolidaysFollowTheirTick() {
+        let app = launch(["-casyNow", "2026-12-15T08:00:00.000Z"])
+        let christmas = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Juledag")).firstMatch
+        app.buttons["day.2026-12-25"].tap()
+        XCTAssertTrue(app.buttons["day.back"].waitForExistence(timeout: 5))
+        XCTAssertTrue(christmas.waitForExistence(timeout: 10))
+        app.buttons["day.back"].tap()
+        tick(app, "builtin:dk-holidays", in: "builtin")
+        app.buttons["day.2026-12-25"].tap()
+        XCTAssertTrue(app.buttons["day.back"].waitForExistence(timeout: 5))
+        XCTAssertTrue(christmas.waitForNonExistence(timeout: 10))
+    }
+
     /// Any other day zooms into the day view: its hours, its events, and back.
     func testADayOpensInTheDayView() {
         let app = launch()

@@ -90,7 +90,7 @@ struct CalendarsScreen: View {
         .accessibilityIdentifier("calendars.screen")
         .casySheetBar(CasyStrings.calendarsTitle, close: CasyStrings.done, action: closeSheet)
         .task { await model.load() }
-        .refreshable { await model.load() }
+        .refreshable { await model.settled() }
     }
 
     /// The guided setup (#221), carrying on the count from the Kalendere

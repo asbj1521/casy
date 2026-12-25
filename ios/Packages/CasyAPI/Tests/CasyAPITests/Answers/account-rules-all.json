@@ -1,0 +1,447 @@
+{
+  "rules": [],
+  "available": [],
+  "built": [],
+  "states": [],
+  "town": null,
+  "by": null,
+  "towns": [
+    {
+      "id": "anholt",
+      "name": "Anholt"
+    },
+    {
+      "id": "assens",
+      "name": "Assens"
+    },
+    {
+      "id": "ballerup",
+      "name": "Ballerup"
+    },
+    {
+      "id": "billund",
+      "name": "Billund"
+    },
+    {
+      "id": "birkeroed",
+      "name": "Birkerød"
+    },
+    {
+      "id": "bjerringbro",
+      "name": "Bjerringbro"
+    },
+    {
+      "id": "bogense",
+      "name": "Bogense"
+    },
+    {
+      "id": "brande",
+      "name": "Brande"
+    },
+    {
+      "id": "broenderslev",
+      "name": "Brønderslev"
+    },
+    {
+      "id": "dragoer",
+      "name": "Dragør"
+    },
+    {
+      "id": "ebeltoft",
+      "name": "Ebeltoft"
+    },
+    {
+      "id": "esbjerg",
+      "name": "Esbjerg"
+    },
+    {
+      "id": "farum",
+      "name": "Farum"
+    },
+    {
+      "id": "fredericia",
+      "name": "Fredericia"
+    },
+    {
+      "id": "frederikshavn",
+      "name": "Frederikshavn"
+    },
+    {
+      "id": "frederikssund",
+      "name": "Frederikssund"
+    },
+    {
+      "id": "frederiksvaerk",
+      "name": "Frederiksværk"
+    },
+    {
+      "id": "faaborg",
+      "name": "Faaborg"
+    },
+    {
+      "id": "gilleleje",
+      "name": "Gilleleje"
+    },
+    {
+      "id": "give",
+      "name": "Give"
+    },
+    {
+      "id": "gladsaxe",
+      "name": "Gladsaxe"
+    },
+    {
+      "id": "grenaa",
+      "name": "Grenaa"
+    },
+    {
+      "id": "greve",
+      "name": "Greve"
+    },
+    {
+      "id": "grindsted",
+      "name": "Grindsted"
+    },
+    {
+      "id": "haderslev",
+      "name": "Haderslev"
+    },
+    {
+      "id": "hadsten",
+      "name": "Hadsten"
+    },
+    {
+      "id": "hammel",
+      "name": "Hammel"
+    },
+    {
+      "id": "haslev",
+      "name": "Haslev"
+    },
+    {
+      "id": "hedensted",
+      "name": "Hedensted"
+    },
+    {
+      "id": "helsinge",
+      "name": "Helsinge"
+    },
+    {
+      "id": "helsingoer",
+      "name": "Helsingør"
+    },
+    {
+      "id": "herning",
+      "name": "Herning"
+    },
+    {
+      "id": "hilleroed",
+      "name": "Hillerød"
+    },
+    {
+      "id": "hjoerring",
+      "name": "Hjørring"
+    },
+    {
+      "id": "hobro",
+      "name": "Hobro"
+    },
+    {
+      "id": "holbaek",
+      "name": "Holbæk"
+    },
+    {
+      "id": "holstebro",
+      "name": "Holstebro"
+    },
+    {
+      "id": "hornslet",
+      "name": "Hornslet"
+    },
+    {
+      "id": "horsens",
+      "name": "Horsens"
+    },
+    {
+      "id": "humlebaek",
+      "name": "Humlebæk"
+    },
+    {
+      "id": "hoersholm",
+      "name": "Hørsholm"
+    },
+    {
+      "id": "ikast",
+      "name": "Ikast"
+    },
+    {
+      "id": "ishoej",
+      "name": "Ishøj"
+    },
+    {
+      "id": "juelsminde",
+      "name": "Juelsminde"
+    },
+    {
+      "id": "jyderup",
+      "name": "Jyderup"
+    },
+    {
+      "id": "kalundborg",
+      "name": "Kalundborg"
+    },
+    {
+      "id": "kerteminde",
+      "name": "Kerteminde"
+    },
+    {
+      "id": "kolding",
+      "name": "Kolding"
+    },
+    {
+      "id": "korsoer",
+      "name": "Korsør"
+    },
+    {
+      "id": "koebenhavn",
+      "name": "København"
+    },
+    {
+      "id": "koege",
+      "name": "Køge"
+    },
+    {
+      "id": "lemvig",
+      "name": "Lemvig"
+    },
+    {
+      "id": "lilleroed",
+      "name": "Lillerød"
+    },
+    {
+      "id": "lyngby",
+      "name": "Lyngby"
+    },
+    {
+      "id": "laesoe",
+      "name": "Læsø"
+    },
+    {
+      "id": "loegstoer",
+      "name": "Løgstør"
+    },
+    {
+      "id": "maribo",
+      "name": "Maribo"
+    },
+    {
+      "id": "middelfart",
+      "name": "Middelfart"
+    },
+    {
+      "id": "nakskov",
+      "name": "Nakskov"
+    },
+    {
+      "id": "nexoe",
+      "name": "Nexø"
+    },
+    {
+      "id": "nyborg",
+      "name": "Nyborg"
+    },
+    {
+      "id": "nykoebing-falster",
+      "name": "Nykøbing Falster"
+    },
+    {
+      "id": "nykoebing-mors",
+      "name": "Nykøbing Mors"
+    },
+    {
+      "id": "nykoebing-sjaelland",
+      "name": "Nykøbing Sjælland"
+    },
+    {
+      "id": "naestved",
+      "name": "Næstved"
+    },
+    {
+      "id": "noerresundby",
+      "name": "Nørresundby"
+    },
+    {
+      "id": "odder",
+      "name": "Odder"
+    },
+    {
+      "id": "odense",
+      "name": "Odense"
+    },
+    {
+      "id": "otterup",
+      "name": "Otterup"
+    },
+    {
+      "id": "praestoe",
+      "name": "Præstø"
+    },
+    {
+      "id": "randers",
+      "name": "Randers"
+    },
+    {
+      "id": "ribe",
+      "name": "Ribe"
+    },
+    {
+      "id": "ringe",
+      "name": "Ringe"
+    },
+    {
+      "id": "ringkoebing",
+      "name": "Ringkøbing"
+    },
+    {
+      "id": "ringsted",
+      "name": "Ringsted"
+    },
+    {
+      "id": "roskilde",
+      "name": "Roskilde"
+    },
+    {
+      "id": "rudkoebing",
+      "name": "Rudkøbing"
+    },
+    {
+      "id": "roenne",
+      "name": "Rønne"
+    },
+    {
+      "id": "samsoe",
+      "name": "Samsø"
+    },
+    {
+      "id": "silkeborg",
+      "name": "Silkeborg"
+    },
+    {
+      "id": "skagen",
+      "name": "Skagen"
+    },
+    {
+      "id": "skanderborg",
+      "name": "Skanderborg"
+    },
+    {
+      "id": "skive",
+      "name": "Skive"
+    },
+    {
+      "id": "skjern",
+      "name": "Skjern"
+    },
+    {
+      "id": "slagelse",
+      "name": "Slagelse"
+    },
+    {
+      "id": "solroed-strand",
+      "name": "Solrød Strand"
+    },
+    {
+      "id": "soroe",
+      "name": "Sorø"
+    },
+    {
+      "id": "stege",
+      "name": "Stege"
+    },
+    {
+      "id": "store-heddinge",
+      "name": "Store Heddinge"
+    },
+    {
+      "id": "struer",
+      "name": "Struer"
+    },
+    {
+      "id": "stoevring",
+      "name": "Støvring"
+    },
+    {
+      "id": "svendborg",
+      "name": "Svendborg"
+    },
+    {
+      "id": "saeby",
+      "name": "Sæby"
+    },
+    {
+      "id": "soenderborg",
+      "name": "Sønderborg"
+    },
+    {
+      "id": "thisted",
+      "name": "Thisted"
+    },
+    {
+      "id": "toender",
+      "name": "Tønder"
+    },
+    {
+      "id": "taastrup",
+      "name": "Taastrup"
+    },
+    {
+      "id": "varde",
+      "name": "Varde"
+    },
+    {
+      "id": "vejen",
+      "name": "Vejen"
+    },
+    {
+      "id": "vejle",
+      "name": "Vejle"
+    },
+    {
+      "id": "viborg",
+      "name": "Viborg"
+    },
+    {
+      "id": "vordingborg",
+      "name": "Vordingborg"
+    },
+    {
+      "id": "vaerloese",
+      "name": "Værløse"
+    },
+    {
+      "id": "aeroeskoebing",
+      "name": "Ærøskøbing"
+    },
+    {
+      "id": "oelstykke",
+      "name": "Ølstykke"
+    },
+    {
+      "id": "aabenraa",
+      "name": "Aabenraa"
+    },
+    {
+      "id": "aalborg",
+      "name": "Aalborg"
+    },
+    {
+      "id": "aarhus",
+      "name": "Aarhus"
+    },
+    {
+      "id": "aars",
+      "name": "Aars"
+    }
+  ],
+  "week": null
+}

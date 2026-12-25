@@ -60,7 +60,9 @@ struct HomeScreen: View {
     /// again, or back after half an hour away (the web's voteLater.ts).
     @State private var votesAway = false
     @State private var awaySince: Date?
-    @Environment(\.scenePhase) private var scenePhase
+    /// The app is in front. Told by iOS's notifications: `scenePhase` says "background" for as
+    /// long as a screen lives in a UIHostingController, as this one does.
+    @State private var inFront = UIApplication.shared.applicationState != .background
 
     /// Everyone's calendars on top of yours (#288), and the day of theirs spread out:
     /// the one its pages stand around, whether it has grown out of its cell, and the cell.
@@ -205,15 +207,12 @@ struct HomeScreen: View {
             sayAgreed()
         }
         .onChange(of: idle) { _, _ in sayAgreed() }
+        .onChange(of: idle && !model.sheetOver && inFront, initial: true) { _, inView in
+            HomeTrips.shared.show(inView)
+        }
         .onChange(of: mayAsk) { _, may in
             model.free = may
             if may { Asks.shared.ai() }
-        }
-        .onChange(of: model.page.dataAt) { _, _ in
-            Task {
-                await EventsModel.shared.load()
-                if HomeModel.ownData { await ProfileModel.shared.load() }
-            }
         }
         .onChange(of: deck?.view) { _, view in showVote(view) }
         .onChange(of: voteClear) { _, clear in model.voting?.clear = clear }
@@ -221,9 +220,15 @@ struct HomeScreen: View {
             // Closed from outside (Planlæg's own pile, signing out): no day of it left open.
             if !open { (spreadDay, spread, grown) = (nil, false, false) }
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background { awaySince = Date() }
-            if phase == .active, let since = awaySince {
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            inFront = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            inFront = true
+        }
+        .onChange(of: inFront) { _, inFront in
+            if !inFront { awaySince = Date() }
+            if inFront, let since = awaySince {
                 if Date().timeIntervalSince(since) >= 30 * 60 { votesAway = false }
                 awaySince = nil
                 if together.isOpen { together.changed() } else { Task { await together.warm() } }
@@ -320,7 +325,7 @@ struct HomeScreen: View {
                 }
                 .refreshable {
                     if together.isOpen { await together.read() }
-                    await model.load()
+                    await model.reload()
                     if HomeStars.on { HomeStars.shared.refresh(force: true) }
                 }
                 .accessibilityIdentifier("home.months")
@@ -1234,7 +1239,11 @@ private struct WeekRow: View {
                     // Your items; everyone's hours in their place while the pile is on the month (#288).
                     TogetherWeek(days: week.days, column: column, today: today, dark: dark) {
                         ForEach(Array(week.layout.placed.enumerated()), id: \.offset) { _, p in
-                            bar(p)
+                            if p.item.grow == true {
+                                GuessBar(longest: p, days: week.days.map(\.date)) { now, fades in bar(now, of: p, fades: fades) }
+                            } else {
+                                bar(p)
+                            }
                         }
                         ForEach(0..<7, id: \.self) { c in
                             if week.layout.hidden[c] > 0 && week.days[c].inMonth {
@@ -1307,15 +1316,20 @@ private struct WeekRow: View {
         .frame(width: column, height: 40)
     }
 
-    /// An item as a tinted chip, or a bar across days, cut at the month's own days.
-    @ViewBuilder private func bar(_ p: PlacedItem) -> some View {
-        let from = max(p.from, first)
-        let to = min(p.to, last)
-        if from <= to {
+    /// An item as a tinted chip, or a bar across days, cut at the month's own days. A guess
+    /// (`of`: its longest) is given as it is now, nil in a week it doesn't reach, and
+    /// `fades` out where it ends when nobody knows when that is.
+    @ViewBuilder private func bar(_ now: PlacedItem?, of longest: PlacedItem? = nil, fades: Bool = false) -> some View {
+        let p = now ?? longest
+        if let p, max(p.from, first) <= min(p.to, last) {
+            let from = max(p.from, first)
+            let to = min(p.to, last)
             let before = p.continuesBefore || from > p.from
             let after = p.continuesAfter || to < p.to
-            let left = column * CGFloat(from) + (before ? 0 : 2)
-            let width = column * CGFloat(to - from + 1) - (before ? 0 : 2) - (after ? 0 : 2)
+            // Out of reach: no width, at the edge it comes in from.
+            let backwards = p.continuesAfter && !p.continuesBefore
+            let left = column * CGFloat(now == nil && backwards ? to + 1 : from) + (before ? 0 : 2)
+            let width = now == nil ? 0 : column * CGFloat(to - from + 1) - (before ? 0 : 2) - (after ? 0 : 2)
             let shape = UnevenRoundedRectangle(
                 topLeadingRadius: before ? 0 : 4, bottomLeadingRadius: before ? 0 : 4,
                 bottomTrailingRadius: after ? 0 : 4, topTrailingRadius: after ? 0 : 4)
@@ -1336,6 +1350,15 @@ private struct WeekRow: View {
                     if pencil {
                         shape.fill(Theme.primary.color.opacity(0.1))
                             .overlay(shape.strokeBorder(Theme.primary.color, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+                            .mask {
+                                let end = Color.black.opacity(fades ? 0 : 1)
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: longest?.item.fadesAtStart == true ? end : .black, location: 0),
+                                        .init(color: .black, location: 0.4), .init(color: .black, location: 0.6),
+                                        .init(color: longest?.item.fadesAtStart == true ? .black : end, location: 1),
+                                    ], startPoint: .leading, endPoint: .trailing)
+                            }
                     } else {
                         shape.fill(Color(rgb: CasyCore.tint(rgb, dark: dark)))
                             .overlay { if p.item.maybe == true { PerhapsStripes.onBar(rgb).clipShape(shape) } }
@@ -1344,24 +1367,53 @@ private struct WeekRow: View {
                 .overlay {
                     if p.item.pulse == true { Pulse(shape: shape) }
                 }
+                .opacity(longest != nil && now == nil ? 0 : 1)
                 .offset(x: left, y: CGFloat(p.lane) * monthLanePoints)
                 // A guess Casy is making glides to its next length (the web's 700 ms ease-out).
-                .animation(p.item.grow == true ? .easeOut(duration: 0.7) : nil, value: width)
-                .animation(p.item.grow == true ? .easeOut(duration: 0.7) : nil, value: left)
+                .animation(longest == nil ? nil : .easeOut(duration: 0.7), value: [left, width, fades ? 1 : 0])
         }
     }
 }
 
-/// A trip Casy is asking about glows softly, fading in and out.
+/// A question's bar in one week, as long as the trip is guessed to be just now: it alone is
+/// drawn anew as the guess moves on, never the month (#316). At rest it is at its longest and
+/// fades out where it ends, as nobody knows when that is.
+private struct GuessBar<Bar: View>: View {
+    let longest: PlacedItem
+    let days: [Int64]
+    @ViewBuilder let bar: (_ now: PlacedItem?, _ fades: Bool) -> Bar
+
+    var body: some View {
+        let endsHere = longest.item.fadesAtStart ? !longest.continuesBefore : !longest.continuesAfter
+        bar(now, !HomeTrips.shared.glowing && endsHere)
+    }
+
+    /// The guess in this week, in the lane kept for its longest; nil when it doesn't reach it.
+    private var now: PlacedItem? {
+        let guess = HomeTrips.shared.guess(longest.item)
+        var placed = layoutWeek([guess], days: days, weekEnd: addDays(days[6], 1, appTimeZone), lanes: 1).placed.first
+        placed?.lane = longest.lane
+        return placed
+    }
+}
+
+extension MonthItem {
+    /// A trip asked about by when it began ("Ud til London?"): the guess grows backwards.
+    @MainActor fileprivate var fadesAtStart: Bool { HomeTrips.shared.growsBackwards(self) }
+}
+
+/// A trip Casy is asking about glows softly, fading in and out, for as long as `HomeTrips` says.
 private struct Pulse<S: Shape>: View {
     let shape: S
     @State private var on = false
 
     var body: some View {
+        let glowing = HomeTrips.shared.glowing
         shape.stroke(Theme.primary.color, lineWidth: 2)
-            .opacity(on ? 0.9 : 0.15)
-            .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true), value: on)
-            .onAppear { on = true }
+            .opacity(on ? 0.9 : glowing ? 0.15 : 0)
+            .animation(
+                glowing ? .easeInOut(duration: 1.1).repeatForever(autoreverses: true) : .easeOut(duration: 0.6), value: on)
+            .onChange(of: glowing, initial: true) { _, glowing in on = glowing }
     }
 }
 

@@ -51,7 +51,7 @@ final class HomeStars {
     private func find() async -> [PrimeDate]? {
         guard let api = await Native.api() else { return nil }
         let now = Native.now
-        let window = searchWindow(now: now, appTimeZone)
+        let window = primeWindow(now: now, appTimeZone)
         guard let groups = try? await api.groups() else { return nil }
         if EventsModel.shared.events == nil { await EventsModel.shared.load() }
         let events = EventsModel.shared.events ?? []

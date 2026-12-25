@@ -38,16 +38,12 @@ final class CalendarsModel {
     /// The holidays in the year ahead, counted as the list is fetched.
     private var holidayCount = 0
 
-    private(set) var holidaysHidden = false
-    private(set) var tourSeen: Set<String> = []
     /// This phone's own connection, once it sends its calendars.
     private(set) var thisPhone: String?
     /// A provider picked before arriving (`?connect=apple`): its form opens once.
     private var connectOnce: String?
 
-    /// The coordinator's: the tour's calendars kept, the phone's calendars sent,
-    /// and this phone's connection forgotten.
-    var onPrefs: ((_ holidaysHidden: Bool?, _ tourSeen: [String]?) -> Void)?
+    /// The coordinator's: the phone's calendars sent, and this phone's connection forgotten.
     var syncPhone: ((_ create: Bool) async -> PhoneSyncOutcome)?
     var onPhoneForgotten: (() -> Void)?
 
@@ -61,11 +57,9 @@ final class CalendarsModel {
         visibilityFailure = nil
     }
 
-    /// What the page handed over as the sheet opened.
-    func begin(holidaysHidden: Bool, tourSeen: [String], thisPhone: String?, connect: String?) {
+    /// The sheet opens.
+    func begin(thisPhone: String?, connect: String?) {
         connectOnce = connect
-        self.holidaysHidden = holidaysHidden
-        self.tourSeen = Set(tourSeen)
         self.thisPhone = thisPhone
         visibilityFailure = nil
     }
@@ -82,7 +76,7 @@ final class CalendarsModel {
         return [
             .holidays(
                 name: CasyStrings.calendarsHolidayCalendar, total: holidayCount,
-                included: !holidaysHidden)
+                included: !HomeModel.shared.holidaysHidden)
         ] + data.calendars
     }
 
@@ -95,21 +89,15 @@ final class CalendarsModel {
     func color(_ calendarId: String) -> String { colors[calendarId] ?? "113, 113, 122" }
 
     /// The calendars still wanting a look, which Kalendere counts.
-    var toSort: Int { unsortedCalendars(calendars, seen: tourSeen).count }
-
-    /// The months every search looks at: the list's totals count them.
-    private static var window: (from: String, to: String) {
-        let month = startOfMonth(Native.now, appTimeZone)
-        return (isoString(month), isoString(startOfMonth(month, appTimeZone, 12)))
-    }
+    var toSort: Int { unsortedCalendars(calendars, seen: HomeModel.shared.tourSeen).count }
 
     func load() async {
         guard let api = await Native.api() else {
             failure = CasyStrings.loadCalendarsFailed
             return
         }
-        let window = Self.window
-        async let busy = api.calendarBusy(from: window.from, to: window.to, errorMessage: CasyStrings.loadCalendarsFailed)
+        // The months every search looks at: the list's totals count them.
+        async let busy = CalendarYear.shared.read(maxAge: 60)
         async let status = api.calendarConnections(errorMessage: CasyStrings.addToCalendarLoadStatusFailed)
         async let chosen = api.primaryCalendar(errorMessage: CasyStrings.addToCalendarLoadPrimaryFailed)
         do {
@@ -155,8 +143,7 @@ final class CalendarsModel {
     func setVisible(_ ids: [String], _ visible: Bool) async {
         visibilityFailure = nil
         if ids.contains(holidayCalendarId) {
-            holidaysHidden = !visible
-            onPrefs?(!visible, nil)
+            HomeModel.shared.rememberHolidays(hidden: !visible)
         }
         let connected = ids.filter { $0 != holidayCalendarId }
         guard !connected.isEmpty, let before = data else { return }
@@ -206,15 +193,17 @@ final class CalendarsModel {
         }
     }
 
-    /// After anything that changed your calendars: the list here, and the page's.
+    /// After anything that changed your calendars, or to see them as they are now: the list here,
+    /// and the home month under the sheet, both from one read (#314).
     func settled() async {
+        DayOfCalendar.forgetDays()
+        HomeModel.shared.calendarsChanged(after: .seconds(1))
         await load()
     }
 
     /// The tour has been through one: Kalendere stops counting it.
     func seen(_ calendarId: String) {
-        tourSeen.insert(calendarId)
-        onPrefs?(nil, Array(tourSeen))
+        HomeModel.shared.rememberTourSeen(calendarId)
     }
 
     // MARK: - Accounts

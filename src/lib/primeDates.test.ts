@@ -6,6 +6,7 @@ import {
   MAX_PRIME_DATES,
   pickPrimeDates,
   primeCandidates,
+  primeWindow,
   primeDatePlan,
   stretchShape,
   type PrimeDate,
@@ -130,6 +131,16 @@ describe("primeCandidates", () => {
     for (const d of [23, 24, 25, 26, 31]) expect(days).not.toContain(dayOf(11, d));
     expect(days).not.toContain(wallTime(2027, 0, 1, 0, TZ));
     expect(days).toContain(dayOf(11, 22));
+  });
+});
+
+describe("primeWindow", () => {
+  it("reads from today, across the clocks going back, past the week of the last star", () => {
+    const now = wallTime(2026, 9, 7, 15, APP_TIME_ZONE);
+    expect(primeWindow(now, APP_TIME_ZONE)).toEqual({
+      start: "2026-10-06T22:00:00.000Z",
+      end: "2026-11-05T23:00:00.000Z",
+    });
   });
 });
 

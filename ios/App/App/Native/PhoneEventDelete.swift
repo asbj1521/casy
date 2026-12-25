@@ -64,7 +64,7 @@ enum PhoneEventDelete {
         default:
             throw DeleteError.gone
         }
-        await HomeModel.shared.load()
+        await HomeModel.shared.reload()
     }
 
     /// The occurrence a ref names: EventKit's id is the whole series', so the

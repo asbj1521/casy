@@ -16,6 +16,7 @@ enum Native {
             configuration: APIConfiguration(
                 projectURL: connection.projectURL, publishableKey: connection.apiKey),
             session: SessionBox.shared,
+            answers: .shared,
             language: { CasyStrings.language == "en" ? Lang.en : Lang.da })
     }
 
@@ -32,6 +33,7 @@ enum Native {
         return EdgeFunctions(
             configuration: APIConfiguration(projectURL: endpoint.url, publishableKey: endpoint.apiKey),
             session: SessionBox.shared,
+            answers: .shared,
             language: { CasyStrings.language == "en" ? Lang.en : Lang.da })
     }
 

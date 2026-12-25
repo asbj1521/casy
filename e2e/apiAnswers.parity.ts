@@ -170,6 +170,7 @@ const ASKED: [
   ["account-data", DEFAULT_WORLD, "account", { action: "data" }],
   ["account-data-empty", EMPTY, "account", { action: "data" }],
   ["account-delete", DEFAULT_WORLD, "account", { action: "delete", confirm: true }],
+  ["account-rules-all", DEFAULT_WORLD, "account", { action: "rules-all" }],
   ["account-push-settings", DEFAULT_WORLD, "account", { action: "push-settings" }],
   [
     "account-push-set",

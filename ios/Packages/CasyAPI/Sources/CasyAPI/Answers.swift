@@ -1226,6 +1226,25 @@ public struct SaidStates: Codable, Sendable {
     public var states: [SaidState]
 }
 
+/// Everything Dine regler shows, in one answer: the parts are each as their own calls gave them.
+public struct AllRules: Decodable, Sendable {
+    public let rules: PersonalRules
+    public let windows: [AvailableWindow]
+    public let built: [SaidRule]
+    public let states: [SaidState]
+    public let town: WeatherTown
+    public let winterWeek: WinterWeek
+
+    public init(from decoder: Decoder) throws {
+        rules = try PersonalRules(from: decoder)
+        windows = try AvailableWindows(from: decoder).available
+        built = try SaidRules(from: decoder).built
+        states = try SaidStates(from: decoder).states
+        town = try WeatherTown(from: decoder)
+        winterWeek = try WinterWeek(from: decoder)
+    }
+}
+
 /// The account function's answer about built rules.
 public struct SaidRules: Codable, Sendable {
     public var built: [SaidRule]

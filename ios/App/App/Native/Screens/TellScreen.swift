@@ -271,7 +271,7 @@ struct TellScreen: View {
                     } catch {
                         throw APIError.failed(status: 0, message: CasyStrings.tellPhoneFailed)
                     }
-                    await HomeModel.shared.load()
+                    await HomeModel.shared.reload()
                     first = entries.map(\.start).min()
                 } else {
                     let saved = try await api.saveEntries(entries, errorMessage: CasyStrings.tellSaveFailed)

@@ -183,7 +183,6 @@
             var page = HomeFromPage()
             page.shown = true
             page.tell = true
-            page.dataAt = 1
             page.extras = [
                 MonthItem(calendarId: "vote:v1", start: day(14, 17), end: day(14, 19), label: "Fredagsbar", pencil: true),
                 // An accepted trip, away from a flight on the 11th to one home on the 13th.

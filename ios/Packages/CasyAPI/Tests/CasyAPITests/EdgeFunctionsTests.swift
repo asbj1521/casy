@@ -36,7 +36,8 @@ private func client(
     _ fake: Fake,
     token: String? = "user-token",
     lang: Lang = .da,
-    timeout: Duration = .seconds(5)
+    timeout: Duration = .seconds(5),
+    answers: SharedAnswers = SharedAnswers()
 ) throws -> EdgeFunctions {
     EdgeFunctions(
         configuration: APIConfiguration(
@@ -44,6 +45,7 @@ private func client(
             publishableKey: "publishable", timeout: timeout),
         session: Session(token: token),
         transport: fake,
+        answers: answers,
         language: { lang }
     )
 }
@@ -198,10 +200,11 @@ private func failure(_ work: () async throws -> Void) async -> APIError? {
     var fake = Fake()
     fake.body = #"""
     {"rules":[{"id":"a","kind":"dayFree","strength":"never","days":[7]},
-              {"id":"b","kind":"someday","strength":"rather","x":1}]}
+              {"id":"b","kind":"someday","strength":"rather","x":1}],
+     "available":[],"built":[],"states":[],"town":null,"by":null,"towns":[],"week":null}
     """#
     let api = try client(fake)
-    let kept = try await api.personalRules()
+    let kept = try await api.allRules().rules
     #expect(kept.rules.map(\.id) == ["a"])
     #expect(kept.unknown.count == 1)
     _ = try await api.savePersonalRules(kept)
@@ -216,9 +219,12 @@ private func failure(_ work: () async throws -> Void) async -> APIError? {
 
 @Test func availableWindowsAreSentAsTheServerChecksThem() async throws {
     var fake = Fake()
-    fake.body = #"{"available":[{"id":"w","from":"2026-11-01","to":"2026-11-30","days":[5],"includeNever":false}]}"#
+    fake.body = #"""
+    {"available":[{"id":"w","from":"2026-11-01","to":"2026-11-30","days":[5],"includeNever":false}],
+     "rules":[],"built":[],"states":[],"town":null,"by":null,"towns":[],"week":null}
+    """#
     let api = try client(fake)
-    let windows = try await api.availableWindows()
+    let windows = try await api.allRules().windows
     #expect(windows.first?.wholeDay == true)
     var friday = try #require(windows.first)
     friday.start = "17:00"
@@ -231,4 +237,55 @@ private func failure(_ work: () async throws -> Void) async -> APIError? {
     #expect(first["start"] as? String == "17:00")
     #expect(first["days"] as? [Int] == [5])
     #expect(first["includeNever"] as? Bool == false)
+}
+
+// MARK: Asked for once (#323)
+
+private func asked(_ fake: Fake) async -> [String] {
+    await fake.recorder.requests.compactMap { r in
+        r.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["action"] as? String
+    }
+}
+
+@Test func whatSeveralAskForAtOnceIsAskedForOnce() async throws {
+    var fake = Fake()
+    fake.body = #"{"groups":[]}"#
+    fake.delay = .milliseconds(50)
+    let shared = SharedAnswers()
+    let (a, b) = try (client(fake, answers: shared), client(fake, answers: shared))
+    async let one = a.groups()
+    async let two = b.groups()
+    _ = try await (one, two)
+    _ = try await a.groups()
+    #expect(await asked(fake) == ["list"])
+    // Something else is another question, and so is someone else's login.
+    _ = try await a.friends()
+    _ = try await client(fake, token: "another", answers: shared).groups()
+    #expect(await asked(fake) == ["list", "friends", "list"])
+}
+
+@Test func aChangeIsFollowedByAFreshAnswer() async throws {
+    let fake = Fake()
+    let shared = SharedAnswers()
+    let api = try client(fake, answers: shared)
+    _ = try await api.groups()
+    // Reading a group's times changes nothing; a new name does.
+    _ = try? await api.pulse()
+    _ = try await api.groups()
+    #expect(await asked(fake) == ["list", "pulse"])
+    _ = try? await api.setDisplayName("Mia")
+    _ = try await api.groups()
+    #expect(await asked(fake) == ["list", "pulse", "set-name", "list"])
+    await shared.forget()
+    _ = try await api.groups()
+    #expect(await asked(fake).count == 5)
+}
+
+@Test func aFailureIsNotKeptForTheNext() async throws {
+    var fake = Fake()
+    fake.status = 500
+    let api = try client(fake)
+    _ = try? await api.groups()
+    _ = try? await api.groups()
+    #expect(await asked(fake) == ["list", "list"])
 }

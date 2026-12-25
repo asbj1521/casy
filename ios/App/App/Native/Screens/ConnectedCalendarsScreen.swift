@@ -91,7 +91,7 @@ struct ConnectedCalendarsScreen: View {
         .pageLinks(leave: leave)
         // Kalendere has just fetched the list: only the accounts may have moved on.
         .task { if model.data == nil { await model.load() } else { await model.loadAccounts() } }
-        .refreshable { await model.load() }
+        .refreshable { await model.settled() }
         .safeAreaInset(edge: .bottom) {
             if importFirst {
                 FlowButton(busy: connectingPhone, action: importPhone) {

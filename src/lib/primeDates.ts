@@ -85,6 +85,17 @@ const toSpan = (b: { start: string; end: string }): Span => ({
 });
 
 /**
+ * The busy times to read for the stars (#323): the weeks they can be in, not a year, and
+ * a week more, so a rule about a whole week ("at most two plans") sees all of the last one.
+ */
+export function primeWindow(now: number, timeZone: string): { start: string; end: string } {
+  return {
+    start: new Date(addDays(now, 0, timeZone)).toISOString(),
+    end: new Date(addDays(now, LOOK_AHEAD_DAYS + 9, timeZone)).toISOString(),
+  };
+}
+
+/**
  * Every stretch the whole group is free for, best first: at most one a day
  * (its longest), and a weekend where both its days are wholly free. None for
  * a group under MIN_GROUP_SIZE, one with a member with no calendar, or one

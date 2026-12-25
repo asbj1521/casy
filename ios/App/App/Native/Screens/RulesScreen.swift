@@ -14,9 +14,9 @@ final class RulesModel {
     /// The rules as kept, with any of a kind this app doesn't know, sent back as they came.
     private var kept: PersonalRules?
     var list: [PersonalRule]? { kept?.rules }
-    /// Nil until read, and while a function too old to keep them answers.
+    /// Nil until read.
     private(set) var windows: [AvailableWindow]?
-    /// In the server's words; nil until read, and while a function too old to know them answers.
+    /// In the server's words; nil until read.
     private(set) var built: [SaidRule]? {
         didSet { if let built, built != oldValue { PlanModel.shared.setupsRead(built.map(\.rule)) } }
     }
@@ -60,30 +60,24 @@ final class RulesModel {
         var before: Int
         repeat {
             before = changes
-            async let rules = api.personalRules(errorMessage: CasyStrings.rulesLoadFailed)
-            async let windows = api.availableWindows(errorMessage: CasyStrings.rulesLoadFailed)
-            async let built = api.builtRules(errorMessage: CasyStrings.rulesLoadFailed)
-            async let states = api.ruleStates(errorMessage: CasyStrings.rulesLoadFailed)
-            async let place = api.weatherTown()
-            async let week = api.winterWeek()
-            // Without the windows or the built ones the rules still work. All are shown at once, so the count is right.
-            let times = try? await windows
-            let said = try? await built
-            let periods = try? await states
-            let town = try? await place
-            let winterWeek = try? await week
-            var list: PersonalRules?
+            var read: AllRules?
             var problem: String?
-            do { list = try await rules } catch { problem = error.localizedDescription }
+            do {
+                read = try await api.allRules(errorMessage: CasyStrings.rulesLoadFailed)
+            } catch {
+                problem = error.localizedDescription
+            }
             guard mine == reads else { return }
             // Something was saved meanwhile: these answers may be from before it.
             if before != changes { continue }
-            kept = list ?? kept
-            self.windows = times ?? self.windows
-            self.built = said ?? self.built
-            self.states = periods ?? self.states
-            self.town = town ?? self.town
-            self.winterWeek = winterWeek ?? self.winterWeek
+            if let read {
+                kept = read.rules
+                windows = read.windows
+                built = read.built
+                states = read.states
+                town = read.town
+                winterWeek = read.winterWeek
+            }
             // Nothing to say while the rules read before are still there.
             failure = kept == nil ? problem : nil
         } while before != changes

@@ -87,6 +87,14 @@ public func nudgeDayPlan(
 
 /// How far ahead it looks, from tomorrow: soon enough to be spontaneous.
 public let primeLookAheadDays = 21
+/// The busy times to read for the stars (#323): the weeks they can be in, not a year, and
+/// a week more, so a rule about a whole week ("at most two plans") sees all of the last one.
+public func primeWindow(now: Int64, _ timeZone: String) -> PrimeSpan {
+    PrimeSpan(
+        start: isoString(addDays(now, 0, timeZone)),
+        end: isoString(addDays(now, primeLookAheadDays + 9, timeZone)))
+}
+
 /// The shortest stretch worth a star.
 public let primeMinHours = 4.0
 /// The smallest group that gets stars.
