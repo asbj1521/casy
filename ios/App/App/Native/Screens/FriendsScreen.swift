@@ -12,9 +12,6 @@ struct FriendsScreen: View {
 
     private let model = GroupsModel.shared
     @Environment(\.closeSheet) private var closeSheet
-    @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .subheadline) private var nameSize: CGFloat = 14
-    @ScaledMetric(relativeTo: .body) private var askSize: CGFloat = 16
     @State private var adding = false
     @State private var opened: TogetherPerson?
     /// Where a friend's sheet led, gone to once it has closed.
@@ -36,7 +33,7 @@ struct FriendsScreen: View {
                 }
                 if faces.isEmpty {
                     Text(CasyStrings.friendsEmpty)
-                        .font(.system(size: 15))
+                        .font(.casy(size: 15))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .multilineTextAlignment(.center)
                         .padding(.top, 48)
@@ -44,7 +41,7 @@ struct FriendsScreen: View {
                     LazyVGrid(
                         columns: Array(
                             repeating: GridItem(.flexible(), spacing: 8, alignment: .top),
-                            count: textSize.isAccessibilitySize ? 2 : 4),
+                            count: TextSize.isLarge ? 2 : 4),
                         spacing: 24
                     ) {
                         ForEach(others) { friend($0) }
@@ -107,7 +104,7 @@ struct FriendsScreen: View {
             HStack(spacing: 12) {
                 TogetherFace(person: face, size: 40, ring: true)
                 Text(bold(face.first, in: CasyStrings.shareWantsTo(face.first)))
-                    .font(.system(size: askSize))
+                    .font(.casy(size: 16))
                     .foregroundStyle(Theme.foreground.color)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,7 +125,7 @@ struct FriendsScreen: View {
 
     private func bold(_ name: String, in words: String) -> AttributedString {
         var text = AttributedString(words)
-        if let at = text.range(of: name) { text[at].font = .system(size: askSize, weight: .bold) }
+        if let at = text.range(of: name) { text[at].font = .casy(size: 16, weight: .bold) }
         return text
     }
 
@@ -139,7 +136,7 @@ struct FriendsScreen: View {
             VStack(spacing: 7) {
                 TogetherFace(person: face, size: 68, ring: true)
                 Text(verbatim: face.first)
-                    .font(.system(size: nameSize, weight: .medium))
+                    .font(.casy(size: 14, weight: .medium))
                     .foregroundStyle(Theme.foreground.color)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -185,7 +182,6 @@ struct FriendSheet: View {
 
     private let model = GroupsModel.shared
     @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .title2) private var nameSize: CGFloat = 24
     @State private var height: CGFloat = 380
     @State private var asking: [Friend] = []
     @State private var answering: Friend?
@@ -205,7 +201,7 @@ struct FriendSheet: View {
                 VStack(spacing: 0) {
                     TogetherFace(person: face, size: 96, ring: true)
                     Text(verbatim: face.name)
-                        .font(.system(size: nameSize, weight: .bold))
+                        .font(.casy(size: 24, weight: .bold))
                         .foregroundStyle(Theme.foreground.color)
                         .multilineTextAlignment(.center)
                         .padding(.top, 12)
@@ -233,7 +229,7 @@ struct FriendSheet: View {
                         CardList(spaced: false) {
                             Button { removing = true } label: {
                                 Text(CasyStrings.friendsRemoveFriend)
-                                    .font(.system(size: 15, weight: .medium))
+                                    .font(.casy(size: 15, weight: .medium))
                                     .foregroundStyle(Theme.red600.color)
                                     .frame(maxWidth: .infinity, minHeight: 52)
                                     .contentShape(Rectangle())
@@ -320,7 +316,7 @@ struct FriendSheet: View {
     private func word(_ label: String, action: @escaping () -> Void) -> some View {
         Button(label, action: action)
             .buttonStyle(.plain)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.casy(size: 15, weight: .semibold))
             .foregroundStyle(Theme.primary.color)
             .contentShape(Rectangle().inset(by: -12))
     }

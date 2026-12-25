@@ -90,18 +90,18 @@ struct AgreedCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CasyStrings.agreedEveryone.uppercased())
                     .accessibilityLabel(CasyStrings.agreedEveryone)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.casy(size: 12, weight: .bold))
                     .tracking(0.3)
                     .foregroundStyle(Theme.primary.color)
                     .frame(height: 16)
                 Text(verbatim: CasyStrings.eventTitle(event.title))
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.casy(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(25.5, size: 17)
                     .padding(.top, 4)
                 if let headline {
                     Text(verbatim: headline.lines.joined(separator: " "))
-                        .font(.system(size: 28, weight: .heavy))
+                        .font(.casy(size: 28, weight: .heavy))
                         .tracking(-0.7)
                         .foregroundStyle(Theme.foreground.color)
                         .cssLineHeight(30.8, size: 28)
@@ -109,7 +109,7 @@ struct AgreedCard: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dateFrame = $0 }
                         .padding(.top, 4)
                     Text(verbatim: headline.time)
-                        .font(.system(size: 17))
+                        .font(.casy(size: 17))
                         .foregroundStyle(Theme.foreground.color)
                         .cssLineHeight(25.5, size: 17)
                         .padding(.top, 4)
@@ -233,7 +233,7 @@ struct FlyingDate: View {
         let rgb = casyRGB
         ZStack(alignment: .topLeading) {
             Text(verbatim: flight.label)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.casy(size: 11, weight: .semibold))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.horizontal, 4)

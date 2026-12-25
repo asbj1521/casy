@@ -106,6 +106,8 @@ private struct NativeSheetLook: ViewModifier {
     func body(content: Content) -> some View {
         content
             .tint(Theme.primary.color)
+            // iOS's own sizes (.body) stop where the app's do (TextSize).
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .preferredColorScheme(
                 preferences.theme == "light" ? .light : preferences.theme == "dark" ? .dark : nil)
     }

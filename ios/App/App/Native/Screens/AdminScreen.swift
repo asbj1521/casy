@@ -229,13 +229,13 @@ struct AdminScreen: View {
             HStack(spacing: 8) {
                 LucideIcon("shield-check", size: 20).foregroundStyle(Theme.primary.color)
                 Text(CasyStrings.adminTitle)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.casy(size: 18, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(28, size: 18)
                     .accessibilityAddTraits(.isHeader)
             }
             Text(CasyStrings.adminIntro)
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .cssLineHeight(20, size: 14)
                 .fixedSize(horizontal: false, vertical: true)
@@ -295,7 +295,7 @@ struct AdminScreen: View {
     private func aiUse(_ ai: AdminOverview.AI) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(CasyStrings.adminAiToday(ai.today, of: ai.limit))
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .cssLineHeight(20, size: 14)
             if let skills = ai.skills, !skills.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -304,7 +304,7 @@ struct AdminScreen: View {
                             CasyStrings.adminAiSkill(
                                 CasyStrings.named("admin.aiSkills", s.skill), today: s.today,
                                 month: s.last30Days, cost: dollars(s.cost30Days)))
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .cssLineHeight(16, size: 12)
                     }
                 }
@@ -349,7 +349,7 @@ struct AdminScreen: View {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text(CasyStrings.adminLoading)
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .foregroundStyle(Theme.mutedForeground.color)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -380,13 +380,13 @@ struct AdminScreen: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(label)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.casy(size: 13, weight: .medium))
                             .foregroundStyle(chosen ? Theme.foreground.color : Theme.mutedForeground.color)
                             .lineLimit(1)
                             .fixedSize()
                         if let count {
                             Text(verbatim: "\(count)")
-                                .font(.system(size: 12).monospacedDigit())
+                                .font(.casy(size: 12).monospacedDigit())
                                 .foregroundStyle(Theme.mutedForeground.color)
                         }
                     }
@@ -415,7 +415,7 @@ struct AdminScreen: View {
         HStack(spacing: 8) {
             LucideIcon("search", size: 16).foregroundStyle(Theme.mutedForeground.color)
             TextField(CasyStrings.adminSearch, text: $query)
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
@@ -435,7 +435,7 @@ struct AdminScreen: View {
     /// Nothing to list: 14 muted under the line.
     private func empty(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 14))
+            .font(.casy(size: 14))
             .foregroundStyle(Theme.mutedForeground.color)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 16)
@@ -472,7 +472,7 @@ struct AdminScreen: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(g.name)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.casy(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .lineLimit(1)
                     .cssLineHeight(20, size: 14)
@@ -480,7 +480,7 @@ struct AdminScreen: View {
                     CasyStrings.adminGroupMeta(
                         CasyStrings.members(g.members.count), formatDate(g.createdAt, lang), by: g.createdByName)
                 )
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .cssLineHeight(16, size: 12)
                 .padding(.top, 2)
@@ -503,7 +503,7 @@ struct AdminScreen: View {
         HStack(spacing: 6) {
             Avatar(name: m.name, index: index, size: .extraSmall)
             Text(m.name)
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(Theme.foreground.color)
                 .lineLimit(1)
             Button {
@@ -533,7 +533,7 @@ struct AdminScreen: View {
         let shown = overview.users.filter { matches($0.name) && (!problemsOnly || $0.calendars == 0) }
         if overview.usersTruncated {
             Text(CasyStrings.adminFirstOnly("\(overview.users.count)"))
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(Theme.amber700.color)
                 .padding(.top, 16)
         }
@@ -556,12 +556,12 @@ struct AdminScreen: View {
                 Avatar(name: u.name, index: index, size: .medium)
                 HStack(spacing: 8) {
                     Text(u.name)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.casy(size: 14, weight: .medium))
                         .foregroundStyle(Theme.foreground.color)
                         .lineLimit(1)
                     if isYou {
                         Text(CasyStrings.adminYou)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.casy(size: 11, weight: .medium))
                             .foregroundStyle(Theme.primary.color)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
@@ -574,7 +574,7 @@ struct AdminScreen: View {
                 CasyStrings.adminJoined(formatDate(u.createdAt, lang))
                     + (u.lastSignInAt.map { CasyStrings.adminLastSignIn(formatDate($0, lang)) } ?? "")
             )
-            .font(.system(size: 12))
+            .font(.casy(size: 12))
             .foregroundStyle(Theme.mutedForeground.color)
             .cssLineHeight(16, size: 12)
             .padding(.top, 6)
@@ -604,13 +604,13 @@ struct AdminScreen: View {
             .padding(.top, 8)
             if let result = model.syncResults[u.id] {
                 Text(result.text)
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(result.ok ? Theme.emerald700.color : Theme.amber700.color)
                     .padding(.top, 2)
             }
             if let failure = testerFailure[u.id] {
                 Text(failure)
-                    .font(.system(size: 11))
+                    .font(.casy(size: 11))
                     .foregroundStyle(Theme.red700.color)
                     .padding(.top, 2)
             }
@@ -648,7 +648,7 @@ struct AdminScreen: View {
 
     private func pill(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11, weight: .medium))
+            .font(.casy(size: 11, weight: .medium))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
     }
@@ -682,7 +682,7 @@ struct AdminScreen: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(u.calendars) \(CasyStrings.adminCalendarsLabel)")
         }
-        .font(.system(size: 14, weight: .semibold).monospacedDigit())
+        .font(.casy(size: 14, weight: .semibold).monospacedDigit())
         .foregroundStyle(Theme.foreground.color)
     }
 
@@ -706,7 +706,7 @@ struct AdminScreen: View {
                 .opacity(model.waking ? 0.6 : 1)
             if let woken = model.woken {
                 Text(woken.text)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.casy(size: 12, weight: .medium))
                     .foregroundStyle(woken.ok ? Theme.emerald700.color : Theme.mutedForeground.color)
             }
         }
@@ -739,34 +739,34 @@ struct AdminScreen: View {
                 }
             }
             VStack(alignment: .leading, spacing: 0) {
-                (Text(c.ownerName).font(.system(size: 14, weight: .medium))
+                (Text(c.ownerName).font(.casy(size: 14, weight: .medium))
                     .foregroundStyle(Theme.foreground.color)
-                    + Text(" · \(CasyStrings.named("admin.providers", c.provider))").font(.system(size: 14))
+                    + Text(" · \(CasyStrings.named("admin.providers", c.provider))").font(.casy(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color))
                     .lineLimit(1)
                 Text(connectionLine(c))
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                 if c.needsReconnect {
                     Text(CasyStrings.adminNeedsReconnect)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .foregroundStyle(Theme.amber700.color)
                         .padding(.top, 2)
                 } else if let error = c.syncError {
                     Text(error)
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.amber700.color)
                         .padding(.top, 2)
                 }
                 if let wake = wake(c) {
                     Text(wake.text)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .foregroundStyle(wake.color)
                         .padding(.top, 2)
                 }
                 if let result = model.syncResults[c.id] {
                     Text(result.text)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .foregroundStyle(result.ok ? Theme.emerald700.color : Theme.red700.color)
                         .padding(.top, 2)
                 }
@@ -852,11 +852,11 @@ private struct StatTileView: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(value.map { $0.formatted(.number.locale(Locale(identifier: "en_GB"))) } ?? "...")
-                .font(.system(size: 24, weight: .bold).monospacedDigit())
+                .font(.casy(size: 24, weight: .bold).monospacedDigit())
                 .foregroundStyle(alert ? Theme.red700.color : Theme.foreground.color)
                 .cssLineHeight(32, size: 24)
             Text(label)
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(alert ? Theme.red800.color.opacity(0.8) : Theme.mutedForeground.color)
                 .cssLineHeight(16, size: 12)
                 .multilineTextAlignment(.center)
@@ -890,7 +890,7 @@ private struct CheckboxRow: View {
                     }
                     .frame(width: 16, height: 16)
                 Text(label)
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color)
             }
             .contentShape(Rectangle())

@@ -153,7 +153,7 @@ struct RulesScreen: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(CasyStrings.tellThinking)
-                            .font(.system(size: 15))
+                            .font(.casy(size: 15))
                             .foregroundStyle(Theme.mutedForeground.color)
                     }
                 } else if !choices.isEmpty, !adding {
@@ -174,7 +174,7 @@ struct RulesScreen: View {
                 if let failure { Notice(failure, tone: .error) }
                 if let left, left <= Self.fewLeft {
                     Text(CasyStrings.aiLeft(left) + ".")
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .cssLineHeight(16, size: 12)
                         .padding(.horizontal, 4)
@@ -297,7 +297,7 @@ struct RulesScreen: View {
     @ViewBuilder private var box: some View {
         if !started {
             Text(CasyStrings.rulesTell)
-                .font(.system(size: 12, weight: .medium))
+                .font(.casy(size: 12, weight: .medium))
                 .textCase(.uppercase)
                 .tracking(0.3)
                 .foregroundStyle(Theme.mutedForeground.color)

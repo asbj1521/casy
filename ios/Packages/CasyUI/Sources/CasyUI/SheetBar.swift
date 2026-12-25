@@ -102,7 +102,7 @@ import SwiftUI
         var body: some View {
             Text(title)
                 // BottomSheet's title: 17 bold.
-                .font(.system(size: 17, weight: .bold))
+                .font(.casy(size: 17, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)
                 // A long one (a trip's question) gets two lines and shrinks a
                 // little, rather than pushing the sheet's button off the bar.

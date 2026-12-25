@@ -29,7 +29,7 @@ struct WeakPasswordNote: View {
         var text = AttributedString(CasyStrings.weakPasswordMessage + " ")
         var action = AttributedString(CasyStrings.weakPasswordAction)
         action.link = URL(string: "casy-note:new-password")
-        action.font = .system(size: 14, weight: .semibold)
+        action.font = .casy(size: 14, weight: .semibold)
         action.underlineStyle = .single
         text.append(action)
         return text
@@ -40,7 +40,7 @@ struct WeakPasswordNote: View {
             LucideIcon("triangle-alert", size: 16)
                 .frame(width: 16, height: 16)
             Text(words)
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .cssLineHeight(20, size: 14)
                 .tint(Theme.amber900.color)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -431,7 +431,7 @@ struct RuleFillStage: View {
 
     private var said: some View {
         Text(verbatim: "“\(words)”")
-            .font(.system(size: 17))
+            .font(.casy(size: 17))
             .foregroundStyle(Theme.mutedForeground.color)
             .lineLimit(5)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -444,7 +444,7 @@ struct RuleFillStage: View {
     private var parts: some View {
         VStack(spacing: 12) {
             Text(frame.waiting ? CasyStrings.tellThinking : frame.name.map(RuleFacts.name) ?? " ")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.casy(size: 15, weight: .semibold))
                 .foregroundStyle(frame.picked.contains(frame.name ?? "") ? Theme.primary.color : Theme.mutedForeground.color)
                 .lineLimit(1)
                 .transaction { $0.animation = nil }
@@ -491,7 +491,7 @@ struct RuleFillStage: View {
             ForEach(Array(build.pieces.enumerated()), id: \.element.id) { i, piece in
                 if piece.except, i == 0 || !build.pieces[i - 1].except {
                     Text(CasyStrings.rulesBuilt("except"))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .textCase(.uppercase)
                         .foregroundStyle(Theme.mutedForeground.color)
                         .padding(.horizontal, 16)
@@ -554,7 +554,6 @@ private struct PieceRow: View {
     /// Where its mark comes from; nil for one that is simply there.
     let space: Namespace.ID?
     private let groups = GroupsModel.shared
-    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(spacing: 12) {
@@ -564,7 +563,7 @@ private struct PieceRow: View {
                 mark
             }
             Text(piece.fact.isEmpty ? "" : RuleFacts.name(piece.fact))
-                .font(.system(size: 15))
+                .font(.casy(size: 15))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .layoutPriority(1)
             value.frame(maxWidth: .infinity, alignment: .trailing)
@@ -583,7 +582,7 @@ private struct PieceRow: View {
         case .text(let whole):
             // The room is there from the start, so nothing moves as it is set.
             HStack(spacing: 8) {
-                if piece.shown != nil, !textSize.isAccessibilitySize {
+                if piece.shown != nil, !TextSize.isLarge {
                     let faces = groups.ruleFaces(piece.who)
                     if !faces.isEmpty {
                         HStack(spacing: -7) { ForEach(faces) { $0.avatar(.small) } }
@@ -596,7 +595,7 @@ private struct PieceRow: View {
                         Text(text).contentTransition(.numericText()).transition(.opacity)
                     }
                 }
-                .font(.system(size: 15, weight: .medium).monospacedDigit())
+                .font(.casy(size: 15, weight: .medium).monospacedDigit())
                 .foregroundStyle(Theme.foreground.color)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
@@ -609,7 +608,7 @@ private struct PieceRow: View {
             ForEach(1...7, id: \.self) { d in
                 let on = if case .days(let days) = piece.shown { days.contains(d) } else { false }
                 Text(CasyStrings.planWeekdayShort(d % 7).prefix(1).uppercased())
-                    .font(.system(size: 12, weight: on ? .bold : .medium))
+                    .font(.casy(size: 12, weight: on ? .bold : .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .foregroundStyle(on ? Color.white : Theme.mutedForeground.color)

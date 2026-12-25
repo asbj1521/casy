@@ -112,7 +112,7 @@ private struct DayNames: View {
     var body: some View {
         HStack(spacing: 0) {
             Text(verbatim: CasyStrings.dayWeek(isoWeekNumber(day, appTimeZone)))
-                .font(.system(size: 15))
+                .font(.casy(size: 15))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .frame(width: DayHours.gutter)
             Track(pager: pager) { first in
@@ -133,7 +133,7 @@ private struct DayNames: View {
         let today = startOfDay(Native.now, appTimeZone)
         let pencilled = HomeModel.shared.votesOn(midnight)
         return Text(verbatim: text(midnight))
-            .font(.system(size: 15, weight: .semibold))
+            .font(.casy(size: 15, weight: .semibold))
             .foregroundStyle(
                 (midnight == today && span > 1) || pencilled ? Theme.primary.color : Theme.foreground.color)
             .lineLimit(1)
@@ -212,7 +212,7 @@ private struct AllDayRows: View {
                     }
                 } label: {
                     Text(verbatim: item.label)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.casy(size: 12, weight: .semibold))
                         .foregroundStyle(Color(rgb: CasyCore.shade(rgb, dark: dark)))
                         .lineLimit(1)
                         .padding(.leading, 7)
@@ -237,7 +237,7 @@ private struct AllDayRows: View {
                 let unsure = HomeModel.shared.unsure(s)
                 Button { open(ShownEvent(segment: s, calendar: calendar)) } label: {
                     Text(verbatim: calendar.label(s))
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.casy(size: 12, weight: .semibold))
                         .foregroundStyle(Color(rgb: CasyCore.shade(rgb, dark: dark)))
                         .lineLimit(1)
                         .padding(.leading, 7)
@@ -255,7 +255,7 @@ private struct AllDayRows: View {
             }
             if full {
                 Text(verbatim: "+\(trips.count + list.count - shown.count - min(trips.count, Self.rows))")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.casy(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.horizontal, 4)
                     .frame(maxWidth: .infinity, minHeight: 20, maxHeight: 20, alignment: .leading)
@@ -361,7 +361,7 @@ struct DayHours: View {
                         .offset(x: Self.gutter)
                         if let nowTop {
                             Text(verbatim: formatTime(isoString(now)))
-                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                .font(.casy(size: 11, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 6)
                                 .frame(height: 18)
@@ -533,7 +533,7 @@ private struct HourLines: View {
                     .offset(y: y)
                 if h > 0, h < 24, nowTop.map({ abs(y - $0) >= 12 }) ?? true {
                     Text(verbatim: formatClockMinutes(h * 60))
-                        .font(.system(size: 12).monospacedDigit())
+                        .font(.casy(size: 12).monospacedDigit())
                         .foregroundStyle(Theme.mutedForeground.color)
                         .padding(.trailing, 6)
                         // Centred on its line: a 16 tall box moved up half its height
@@ -653,13 +653,13 @@ private struct DayColumn: View {
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: name)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.casy(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .frame(height: 17)
                     if let time {
                         HStack(spacing: 2) {
                             LucideIcon("clock", size: 12)
-                            Text(verbatim: time).font(.system(size: 12).monospacedDigit()).lineLimit(1)
+                            Text(verbatim: time).font(.casy(size: 12).monospacedDigit()).lineLimit(1)
                         }
                         .frame(height: 18)
                         .opacity(0.9)
@@ -694,12 +694,12 @@ private struct DayColumn: View {
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: voting.label)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.casy(size: 13, weight: .bold))
                         .lineLimit(1)
                         .frame(height: 18)
                     if height >= DayHours.twoLines {
                         Text(verbatim: "\(formatTime(isoString(slot.start)))-\(formatTime(isoString(slot.end)))")
-                            .font(.system(size: 12).monospacedDigit())
+                            .font(.casy(size: 12).monospacedDigit())
                     }
                 }
                 .foregroundStyle(Theme.primary.color)
@@ -754,12 +754,12 @@ private struct DayColumn: View {
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: item.label)
-                    .font(.system(size: 13, weight: pencil ? .bold : .semibold))
+                    .font(.casy(size: 13, weight: pencil ? .bold : .semibold))
                     .lineLimit(1)
                     .frame(height: 18)
                 if pencil, height >= DayHours.twoLines {
                     Text(verbatim: "\(formatTime(isoString(item.start)))-\(formatTime(isoString(item.end)))")
-                        .font(.system(size: 12).monospacedDigit())
+                        .font(.casy(size: 12).monospacedDigit())
                 }
             }
             .foregroundStyle(pencil ? Theme.primary.color : Color(rgb: CasyCore.shade(rgb, dark: scheme == .dark)))
@@ -863,21 +863,21 @@ struct EventSheet: View {
                         }
                         if let notes = details?.notes, !notes.isEmpty {
                             Text(notes)
-                                .font(.system(size: 12))
+                                .font(.casy(size: 12))
                                 .foregroundStyle(muted)
                                 .lineLimit(4)
                                 .cssLineHeight(16, size: 12)
                                 .padding(.top, 4)
                         }
                         if holiday == nil, days == nil, let carries = continues(s) {
-                            Text(carries).font(.system(size: 12)).foregroundStyle(muted).cssLineHeight(16, size: 12)
+                            Text(carries).font(.casy(size: 12)).foregroundStyle(muted).cssLineHeight(16, size: 12)
                         }
                     }
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text(pill)
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Color(rgb: scheme == .dark ? CasyCore.shade(rgb, dark: true) : rgb))
                         .cssLineHeight(16, size: 12)
                         .padding(.horizontal, 8)
@@ -952,7 +952,7 @@ struct EventSheet: View {
                     ? CasyStrings.dayReadOnlyNote
                     // From the phone calendars of another phone (#279): deleted there.
                     : fromOtherPhone ? CasyStrings.dayOtherPhoneNote : CasyStrings.dayElsewhereNote)
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .cssLineHeight(16, size: 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1060,12 +1060,12 @@ private struct EventPrioritySlider: View {
                     ForEach(0..<4, id: \.self) { i in
                         ZStack {
                             Circle().fill(Theme.card.color)
-                            Image(systemName: marks[i]).font(.system(size: 15, weight: .semibold))
+                            Image(systemName: marks[i]).font(.casy(size: 15, weight: .semibold))
                         }.frame(width: 32, height: 32).offset(x: step * CGFloat(i) + 6)
                     }
                     ZStack {
                         Circle().fill(tint).opacity(moving ? 0 : 1)
-                        Image(systemName: marks[index]).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).opacity(moving ? 0 : 1)
+                        Image(systemName: marks[index]).font(.casy(size: 17, weight: .bold)).foregroundStyle(.white).opacity(moving ? 0 : 1)
                         Color.clear.casyGlass(in: Circle(), clear: true).opacity(moving ? 1 : 0)
                     }
                     .frame(width: 38, height: 38)

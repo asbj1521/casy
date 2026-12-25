@@ -588,6 +588,8 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         guard let main = root else { return }
         if wanted && homeHost == nil {
             let host = UIHostingController(rootView: HomeScreen(preferences: NativePreferences.shared))
+            // iOS's own sizes stop where the app's do (TextSize), as in the sheets.
+            host.view.maximumContentSizeCategory = .extraExtraExtraLarge
             host.view.backgroundColor = .clear
             main.addChild(host)
             host.view.translatesAutoresizingMaskIntoConstraints = false

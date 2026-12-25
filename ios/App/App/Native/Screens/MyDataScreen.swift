@@ -154,7 +154,7 @@ struct MyDataScreen: View {
                     CasyStrings.myDataIntro(CasyStrings.myDataPrivacyLink), CasyStrings.myDataPrivacyLink,
                     to: "/privacy", strong: true
                 )
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .tint(Theme.foreground.color)  // a link's colour
                 .cssLineHeight(20, size: 14)
@@ -173,7 +173,7 @@ struct MyDataScreen: View {
                     if LivePulse.on && Self.testing {
                         // How the app hears others' changes now (#202): live, or asking on its own.
                         Text(verbatim: "live updates: \(LivePulse.shared.status)")
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .padding(.horizontal, 4)
                             .padding(.top, 24)
@@ -187,7 +187,7 @@ struct MyDataScreen: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(CasyStrings.myDataLoading)
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .foregroundStyle(Theme.mutedForeground.color)
                     }
                     .padding(.top, 24)
@@ -525,7 +525,7 @@ struct MyDataScreen: View {
                                 Task { await model.unblock(person.profileId) }
                             }
                             .buttonStyle(.plain)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.casy(size: 14, weight: .medium))
                             .foregroundStyle(Theme.primary.color)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
@@ -564,7 +564,7 @@ struct MyDataScreen: View {
             EmptyView()
         } trailing: {
             Text(value)
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .lineLimit(1)
                 // Its own width, at most 224 (cut there), never squeezed by the label.
@@ -614,7 +614,7 @@ struct MyDataScreen: View {
         if let range = text.range(of: linkWords, options: .backwards) {
             text[range].link = URL(string: address)
             text[range].underlineStyle = .single
-            if strong { text[range].font = .system(size: 14, weight: .medium) }
+            if strong { text[range].font = .casy(size: 14, weight: .medium) }
         }
         return Text(text)
     }
@@ -659,16 +659,16 @@ private struct TripsTesting: View {
                 TripsWork.shared.readAgain()
                 reset = true
             }
-            .font(.system(size: 12, weight: .semibold))
+            .font(.casy(size: 12, weight: .semibold))
             .foregroundStyle(Theme.primary.color)
             .accessibilityIdentifier("myData.resetTrips")
         }
-        .font(.system(size: 12))
+        .font(.casy(size: 12))
         .foregroundStyle(Theme.mutedForeground.color)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         Text(verbatim: "trip reading: \(TripsWork.shared.status)")
-            .font(.system(size: 12))
+            .font(.casy(size: 12))
             .foregroundStyle(Theme.mutedForeground.color)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)

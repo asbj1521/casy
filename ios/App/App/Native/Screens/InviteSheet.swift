@@ -230,7 +230,7 @@ struct InviteContent: View {
                         VStack(spacing: 8) {
                             QrCode(text: link.url, label: model.qrLabel)
                             Text(model.qrHelp)
-                                .font(.system(size: 12))
+                                .font(.casy(size: 12))
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .cssLineHeight(16, size: 12)
                                 .multilineTextAlignment(.center)
@@ -268,7 +268,7 @@ struct InviteContent: View {
 
     private func footnote(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 12))
+            .font(.casy(size: 12))
             .foregroundStyle(Theme.mutedForeground.color)
             .cssLineHeight(16, size: 12)
             .fixedSize(horizontal: false, vertical: true)
@@ -337,7 +337,7 @@ struct InviteContent: View {
             }
             if let error = model.emailError {
                 Text(error)
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.red700.color)
                     .padding(.horizontal, 4)
             }
@@ -362,7 +362,7 @@ struct InviteContent: View {
                     HStack(spacing: 4) {
                         LucideIcon(copied ? "check" : "copy", size: 16)
                         Text(copied ? CasyStrings.copied : CasyStrings.copy)
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                     }
                     .foregroundStyle(Theme.primary.color)
                     .fixedSize()
@@ -574,7 +574,7 @@ struct NewGroupSheet: View {
                                 ZStack {
                                     Circle().fill(Theme.secondary.color)
                                     Text(avatarLetter(trimmedName))
-                                        .font(.system(size: 40, weight: .semibold))
+                                        .font(.casy(size: 40, weight: .semibold))
                                         .foregroundStyle(Theme.foreground.color)
                                 }
                             }
@@ -587,7 +587,7 @@ struct NewGroupSheet: View {
                     .accessibilityLabel(picture == nil ? CasyStrings.groupPictureAdd : CasyStrings.groupPictureChange)
                     if picture != nil {
                         Button(CasyStrings.picturesRemove) { picture = nil }
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.casy(size: 13, weight: .medium))
                             .foregroundStyle(Theme.primary.color)
                             .frame(minHeight: 44)
                     }

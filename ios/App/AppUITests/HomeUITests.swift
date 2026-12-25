@@ -201,6 +201,33 @@ final class HomeUITests: XCTestCase {
         XCTAssertFalse(card.label.contains("Du svarede"), card.label)
     }
 
+    /// The largest text (#331): the page is never wider than the screen, on the month and on a
+    /// day, in English, whose words are the longest, and nothing in the toolbar lies over the rest.
+    func testTheLargestTextFitsTheScreen() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyNativeHome", "YES", "-casyLang", "en",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        let today = app.buttons["home.today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 20))
+        let day = app.buttons["day.2026-10-15"]
+        XCTAssertTrue(day.waitForExistence(timeout: 10))
+        let screen = app.frame.width
+        XCTAssertLessThanOrEqual(today.frame.maxX, screen - 8)
+        XCTAssertLessThanOrEqual(app.buttons["home.calendars"].frame.maxX, app.buttons["home.tell"].frame.minX)
+        shot("home-largest")
+        day.tap()
+        let back = app.buttons["day.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["day.span"].waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(app.buttons["day.today"].frame.maxX, screen - 8)
+        XCTAssertLessThanOrEqual(back.frame.maxX, app.buttons["day.span"].frame.minX)
+        shot("day-largest")
+    }
+
     /// Five dates at the largest text: the dates scroll, and every button can be reached.
     @MainActor func testAReadyYesFitsTheLargestText() async throws {
         let app = try await openReadyVote(

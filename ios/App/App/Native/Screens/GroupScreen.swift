@@ -199,17 +199,17 @@ struct GroupScreen: View {
                 name: group.name, index: index, size: .extraLarge,
                 url: group.pictureUrl.flatMap(URL.init(string:)))
             Text(group.name)
-                .font(.system(size: 20, weight: .bold))
+                .font(.casy(size: 20, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)
                 .cssLineHeight(28, size: 20)
                 .padding(.top, 12)
             Text(facts(group))
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .cssLineHeight(20, size: 14)
             if let description = group.description, !description.isEmpty {
                 Text(description)
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(22.5, size: 15)
                     .padding(.top, 4)
@@ -361,7 +361,7 @@ struct EditGroupSheet: View {
                         .accessibilityLabel(hasPicture ? CasyStrings.groupPictureChange : CasyStrings.groupPictureAdd)
                         if hasPicture {
                             Button(CasyStrings.picturesRemove) { picture = .remove }
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.casy(size: 13, weight: .medium))
                                 .foregroundStyle(Theme.primary.color)
                                 .frame(minHeight: 44)
                         }
@@ -573,7 +573,7 @@ struct ReportSheet: View {
             }
         } else {
             Text(CasyStrings.reportIntro)
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .cssLineHeight(16, size: 12)
                 .fixedSize(horizontal: false, vertical: true)

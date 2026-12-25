@@ -49,7 +49,7 @@ struct FriendLinkScreen: View {
     @ViewBuilder private func details(_ friend: FriendPreview.Person, shares: Bool) -> some View {
         InvitePicture(name: friend.name ?? "?", url: friend.avatarUrl)
         Text(asks(friend.name, shares: shares))
-            .font(.system(size: 28, weight: .bold))
+            .font(.casy(size: 28, weight: .bold))
             .foregroundStyle(Theme.foreground.color)
             .cssLineHeight(35, size: 28)
             .fixedSize(horizontal: false, vertical: true)

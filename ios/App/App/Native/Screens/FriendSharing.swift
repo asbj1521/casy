@@ -83,7 +83,7 @@ struct PlanUnknownRow: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                     .accessibilityHidden(true)
                 Text(CasyStrings.planUnknown(nameList(unknown.map(\.name), lang)))
-                    .font(.system(size: 13))
+                    .font(.casy(size: 13))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,7 +95,7 @@ struct PlanUnknownRow: View {
                         if let waiting { answering = waiting } else { asking = toAsk }
                     } label: {
                         Text(waiting == nil ? CasyStrings.shareAsk : CasyStrings.shareAnswer)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.casy(size: 13, weight: .medium))
                             .foregroundStyle(Theme.primary.color)
                             .frame(minHeight: 28)
                             .contentShape(Rectangle().inset(by: -8))
@@ -104,7 +104,7 @@ struct PlanUnknownRow: View {
                     .accessibilityIdentifier("plan.askToShare")
                 } else if model.askedToShare {
                     Text(CasyStrings.shareAsked)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.casy(size: 13, weight: .medium))
                         .foregroundStyle(Theme.mutedForeground.color)
                         // As tall as Spørg was, so nothing under it moves.
                         .frame(minHeight: 28)
@@ -139,11 +139,11 @@ struct ShareAnswerScreen: View {
                 TogetherFace(person: face, size: 112, ring: true)
             }
             Text(CasyStrings.shareWants(friend.name))
-                .font(.system(size: 22, weight: .bold))
+                .font(.casy(size: 22, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)
                 .padding(.top, 20)
             Text(CasyStrings.sharePromise)
-                .font(.system(size: 15))
+                .font(.casy(size: 15))
                 .foregroundStyle(Theme.foreground.color)
                 .cssLineHeight(22.5, size: 15)
                 .padding(.top, 8)
@@ -160,7 +160,7 @@ struct ShareAnswerScreen: View {
                     Notice(failure, tone: .error, bare: true).padding(.top, 4)
                 }
                 Text(CasyStrings.shareNoIsQuiet(friend.name))
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.top, 4)
             }

@@ -60,7 +60,7 @@ public struct CountBadge: View {
 
     public var body: some View {
         Text(verbatim: "\(count)")
-            .font(.system(size: 11, weight: .semibold))
+            .font(.casy(size: 11, weight: .semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 4)
             .frame(minWidth: 20, minHeight: 20)

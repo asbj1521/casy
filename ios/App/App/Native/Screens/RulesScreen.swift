@@ -873,7 +873,7 @@ struct DayChips: View {
                     }
                 } label: {
                     Text(CasyStrings.planWeekdayShort(d % 7))
-                        .font(.system(size: 12, weight: on ? .semibold : .medium))
+                        .font(.casy(size: 12, weight: on ? .semibold : .medium))
                         .lineLimit(1)
                         .foregroundStyle(on ? Theme.primaryForeground.color : Theme.mutedForeground.color)
                         .frame(maxWidth: .infinity)
@@ -1026,7 +1026,7 @@ private struct WeeklyLimit: View {
             HStack {
                 step(-1)
                 VStack {
-                    Text(String(count)).font(.system(size: 48, weight: .bold, design: .rounded))
+                    Text(String(count)).font(.casy(size: 48, weight: .bold, design: .rounded))
                         .contentTransition(.numericText())
                         .accessibilityIdentifier("rules.max")
                     Text(words(count == 1 ? "single" : "week")).font(.headline)

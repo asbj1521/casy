@@ -94,7 +94,7 @@ struct TripScreen: View {
                 }
                 if let failure = model.failure {
                     Text(failure)
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .foregroundStyle(Theme.red600.color)
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
@@ -144,7 +144,7 @@ struct TripScreen: View {
     /// 14 point muted words (`text-sm text-muted-foreground`).
     private func small(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 14))
+            .font(.casy(size: 14))
             .foregroundStyle(Theme.mutedForeground.color)
             .cssLineHeight(20, size: 14)
             .fixedSize(horizontal: false, vertical: true)
@@ -155,13 +155,13 @@ struct TripScreen: View {
         let end =
             startOfDay(trip.end, appTimeZone) == trip.end ? formatDate(isoString(trip.end - 1), lang) : at(trip.end)
         Text(CasyStrings.tripFound)
-            .font(.system(size: 15))
+            .font(.casy(size: 15))
             .foregroundStyle(Theme.mutedForeground.color)
             .padding(.bottom, 12)
         LegList(legs: trip.legs, lang: lang, at: at)
         // A date ending the sentence may end in its own period: one is enough.
         Text(CasyStrings.tripAway(from: at(trip.start), to: end.hasSuffix(".") ? String(end.dropLast()) : end))
-            .font(.system(size: 15, weight: .semibold))
+            .font(.casy(size: 15, weight: .semibold))
             .foregroundStyle(Theme.foreground.color)
             .cssLineHeight(22.5, size: 15)
             .fixedSize(horizontal: false, vertical: true)
@@ -175,7 +175,7 @@ struct TripScreen: View {
                     LucideIcon("calendar-check", size: 20)
                     Text(model.addedTo.map(CasyStrings.tripAddedTo) ?? CasyStrings.tripInCalendar)
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .font(.casy(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.emerald600.color)
                 .frame(maxWidth: .infinity, minHeight: 48)
             } else {
@@ -245,7 +245,7 @@ struct TripScreen: View {
     private func secondary(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.casy(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.primary.color)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Capsule())
@@ -279,11 +279,11 @@ private struct LegList: View {
                         Text(
                             "\(CasyStrings.tripMode(leg.mode)): \(CasyStrings.tripRoute(cityName(leg.from, legs: legs, lang), cityName(leg.to, legs: legs, lang)))"
                         )
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.casy(size: 15, weight: .medium))
                         .foregroundStyle(Theme.foreground.color)
                         .cssLineHeight(22.5, size: 15)
                         Text(at(leg.start))
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .cssLineHeight(20, size: 14)
                     }
@@ -336,7 +336,7 @@ private struct DayPicker: View {
                 }
                 Spacer()
                 Text(verbatim: monthTitle(shown, now: Native.now, lang))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                 Spacer()
                 arrow("chevron-right", label: CasyStrings.tripNextMonth, enabled: shown < last) {
@@ -350,7 +350,7 @@ private struct DayPicker: View {
                     ForEach(0..<7, id: \.self) { i in
                         // From a Monday: 5 Oct 2026.
                         Text(String(weekdayShortName(addDays(Self.monday, i, appTimeZone), lang).prefix(1)).uppercased())
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.casy(size: 12, weight: .medium))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
@@ -411,7 +411,7 @@ private struct DayPicker: View {
         } label: {
             ZStack(alignment: .bottom) {
                 Text("\(localDate(day, appTimeZone).day)")
-                    .font(.system(size: 17, weight: isPicked || isJourney ? .semibold : .regular))
+                    .font(.casy(size: 17, weight: isPicked || isJourney ? .semibold : .regular))
                     .foregroundStyle(
                         isPicked
                             ? Theme.primaryForeground.color

@@ -112,7 +112,7 @@ struct TellScreen: View {
                         }
                     } else if message == nil {
                         Text(CasyStrings.tellNothingFound)
-                            .font(.system(size: 15))
+                            .font(.casy(size: 15))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .padding(.horizontal, 4)
                     }
@@ -149,7 +149,7 @@ struct TellScreen: View {
                 // Only once it matters: a few answers left today.
                 if let left, left <= Self.fewLeft {
                     Text(CasyStrings.aiLeft(left) + ".")
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .cssLineHeight(16, size: 12)
                         .padding(.horizontal, 4)
@@ -212,7 +212,7 @@ struct TellScreen: View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
             Text(CasyStrings.tellThinking)
-                .font(.system(size: 15))
+                .font(.casy(size: 15))
                 .foregroundStyle(Theme.mutedForeground.color)
         }
     }
@@ -319,11 +319,11 @@ struct AiMessage: View {
             VStack(alignment: .leading, spacing: 2) {
                 if question {
                     Text(CasyStrings.tellQuestionTitle)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.casy(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.primary.color)
                 }
                 Text(text)
-                    .font(.system(size: 16, weight: question ? .semibold : .regular))
+                    .font(.casy(size: 16, weight: question ? .semibold : .regular))
                     .foregroundStyle(Theme.foreground.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -432,6 +432,8 @@ struct TellComposer: View {
 
     private var size: CGFloat { big ? 17 : 16 }
     private var line: CGFloat { big ? 27.625 : 24 }
+    /// The web's line height less the font's own, at the phone's text size.
+    private var leading: CGFloat { TextSize.scaled(line) - TextSize.scaled(size) * 1.193 }
     private var lit: Bool { focused || speech.listening }
 
     var body: some View {
@@ -449,18 +451,18 @@ struct TellComposer: View {
                     TextEditor(text: $draft)
                         .focused($focused)
                         .scrollContentBackground(.hidden)
-                        .lineSpacing(line - size * 1.193)
+                        .lineSpacing(leading)
                         // The editor's own inset (5 across, 8 down) taken off the web's px-3.5 pt-3.
                         .padding(.horizontal, 9)
-                        .padding(.top, 4 + (line - size * 1.193) / 2)
-                        .frame(height: (big ? 6 : 3) * line + 12)
+                        .padding(.top, 4 + leading / 2)
+                        .frame(height: (big ? 6 : 3) * TextSize.scaled(line) + 12)
                         .accessibilityLabel(placeholder)
                         .accessibilityIdentifier("tell.box")
                         .onChange(of: draft) { _, typed in
                             if typed.count > 500 { draft = String(typed.prefix(500)) }
                         }
                 }
-                .font(.system(size: size))
+                .font(.casy(size: size))
                 .foregroundStyle(Theme.foreground.color)
                 HStack(spacing: 4) {
                     MicButton(listening: speech.listening) {
@@ -477,7 +479,7 @@ struct TellComposer: View {
                             cancel()
                         } label: {
                             Text(CasyStrings.aiCancel)
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.casy(size: 15, weight: .medium))
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .padding(.horizontal, 12)
                                 .frame(height: 40)
@@ -490,7 +492,7 @@ struct TellComposer: View {
                             LucideIcon("sparkles", size: 16)
                             Text(sendLabel)
                         }
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.casy(size: 15, weight: .bold))
                         .foregroundStyle(Theme.primary.color)
                         .padding(.horizontal, 14)
                         .frame(height: 40)

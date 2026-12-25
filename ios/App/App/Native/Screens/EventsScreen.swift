@@ -221,7 +221,7 @@ struct EventsScreen: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(CasyStrings.eventsLoading)
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .foregroundStyle(Theme.mutedForeground.color)
                     }
                     .padding(.top, 16)
@@ -301,7 +301,7 @@ struct EventsScreen: View {
         } trailing: {
             if let cue {
                 HStack(spacing: 0) {
-                    Text(cue).font(.system(size: 15, weight: .semibold))
+                    Text(cue).font(.casy(size: 15, weight: .semibold))
                     LucideIcon("chevron-right", size: 16)
                 }
                 .foregroundStyle(Theme.primary.color)
@@ -332,11 +332,11 @@ struct EventsScreen: View {
         VStack(spacing: 0) {
             LucideIcon("calendar-check", size: 40).foregroundStyle(Theme.primary.color)
             Text(CasyStrings.eventsEmptyTitle)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.casy(size: 17, weight: .semibold))
                 .foregroundStyle(Theme.foreground.color)
                 .padding(.top, 12)
             Text(CasyStrings.eventsEmptyBody)
-                .font(.system(size: 15))
+                .font(.casy(size: 15))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 320)

@@ -155,12 +155,12 @@ public struct HelpPages: Decodable, Sendable {
             text[run.range].underlineStyle = .single
         }
         for run in text.runs where run.inlinePresentationIntent?.contains(.code) == true {
-            text[run.range].font = .system(size: size ?? 12, design: .monospaced)
+            text[run.range].font = .casy(size: size ?? 12, design: .monospaced)
         }
         if let size {
             for run in text.runs
             where run.link != nil || run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
-                text[run.range].font = .system(size: size, weight: .medium)
+                text[run.range].font = .casy(size: size, weight: .medium)
                 text[run.range].foregroundColor = Theme.foreground.color
                 text[run.range].inlinePresentationIntent = nil
             }

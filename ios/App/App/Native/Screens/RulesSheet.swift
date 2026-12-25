@@ -193,13 +193,13 @@ struct RuleCard: View {
                 badge ?? RuleBadge(effect, size: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     RuleLook.sentence(text, effect)
-                        .font(.system(size: 17))
+                        .font(.casy(size: 17))
                         .foregroundStyle(Theme.foreground.color)
                         .fixedSize(horizontal: false, vertical: true)
                         .opacity(busy ? 0.45 : 1)
                         .accessibilityIdentifier("rules.built.say")
                     if let detail {
-                        Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground.color)
+                        Text(detail).font(.casy(size: 13)).foregroundStyle(Theme.mutedForeground.color)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -250,7 +250,7 @@ struct RuleDays: View {
     var body: some View {
         if let line {
             Text(line)
-                .font(.system(size: 13))
+                .font(.casy(size: 13))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
@@ -347,7 +347,7 @@ private struct RuleMonth: View {
                 arrow(-1)
                 Spacer()
                 Text(monthTitle(month, now: Native.now, lang))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                 Spacer()
                 arrow(1)
@@ -356,7 +356,7 @@ private struct RuleMonth: View {
                 ForEach(-(offset + 7)..<count, id: \.self) { index in
                     if index < -offset {
                         Text(CasyStrings.planWeekdayShort((index + offset + 8) % 7))
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .accessibilityHidden(true)
                     } else if index < 0 {
@@ -391,7 +391,7 @@ private struct RuleMonth: View {
         // Days left out are crossed; the others carry their mark in the corner.
         let crossed = effect == "never" || effect == "rather"
         return Text(String(number))
-            .font(.system(size: 15, weight: level > 0 ? .semibold : .regular))
+            .font(.casy(size: 15, weight: level > 0 ? .semibold : .regular))
             .foregroundStyle(level > 0 ? Theme.foreground.color : Theme.mutedForeground.color)
             .frame(maxWidth: .infinity, minHeight: 38)
             .background {
@@ -442,7 +442,7 @@ struct RuleLookPage<Content: View>: View {
                 if let removal {
                     Button { removing = true } label: {
                         Text(removal.label)
-                            .font(.system(size: 15))
+                            .font(.casy(size: 15))
                             .foregroundStyle(Theme.red600.color)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(Rectangle())
@@ -524,7 +524,7 @@ struct BuiltEditor: View {
             }
             if said.depends == "people" {
                 Text(CasyStrings.rulesBuilt("people.footnote"))
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 16)
@@ -777,7 +777,7 @@ struct RuleTypes: View {
                                 .background(on ? RuleLook.color(effect).opacity(0.2) : Theme.secondary.color, in: Circle())
                                 .overlay(Circle().stroke(RuleLook.color(effect), lineWidth: on ? 2 : 0))
                             Text(RuleLook.short(effect))
-                                .font(.system(size: 12, weight: on ? .semibold : .regular))
+                                .font(.casy(size: 12, weight: on ? .semibold : .regular))
                                 .foregroundStyle(on ? Theme.foreground.color : Theme.mutedForeground.color)
                                 .multilineTextAlignment(.center)
                         }
@@ -918,7 +918,6 @@ private struct ValueRow: View {
     let who: [String]
     private let groups = GroupsModel.shared
     @Environment(\.cardRowIsFirst) private var isFirst
-    @Environment(\.dynamicTypeSize) private var textSize
 
     init(_ name: String, _ value: String, color: Color = Theme.foreground.color, who: [String] = []) {
         self.name = name
@@ -928,18 +927,18 @@ private struct ValueRow: View {
     }
 
     private var faces: [RuleFace] {
-        textSize.isAccessibilitySize ? [] : groups.ruleFaces(who)
+        TextSize.isLarge ? [] : groups.ruleFaces(who)
     }
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(name).font(.system(size: 15)).foregroundStyle(Theme.mutedForeground.color).layoutPriority(1)
+            Text(name).font(.casy(size: 15)).foregroundStyle(Theme.mutedForeground.color).layoutPriority(1)
             HStack(spacing: 8) {
                 if !faces.isEmpty {
                     HStack(spacing: -7) { ForEach(faces) { $0.avatar(.small) } }
                 }
                 Text(value)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.casy(size: 15, weight: .medium))
                     .foregroundStyle(color)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1168,7 +1167,7 @@ private struct TownPicker: View {
                 if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 12) }
                 if found.isEmpty {
                     Text(CasyStrings.rulesWeather("none"))
-                        .font(.system(size: 13))
+                        .font(.casy(size: 13))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .padding(.top, 16)
                         .padding(.horizontal, 4)

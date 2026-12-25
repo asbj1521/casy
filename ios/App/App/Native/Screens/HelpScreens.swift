@@ -101,20 +101,20 @@ struct LegalScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(page.title)
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.casy(size: 24, weight: .bold))
                         .tracking(-0.6)
                         .foregroundStyle(Theme.foreground.color)
                         .cssLineHeight(32, size: 24)
                         .accessibilityAddTraits(.isHeader)
                     Text(page.updated)
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .cssLineHeight(20, size: 14)
                         .padding(.top, 8)
                     ForEach(page.sections) { s in
                         VStack(alignment: .leading, spacing: 0) {
                             Text(s.title)
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(.casy(size: 18, weight: .semibold))
                                 .foregroundStyle(Theme.foreground.color)
                                 .cssLineHeight(28, size: 18)
                                 .accessibilityAddTraits(.isHeader)
@@ -160,7 +160,7 @@ private struct BlockView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
                         // The web's disc: about 5 points across.
                         Text("•")
-                            .font(.system(size: 20))
+                            .font(.casy(size: 20))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .frame(width: 20, alignment: .center)
                             .accessibilityHidden(true)
@@ -173,7 +173,7 @@ private struct BlockView: View {
 
     private func paragraph(_ words: String) -> some View {
         Text(HelpPages.text(words, size: 14))
-            .font(.system(size: 14))
+            .font(.casy(size: 14))
             .foregroundStyle(Theme.mutedForeground.color)
             .cssLineHeight(22.75, size: 14)
             .fixedSize(horizontal: false, vertical: true)
@@ -197,12 +197,12 @@ struct HowItWorksScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(c.eyebrow)
                     .textCase(.uppercase)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.casy(size: 13, weight: .semibold))
                     .tracking(0.33)
                     .foregroundStyle(Theme.primary.color)
                     .cssLineHeight(19.5, size: 13)
                 Text(c.title)
-                    .font(.system(size: 28, weight: .bold))
+                    .font(.casy(size: 28, weight: .bold))
                     .tracking(-0.7)
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(35, size: 28)
@@ -210,7 +210,7 @@ struct HowItWorksScreen: View {
                     .padding(.top, 8)
                     .accessibilityAddTraits(.isHeader)
                 Text(c.intro)
-                    .font(.system(size: 16))
+                    .font(.casy(size: 16))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(26, size: 16)
                     .fixedSize(horizontal: false, vertical: true)
@@ -225,7 +225,7 @@ struct HowItWorksScreen: View {
                     .padding(.top, 40)
                 Button(action: closeSheet) {
                     HStack(spacing: 8) {
-                        Text(c.plan).font(.system(size: 17, weight: .semibold))
+                        Text(c.plan).font(.casy(size: 17, weight: .semibold))
                         LucideIcon("arrow-right", size: 20)
                     }
                     .foregroundStyle(Theme.primary.color)
@@ -259,7 +259,7 @@ struct HowItWorksScreen: View {
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Theme.primary.color.opacity(0.1)))
                 Text(verbatim: "\(i + 1)")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.casy(size: 11, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 20, height: 20)
                     .background(Circle().fill(Theme.cta.color))
@@ -278,11 +278,11 @@ struct HowItWorksScreen: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(step.title)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.casy(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(25.5, size: 17)
                 Text(step.body)
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(24.375, size: 15)
                     .fixedSize(horizontal: false, vertical: true)
@@ -300,13 +300,13 @@ struct HowItWorksScreen: View {
             HStack(spacing: 8) {
                 LucideIcon("eye-off", size: 20).foregroundStyle(Theme.primary.color)
                 Text(c.neverSeesTitle)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.casy(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(25.5, size: 17)
             }
             .accessibilityAddTraits(.isHeader)
             Text(HelpPages.text("\(c.neverSeesBody) [\(c.privacyLink)](/privacy).", size: 15))
-                .font(.system(size: 15))
+                .font(.casy(size: 15))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .tint(Theme.foreground.color)
                 .cssLineHeight(24.375, size: 15)

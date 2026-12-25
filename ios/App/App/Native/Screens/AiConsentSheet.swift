@@ -186,7 +186,7 @@ struct AiConsentSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .padding(.bottom, 8)
             } else {
@@ -195,7 +195,7 @@ struct AiConsentSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(paragraphs, id: \.self) { paragraph in
                     Text(Self.linked(paragraph))
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .tint(Theme.mutedForeground.color)
                         .foregroundStyle(Theme.mutedForeground.color)
                         .cssLineHeight(20, size: 14)

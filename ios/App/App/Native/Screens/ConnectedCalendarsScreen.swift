@@ -56,11 +56,11 @@ struct ConnectedCalendarsScreen: View {
                 if importFirst {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(CasyStrings.phoneNeedTitle)
-                            .font(.system(size: 24, weight: .heavy))
+                            .font(.casy(size: 24, weight: .heavy))
                             .foregroundStyle(Theme.foreground.color)
                         OnlyTimesDemo()
                         Text(CasyStrings.phoneNeedBody)
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .cssLineHeight(20, size: 14)
                             .foregroundStyle(Theme.mutedForeground.color)
                     }
@@ -434,7 +434,7 @@ private struct AccountRow: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(account.account_label ?? CasyStrings.unknownAccount)
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.casy(size: 15, weight: .medium))
                             .foregroundStyle(Theme.foreground.color)
                             .cssLineHeight(22.5, size: 15)
                             .lineLimit(1)
@@ -443,13 +443,13 @@ private struct AccountRow: View {
                                 .joined(separator: " · "))
                             + Text(account.sync_error != nil && !needsReconnect ? " \(CasyStrings.lastSyncFailed)" : "")
                             .foregroundStyle(Theme.amber700.color))
-                            .font(.system(size: 13))
+                            .font(.casy(size: 13))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .cssLineHeight(19.5, size: 13)
                             .fixedSize(horizontal: false, vertical: true)
                         if needsReconnect {
                             Text(account.provider == "ics" ? CasyStrings.linkStopped : CasyStrings.accessExpired)
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.casy(size: 12, weight: .medium))
                                 .foregroundStyle(Theme.amber700.color)
                                 .cssLineHeight(16, size: 12)
                                 .padding(.top, 2)
@@ -820,7 +820,7 @@ private struct FormFootnote: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12))
+            .font(.casy(size: 12))
             .foregroundStyle(Theme.mutedForeground.color)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 4)
@@ -840,7 +840,7 @@ private struct AboutFold: View {
             } label: {
                 HStack(spacing: 6) {
                     LucideIcon("lock", size: 14)
-                    Text(title).font(.system(size: 14, weight: .medium))
+                    Text(title).font(.casy(size: 14, weight: .medium))
                     LucideIcon("chevron-down", size: 14)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }
@@ -850,7 +850,7 @@ private struct AboutFold: View {
             .buttonStyle(.plain)
             if open {
                 Text(text)
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .fixedSize(horizontal: false, vertical: true)
             }

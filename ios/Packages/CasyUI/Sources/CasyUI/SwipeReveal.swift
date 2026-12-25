@@ -43,7 +43,7 @@
             ZStack(alignment: .trailing) {
                 Button(action: onPress) {
                     Text(label)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.casy(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: Self.width)
                         .frame(maxHeight: .infinity)

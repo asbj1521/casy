@@ -23,7 +23,7 @@ struct DeleteAccountScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(CasyStrings.deleteAccountIntro)
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(20, size: 14)
                     .fixedSize(horizontal: false, vertical: true)
@@ -33,7 +33,7 @@ struct DeleteAccountScreen: View {
                     HStack(spacing: 8) {
                         LucideIcon("trash", size: 16)
                         Text(CasyStrings.deleteAccountButton)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.casy(size: 14, weight: .semibold))
                             .cssLineHeight(20, size: 14)
                     }
                     .foregroundStyle(Theme.red700.color)
@@ -86,13 +86,13 @@ private struct DeleteAccountAsk: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CasyStrings.deleteAccountPrompt(CasyStrings.deleteAccountWord))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.casy(size: 15, weight: .medium))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(22.5, size: 15)
                 TextField("", text: $typed)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.foreground.color)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)

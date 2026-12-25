@@ -21,12 +21,12 @@ private struct GuideFrame<Content: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(eyebrow)
                     .textCase(.uppercase)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.casy(size: 14, weight: .semibold))
                     .tracking(0.35)
                     .foregroundStyle(Theme.primary.color)
                     .cssLineHeight(20, size: 14)
                 Text(title)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.casy(size: 24, weight: .bold))
                     .tracking(-0.6)
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(32, size: 24)
@@ -34,7 +34,7 @@ private struct GuideFrame<Content: View>: View {
                     .padding(.top, 8)
                     .accessibilityAddTraits(.isHeader)
                 Text(intro)
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(20, size: 14)
                     .fixedSize(horizontal: false, vertical: true)
@@ -70,20 +70,20 @@ private struct GuideCard<Visual: View>: View {
                     if let badge {
                         Text(badge)
                             .textCase(.uppercase)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.casy(size: 12, weight: .semibold))
                             .tracking(0.3)
                             .foregroundStyle(Theme.primary.color)
                             .cssLineHeight(16, size: 12)
                     }
                     Text(title)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.casy(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.foreground.color)
                         .cssLineHeight(24, size: 16)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let body_ {
                         Text(body_)
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .cssLineHeight(22.75, size: 14)
                             .fixedSize(horizontal: false, vertical: true)
@@ -122,7 +122,7 @@ private struct AddressRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(verbatim: address)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.casy(size: 12, design: .monospaced))
                 .foregroundStyle(Theme.foreground.color)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -138,7 +138,7 @@ private struct AddressRow: View {
                 } label: {
                     HStack(spacing: 4) {
                         LucideIcon(copied ? "check" : "copy", size: 16)
-                        Text(copied ? CasyStrings.copied : CasyStrings.copy).font(.system(size: 14))
+                        Text(copied ? CasyStrings.copied : CasyStrings.copy).font(.casy(size: 14))
                     }
                     .foregroundStyle(Theme.primary.color)
                     .fixedSize()
@@ -208,7 +208,7 @@ struct AppleGuideScreen: View {
                             .padding(.top, 2)
                             .accessibilityHidden(true)
                         Text(c.safe)
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .cssLineHeight(20, size: 14)
                             .fixedSize(horizontal: false, vertical: true)
@@ -217,7 +217,7 @@ struct AppleGuideScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.secondary.color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     Text(HelpPages.text(c.revoke, size: 12))
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
@@ -259,7 +259,7 @@ struct AppleGuideScreen: View {
     private func numbered<Words: View>(_ n: Int, @ViewBuilder words: () -> Words) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text(verbatim: "\(n)")
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                .font(.casy(size: 12, weight: .semibold).monospacedDigit())
                 .foregroundStyle(Theme.primary.color)
                 .frame(width: 24, height: 24)
                 .background(Circle().fill(Theme.primary.color.opacity(0.1)))
@@ -272,7 +272,7 @@ struct AppleGuideScreen: View {
 
     private func stepText(_ words: String) -> some View {
         Text(words)
-            .font(.system(size: 14))
+            .font(.casy(size: 14))
             .foregroundStyle(Theme.foreground.color)
             .cssLineHeight(22.75, size: 14)
             .fixedSize(horizontal: false, vertical: true)
@@ -292,7 +292,7 @@ private struct FoldOut: View {
             } label: {
                 HStack(spacing: 8) {
                     Text(title)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.casy(size: 14, weight: .medium))
                         .foregroundStyle(Theme.foreground.color)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -309,7 +309,7 @@ private struct FoldOut: View {
             if open {
                 Rectangle().fill(Theme.border.color).frame(height: 1)
                 Text(text)
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(22.75, size: 14)
                     .fixedSize(horizontal: false, vertical: true)
@@ -341,7 +341,7 @@ struct LinkGuideScreen: View {
                     .padding(.top, 2)
                     .accessibilityHidden(true)
                 Text(c.warning)
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(20, size: 14)
                     .fixedSize(horizontal: false, vertical: true)
@@ -379,7 +379,7 @@ struct LinkGuideScreen: View {
             panel(m.sharing) {
                 VStack(spacing: 12) {
                     HStack {
-                        Text(m.publicCalendar).font(.system(size: 14)).foregroundStyle(Theme.foreground.color)
+                        Text(m.publicCalendar).font(.casy(size: 14)).foregroundStyle(Theme.foreground.color)
                         Spacer()
                         Capsule().fill(Theme.primary.color).frame(width: 36, height: 20)
                             .overlay(alignment: .trailing) {
@@ -394,7 +394,7 @@ struct LinkGuideScreen: View {
             panel(m.integrate) {
                 HStack {
                     Text(m.secretAddress)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.casy(size: 14, weight: .medium))
                         .foregroundStyle(Theme.primary.color)
                     Spacer()
                     LucideIcon("copy", size: 16).foregroundStyle(Theme.primary.color)
@@ -409,7 +409,7 @@ struct LinkGuideScreen: View {
             panel(m.publishTitle) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(m.canView)
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
@@ -417,7 +417,7 @@ struct LinkGuideScreen: View {
                         .background(Theme.secondary.color.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.border.color))
                     Text(m.publish)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.casy(size: 12, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -431,7 +431,7 @@ struct LinkGuideScreen: View {
                 WrapLayout(spacing: 8) {
                     ForEach(m.keywords, id: \.self) { word in
                         Text(word)
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .foregroundStyle(Theme.foreground.color)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 4)
@@ -440,7 +440,7 @@ struct LinkGuideScreen: View {
                     }
                 }
                 Text(HelpPages.text(m.looksLike))
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -458,7 +458,7 @@ struct LinkGuideScreen: View {
                 VStack(spacing: 0) {
                     ForEach(Array(m.sidebar.enumerated()), id: \.offset) { i, name in
                         Text(name)
-                            .font(.system(size: 14, weight: i == 1 ? .medium : .regular))
+                            .font(.casy(size: 14, weight: i == 1 ? .medium : .regular))
                             .foregroundStyle(i == 1 ? Theme.primary.color : Theme.mutedForeground.color)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
@@ -473,14 +473,14 @@ struct LinkGuideScreen: View {
                 Rectangle().fill(Theme.border.color).frame(width: 1)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(m.getInfo)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .foregroundStyle(Theme.primary.color)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .background(Theme.primary.color.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
                     Text(m.unsubscribe)
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -496,7 +496,7 @@ struct LinkGuideScreen: View {
             Rectangle().fill(Theme.border.color).frame(height: 1)
             HStack {
                 Text(verbatim: "webcal://timetable.school.edu/feed/1234.ics")
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.casy(size: 12, design: .monospaced))
                     .foregroundStyle(Theme.foreground.color)
                     .lineLimit(1)
                 Spacer(minLength: 8)
@@ -515,7 +515,7 @@ struct LinkGuideScreen: View {
     private func panel<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.casy(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)

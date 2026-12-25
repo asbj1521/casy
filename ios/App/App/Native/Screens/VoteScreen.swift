@@ -78,7 +78,7 @@ struct VoteScreen: View {
                 .padding(.top, 20)
                 if mustChoose {
                     Text(mine ? CasyStrings.eventsChooseNow : CasyStrings.eventsWaitingForChoice(event.createdBy.name))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.casy(size: 15, weight: .medium))
                         .foregroundStyle(Theme.foreground.color)
                         .padding(.top, 16)
                 }
@@ -102,7 +102,7 @@ struct VoteScreen: View {
                             Countdown(until: end)
                         } else {
                             Text(CasyStrings.voteDeadlineUntilAll)
-                                .font(.system(size: 13))
+                                .font(.casy(size: 13))
                                 .foregroundStyle(Theme.mutedForeground.color)
                         }
                     }
@@ -323,13 +323,13 @@ struct VoteScreen: View {
                 .padding(.top, 8)
             VStack(alignment: .leading, spacing: 0) {
                 Text(CasyStrings.eventTitle(event.title))
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.casy(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .lineLimit(1)
                     .cssLineHeight(25.5, size: 17)
                 if let sharedTime {
                     Text(sharedTime)
-                        .font(.system(size: 15).monospacedDigit())
+                        .font(.casy(size: 15).monospacedDigit())
                         .foregroundStyle(Theme.mutedForeground.color)
                         .lineLimit(1)
                         .fixedSize()
@@ -359,7 +359,7 @@ struct VoteScreen: View {
             HStack(spacing: 8) {
                 LucideIcon(done ? "bell-ring" : "bell", size: 16)
                 Text(done ? CasyStrings.remindDone : CasyStrings.remindButton(waiting))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -386,7 +386,7 @@ struct VoteScreen: View {
                                     .accessibilityLabel(mustChoose ? CasyStrings.eventsBestPick : CasyStrings.eventsAhead)
                             }
                             Text(label)
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.casy(size: 15, weight: .medium))
                                 .foregroundStyle(Theme.foreground.color)
                                 .lineLimit(1)
                                 .cssLineHeight(22.5, size: 15)
@@ -416,7 +416,7 @@ struct VoteScreen: View {
                         }
                     }
                     .buttonStyle(.borderless)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
                 }
             }
@@ -601,10 +601,10 @@ private struct Countdown: View {
                 LucideIcon("timer", size: 14).accessibilityHidden(true)
                 Text(CasyStrings.eventsSettlesIn)
                 Text(formatCountdown(until - now))
-                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .font(.casy(size: 13, weight: .semibold).monospacedDigit())
                     .foregroundStyle(Theme.foreground.color)
             }
-            .font(.system(size: 13))
+            .font(.casy(size: 13))
             .foregroundStyle(Theme.mutedForeground.color)
         }
     }
@@ -654,7 +654,7 @@ struct PlaceNoteView: View {
         HStack(alignment: .top, spacing: 6) {
             LucideIcon(icon, size: 16).foregroundStyle(tint).padding(.top, 2)
             Text(verbatim: words)
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(text)
                 .cssLineHeight(20, size: 14)
                 .fixedSize(horizontal: false, vertical: true)

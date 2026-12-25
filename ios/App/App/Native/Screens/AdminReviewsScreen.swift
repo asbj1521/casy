@@ -164,12 +164,12 @@ struct AdminReviewCards: View {
                         .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
                         .animation(.easeOut(duration: 0.15), value: open.wrappedValue)
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.casy(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.foreground.color)
                         .cssLineHeight(20, size: 14)
                     if let count {
                         Text(verbatim: "\(count)")
-                            .font(.system(size: 12).monospacedDigit())
+                            .font(.casy(size: 12).monospacedDigit())
                             .foregroundStyle(Theme.mutedForeground.color)
                     }
                     Spacer(minLength: 0)
@@ -195,7 +195,7 @@ struct AdminReviewCards: View {
     /// What it is for (12 muted), and the list's state when there is no list.
     @ViewBuilder private func opening(intro: String, loaded: Bool, error: String?, none: String?) -> some View {
         Text(intro)
-            .font(.system(size: 12))
+            .font(.casy(size: 12))
             .foregroundStyle(Theme.mutedForeground.color)
             .cssLineHeight(16, size: 12)
             .fixedSize(horizontal: false, vertical: true)
@@ -204,13 +204,13 @@ struct AdminReviewCards: View {
         } else if !loaded {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(CasyStrings.adminLoading).font(.system(size: 14))
+                Text(CasyStrings.adminLoading).font(.casy(size: 14))
             }
             .foregroundStyle(Theme.mutedForeground.color)
             .padding(.top, 12)
         } else if let none {
             Text(none)
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .padding(.top, 12)
         }
@@ -242,7 +242,7 @@ struct AdminReviewCards: View {
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(CasyStrings.adminReportKind(r.kind)) · \(CasyStrings.reportReason(r.reason))")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.casy(size: 14, weight: .medium))
                     .foregroundStyle(Theme.foreground.color)
                 ForEach([c.groupName, c.groupDescription].compactMap { $0 }.filter { !$0.isEmpty }, id: \.self) {
                     Text($0).foregroundStyle(Theme.mutedForeground.color)
@@ -266,11 +266,11 @@ struct AdminReviewCards: View {
                     Text("“\(note)”").italic().foregroundStyle(Theme.foreground.color).padding(.top, 4)
                 }
                 Text(formatDayMonth(r.createdAt, lang))
-                    .font(.system(size: 11))
+                    .font(.casy(size: 11))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.top, 4)
             }
-            .font(.system(size: 14))
+            .font(.casy(size: 14))
             .lineSpacing(20 - 14 * 1.193)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -325,7 +325,7 @@ struct AdminPhoneCheck: View {
                 .opacity(checking ? 0.6 : 1)
             if let answer {
                 Text(verbatim: answer)
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(.casy(size: 13, design: .monospaced))
                     .foregroundStyle(Theme.foreground.color)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)

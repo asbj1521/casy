@@ -383,7 +383,7 @@ struct HomeVotePanel: View {
                         if isFolded {
                             Button(action: later) {
                                 Text(CasyStrings.voteLater)
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(.casy(size: 15, weight: .semibold))
                                     .foregroundStyle(Theme.primary.color)
                                     .padding(.horizontal, 16)
                                     .frame(minHeight: 44)
@@ -399,7 +399,7 @@ struct HomeVotePanel: View {
                     AnswerButtons(tight: short) { deck.answer($0) }
                     if !deck.hintSeen && deck.index == 0 && deck.givenNone {
                         Text(CasyStrings.voteHint)
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .multilineTextAlignment(.center)
                             .cssLineHeight(16, size: 12)
@@ -422,12 +422,12 @@ struct HomeVotePanel: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: CasyStrings.eventTitle(deck.event.title))
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.casy(size: 17, weight: .bold))
                     .foregroundStyle(Theme.foreground.color)
                     .lineLimit(1)
                     .frame(height: 25.5)
                 Text(verbatim: deck.event.group.name)
-                    .font(.system(size: 13))
+                    .font(.casy(size: 13))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .lineLimit(1)
                     .frame(height: 19.5)
@@ -446,7 +446,7 @@ struct HomeVotePanel: View {
             // Over the question it only leaves that unsaid: the vote is answered, not put away.
             Button(action: { if asksWhy { whyAnswered = true } else { later() } }) {
                 Text(CasyStrings.voteDone)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -570,12 +570,12 @@ struct HomeVotePanel: View {
     private var thanks: some View {
         VStack(spacing: 4) {
             Text(whySent ? CasyStrings.reasonSent(deck.event.createdBy.name) : CasyStrings.voteDoneTitle)
-                .font(.system(size: 20, weight: .bold))
+                .font(.casy(size: 20, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)
             let waiting = stillToAnswer(deck.event, now: deck.now)
             if !waiting.isEmpty {
                 Text(CasyStrings.voteWaitingFor(nameList(waiting, lang)))
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.mutedForeground.color)
             }
         }
@@ -782,7 +782,7 @@ struct SwipeCard<Content: View>: View {
     /// 24 extrabold, uppercase, tracked, in a 3 point ring rounded 8.
     private func stamp(_ word: String, color: Color, text: Color) -> some View {
         Text(verbatim: word.uppercased())
-            .font(.system(size: 24, weight: .heavy))
+            .font(.casy(size: 24, weight: .heavy))
             .tracking(0.6)
             .foregroundStyle(text)
             .padding(.horizontal, 8)
@@ -833,7 +833,7 @@ struct AnswerButtons: View {
             .accessibilityLabel(CasyStrings.voteAnswerLong(response.rawValue))
             .accessibilityIdentifier("vote.\(response.rawValue)")
             Text(word)
-                .font(.system(size: 11, weight: .medium))
+                .font(.casy(size: 11, weight: .medium))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .accessibilityHidden(true)
         }
@@ -883,7 +883,7 @@ struct VoteCardFace: View {
             HStack(spacing: 8) {
                 Text(CasyStrings.voteDateOf(position, total).uppercased())
                     .accessibilityLabel(CasyStrings.voteDateOf(position, total))
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.casy(size: 12, weight: .bold))
                     .tracking(0.3)
                     .foregroundStyle(Theme.primary.color)
                     .frame(height: 16)
@@ -891,7 +891,7 @@ struct VoteCardFace: View {
                 if let score = date.matchScore { match(Int(score.rounded())) }
             }
             Text(verbatim: headline.lines.joined(separator: " "))
-                .font(.system(size: 22, weight: .heavy))
+                .font(.casy(size: 22, weight: .heavy))
                 .tracking(-0.55)
                 .foregroundStyle(Theme.foreground.color)
                 .cssLineHeight(24.2, size: 22)
@@ -901,14 +901,14 @@ struct VoteCardFace: View {
             // so the faces always stay inside the card (#214).
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: headline.time)
-                    .font(.system(size: 17))
+                    .font(.casy(size: 17))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(25.5, size: 17)
                 if let mine = yourTime(
                     event.settings.kind, start: date.start, end: date.end, lang, viewerZone: TimeZone.current.identifier)
                 {
                     Text(CasyStrings.timeZoneYours(mine))
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .foregroundStyle(Theme.mutedForeground.color)
                 }
                 // The group's home zone (#94): its times there, when it isn't Danish time.
@@ -917,7 +917,7 @@ struct VoteCardFace: View {
                         verbatim: "\(CasyStrings.eventsTimesIn(zoneCity(zone))): "
                             + "\(formatTime(date.start, zone))-\(formatTime(date.end, zone))"
                     )
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.casy(size: 14, weight: .medium))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .accessibilityIdentifier("event.zoneTimes")
                 }
@@ -927,12 +927,12 @@ struct VoteCardFace: View {
                         LucideIcon("refresh-cw", size: 13)
                         Text(describeRepeat(rule, at: start, lang))
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.casy(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
                     .cssLineHeight(20, size: 14)
                 }
                 Text(CasyStrings.inDays(daysAway))
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(20, size: 14)
                 if let clash = HomeModel.shared.clash(start: instantOrZero(date.start), end: instantOrZero(date.end)) {
@@ -947,7 +947,7 @@ struct VoteCardFace: View {
                             .cssLineHeight(20, size: 14)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.casy(size: 14, weight: .medium))
                     .padding(.top, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier(clash.maybe ? "vote.unsure" : "vote.clash")
@@ -964,7 +964,7 @@ struct VoteCardFace: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let yours {
                     Text(CasyStrings.voteYouAnswered(CasyStrings.voteAnswerWord(yours.rawValue)))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.casy(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.foreground.color)
                         .cssLineHeight(20, size: 14)
                         .padding(.bottom, 8)
@@ -976,7 +976,7 @@ struct VoteCardFace: View {
                         }
                         if others.count > Self.faces {
                             Text(verbatim: "+\(others.count - Self.faces)")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.casy(size: 12, weight: .medium))
                                 .foregroundStyle(Theme.mutedForeground.color)
                         }
                     }
@@ -1008,7 +1008,7 @@ struct VoteCardFace: View {
             ? (Theme.emerald100.color, Theme.emerald800.color)
             : score >= 60 ? (Theme.amber100.color, Theme.amber800.color) : (Theme.rose100.color, Theme.rose800.color)
         return Text(CasyStrings.voteMatchScore(score))
-            .font(.system(size: 12, weight: .semibold))
+            .font(.casy(size: 12, weight: .semibold))
             .foregroundStyle(text)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
@@ -1088,7 +1088,7 @@ struct ImportantClashLines: View {
         var text = AttributedString(sentence(c))
         if onShow != nil {
             var link = AttributedString(open ? CasyStrings.clashHide : CasyStrings.clashShow)
-            link.font = .system(size: 14, weight: .semibold)
+            link.font = .casy(size: 14, weight: .semibold)
             link.underlineStyle = .single
             text += AttributedString(" ") + link
         }
@@ -1097,7 +1097,7 @@ struct ImportantClashLines: View {
             HStack(alignment: .top, spacing: 6) {
                 LucideIcon("triangle-alert", size: 16).padding(.top, 2)
                 Text(text)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.casy(size: 14, weight: .medium))
                     .cssLineHeight(20, size: 14)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1109,7 +1109,7 @@ struct ImportantClashLines: View {
             }
             if open {
                 Text(CasyStrings.clashDetail(c.event.title, day: dayLabel(c.event.start, lang), time: time))
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.foreground.color)
                     .padding(.leading, 22)
                     .transition(.opacity)

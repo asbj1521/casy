@@ -26,7 +26,7 @@ struct PushAskSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CasyStrings.pushAskNote)
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(16, size: 12)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,12 +84,12 @@ struct UpdateRequiredScreen: View {
             LucideIcon("circle-arrow-up", size: 56, stroke: 1.5)
                 .foregroundStyle(Theme.primary.color)
             Text(CasyStrings.updateTitle)
-                .font(.system(size: 24, weight: .bold))
+                .font(.casy(size: 24, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)
                 .cssLineHeight(32, size: 24)
                 .accessibilityAddTraits(.isHeader)
             Text(CasyStrings.updateBody)
-                .font(.system(size: 15))
+                .font(.casy(size: 15))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .cssLineHeight(22.5, size: 15)
                 .frame(maxWidth: 384)
@@ -97,7 +97,7 @@ struct UpdateRequiredScreen: View {
             if let storeURL {
                 Button { openURL(storeURL) } label: {
                     Text(CasyStrings.updateButton)
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.casy(size: 15, weight: .bold))
                         .foregroundStyle(.white)
                         .cssLineHeight(22.5, size: 15)
                         .padding(.horizontal, 24)

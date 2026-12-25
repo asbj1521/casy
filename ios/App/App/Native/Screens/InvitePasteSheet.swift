@@ -39,7 +39,7 @@ struct InvitePasteSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 if found {
                     Text(missed ? CasyStrings.invitePasteGone : CasyStrings.invitePasteWaiting)
-                        .font(.system(size: 15))
+                        .font(.casy(size: 15))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .cssLineHeight(22.5, size: 15)
                         .fixedSize(horizontal: false, vertical: true)
@@ -58,7 +58,7 @@ struct InvitePasteSheet: View {
                     .accessibilityIdentifier("invitePaste.field")
                     if missed || (!text.trimmingCharacters(in: .whitespaces).isEmpty && written == nil) {
                         Text(CasyStrings.invitePasteNone)
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .cssLineHeight(16, size: 12)
                             .fixedSize(horizontal: false, vertical: true)

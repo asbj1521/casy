@@ -17,9 +17,8 @@ struct TogetherRuleBar: View {
     static let faces: CGFloat = 46
 
     private let model = TogetherModel.shared
-    @ScaledMetric(relativeTo: .subheadline) private var scaled: CGFloat = 15
     /// No larger than the rule and its day have room for side by side, so all of it is one size.
-    private var textSize: CGFloat { min(scaled, 19) }
+    private var textSize: CGFloat { min(TextSize.scaled(15), 19) }
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
     /// From the fewest to everyone, each with the first time it gives.

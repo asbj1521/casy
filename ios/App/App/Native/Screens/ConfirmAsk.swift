@@ -32,19 +32,19 @@ struct ConfirmAsk: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text(message)
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(22.5, size: 15)
                     .fixedSize(horizontal: false, vertical: true)
                 if let typeToConfirm {
                     Text(typeToConfirm.prompt)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .foregroundStyle(Theme.foreground.color)
                         .padding(.top, 12)
                     TextField("", text: $typed)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .foregroundStyle(Theme.foreground.color)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -262,7 +262,7 @@ struct OutlineCapsule: View {
                         )
                 }
                 Text(label)
-                    .font(.system(size: small ? 12 : 14, weight: small ? .medium : .semibold))
+                    .font(.casy(size: small ? 12 : 14, weight: small ? .medium : .semibold))
                     .cssLineHeight(small ? 16 : 20, size: small ? 12 : 14)
             }
             .foregroundStyle(color)

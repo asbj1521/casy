@@ -21,7 +21,6 @@ public struct CasyField: View {
     @Binding private var text: String
     @FocusState private var focused: Bool
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 48
-    @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
 
     public init(
         _ label: String?,
@@ -48,7 +47,7 @@ public struct CasyField: View {
             if let label {
                 Text(label)
                     .textCase(.uppercase)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.casy(size: 12, weight: .medium))
                     .tracking(0.3)
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(16, size: 12)
@@ -56,7 +55,7 @@ public struct CasyField: View {
                     .accessibilityHidden(true)
             }
             field
-                .font(.system(size: textSize, weight: weight))
+                .font(.casy(size: 17, weight: weight))
                 .foregroundStyle(Theme.foreground.color)
                 .textFieldStyle(.plain)
                 .focused($focused)
@@ -271,7 +270,7 @@ public struct Notice: View {
                 .padding(.top, 2)
                 .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .cssLineHeight(20, size: 14)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

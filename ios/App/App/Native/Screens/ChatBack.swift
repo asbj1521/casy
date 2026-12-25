@@ -46,7 +46,7 @@ struct ChatBack: View {
                             if sharing {
                                 ProgressView().tint(.white)
                             } else {
-                                Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                                Image(systemName: "arrow.up").font(.casy(size: 17, weight: .bold)).foregroundStyle(.white)
                             }
                         }
                 }
@@ -55,7 +55,7 @@ struct ChatBack: View {
             .overlay(alignment: .bottomTrailing) {
                 // Under the bubble, as Messages says "Leveret": what a tap does.
                 Text(CasyStrings.chatBackSend)
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.trailing, 46)
                     .offset(y: 18)
@@ -85,7 +85,7 @@ struct ChatBack: View {
     private func bubble(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: message)
-                .font(.system(size: 16, weight: .medium))
+                .font(.casy(size: 16, weight: .medium))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
             // The link that goes with it: to the event.
@@ -93,7 +93,7 @@ struct ChatBack: View {
                 LucideIcon("link-2", size: 11)
                 Text(verbatim: event.title).lineLimit(1)
             }
-            .font(.system(size: 12))
+            .font(.casy(size: 12))
             .foregroundStyle(.white.opacity(0.8))
         }
         .padding(.horizontal, 14)

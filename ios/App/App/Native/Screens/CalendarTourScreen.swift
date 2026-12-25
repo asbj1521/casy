@@ -158,7 +158,7 @@ struct CalendarTourScreen: View {
 
                 // The web's `mb-2 mt-4 px-1`, 12 semibold, capitals drawn only.
                 Text(CasyStrings.tourCategory)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.casy(size: 12, weight: .semibold))
                     .tracking(0.3)
                     .textCase(.uppercase)
                     .foregroundStyle(Theme.mutedForeground.color)
@@ -190,7 +190,7 @@ struct CalendarTourScreen: View {
                             LucideIcon("plus", size: 16)
                             Text(CasyStrings.calendarsNewCategory).lineLimit(1)
                         }
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.casy(size: 15, weight: .medium))
                         .foregroundStyle(Theme.primary.color)
                         .padding(.horizontal, 12)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -264,12 +264,12 @@ private struct TourCard: View {
             Spacer(minLength: 0)
             // 26 extrabold at 1.1, tracking-tight; then 13 medium at 90 %.
             Text(calendar.name)
-                .font(.system(size: 26, weight: .heavy))
+                .font(.casy(size: 26, weight: .heavy))
                 .tracking(-0.65)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
             Text([calendar.account, CasyStrings.tourEvents(calendar.total)].compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 13, weight: .medium))
+                .font(.casy(size: 13, weight: .medium))
                 .lineLimit(1)
                 .opacity(0.9)
         }
@@ -299,14 +299,14 @@ private struct CategoryChoice: View {
                         LucideIcon("sparkles", size: 12).foregroundStyle(Theme.amber500.color)
                         Text(CasyStrings.guessed)
                     }
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .fontWeight(.regular)
                     .foregroundStyle(Theme.mutedForeground.color)
                 }
                 Spacer(minLength: 0)
                 if checked { LucideIcon("check", size: 16, stroke: 3) }
             }
-            .font(.system(size: 15, weight: checked ? .semibold : .regular))
+            .font(.casy(size: 15, weight: checked ? .semibold : .regular))
             .foregroundStyle(checked ? Theme.primary.color : Theme.foreground.color)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -338,7 +338,7 @@ private struct TourSlider: View {
         VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Text(CasyStrings.tourImportance)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.casy(size: 12, weight: .semibold))
                     .tracking(0.3)
                     .textCase(.uppercase)
                     .foregroundStyle(Theme.mutedForeground.color)
@@ -357,7 +357,7 @@ private struct TourSlider: View {
                         Text(CasyStrings.priorityLevelsHelp)
                         Text("\(CasyStrings.tourOff): \(CasyStrings.tourOffEffect)")
                     }
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.foreground.color)
                     .padding(16)
                     .frame(idealWidth: 320)
@@ -394,7 +394,7 @@ private struct TourSlider: View {
             .accessibilityIdentifier("tour.slider")
             .sensoryFeedback(.selection, trigger: stop)
             Text(name(stop))
-                .font(.system(size: 15, weight: .semibold))
+                .font(.casy(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.foreground.color)
                 .accessibilityHidden(true)
         }

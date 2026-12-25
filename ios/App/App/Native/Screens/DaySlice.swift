@@ -112,14 +112,14 @@ struct DaySlice: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 Text(verbatim: CasyStrings.dayWeek(isoWeekNumber(midnight, appTimeZone)))
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .frame(width: Self.gutter)
                 Text(
                     verbatim:
                         "\(weekdayName(midnight, lang)) \(local.day)\(sep) \(monthShortName(midnight, lang))\(otherYear(midnight, now: Native.now))"
                 )
-                .font(.system(size: 15, weight: .semibold))
+                .font(.casy(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.primary.color)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
@@ -173,7 +173,7 @@ struct DaySlice: View {
                     .frame(width: width, height: 1)
                     .offset(x: Self.gutter, y: top)
                 Text(verbatim: formatClockMinutes((h % 24) * 60))
-                    .font(.system(size: 12).monospacedDigit())
+                    .font(.casy(size: 12).monospacedDigit())
                     .foregroundStyle(Theme.mutedForeground.color)
                     .frame(width: Self.gutter - 6, height: 16, alignment: .trailing)
                     .offset(y: top - 8)
@@ -208,12 +208,12 @@ struct DaySlice: View {
                 .overlay(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(label)
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.casy(size: 13, weight: .bold))
                             .lineLimit(1)
                             .frame(height: 18)
                         if px >= 40 {
                             Text(verbatim: "\(formatTime(isoString(start)))-\(formatTime(isoString(end)))")
-                                .font(.system(size: 12).monospacedDigit())
+                                .font(.casy(size: 12).monospacedDigit())
                         }
                     }
                     .foregroundStyle(Theme.primary.color)
@@ -240,13 +240,13 @@ struct DaySlice: View {
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: name)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.casy(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .frame(height: 17)
                     if let time {
                         HStack(spacing: 2) {
                             LucideIcon("clock", size: 12)
-                            Text(verbatim: time).font(.system(size: 12).monospacedDigit()).lineLimit(1)
+                            Text(verbatim: time).font(.casy(size: 12).monospacedDigit()).lineLimit(1)
                         }
                         .frame(height: 18)
                         .opacity(0.9)
@@ -264,7 +264,7 @@ struct DaySlice: View {
     private func chip(_ name: String, rgb: String) -> some View {
         let dark = scheme == .dark
         return Text(name)
-            .font(.system(size: 12, weight: .semibold))
+            .font(.casy(size: 12, weight: .semibold))
             .foregroundStyle(Color(rgb: CasyCore.shade(rgb, dark: dark)))
             .lineLimit(1)
             .padding(.horizontal, 4)

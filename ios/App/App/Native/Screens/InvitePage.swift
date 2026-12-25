@@ -56,7 +56,7 @@ struct InvitePage<Shown, Details: View>: View {
                 Button(action: home) {
                     HStack(spacing: 0) {
                         LucideIcon("chevron-left", size: 24)
-                        Text(CasyStrings.joinHome).font(.system(size: 15))
+                        Text(CasyStrings.joinHome).font(.casy(size: 15))
                     }
                     .foregroundStyle(Theme.primary.color)
                     .padding(.vertical, 4)
@@ -87,7 +87,7 @@ struct InvitePage<Shown, Details: View>: View {
                 ProgressView()
                 Text(CasyStrings.joinOpening).cssLineHeight(24, size: 16)
             }
-            .font(.system(size: 16))
+            .font(.casy(size: 16))
             .foregroundStyle(Theme.mutedForeground.color)
         case .broken(let reason): broken(reason)
         case .shown(let shown): VStack(spacing: 0) { details(shown) }
@@ -102,7 +102,7 @@ struct InvitePage<Shown, Details: View>: View {
                 .foregroundStyle(Theme.red600.color)
                 .frame(width: 48, height: 48)
             Text(CasyStrings.joinBroken)
-                .font(.system(size: 17, weight: .bold))
+                .font(.casy(size: 17, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)
                 // The body's 1.5, inherited: no line height of its own on the web.
                 .cssLineHeight(25.5, size: 17)
@@ -111,7 +111,7 @@ struct InvitePage<Shown, Details: View>: View {
                 .padding(.top, 8)
             Button(action: home) {
                 Text(CasyStrings.joinGoToCasy)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
@@ -137,7 +137,7 @@ struct InviteText: View {
 
     var body: some View {
         Text(words)
-            .font(.system(size: 15))
+            .font(.casy(size: 15))
             .foregroundStyle(color)
             .cssLineHeight(22.5, size: 15)
             .fixedSize(horizontal: false, vertical: true)
@@ -163,7 +163,6 @@ struct InviteAnswer: View {
     let waiting: Bool
     let action: () -> Void
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 56
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
 
     var body: some View {
         Button(action: action) {
@@ -171,7 +170,7 @@ struct InviteAnswer: View {
                 if busy { ProgressView().tint(.white) }
                 Text(words)
             }
-            .font(.system(size: size, weight: .bold))
+            .font(.casy(size: 17, weight: .bold))
             .foregroundStyle(.white)
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: height)
@@ -195,7 +194,7 @@ struct InviteAbout: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(line)
-                .font(.system(size: 13))
+                .font(.casy(size: 13))
                 .foregroundStyle(Theme.mutedForeground.color)
             Button {
                 open = true
@@ -208,7 +207,7 @@ struct InviteAbout: View {
             .accessibilityLabel(label)
             .popover(isPresented: $open) {
                 Text(words)
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.foreground.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)

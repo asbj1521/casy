@@ -90,7 +90,7 @@ struct SecurityScreen: View {
             )
             .accessibilityIdentifier("security.signOutEverywhere")
             Text(CasyStrings.securitySignOutEverywhereHelp)
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -128,7 +128,7 @@ struct SecurityScreen: View {
                             } else {
                                 Circle().strokeBorder(lineWidth: 1.5).frame(width: 12, height: 12).frame(width: 14)
                             }
-                            Text(label).font(.system(size: 12))
+                            Text(label).font(.casy(size: 12))
                         }
                         .foregroundStyle(lit ? Theme.emerald700.color : Theme.mutedForeground.color)
                     }
@@ -156,7 +156,7 @@ struct SecurityScreen: View {
     private func codeStep(_ newPassword: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(CasyStrings.securityCodeSent(email))
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(Theme.foreground.color)
                 .fixedSize(horizontal: false, vertical: true)
             CasyField(CasyStrings.securityCodeLabel, text: $code, autofocus: true)
@@ -172,7 +172,7 @@ struct SecurityScreen: View {
                 Button(codeResent ? CasyStrings.securityCodeResent : CasyStrings.securityCodeResend) {
                     Task { await resend() }
                 }
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .disabled(saving)
                 cancel
@@ -189,7 +189,7 @@ struct SecurityScreen: View {
             error = nil
             formOpen = false
         }
-        .font(.system(size: 14))
+        .font(.casy(size: 14))
         .foregroundStyle(Theme.mutedForeground.color)
         .disabled(saving || checking)
     }
@@ -203,7 +203,7 @@ struct SecurityScreen: View {
                 } else if let icon {
                     LucideIcon(icon, size: 16)
                 }
-                Text(title).font(.system(size: 14, weight: .semibold))
+                Text(title).font(.casy(size: 14, weight: .semibold))
             }
             .foregroundStyle(Theme.foreground.color)
             .padding(.horizontal, 16)
@@ -290,13 +290,13 @@ struct SecurityScreen: View {
                     } trailing: {
                         if appleLinked == true {
                             Text(CasyStrings.appleLinkAdded)
-                                .font(.system(size: 14))
+                                .font(.casy(size: 14))
                                 .foregroundStyle(Theme.mutedForeground.color)
                         } else if appleBusy {
                             ProgressView().controlSize(.small).tint(Theme.primary.color)
                         } else if appleLinked == false {
                             Text(CasyStrings.appleLinkAdd)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.casy(size: 14, weight: .semibold))
                                 .foregroundStyle(Theme.primary.color)
                         }
                     }
@@ -307,7 +307,7 @@ struct SecurityScreen: View {
             }
             if appleLinked == false {
                 Text(CasyStrings.appleLinkFootnote)
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.horizontal, 4)
             }

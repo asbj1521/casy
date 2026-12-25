@@ -372,7 +372,7 @@ struct GroupsScreen: View {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(CasyStrings.groupsLoading)
-                    .font(.system(size: 14))
+                    .font(.casy(size: 14))
                     .foregroundStyle(Theme.mutedForeground.color)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -453,25 +453,25 @@ struct InvitationScreen: View {
                         invitation.invitedBy.map(CasyStrings.invitationsInvitedBy)
                             ?? CasyStrings.invitationsInvitedTo
                     )
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.casy(size: 15, weight: .medium))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(22.5, size: 15)
                     .padding(.top, 20)
                     Text(invitation.groupName)
-                        .font(.system(size: 28, weight: .bold))
+                        .font(.casy(size: 28, weight: .bold))
                         .foregroundStyle(Theme.foreground.color)
                         .cssLineHeight(35, size: 28)
                         .padding(.top, 2)
                     if let description = invitation.groupDescription, !description.isEmpty {
                         Text(description)
-                            .font(.system(size: 15))
+                            .font(.casy(size: 15))
                             .foregroundStyle(Theme.foreground.color)
                             .cssLineHeight(22.5, size: 15)
                             .padding(.top, 8)
                     }
                     HStack(spacing: 8) {
                         Text(CasyStrings.invitationsMembersSoFar(invitation.memberCount))
-                            .font(.system(size: 13))
+                            .font(.casy(size: 13))
                             .foregroundStyle(Theme.mutedForeground.color)
                         aboutButton
                     }
@@ -534,7 +534,7 @@ struct InvitationScreen: View {
         .popover(isPresented: $about) {
             VStack(alignment: .leading, spacing: 16) {
                 Text(CasyStrings.invitationsPrivacy)
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.foreground.color)
                     .fixedSize(horizontal: false, vertical: true)
                 if invitation.invitedBy != nil {
@@ -542,7 +542,7 @@ struct InvitationScreen: View {
                         blockAfterAbout = true
                         about = false
                     }
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.casy(size: 15, weight: .medium))
                     .foregroundStyle(Theme.red700.color)
                     .disabled(answering != nil)
                 }

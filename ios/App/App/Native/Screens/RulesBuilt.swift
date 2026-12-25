@@ -93,17 +93,17 @@ private struct NextDays: View {
     var body: some View {
         if days.isEmpty {
             Text(none)
-                .font(.system(size: 13))
+                .font(.casy(size: 13))
                 .foregroundStyle(Theme.mutedForeground.color)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(.casy(size: 13))
                     .foregroundStyle(Theme.mutedForeground.color)
                 WrapLayout(spacing: 6) {
                     ForEach(days, id: \.self) { day in
                         Text(shortDate(day))
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.casy(size: 13, weight: .medium))
                             .foregroundStyle(Theme.foreground.color)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
@@ -479,7 +479,7 @@ struct TestEditor: View {
             )
             .accessibilityIdentifier("rules.test.question")
             Text(CasyStrings.rulesBuilt("answer.footnote"))
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
@@ -666,7 +666,7 @@ private struct PlanIs: View {
         )
         .padding(.top, 20)
         Text(CasyStrings.rulesBuilt("event.footnote"))
-            .font(.system(size: 12))
+            .font(.casy(size: 12))
             .foregroundStyle(Theme.mutedForeground.color)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
@@ -785,7 +785,7 @@ private struct MonthChips: View {
                     if !on { months = (months + [m]).sorted() } else if months.count > 1 { months.removeAll { $0 == m } }
                 } label: {
                     Text(formatMonthYear(day, lang).split(separator: " ").first.map(String.init) ?? "")
-                        .font(.system(size: 14, weight: on ? .semibold : .medium))
+                        .font(.casy(size: 14, weight: on ? .semibold : .medium))
                         .foregroundStyle(on ? Theme.primaryForeground.color : Theme.mutedForeground.color)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(
@@ -1104,11 +1104,11 @@ struct RuleChoices: View {
         VStack(spacing: 10) {
             VStack(spacing: 4) {
                 Text(CasyStrings.rulesBuilt("choose"))
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.casy(size: 22, weight: .bold))
                     .foregroundStyle(Theme.foreground.color)
                     .accessibilityAddTraits(.isHeader)
                 Text(CasyStrings.rulesBuilt("chooseHow"))
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.mutedForeground.color)
             }
             .multilineTextAlignment(.center)
@@ -1117,7 +1117,7 @@ struct RuleChoices: View {
             ForEach(Array(readings.enumerated()), id: \.offset) { i, reading in
                 if i > 0 {
                     Text(CasyStrings.rulesBuilt("or"))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.casy(size: 15, weight: .medium))
                         .foregroundStyle(Theme.mutedForeground.color)
                 }
                 Button { pick(reading) } label: { card(reading) }
@@ -1126,7 +1126,7 @@ struct RuleChoices: View {
             }
             if let doubt {
                 Text(doubtLine(doubt))
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
@@ -1141,9 +1141,9 @@ struct RuleChoices: View {
             HStack(spacing: 12) {
                 badge(reading)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(lines(reading)).font(.system(size: 17)).foregroundStyle(Theme.foreground.color)
+                    Text(lines(reading)).font(.casy(size: 17)).foregroundStyle(Theme.foreground.color)
                     if let detail = detail(reading) {
-                        Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground.color)
+                        Text(detail).font(.casy(size: 13)).foregroundStyle(Theme.mutedForeground.color)
                     }
                 }
                 .multilineTextAlignment(.leading)
@@ -1151,7 +1151,7 @@ struct RuleChoices: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text(CasyStrings.rulesBuilt("take"))
-                .font(.system(size: 15, weight: .semibold))
+                .font(.casy(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.primary.color)
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .background(Theme.primary.color.opacity(0.14), in: Capsule())

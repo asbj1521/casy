@@ -21,10 +21,9 @@ public enum RowTone: Sendable {
 private struct RowIcon: View {
     let systemImage: String?
     let color: Color
-    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        if let systemImage, !textSize.isAccessibilitySize {
+        if let systemImage, !TextSize.isLarge {
             Image(systemName: systemImage)
                 .foregroundStyle(color)
                 .frame(width: 24)

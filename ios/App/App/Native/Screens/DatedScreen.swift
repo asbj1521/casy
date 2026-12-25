@@ -140,12 +140,12 @@ struct DatedScreen: View {
             // The web's: the name 17 semibold, the time 15 muted, the viewer's own 13.
             VStack(alignment: .leading, spacing: 0) {
                 Text(CasyStrings.eventTitle(event.title))
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.casy(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .lineLimit(1)
                     .cssLineHeight(25.5, size: 17)
                 Text(when)
-                    .font(.system(size: 15).monospacedDigit())
+                    .font(.casy(size: 15).monospacedDigit())
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(22.5, size: 15)
                 // The group's home zone (#94): its times there, when it isn't Danish time.
@@ -154,7 +154,7 @@ struct DatedScreen: View {
                         verbatim: "\(CasyStrings.eventsTimesIn(zoneCity(zone))): "
                             + "\(formatTime(date.start, zone))-\(formatTime(date.end, zone))"
                     )
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.casy(size: 13, weight: .medium))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .accessibilityIdentifier("event.zoneTimes")
                 }
@@ -164,14 +164,14 @@ struct DatedScreen: View {
                         LucideIcon("refresh-cw", size: 12)
                         Text(describeRepeat(rule, at: start, lang))
                     }
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.casy(size: 13, weight: .medium))
                     .foregroundStyle(Theme.primary.color)
                     .padding(.top, 2)
                     .accessibilityIdentifier("dated.everyWeek")
                 }
                 if let yours {
                     Text(CasyStrings.timeZoneYours(yours))
-                        .font(.system(size: 13))
+                        .font(.casy(size: 13))
                         .foregroundStyle(Theme.mutedForeground.color)
                 }
             }
@@ -253,7 +253,7 @@ struct RuleNoteLine: View {
 
     private func line(_ words: String, _ color: Color) -> some View {
         Text(words)
-            .font(.system(size: 14, weight: .medium))
+            .font(.casy(size: 14, weight: .medium))
             .foregroundStyle(color)
             .cssLineHeight(20, size: 14)
             .fixedSize(horizontal: false, vertical: true)
@@ -274,7 +274,7 @@ private struct RuleQuestion: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(question)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.casy(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -283,7 +283,7 @@ private struct RuleQuestion: View {
             }
             if failed {
                 Text(CasyStrings.ruleNotePart("failed"))
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.rose700.color)
             }
         }
@@ -297,7 +297,7 @@ private struct RuleQuestion: View {
         let on = picked == yes
         return Button { set(on ? nil : yes) } label: {
             Text(CasyStrings.ruleNotePart(yes ? "yes" : "no"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(.casy(size: 14, weight: .semibold))
                 .foregroundStyle(on ? Theme.primary.color : Theme.foreground.color)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 32)
@@ -373,7 +373,7 @@ struct PeopleRow: View {
             }
             if !optionalNames.isEmpty {
                 Text(CasyStrings.eventsOptionalAre(nameList(optionalNames, lang)))
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
             }
         }
@@ -403,7 +403,7 @@ struct PeopleRow: View {
                         Circle().fill(Theme.cta.color).frame(width: 16, height: 16)
                         Image(systemName: "star.fill")
                             .symbolRenderingMode(.monochrome)
-                            .font(.system(size: 9))
+                            .font(.casy(size: 9))
                             .foregroundStyle(Color.white)
                     }
                     .frame(width: 16, height: 16)
@@ -411,7 +411,7 @@ struct PeopleRow: View {
                 }
             }
             Text(name)
-                .font(.system(size: 11))
+                .font(.casy(size: 11))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .lineLimit(1)
                 .frame(width: 48)

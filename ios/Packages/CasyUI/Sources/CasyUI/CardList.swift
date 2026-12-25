@@ -61,7 +61,7 @@ public struct CardList<Content: View>: View {
                     Text(title)
                         .textCase(.uppercase)
                         .accessibilityLabel(title)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .tracking(0.3)
                         .foregroundStyle(Theme.mutedForeground.color)
                         .cssLineHeight(16, size: 12)
@@ -95,7 +95,7 @@ public struct CardList<Content: View>: View {
             }
             if let footnote {
                 footnote
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(16, size: 12)
                     .fixedSize(horizontal: false, vertical: true)
@@ -130,7 +130,9 @@ public struct CardRow<Leading: View, Trailing: View>: View {
     private let trailing: Trailing
     @Environment(\.cardRowIsFirst) private var isFirst
     @Environment(\.cardRowWrapsLabel) private var wrapsLabel
-    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// One line each; at a large text size up to three, rather than words cut off (#331).
+    private var lines: Int { TextSize.isLarge ? 3 : 1 }
 
     public init(
         _ label: String,
@@ -162,24 +164,24 @@ public struct CardRow<Leading: View, Trailing: View>: View {
                 // the detail): the room above and under each line added.
                 VStack(alignment: .leading, spacing: 0) {
                     Text(label)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.casy(size: 15, weight: .medium))
                         .foregroundStyle(tone.color)
-                        .lineLimit(wrapsLabel ? nil : 1)
+                        .lineLimit(wrapsLabel ? nil : lines)
                         .cssLineHeight(22.5, size: 15)
-                        .fixedSize(horizontal: false, vertical: wrapsLabel)
+                        .fixedSize(horizontal: false, vertical: wrapsLabel || TextSize.isLarge)
                     if let detail {
                         Text(detail)
-                            .font(.system(size: 13))
+                            .font(.casy(size: 13))
                             .foregroundStyle(Theme.mutedForeground.color)
-                            .lineLimit(wrap ? nil : 1)
+                            .lineLimit(wrap ? nil : lines)
                             .cssLineHeight(19.5, size: 13)
-                            .fixedSize(horizontal: false, vertical: wrap)
+                            .fixedSize(horizontal: false, vertical: wrap || TextSize.isLarge)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let value {
                     Text(value)
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .fixedSize()
                 }
@@ -248,7 +250,6 @@ extension CardRow where Leading == CardRowIcon {
 public struct CardRowIcon: View {
     private let name: String
     private let tone: RowTone
-    @Environment(\.dynamicTypeSize) private var textSize
 
     public init(_ name: String, tone: RowTone = .standard) {
         self.name = name
@@ -256,7 +257,7 @@ public struct CardRowIcon: View {
     }
 
     public var body: some View {
-        if !textSize.isAccessibilitySize {
+        if !TextSize.isLarge {
             LucideIcon(name, size: 20)
                 .foregroundStyle(tone == .standard ? Theme.mutedForeground.color : tone.color)
         }
@@ -273,7 +274,7 @@ public struct CardRowCount: View {
     public var body: some View {
         if count > 0 {
             Text(verbatim: "\(count)")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.casy(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.primaryForeground.color)
                 .padding(.horizontal, 6)
                 .frame(minWidth: 20, minHeight: 20)
@@ -322,8 +323,7 @@ extension View {
     /// own line is `size * 1.193`; the rest goes between lines and, halved,
     /// above the first and under the last, as CSS puts it.
     public func cssLineHeight(_ height: CGFloat, size: CGFloat) -> some View {
-        let natural = size * 1.193
-        let extra = max(0, height - natural)
+        let extra = max(0, TextSize.scaled(size) * (height / size - 1.193))
         return lineSpacing(extra).padding(.vertical, extra / 2)
     }
 }

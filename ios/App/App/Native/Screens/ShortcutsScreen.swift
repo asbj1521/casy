@@ -117,7 +117,7 @@ struct ShortcutsScreen: View {
                     grid
                     if model.list?.isEmpty == true && model.failed == nil {
                         Text(CasyStrings.shortcutsEmptyNote)
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .padding(.horizontal, 4)
                             .padding(.top, 12)
@@ -241,12 +241,12 @@ struct ShortcutsScreen: View {
             Button(action: retry) {
                 VStack(spacing: 4) {
                     Text(name)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.casy(size: 17, weight: .semibold))
                         .foregroundStyle(Theme.foreground.color)
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                     Text(CasyStrings.shortcutsNotSaved)
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.red700.color)
                         .multilineTextAlignment(.center)
                 }
@@ -368,7 +368,7 @@ private struct ShortcutFacts: View {
                     fact(CasyStrings.shortcutsTime(i + 1), shortcutTimeLabel(time, allDay: CasyStrings.shortcutsAnyTime))
                 }
                 Text(daysLabel(settings.dows))
-                    .font(.system(size: 13))
+                    .font(.casy(size: 13))
                     .foregroundStyle(Theme.mutedForeground.color)
             }
         }
@@ -377,8 +377,8 @@ private struct ShortcutFacts: View {
 
     private func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground.color)
-            Text(value).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.foreground.color)
+            Text(label).font(.casy(size: 13)).foregroundStyle(Theme.mutedForeground.color)
+            Text(value).font(.casy(size: 17, weight: .semibold)).foregroundStyle(Theme.foreground.color)
         }
     }
 }
@@ -469,7 +469,7 @@ struct ShortcutEditor: View {
                 PlanTimeRows()
                 if !named {
                     Text(CasyStrings.shortcutsNameFirst)
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .padding(.horizontal, 4)
                         .padding(.top, 12)
@@ -523,10 +523,10 @@ struct ShortcutEditor: View {
                     Button { show(liveTimes, i) } label: {
                         VStack(spacing: 0) {
                             Text(CasyStrings.shortcutsTime(i + 1))
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.casy(size: 13, weight: .medium))
                                 .foregroundStyle(on ? Theme.primary.color : Theme.mutedForeground.color)
                             Text(shortcutTimeLabel(time, allDay: CasyStrings.shortcutsAnyTime))
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.casy(size: 15, weight: .semibold))
                                 .foregroundStyle(on ? Theme.primary.color : Theme.foreground.color)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
@@ -599,14 +599,14 @@ struct ShortcutEditor: View {
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     } else {
                         Text(CasyStrings.shortcutsPictureAdd)
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .foregroundStyle(Theme.primary.color)
                     }
                 }
             }
         }
         if let pictureFailure {
-            Text(pictureFailure).font(.system(size: 13)).foregroundStyle(Theme.red600.color).padding(.top, 8)
+            Text(pictureFailure).font(.casy(size: 13)).foregroundStyle(Theme.red600.color).padding(.top, 8)
         }
     }
 

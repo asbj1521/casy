@@ -191,7 +191,7 @@ private struct MonthFree: View {
 
     private func words(lines: Int) -> some View {
         Text(verbatim: togetherWords(free))
-            .font(.system(size: 11, weight: .semibold))
+            .font(.casy(size: 11, weight: .semibold))
             .tracking(-0.2)
             .lineLimit(lines)
             .multilineTextAlignment(.center)
@@ -208,7 +208,7 @@ private struct MonthFree: View {
             ForEach(people.prefix(shown)) { TogetherFace(person: $0, size: 18, ring: false) }
             if people.count > shown {
                 Text(verbatim: "+\(people.count - shown)")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.casy(size: 10, weight: .semibold))
                     .foregroundStyle(picked ? .white : TogetherLook.words)
                     .padding(.leading, 6)
             }
@@ -386,7 +386,7 @@ struct TogetherPeople: View {
         let corner = place == .corner
         if let only = model.faces.first, model.row.count == 1 {
             Text(verbatim: only.called.circle)
-                .font(.system(size: 15, weight: .medium))
+                .font(.casy(size: 15, weight: .medium))
                 .foregroundStyle(Theme.foreground.color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -495,7 +495,7 @@ struct TogetherPeople: View {
                 .overlay {
                     if more {
                         Text(verbatim: "+\(model.row.count - 3)")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.casy(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .transition(.opacity)
                     }
@@ -530,7 +530,7 @@ struct TogetherPeople: View {
                     .overlay(alignment: .bottom) {
                         // Their name on their picture, as the others have it in their circle.
                         Text(verbatim: person.called.circle)
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(.casy(size: 10.5, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -545,11 +545,11 @@ struct TogetherPeople: View {
             } else {
                 let ink = on ? Color(rgb: CasyCore.shade(person.color, dark: scheme == .dark)) : Theme.mutedForeground.color
                 Text(verbatim: person.called.letter)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.casy(size: 13, weight: .semibold))
                     .foregroundStyle(ink)
                     .opacity(named ? 0 : 1)
                 Text(verbatim: person.called.circle)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.casy(size: 14, weight: .semibold))
                     .tracking(-0.2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -624,7 +624,7 @@ struct TogetherPeople: View {
                 }
                 // On one line, cut where it ends: a long name never breaks inside a word.
                 Text(verbatim: group.name)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.casy(size: 10.5, weight: .semibold))
                     .tracking(-0.2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -836,14 +836,14 @@ private struct SheetPicture: View {
             let color = Color(rgb: person.color)
             let column = weeks.first?.column ?? size.width / 7
             context.draw(
-                Text(verbatim: title).font(.system(size: 30, weight: .bold)).tracking(-0.75)
+                Text(verbatim: title).font(.casy(size: 30, weight: .bold)).tracking(-0.75)
                     .foregroundStyle(Theme.foreground.color),
                 at: CGPoint(x: 12, y: Self.titleY), anchor: .leading)
             for c in 0..<7 {
                 let day = wallTime(2026, 0, 5 + c, 12, appTimeZone)
                 context.draw(
                     Text(verbatim: String(weekdayShortName(day, lang).prefix(1)).uppercased())
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color),
                     at: CGPoint(x: column * (CGFloat(c) + 0.5), y: Self.lettersY))
             }
@@ -859,7 +859,7 @@ private struct SheetPicture: View {
                     guard startOfMonth(day, appTimeZone) == week.month else { continue }
                     let x = week.column * CGFloat(c)
                     context.draw(
-                        Text(verbatim: "\(localDate(day, appTimeZone).day)").font(.system(size: 18))
+                        Text(verbatim: "\(localDate(day, appTimeZone).day)").font(.casy(size: 18))
                             .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color),
                         at: CGPoint(x: x + week.column / 2, y: y + 21))
                     for b in TogetherModel.shared.blocks(person.id, day) {
@@ -886,7 +886,7 @@ struct TogetherDayTitle: View {
     var body: some View {
         let name = capitalize(dayLabel(model.passing ?? day, lang))
         Text(verbatim: name)
-            .font(.system(size: 24, weight: .bold))
+            .font(.casy(size: 24, weight: .bold))
             .contentTransition(.numericText())
             .animation(.snappy(duration: 0.3), value: name)
     }
@@ -993,7 +993,7 @@ private struct TogetherHours: View {
                     .frame(width: width - TogetherDayView.gutter, height: 1)
                     .offset(x: TogetherDayView.gutter, y: y)
                 Text(verbatim: h < 10 ? "0\(h):00" : "\(h):00")
-                    .font(.system(size: 11).monospacedDigit())
+                    .font(.casy(size: 11).monospacedDigit())
                     .foregroundStyle(Theme.mutedForeground.color)
                     .frame(width: TogetherDayView.gutter - 6, height: 14, alignment: .trailing)
                     .offset(y: y - 7)
@@ -1205,7 +1205,7 @@ private struct TogetherDayPage: View, Equatable {
             ForEach(free.filter(\.free.missing.isEmpty)) { band($0) }
             if free.isEmpty, !past, spread, !model.busy.isEmpty {
                 Text(CasyStrings.togetherNobody)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.casy(size: 13, weight: .medium))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.horizontal, 12)
                     .frame(height: 28)
@@ -1316,7 +1316,7 @@ private struct TogetherDayPage: View, Equatable {
                 if names.count > 1 { Text(verbatim: "+\(names.count - 1)").opacity(0.7).fixedSize() }
             }
         }
-        .font(.system(size: 11, weight: .semibold))
+        .font(.casy(size: 11, weight: .semibold))
         .foregroundStyle(Color(rgb: CasyCore.shade(TogetherModel.yours, dark: dark)))
         .padding(.leading, 7)
         .padding(.trailing, 4)
@@ -1350,11 +1350,11 @@ private struct TogetherDayPage: View, Equatable {
         let when = "\(togetherHour(free.from))-\(togetherHour(free.to))"
         return ViewThatFits(in: .vertical) {
             VStack(spacing: 1) {
-                Text(verbatim: when).font(.system(size: 21, weight: .bold)).tracking(-0.4)
-                Text(verbatim: who).font(.system(size: 13, weight: .medium))
+                Text(verbatim: when).font(.casy(size: 21, weight: .bold)).tracking(-0.4)
+                Text(verbatim: who).font(.casy(size: 13, weight: .medium))
             }
             .padding(.vertical, 4)
-            Text(verbatim: "\(when) \(who.lowercased())").font(.system(size: 13, weight: .semibold))
+            Text(verbatim: "\(when) \(who.lowercased())").font(.casy(size: 13, weight: .semibold))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)

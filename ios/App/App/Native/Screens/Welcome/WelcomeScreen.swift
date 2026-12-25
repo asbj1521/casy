@@ -125,14 +125,14 @@ struct WelcomeScreen: View {
     private var bottom: some View {
         VStack(spacing: 0) {
             Text(CasyStrings.welcome("headline"))
-                .font(.system(size: 28, weight: .bold))
+                .font(.casy(size: 28, weight: .bold))
                 .tracking(-0.7)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(Theme.foreground.color)
             Button { open("signup") } label: {
                 Text(CasyStrings.welcome("start"))
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.casy(size: 17, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(Theme.cta.color, in: Capsule())
@@ -150,7 +150,7 @@ struct WelcomeScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("welcome.signIn")
             }
-            .font(.system(size: 15))
+            .font(.casy(size: 15))
             .padding(.top, 10)
             HStack(spacing: 4) {
                 Text(CasyStrings.invitePasteAsk).foregroundStyle(Theme.mutedForeground.color)
@@ -161,7 +161,7 @@ struct WelcomeScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("welcome.paste")
             }
-            .font(.system(size: 15))
+            .font(.casy(size: 15))
             // The touch area stays 32 tall; the lines sit as close as the web's (mt-1).
             .padding(.top, -5)
         }

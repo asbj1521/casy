@@ -40,7 +40,6 @@ struct HomeScreen: View {
     @State private var backWidth: CGFloat = 0
     @State private var spanWidth: CGFloat = 0
     @State private var pinnedWidth: CGFloat = 0
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The vote being answered over the day view (#282), and how much of the
     /// screen its card covers.
     @State private var deck: VoteDeck?
@@ -140,8 +139,6 @@ struct HomeScreen: View {
                     VStack {
                         Spacer()
                         TogetherRuleBar(low: $ruleLow, show: show)
-                            // Any larger, it would cover the days it is about.
-                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                             .padding(.horizontal, 16)
                             .padding(.bottom, max(0, 12 - box.safeAreaInsets.bottom))
                     }
@@ -563,8 +560,9 @@ struct HomeScreen: View {
                 // crossfade); the capsule's width morphs from one to the other.
                 ZStack(alignment: .leading) {
                     HStack(spacing: 6) {
-                        LucideIcon("layers", size: 20)
-                        Text(CasyStrings.calendarsTitle).font(.system(size: 17))
+                        // Large text: the words alone, so the faces beside them still fit.
+                        if !TextSize.isLarge { LucideIcon("layers", size: 20) }
+                        Text(CasyStrings.calendarsTitle).font(.casy(size: 17))
                     }
                     .padding(.leading, 14)
                     .padding(.trailing, 16)
@@ -576,8 +574,8 @@ struct HomeScreen: View {
                         .opacity(pile && !spreadOn ? 1 : 0)
                     HStack(spacing: 2) {
                         LucideIcon("chevron-left", size: 24)
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Text(verbatim: month).font(.system(size: 17))
+                        if !TextSize.isLarge {
+                            Text(verbatim: month).font(.casy(size: 17))
                         }
                     }
                     .padding(.leading, 8)
@@ -600,6 +598,10 @@ struct HomeScreen: View {
                 !day && !pile && model.badges.calendars > 0 ? CasyStrings.homeToSort(model.badges.calendars) : "")
             .accessibilityIdentifier(spreadOn ? "together.month" : day ? "day.back" : pile ? "together.close" : "home.calendars")
             Spacer(minLength: 0)
+        }
+        // Laid over the row, not in it: the hidden 1/2 day switch takes no room
+        // from the page, which larger text would make wider than the screen (#331).
+        .overlay(alignment: .topTrailing) {
             // While everyone's calendars are open (#288) their faces are here instead.
             if !pile {
                 // The plus and I dag never move: pinned to the capsule's right edge,
@@ -612,7 +614,7 @@ struct HomeScreen: View {
                         Button { span = span == 1 ? 2 : 1 } label: {
                             // What a press shows, in words, as the web's.
                             Text(span == 1 ? CasyStrings.dayTwo : CasyStrings.dayOne)
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.casy(size: 15, weight: .semibold))
                                 .padding(.leading, 16)
                                 .padding(.trailing, 12)
                                 .frame(height: 40)
@@ -645,7 +647,7 @@ struct HomeScreen: View {
                             }
                         } label: {
                             Text(CasyStrings.homeToday)
-                                .font(.system(size: 17))
+                                .font(.casy(size: 17))
                                 .padding(.horizontal, 16)
                                 .frame(height: 40)
                                 .contentShape(Rectangle())
@@ -932,7 +934,7 @@ struct HomeScreen: View {
                     if let day {
                         TogetherDayTitle(day: day)
                     } else {
-                        Text(verbatim: monthTitle(titleMonth)).font(.system(size: 30, weight: .bold))
+                        Text(verbatim: monthTitle(titleMonth)).font(.casy(size: 30, weight: .bold))
                     }
                 }
                     .tracking(-0.75)
@@ -945,7 +947,7 @@ struct HomeScreen: View {
                     // Whose calendars lie here (#288).
                     Spacer(minLength: 0)
                     names(shortened: day != nil)
-                        .font(.system(size: 13))
+                        .font(.casy(size: 13))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .contentTransition(.opacity)
                         // The list lies over it, and says as much.
@@ -967,7 +969,7 @@ struct HomeScreen: View {
                         .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color)
                 }
             }
-            .font(.system(size: 12, weight: .medium))
+            .font(.casy(size: 12, weight: .medium))
             .frame(height: 24)
             .padding(.bottom, 6)
             .accessibilityHidden(true)
@@ -1007,7 +1009,7 @@ struct HomeScreen: View {
                         Text(pill).lineLimit(1)
                         LucideIcon("chevron-right", size: 16)
                     }
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
                     .padding(.leading, 16)
                     .padding(.trailing, 12)
@@ -1026,7 +1028,7 @@ struct HomeScreen: View {
                         LucideIcon("calendar-search", size: 20)
                         Text(CasyStrings.homePlan).lineLimit(1)
                     }
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.casy(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity)
@@ -1159,7 +1161,7 @@ private struct MonthLabel: View {
 
     var body: some View {
         Text(verbatim: capitalize(monthShortName(month, lang)).replacingOccurrences(of: ".", with: ""))
-            .font(.system(size: 17, weight: .bold))
+            .font(.casy(size: 17, weight: .bold))
             .foregroundStyle(Theme.foreground.color)
             .lineLimit(1)
             .frame(width: column)
@@ -1248,7 +1250,7 @@ private struct WeekRow: View {
                         ForEach(0..<7, id: \.self) { c in
                             if week.layout.hidden[c] > 0 && week.days[c].inMonth {
                                 Text(verbatim: "+\(week.layout.hidden[c])")
-                                    .font(.system(size: 10))
+                                    .font(.casy(size: 10))
                                     .foregroundStyle(Theme.mutedForeground.color)
                                     .frame(width: column)
                                     .offset(x: column * CGFloat(c), y: CGFloat(monthLanes) * monthLanePoints)
@@ -1261,7 +1263,7 @@ private struct WeekRow: View {
                     .accessibilityHidden(true)
                 }
                 Text(verbatim: "\(week.number)")
-                    .font(.system(size: 10).monospacedDigit())
+                    .font(.casy(size: 10).monospacedDigit())
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.leading, 4)
                     .padding(.top, 2)
@@ -1298,7 +1300,7 @@ private struct WeekRow: View {
             if day.inMonth {
                 let isToday = day.date == today
                 Text(verbatim: "\(day.dayOfMonth)")
-                    .font(.system(size: 18, weight: isToday ? .semibold : .regular))
+                    .font(.casy(size: 18, weight: isToday ? .semibold : .regular))
                     .foregroundStyle(
                         isToday ? .white : c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color)
                     .frame(width: 32, height: 32)
@@ -1306,7 +1308,7 @@ private struct WeekRow: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if starred.contains(day.date), !TogetherModel.shared.laid {
                     Image(systemName: "star.fill")
-                        .font(.system(size: 8))
+                        .font(.casy(size: 8))
                         .foregroundStyle(Theme.primary.color)
                         .padding(.top, 2)
                         .padding(.trailing, max(0, column / 2 - 20))
@@ -1339,7 +1341,7 @@ private struct WeekRow: View {
             // pencil's 1 point dashed border is inside the box, as CSS draws it,
             // so its words have a point less room each side and sit a point lower.
             Text(verbatim: p.item.label)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.casy(size: 11, weight: .semibold))
                 .lineLimit(1)
                 .frame(height: 16)
                 .padding(.horizontal, pencil ? 5 : 4)

@@ -176,7 +176,6 @@ private struct PlanComposerView: View {
     let focusLost: () -> Void
     @Bindable private var model = PlanModel.shared
     @FocusState private var focused: Bool
-    @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
 
     private var written: Bool { !model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var limit: Int { model.aiOn ? PlanModel.maxDescription : PlanModel.maxName }
@@ -199,7 +198,7 @@ private struct PlanComposerView: View {
                 "", text: Binding(get: { model.name }, set: { model.name = String($0.prefix(limit)) }),
                 prompt: Text(CasyStrings.planNamePlaceholder).foregroundStyle(Theme.mutedForeground.color)
             )
-            .font(.system(size: textSize))
+            .font(.casy(size: 17))
             .foregroundStyle(Theme.foreground.color)
             .textFieldStyle(.plain)
             .focused($focused)

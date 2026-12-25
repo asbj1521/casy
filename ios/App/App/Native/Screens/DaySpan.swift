@@ -71,16 +71,16 @@ struct DaySpan: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 Text(verbatim: CasyStrings.dayWeek(isoWeekNumber(days[0], appTimeZone)))
-                    .font(.system(size: 13))
+                    .font(.casy(size: 13))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .frame(width: Self.gutter)
                 ForEach(days, id: \.self) { m in
                     VStack(spacing: 0) {
                         Text(verbatim: weekdayShortName(m, lang))
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.casy(size: 11, weight: .semibold))
                             .textCase(.uppercase)
                         Text(verbatim: "\(localDate(m, appTimeZone).day)")
-                            .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                            .font(.casy(size: 15, weight: .semibold).monospacedDigit())
                     }
                     .foregroundStyle(Theme.primary.color)
                     .frame(maxWidth: .infinity)
@@ -117,7 +117,7 @@ struct DaySpan: View {
                     .frame(width: size.width - Self.gutter, height: 1)
                     .offset(x: Self.gutter, y: top)
                 Text(verbatim: formatClockMinutes((h % 24) * 60))
-                    .font(.system(size: 11).monospacedDigit())
+                    .font(.casy(size: 11).monospacedDigit())
                     .foregroundStyle(Theme.mutedForeground.color)
                     .frame(width: Self.gutter - 6, height: 14, alignment: .trailing)
                     .offset(y: top - 7)
@@ -182,8 +182,8 @@ struct DaySpan: View {
         .overlay(alignment: .topLeading) {
             if isFirst {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(label).font(.system(size: 12, weight: .bold)).lineLimit(1).truncationMode(.tail)
-                    Text(verbatim: formatTime(isoString(start))).font(.system(size: 11).monospacedDigit())
+                    Text(label).font(.casy(size: 12, weight: .bold)).lineLimit(1).truncationMode(.tail)
+                    Text(verbatim: formatTime(isoString(start))).font(.casy(size: 11).monospacedDigit())
                 }
                 .foregroundStyle(Theme.primary.color)
                 .padding(.horizontal, 4)
@@ -194,7 +194,7 @@ struct DaySpan: View {
         .overlay(alignment: .bottomLeading) {
             if isLast && !isFirst {
                 Text(verbatim: "-\(formatTime(isoString(end)))")
-                    .font(.system(size: 11).monospacedDigit())
+                    .font(.casy(size: 11).monospacedDigit())
                     .foregroundStyle(Theme.primary.color)
                     .padding(.horizontal, 4)
                     .padding(.bottom, 3)
@@ -235,7 +235,7 @@ struct DaySpan: View {
         } label: {
             VStack(spacing: 0) {
                 Text(verbatim: title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
                     .frame(maxWidth: .infinity)
                     .frame(height: Self.header)
@@ -245,7 +245,7 @@ struct DaySpan: View {
                     HStack(spacing: 0) {
                         ForEach(weeks[0], id: \.self) { m in
                             Text(verbatim: String(weekdayShortName(m, lang).prefix(1)).uppercased())
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.casy(size: 11, weight: .semibold))
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .frame(maxWidth: .infinity)
                         }
@@ -293,7 +293,7 @@ struct DaySpan: View {
             }
             VStack(spacing: 2) {
                 Text(verbatim: "\(localDate(m, appTimeZone).day)")
-                    .font(.system(size: 13, weight: trip ? .semibold : .regular).monospacedDigit())
+                    .font(.casy(size: 13, weight: trip ? .semibold : .regular).monospacedDigit())
                     .foregroundStyle(trip ? Theme.primary.color : Theme.mutedForeground.color)
                 Circle()
                     .fill(busy ? Theme.foreground.color.opacity(0.55) : .clear)

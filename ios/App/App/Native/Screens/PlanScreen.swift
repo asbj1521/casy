@@ -63,12 +63,12 @@ struct PlanScreen: View {
                 if let prime = model.shownPrime {
                     HStack(spacing: 8) {
                         Image(systemName: "star.fill")
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .foregroundStyle(Theme.primary.color)
                             .frame(width: 16, height: 16)
                         (Text(CasyStrings.primeTitle).fontWeight(.semibold)
                             + Text(verbatim: " · \(capitalized(dayLabel(prime.day, lang))), \(primeWhen(prime))"))
-                            .font(.system(size: 15))
+                            .font(.casy(size: 15))
                             .foregroundStyle(Theme.foreground.color)
                     }
                     .padding(.horizontal, 4)
@@ -82,7 +82,7 @@ struct PlanScreen: View {
                         LucideIcon("calendar-heart", size: 16).foregroundStyle(RuleLook.color("nudge"))
                         (Text(CasyStrings.planFoundDay).fontWeight(.semibold)
                             + Text(verbatim: " · \(capitalized(dayLabel(day, lang)))"))
-                            .font(.system(size: 15))
+                            .font(.casy(size: 15))
                             .foregroundStyle(Theme.foreground.color)
                     }
                     .padding(.horizontal, 4)
@@ -94,7 +94,7 @@ struct PlanScreen: View {
                     // A vote searched again (#264): its group and name are the
                     // vote's, so only what may find an earlier date is here.
                     Text(model.name)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.casy(size: 17, weight: .semibold))
                         .foregroundStyle(Theme.foreground.color)
                         .padding(.horizontal, 4)
                         .accessibilityIdentifier("plan.againName")
@@ -103,7 +103,7 @@ struct PlanScreen: View {
                     PlanUnknownRow()
                     if let failure = model.planWithFailure {
                         Text(failure)
-                            .font(.system(size: 13))
+                            .font(.casy(size: 13))
                             .foregroundStyle(Theme.red600.color)
                             .padding(.horizontal, 4)
                             .padding(.top, 6)
@@ -122,7 +122,7 @@ struct PlanScreen: View {
                 if viewerElsewhere {
                     HStack(spacing: 6) {
                         LucideIcon("globe", size: 16)
-                        Text(CasyStrings.planTimeNote).font(.system(size: 12))
+                        Text(CasyStrings.planTimeNote).font(.casy(size: 12))
                     }
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.horizontal, 4)
@@ -254,14 +254,14 @@ private struct FromYourRule: View {
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                 .accessibilityHidden(true)
             Text("\(CasyStrings.planFromRule): \(Text(words).foregroundStyle(Theme.foreground.color))")
-                .font(.system(size: 13))
+                .font(.casy(size: 13))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("plan.fromRule")
             Button { withAnimation(.smooth(duration: 0.25)) { model.undoSetup() } } label: {
                 Text(CasyStrings.planUndoRule)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.casy(size: 13, weight: .medium))
                     .foregroundStyle(Theme.primary.color)
                     .frame(minHeight: 28)
                     .contentShape(Rectangle().inset(by: -8))
@@ -294,7 +294,10 @@ struct PlanGroupRow: View {
                         model.pendingNames ?? model.activeGroup.map { planLabel($0, lang) } ?? CasyStrings.planGroup,
                         chevron: !model.planningWith
                     ) {
-                        if let group = model.activeGroup, group.pictureUrl != nil || !group.members.isEmpty {
+                        // At a large text size the name needs the faces' room (the web's large-text:hidden).
+                        if !TextSize.isLarge, let group = model.activeGroup,
+                            group.pictureUrl != nil || !group.members.isEmpty
+                        {
                             GroupBubbles(
                                 members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
                         }
@@ -314,7 +317,7 @@ struct PlanGroupRow: View {
             if let shortcuts {
             Button(action: shortcuts) {
                 Text(CasyStrings.shortcutsTitle)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.casy(size: 15, weight: .medium))
                     .foregroundStyle(Theme.primary.color)
                     .padding(.horizontal, 14)
                     .frame(maxHeight: .infinity)
@@ -439,7 +442,7 @@ struct PlanTimeRows: View {
                 }
                 if kind == .repeating, model.repeatClash == .cancel, coming >= 2 {
                     Text(CasyStrings.planCancelBelowFootnote(String(model.cancelBelow)))
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
@@ -656,7 +659,7 @@ private struct TimePicker: View {
         VStack(spacing: 4) {
             Text(title)
                 .textCase(.uppercase)
-                .font(.system(size: 12, weight: .medium))
+                .font(.casy(size: 12, weight: .medium))
                 .tracking(0.3)
                 .foregroundStyle(Theme.mutedForeground.color)
             wheel().pickerStyle(.wheel).frame(height: 180)
@@ -723,7 +726,7 @@ private struct WeekdayChips: View {
                 let on = model.shownSettings.dows.contains(d)
                 Button { toggle(d) } label: {
                     Text(CasyStrings.planWeekdayShort(d))
-                        .font(.system(size: 12, weight: on ? .semibold : .medium))
+                        .font(.casy(size: 12, weight: on ? .semibold : .medium))
                         .lineLimit(1)
                         .foregroundStyle(on ? Theme.primaryForeground.color : Theme.mutedForeground.color)
                         .frame(maxWidth: .infinity)
@@ -807,7 +810,7 @@ private struct RepeatPicker: View {
         VStack(spacing: 8) {
             HStack(spacing: 0) {
                 Text(CasyStrings.planRepeatEveryWord)
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.casy(size: 17, weight: .medium))
                     .padding(.leading, 12)
                 Picker("", selection: Binding(get: { model.repeatRule.interval }, set: { n in
                     model.repeatRule = RepeatRule(model.repeatRule.every, interval: n, monthBy: model.repeatRule.monthBy)
@@ -825,7 +828,7 @@ private struct RepeatPicker: View {
             .pickerStyle(.wheel)
             .frame(height: 180)
             Text(describeRepeat(model.repeatRule, lang))
-                .font(.system(size: 15, weight: .semibold))
+                .font(.casy(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.primary.color)
                 .accessibilityIdentifier("plan.repeat.custom")
         }
@@ -932,9 +935,10 @@ private struct KindChoice: View {
                     VStack(spacing: 6) {
                         KindGlyph(kind: value, on: kind == value)
                         Text(label(value))
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.casy(size: 15, weight: .bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
+                            .padding(.horizontal, 4)
                     }
                     .foregroundStyle(kind == value ? Theme.foreground.color : Theme.mutedForeground.color)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -995,7 +999,7 @@ private struct PlanStepper: View {
         HStack(spacing: 0) {
             button("minus", less, enabled: (index ?? 0) > 0, step: -1, pressed: pressed == -1)
             Text(format(value))
-                .font(.system(size: 14))
+                .font(.casy(size: 14))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .frame(minWidth: 48)
                 .lineLimit(1)
@@ -1053,14 +1057,14 @@ struct PlanMonths: View {
             HStack {
                 Text(CasyStrings.planMonths)
                     .textCase(.uppercase)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.casy(size: 12, weight: .medium))
                     .tracking(0.3)
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.horizontal, 4)
                 Spacer()
                 Button { set { _ in nil } } label: {
                     Text(CasyStrings.planAllMonths)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.casy(size: 13, weight: .semibold))
                         .foregroundStyle(period == nil ? Theme.primary.color : Theme.mutedForeground.color)
                         .padding(.horizontal, 4)
                 }
@@ -1087,7 +1091,7 @@ struct PlanMonths: View {
                             periodText(period, lang, Self.words, now: now))
                         : CasyStrings.planPeriodHint
                 )
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
@@ -1124,10 +1128,10 @@ struct PlanMonths: View {
             set { pickPeriodMonth($0, month, appTimeZone) }
         } label: {
             VStack(spacing: 0) {
-                Text(name).font(.system(size: 15, weight: .semibold))
+                Text(name).font(.casy(size: 15, weight: .semibold))
                 // The year where it changes, so January reads as next year's.
                 if local.month == 0, index > 0 {
-                    Text(String(local.year)).font(.system(size: 10, weight: .medium)).opacity(0.7)
+                    Text(String(local.year)).font(.casy(size: 10, weight: .medium)).opacity(0.7)
                 }
             }
             .foregroundStyle(end ? Color.white : Theme.foreground.color)
@@ -1158,7 +1162,6 @@ private struct PlanNameField: View {
     /// What was typed before the microphone went on; speech is added after it.
     @State private var before = ""
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 48
-    @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
     @State private var fieldFrame: CGRect = .zero
     @State private var fieldWidth: CGFloat = 0
 
@@ -1170,7 +1173,7 @@ private struct PlanNameField: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(CasyStrings.planName)
                 .textCase(.uppercase)
-                .font(.system(size: 12, weight: .medium))
+                .font(.casy(size: 12, weight: .medium))
                 .tracking(0.3)
                 .foregroundStyle(Theme.mutedForeground.color)
                 .padding(.horizontal, 4)
@@ -1182,7 +1185,7 @@ private struct PlanNameField: View {
                     prompt: Text(speech.listening ? CasyStrings.listening : CasyStrings.planNamePlaceholder)
                         .foregroundStyle(Theme.mutedForeground.color)
                 )
-                .font(.system(size: textSize))
+                .font(.casy(size: 17))
                 .foregroundStyle(Theme.foreground.color)
                 .textFieldStyle(.plain)
                 .focused($focused)
@@ -1224,10 +1227,10 @@ private struct PlanNameField: View {
             .onTapGesture { if !model.isFilling { PlanComposer.shared.open(
                         from: fieldFrame, scale: fieldWidth > 0 ? fieldFrame.width / fieldWidth : 1, ask: ask) } }
             if let failure = speech.failure {
-                Text(failure).font(.system(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)
+                Text(failure).font(.casy(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)
             }
             if let failure = model.aiFailure {
-                Text(failure).font(.system(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)
+                Text(failure).font(.casy(size: 12)).foregroundStyle(Theme.red700.color).padding(.horizontal, 4)
             }
         }
         .onAppear {

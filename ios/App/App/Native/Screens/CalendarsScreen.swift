@@ -78,7 +78,7 @@ struct CalendarsScreen: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(CasyStrings.loading)
-                            .font(.system(size: 14))
+                            .font(.casy(size: 14))
                             .foregroundStyle(Theme.mutedForeground.color)
                     }
                     .padding(.horizontal, 16)
@@ -103,7 +103,7 @@ struct CalendarsScreen: View {
             ) {
                 if model.toSort > 0 {
                     Text(verbatim: "\(model.toSort)")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.casy(size: 11, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 4)
                         .frame(minWidth: 20, minHeight: 20)
@@ -138,7 +138,7 @@ private struct CalendarList: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Text(CasyStrings.calendarsListTitle)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.casy(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .cssLineHeight(24, size: 16)
                     .accessibilityAddTraits(.isHeader)
@@ -158,7 +158,7 @@ private struct CalendarList: View {
                         Text(CasyStrings.calendarsListIntro)
                         Text(CasyStrings.priorityLevelsHelp)
                     }
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .cssLineHeight(19.5, size: 12)
                     .foregroundStyle(Theme.foreground.color.opacity(0.8))
                     .padding(12)
@@ -202,7 +202,7 @@ private struct CalendarList: View {
                     } label: {
                         HStack(spacing: 8) {
                             Text(CasyStrings.calendarsNotCounted(uncounted.count))
-                                .font(.system(size: 14, weight: .medium))
+                                .font(.casy(size: 14, weight: .medium))
                                 .cssLineHeight(20, size: 14)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Chevron(open: uncountedOpen)
@@ -223,14 +223,14 @@ private struct CalendarList: View {
                                 .accessibilityLabel(CasyStrings.calendarsShow(c.name))
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(c.name)
-                                        .font(.system(size: 14))
+                                        .font(.casy(size: 14))
                                         .foregroundStyle(Theme.mutedForeground.color)
                                         .cssLineHeight(20, size: 14)
                                     Text(
                                         [CasyStrings.calendarsBrand(item.brand), c.account].compactMap { $0 }.joined(
                                             separator: " · ")
                                     )
-                                    .font(.system(size: 12))
+                                    .font(.casy(size: 12))
                                     .foregroundStyle(Theme.mutedForeground.color.opacity(0.8))
                                     .cssLineHeight(16, size: 12)
                                 }
@@ -288,16 +288,16 @@ private struct GroupRow: View {
             Button(action: toggle) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 0) {
-                        (Text(brand).font(.system(size: 14, weight: .medium))
+                        (Text(brand).font(.casy(size: 14, weight: .medium))
                             + Text(note.map { " · \($0)" } ?? "")
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .foregroundStyle(Theme.mutedForeground.color))
                             .foregroundStyle(Theme.foreground.color)
                             .cssLineHeight(20, size: 14)
                         Text(
                             "\(CasyStrings.calendarsCount(shown.count)) · \(CasyStrings.calendarsTotal(shown.reduce(0) { $0 + $1.total }))"
                         )
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .cssLineHeight(16, size: 12)
                     }
@@ -415,16 +415,16 @@ private struct CalendarRow: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 4) {
                         Text(c.name)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.casy(size: 14, weight: .medium))
                             .foregroundStyle(Theme.foreground.color)
                             .cssLineHeight(20, size: 14)
                             .lineLimit(1)
                         if isPrimary {
                             HStack(spacing: 2) {
-                                Image(systemName: "star.fill").font(.system(size: 8))
+                                Image(systemName: "star.fill").font(.casy(size: 8))
                                 Text(CasyStrings.primaryBadge)
                             }
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.casy(size: 10, weight: .semibold))
                             .foregroundStyle(Theme.amber800.color)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -448,7 +448,7 @@ private struct CalendarRow: View {
                     }
                     if !note.isEmpty {
                         Text(note)
-                            .font(.system(size: 12))
+                            .font(.casy(size: 12))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .cssLineHeight(16, size: 12)
                             .lineLimit(1)
@@ -456,7 +456,7 @@ private struct CalendarRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(CasyStrings.calendarsTotal(c.total))
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .cssLineHeight(16, size: 12)
                     .padding(.top, 2)
@@ -466,7 +466,7 @@ private struct CalendarRow: View {
                     // Holidays are always holidays and have no priority: a day
                     // off blocks nothing, so there is nothing to pick.
                     Text(CasyStrings.calendarsHolidayCategory)
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .cssLineHeight(16, size: 12)
                         .foregroundStyle(Color(rgb: CasyCore.shade(rgb, dark: colorScheme == .dark)))
                         .padding(.horizontal, 8)
@@ -543,7 +543,7 @@ private struct PickerCapsule: View {
             LucideIcon("chevron-down", size: 12)
                 .foregroundStyle(Theme.mutedForeground.color)
         }
-        .font(.system(size: 12, weight: .medium))
+        .font(.casy(size: 12, weight: .medium))
         .foregroundStyle(Theme.foreground.color)
         .padding(.horizontal, 10)
         .frame(height: 28)

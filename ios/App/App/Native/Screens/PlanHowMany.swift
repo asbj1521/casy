@@ -28,7 +28,7 @@ struct PlanHowMany: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CasyStrings.planHowManyLabel)
                     .textCase(.uppercase)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.casy(size: 12, weight: .medium))
                     .tracking(0.3)
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.horizontal, 4)
@@ -42,7 +42,7 @@ struct PlanHowMany: View {
                 .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.border.color, lineWidth: 1) }
                 if count < of {
                     Text(CasyStrings.planHowManyFootnote)
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
@@ -124,7 +124,7 @@ struct HowManySlider: View {
                         ZStack(alignment: .bottomLeading) {
                             Color.clear
                             Text(shownStep.date)
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.casy(size: 15, weight: .bold))
                                 .foregroundStyle(shownStep.sooner ? Theme.primary.color : Theme.foreground.color)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
@@ -231,7 +231,7 @@ struct HowManySlider: View {
             ForEach(Array(steps.enumerated()), id: \.offset) { i, option in
                 if steps.count <= Self.maxLabels || i == 0 || i == last {
                     Text(i == last ? CasyStrings.planHowManyAll(option.of) : String(option.count))
-                        .font(.system(size: 12, weight: i == step ? .bold : .medium))
+                        .font(.casy(size: 12, weight: i == step ? .bold : .medium))
                         .foregroundStyle(i == step ? Theme.foreground.color : Theme.mutedForeground.color)
                         .fixedSize()
                         .modifier(

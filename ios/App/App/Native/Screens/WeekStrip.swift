@@ -79,7 +79,7 @@ struct WeekStrip: View {
                         // Monday first; 5 January 2026 was a Monday.
                         let d = wallTime(2026, 0, 5 + c, 12, appTimeZone)
                         Text(verbatim: String(weekdayShortName(d, lang).prefix(1)).uppercased())
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.casy(size: 12, weight: .medium))
                             .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color)
                             .frame(maxWidth: .infinity)
                             .frame(height: 18)
@@ -377,7 +377,7 @@ private struct WeekNumbers: View, Equatable {
         // A vote's date on it (the web's `marked`): bold and orange.
         let marked = look.votes && HomeModel.shared.votesOn(d)
         return Text(verbatim: "\(localDate(d, appTimeZone).day)")
-            .font(.system(size: 19, weight: solid || isToday ? .semibold : marked ? .bold : .regular))
+            .font(.casy(size: 19, weight: solid || isToday ? .semibold : marked ? .bold : .regular))
             .foregroundStyle(
                 solid
                     ? (isToday ? .white : Theme.background.color)

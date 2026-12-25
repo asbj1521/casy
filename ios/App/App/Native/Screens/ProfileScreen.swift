@@ -330,7 +330,7 @@ struct ProfileScreen: View {
                     }
                     // BuildLine: mt-6, 12 muted, in the middle.
                     Text(verbatim: "\(CasyStrings.appName) \(release) · \(build)")
-                        .font(.system(size: 12))
+                        .font(.casy(size: 12))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 24)
@@ -435,13 +435,13 @@ struct ProfileScreen: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 0) {
                             Text(name)
-                                .font(.system(size: 18, weight: .bold))
+                                .font(.casy(size: 18, weight: .bold))
                                 .foregroundStyle(Theme.foreground.color)
                                 .lineLimit(1)
                             // When the email is already the name, it would only repeat it.
                             if let email = model.email, email != name {
                                 Text(email)
-                                    .font(.system(size: 14))
+                                    .font(.casy(size: 14))
                                     .foregroundStyle(Theme.mutedForeground.color)
                                     .lineLimit(1)
                             }
@@ -458,7 +458,7 @@ struct ProfileScreen: View {
                 .accessibilityValue(name)
                 if model.whoAmI?.avatarUrl != nil {
                     Button(CasyStrings.picturesRemove, action: model.removePicture)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.casy(size: 13, weight: .medium))
                         .foregroundStyle(Theme.primary.color)
                         .buttonStyle(.plain)
                         .disabled(model.pictureBusy)
@@ -466,7 +466,7 @@ struct ProfileScreen: View {
                 }
                 if let failure = model.failure {
                     Text(failure)
-                        .font(.system(size: 13))
+                        .font(.casy(size: 13))
                         .foregroundStyle(Theme.red600.color)
                         .padding(.top, 4)
                 }

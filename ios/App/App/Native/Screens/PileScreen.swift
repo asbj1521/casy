@@ -998,7 +998,7 @@ struct PileScreen: View {
                     .animation(.easeOut(duration: 0.3), value: model.flying)
                     if let waiting = model.waiting {
                         Text(waiting)
-                            .font(.system(size: 15))
+                            .font(.casy(size: 15))
                             .foregroundStyle(Theme.foreground.color)
                             .padding(16)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1026,7 +1026,7 @@ struct PileScreen: View {
             if model.phase == .done, let dates = model.dates, !dates.isEmpty {
                 let n = dates.filter(\.chosen).count
                 Text(PlanModel.shared.again == nil ? CasyStrings.pileRanked(n) : CasyStrings.pileRankedNew(n))
-                    .font(.system(size: 18, weight: .heavy))
+                    .font(.casy(size: 18, weight: .heavy))
                     .tracking(-0.4)
                     .foregroundStyle(Theme.foreground.color)
                     .transition(.opacity)
@@ -1034,7 +1034,7 @@ struct PileScreen: View {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.mini).tint(Theme.primary.color)
                     Text(PlanModel.shared.again == nil ? CasyStrings.pileReviewing : CasyStrings.pileReviewingNew)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.casy(size: 13, weight: .medium))
                 }
                 .foregroundStyle(Theme.foreground.color)
                 .padding(.horizontal, 12)
@@ -1052,11 +1052,11 @@ struct PileScreen: View {
         Button { priorityOpen = true } label: {
             HStack(spacing: 12) {
                 Text(CasyStrings.pilePriorityLabel)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.casy(size: 15, weight: .medium))
                     .foregroundStyle(Theme.foreground.color)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(CasyStrings.pilePriority(model.priority))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.primary.color)
                 LucideIcon("chevron-down", size: 16).foregroundStyle(Theme.mutedForeground.color)
             }
@@ -1109,7 +1109,7 @@ struct PileScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             if model.widen.isEmpty {
                 Text(CasyStrings.pileNoneThrough)
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.foreground.color)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1117,7 +1117,7 @@ struct PileScreen: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(CasyStrings.widenTitle)
-                        .font(.system(size: 15))
+                        .font(.casy(size: 15))
                         .foregroundStyle(Theme.foreground.color)
                         .padding(.horizontal, 4)
                     ForEach(Array(model.widen.enumerated()), id: \.offset) { _, option in
@@ -1125,10 +1125,10 @@ struct PileScreen: View {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(widenLabel(option))
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .font(.casy(size: 15, weight: .semibold))
                                         .foregroundStyle(Theme.foreground.color)
                                     Text(widenWhen(option))
-                                        .font(.system(size: 14))
+                                        .font(.casy(size: 14))
                                         .foregroundStyle(Theme.mutedForeground.color)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1177,17 +1177,17 @@ struct PileScreen: View {
     private var panel: some View {
         VStack(spacing: 8) {
             if let failure = model.failure {
-                Text(failure).font(.system(size: 14)).foregroundStyle(Theme.red700.color)
+                Text(failure).font(.casy(size: 14)).foregroundStyle(Theme.red700.color)
             }
             if model.review.tone == "approve" && !model.alone {
                 HStack(spacing: 12) {
                     Text(CasyStrings.pileHintAccept)
-                        .font(.system(size: 14))
+                        .font(.casy(size: 14))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button { PlanModel.shared.acceptOwnTimeOff() } label: {
                         Text(CasyStrings.pileAccept)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.casy(size: 14, weight: .semibold))
                             .foregroundStyle(Theme.foreground.color)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
@@ -1213,7 +1213,7 @@ struct PileScreen: View {
                 .accessibilityIdentifier("pile.change")
             if model.alone {
                 Text(CasyStrings.pileOnlyYou)
-                    .font(.system(size: 12))
+                    .font(.casy(size: 12))
                     .foregroundStyle(Theme.mutedForeground.color)
                     .multilineTextAlignment(.center)
             }
@@ -1269,7 +1269,7 @@ private struct DateRow: View {
                     ZStack {
                         if at < checked {
                             Text(verbatim: "\(rank)")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.casy(size: 12, weight: .bold))
                                 .foregroundStyle(item.chosen ? Color.white : Theme.mutedForeground.color)
                                 .frame(width: 24, height: 24)
                                 .background(item.chosen ? Theme.cta.color : Theme.secondary.color, in: Circle())
@@ -1284,7 +1284,7 @@ private struct DateRow: View {
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(label)
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.casy(size: 16, weight: .bold))
                             .foregroundStyle(Theme.foreground.color)
                             .lineLimit(1)
                             .cssLineHeight(24, size: 16)
@@ -1292,7 +1292,7 @@ private struct DateRow: View {
                             // In the group's home zone (#94), named when it isn't Danish time.
                             Text(verbatim: "\(formatTime(item.date.slot.start, planZone))-\(formatTime(item.date.slot.end, planZone))"
                                 + (planZone == appTimeZone ? "" : " · \(zoneCity(planZone))"))
-                                .font(.system(size: 13))
+                                .font(.casy(size: 13))
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .cssLineHeight(19.5, size: 13)
                         }
@@ -1306,7 +1306,7 @@ private struct DateRow: View {
                                 }
                                 Text(CasyStrings.pileWeeksFit(
                                     String(weeks.filter { $0 }.count), String(weeks.count)))
-                                    .font(.system(size: 12))
+                                    .font(.casy(size: 12))
                                     .foregroundStyle(Theme.mutedForeground.color)
                                     .padding(.leading, 4)
                             }
@@ -1319,7 +1319,7 @@ private struct DateRow: View {
                                 LucideIcon("triangle-alert", size: 14).padding(.top, 1)
                                 Text(yours).lineLimit(2)
                             }
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.casy(size: 12, weight: .medium))
                             .foregroundStyle(Theme.amber800.color)
                             .padding(.top, 2)
                             .transition(.opacity.combined(with: .move(edge: .top)))
@@ -1351,7 +1351,7 @@ private struct DateRow: View {
             if open {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(formatEventDate(kind, start: item.date.slot.start, end: item.date.slot.end, lang))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.casy(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.foreground.color)
                     ForEach(Array(item.checks.enumerated()), id: \.offset) { _, check in
                         HStack(alignment: .top, spacing: 8) {
@@ -1361,7 +1361,7 @@ private struct DateRow: View {
                             } else {
                                 Circle().frame(width: 6, height: 6).padding(.top, 7)
                             }
-                            Text(check.found).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                            Text(check.found).font(.casy(size: 14)).fixedSize(horizontal: false, vertical: true)
                         }
                         .foregroundStyle(check.notable ? Theme.amber800.color : Theme.mutedForeground.color)
                     }
@@ -1442,7 +1442,7 @@ private struct PileTable: View {
     private var own: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(capitalize(monthName(layers.month, lang)))
-                .font(.system(size: 30, weight: .bold))
+                .font(.casy(size: 30, weight: .bold))
                 .tracking(-0.6)
                 .foregroundStyle(Theme.foreground.color)
                 .padding(.horizontal, 12)
@@ -1450,7 +1450,7 @@ private struct PileTable: View {
             HStack(spacing: 0) {
                 ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { d in
                     Text(CasyStrings.planWeekdayShort(d))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.casy(size: 12, weight: .medium))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .frame(width: column)
                 }
@@ -1614,7 +1614,7 @@ private struct SharedCard: View, Animatable {
     private var band: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(capitalize(monthName(named, lang)))
-                .font(.system(size: 30, weight: .bold))
+                .font(.casy(size: 30, weight: .bold))
                 .tracking(-0.75)
                 .foregroundStyle(Theme.foreground.color)
                 .lineLimit(1)
@@ -1634,7 +1634,7 @@ private struct SharedCard: View, Animatable {
                         .foregroundStyle(c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color)
                 }
             }
-            .font(.system(size: 12, weight: .medium))
+            .font(.casy(size: 12, weight: .medium))
             .frame(height: 24)
             .padding(.bottom, 6)
         }
@@ -1732,7 +1732,7 @@ struct ThrownLayer<Content: View>: View {
             content()
             HStack(spacing: 6) {
                 Circle().fill(Color(rgb: color)).frame(width: 8, height: 8)
-                Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.foreground.color)
+                Text(name).font(.casy(size: 12, weight: .semibold)).foregroundStyle(Theme.foreground.color)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
@@ -1963,7 +1963,7 @@ struct WeekPicture: View {
                             if numbers {
                                 let today = home && day.date == startOfDay(Native.now, appTimeZone)
                                 Text(verbatim: "\(day.dayOfMonth)")
-                                    .font(.system(size: 18, weight: today ? .semibold : .regular))
+                                    .font(.casy(size: 18, weight: today ? .semibold : .regular))
                                     .foregroundStyle(
                                         today ? .white : c >= 5 ? Theme.mutedForeground.color : Theme.foreground.color)
                                     .frame(width: 32, height: 32)
@@ -1971,7 +1971,7 @@ struct WeekPicture: View {
                             }
                             if shine.contains(day.date) {
                                 Text(verbatim: "\(day.dayOfMonth)")
-                                    .font(.system(size: 18, weight: .semibold))
+                                    .font(.casy(size: 18, weight: .semibold))
                                     .foregroundStyle(Color.white)
                                     .frame(width: 32, height: 32)
                                     .background {
@@ -1995,7 +1995,7 @@ struct WeekPicture: View {
                     ForEach(0..<7, id: \.self) { c in
                         if week.layout.hidden[c] > 0 && week.days[c].inMonth {
                             Text(verbatim: "+\(week.layout.hidden[c])")
-                                .font(.system(size: 10))
+                                .font(.casy(size: 10))
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .frame(width: column)
                                 .offset(x: column * CGFloat(c), y: CGFloat(monthLanes) * monthLanePoints)
@@ -2010,7 +2010,7 @@ struct WeekPicture: View {
         .overlay(alignment: .topLeading) {
             if numbers {
                 Text(verbatim: "\(week.number)")
-                    .font(.system(size: 10).monospacedDigit())
+                    .font(.casy(size: 10).monospacedDigit())
                     .foregroundStyle(Theme.mutedForeground.color)
                     .padding(.leading, 4)
                     .padding(.top, 3)
@@ -2033,7 +2033,7 @@ struct WeekPicture: View {
             let pencil = p.item.pencil == true
             let rgb = color(p.item.calendarId)
             Text(verbatim: p.item.label)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.casy(size: 11, weight: .semibold))
                 .lineLimit(1)
                 .frame(height: 16)
                 .padding(.horizontal, pencil ? 5 : 4)

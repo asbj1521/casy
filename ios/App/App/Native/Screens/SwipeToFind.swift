@@ -50,7 +50,9 @@ struct SwipeToFind: View {
                     .frame(width: offset + knob + 8)
                 Shimmer(text: label, active: isEnabled && !dragging && !done && !reduceMotion)
                     .frame(maxWidth: .infinity)
-                    .padding(.leading, knob * 0.6)
+                    // Large text fills the track: clear of the handle, and smaller if it must.
+                    .padding(.leading, TextSize.isLarge ? knob + 12 : knob * 0.6)
+                    .padding(.trailing, TextSize.isLarge ? 16 : 0)
                     .opacity(Double(max(0, 1 - progress * 1.8)))
                 Circle()
                     .fill(Theme.cta.color)

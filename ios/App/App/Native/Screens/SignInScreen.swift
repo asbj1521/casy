@@ -155,7 +155,7 @@ struct SignInScreen: View {
             appleButton
             HStack(spacing: 12) {
                 Rectangle().fill(Theme.border.color).frame(height: 1)
-                Text(CasyStrings.signIn("or")).font(.system(size: 12)).foregroundStyle(Theme.mutedForeground.color)
+                Text(CasyStrings.signIn("or")).font(.casy(size: 12)).foregroundStyle(Theme.mutedForeground.color)
                 Rectangle().fill(Theme.border.color).frame(height: 1)
             }
             .padding(.vertical, 20)
@@ -186,9 +186,9 @@ struct SignInScreen: View {
                 if busy == "apple" {
                     ProgressView().tint(scheme == .dark ? .black : .white)
                 } else {
-                    Image(systemName: "apple.logo").font(.system(size: 18))
+                    Image(systemName: "apple.logo").font(.casy(size: 18))
                 }
-                Text(CasyStrings.signIn("apple")).font(.system(size: 17, weight: .semibold))
+                Text(CasyStrings.signIn("apple")).font(.casy(size: 17, weight: .semibold))
             }
             .foregroundStyle(scheme == .dark ? .black : .white)
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -226,7 +226,7 @@ struct SignInScreen: View {
                         emailField
                         if askEmail && email.trimmingCharacters(in: .whitespaces).isEmpty {
                             Text(CasyStrings.signIn("enterEmailFirst"))
-                                .font(.system(size: 12))
+                                .font(.casy(size: 12))
                                 .foregroundStyle(Theme.mutedForeground.color)
                                 .padding(.horizontal, 4)
                         }
@@ -300,7 +300,7 @@ struct SignInScreen: View {
                     shown.toggle()
                 } label: {
                     Image(systemName: shown ? "eye.slash" : "eye")
-                        .font(.system(size: 17))
+                        .font(.casy(size: 17))
                         .foregroundStyle(Theme.mutedForeground.color)
                         .frame(width: 44, height: 48)
                 }
@@ -316,7 +316,7 @@ struct SignInScreen: View {
                         } else {
                             Circle().strokeBorder(lineWidth: 1.5).frame(width: 12, height: 12).frame(width: 14)
                         }
-                        Text(label).font(.system(size: 12))
+                        Text(label).font(.casy(size: 12))
                     }
                     .foregroundStyle(lit ? Theme.emerald700.color : Theme.mutedForeground.color)
                 }
@@ -341,7 +341,7 @@ struct SignInScreen: View {
             withAnimation(.snappy(duration: 0.2)) { switchTab(value) }
         } label: {
             Text(label)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.casy(size: 14, weight: .semibold))
                 .foregroundStyle(tab == value ? Theme.foreground.color : Theme.mutedForeground.color)
                 .frame(maxWidth: .infinity, minHeight: 32)
                 .contentShape(Capsule())
@@ -370,7 +370,7 @@ struct SignInScreen: View {
     private func textButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 12))
+                .font(.casy(size: 12))
                 .underline()
                 .foregroundStyle(Theme.mutedForeground.color)
                 .frame(minHeight: 20)
@@ -389,7 +389,7 @@ struct SignInScreen: View {
 
     @ViewBuilder private func resendButton(_ address: String) -> some View {
         if resent {
-            Text(CasyStrings.signIn("confirmResent")).font(.system(size: 12, weight: .medium))
+            Text(CasyStrings.signIn("confirmResent")).font(.casy(size: 12, weight: .medium))
                 .foregroundStyle(Theme.foreground.color)
         } else {
             textButton(CasyStrings.signIn(busy == "resend" ? "confirmResending" : "confirmResend")) {
@@ -410,7 +410,7 @@ struct SignInScreen: View {
             }
         }
         return Text(line)
-            .font(.system(size: 12))
+            .font(.casy(size: 12))
             .foregroundStyle(Theme.mutedForeground.color)
             .tint(Theme.mutedForeground.color)
             .multilineTextAlignment(.center)
@@ -439,7 +439,7 @@ struct SignInScreen: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CasyStrings.signIn("haveAccountBody"))
-                    .font(.system(size: 15))
+                    .font(.casy(size: 15))
                     .foregroundStyle(Theme.foreground.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 16)
@@ -673,7 +673,7 @@ struct LanguageSwitch: View {
                     choose(code)
                 } label: {
                     Text(label)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.casy(size: 10, weight: .semibold))
                         .foregroundStyle(lang == code ? Theme.background.color : Theme.mutedForeground.color)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)

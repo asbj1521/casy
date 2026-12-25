@@ -71,12 +71,12 @@ struct PlanWhoSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(CasyStrings.planPicked.uppercased())
-                    .font(.system(size: 13))
+                    .font(.casy(size: 13))
                     .foregroundStyle(Theme.mutedForeground.color)
                 Spacer()
                 if !nothingPicked {
                     Button(CasyStrings.planClearPicked) { clear() }
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.casy(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.primary.color)
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("who.clear")
@@ -99,7 +99,7 @@ struct PlanWhoSheet: View {
             HStack(spacing: 10) {
                 GroupBubbles(members: group.members, picture: group.pictureUrl.flatMap(URL.init(string:)))
                 Text(group.name)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.casy(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.foreground.color)
                     .lineLimit(1)
             }
@@ -123,7 +123,7 @@ struct PlanWhoSheet: View {
                             VStack(spacing: 3) {
                                 face(person, size: .medium)
                                 Text(firstName(person.name))
-                                    .font(.system(size: 11))
+                                    .font(.casy(size: 11))
                                     .foregroundStyle(Theme.foreground.color)
                                     .lineLimit(1)
                                     .frame(maxWidth: 48)
@@ -143,7 +143,7 @@ struct PlanWhoSheet: View {
 
     private var hint: some View {
         Text(tab == .groups ? CasyStrings.planPickGroupHint : CasyStrings.planPickHint)
-            .font(.system(size: 15))
+            .font(.casy(size: 15))
             .foregroundStyle(Theme.mutedForeground.color)
             .padding(.horizontal, 14)
     }
@@ -296,7 +296,7 @@ private struct TabChoice: View {
             withAnimation(.snappy(duration: 0.2)) { tab = value }
         } label: {
             Text(label)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.casy(size: 15, weight: .semibold))
                 .foregroundStyle(tab == value ? Theme.foreground.color : Theme.mutedForeground.color)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {

@@ -33,10 +33,10 @@ struct ReasonAsk: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(CasyStrings.reasonTitle)
-                .font(.system(size: 20, weight: .bold))
+                .font(.casy(size: 20, weight: .bold))
                 .foregroundStyle(Theme.foreground.color)
             Text(CasyStrings.reasonOnlySees(suggester))
-                .font(.system(size: 15))
+                .font(.casy(size: 15))
                 .foregroundStyle(Theme.mutedForeground.color)
                 .padding(.top, 4)
             WrapLayout(spacing: 8, lineSpacing: 0) {
@@ -132,7 +132,7 @@ struct ReasonSheet: View {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
                             Text(CasyStrings.tellThinking)
-                                .font(.system(size: 15))
+                                .font(.casy(size: 15))
                                 .foregroundStyle(Theme.mutedForeground.color)
                         }
                     } else {
