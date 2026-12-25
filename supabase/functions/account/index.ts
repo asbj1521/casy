@@ -18,6 +18,9 @@
  * - push-unregister: forgets the phone's `token` (signing out).
  * - push-settings: which notification kinds are switched off, and for how many
  *   phones; push-set: one `kind` switched on or off (`on`).
+ * - rules-all: everything Dine regler shows, in one answer (#323): what rules,
+ *   built, states, town, winter-week and available below each answer by
+ *   themselves, which apps from before it still ask for.
  * - rules: their personal rules (#66); rules-set: the whole list replaced by
  *   `rules`, checked whole (_shared/personalRules.ts), answered as saved.
  * - built: their rules built from tests (#292), each in words with the days it
@@ -121,6 +124,26 @@ serve("account", async (req, body) => {
       return await readPushSettings(db, profileId);
     case "push-set":
       return { off: await setPushKind(db, profileId, body.kind, body.on) };
+    case "rules-all": {
+      const { data, error } = await db
+        .from("personal_rules")
+        .select("rules, available, built, states, town, travel_by, winter_week")
+        .eq("profile_id", profileId)
+        .maybeSingle();
+      if (error) throw error;
+      const [built, states] = await Promise.all([
+        inWords(db, profileId, storedBuilt(data?.built), langOf(req)),
+        statesInWords(db, profileId, storedStates(data?.states), langOf(req)),
+      ]);
+      return {
+        rules: storedRules(data?.rules),
+        available: storedWindows(data?.available),
+        built,
+        states,
+        ...townAnswer(data),
+        week: winterWeekOf(data?.winter_week),
+      };
+    }
     case "rules": {
       const { data, error } = await db
         .from("personal_rules")
@@ -258,10 +281,7 @@ serve("account", async (req, body) => {
         .eq("profile_id", profileId)
         .maybeSingle();
       if (error) throw error;
-      return {
-        ...homeOf(data),
-        towns: TOWNS.map(({ id, name }) => ({ id, name })),
-      };
+      return townAnswer(data);
     }
     case "town-set": {
       const town = townOf(body.town)?.id ?? null;
@@ -349,6 +369,11 @@ serve("account", async (req, body) => {
       throw new HttpError(400, "Unknown action");
   }
 });
+
+/** The town and the way around they picked, and the towns to pick from. */
+function townAnswer(row: Parameters<typeof homeOf>[0]) {
+  return { ...homeOf(row), towns: TOWNS.map(({ id, name }) => ({ id, name })) };
+}
 
 /** Rules as a screen shows them: in words, with the days each is about. */
 async function inWords(

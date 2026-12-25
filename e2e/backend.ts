@@ -350,6 +350,18 @@ export class FakeBackend {
         if (action === "push-unregister") return ok({ outcome: "unregistered" });
         if (action === "push-settings") return ok({ off: w.pushOff, devices: 1 });
         // Personal rules (#66): kept as sent; the real function checks them whole.
+        // Everything Dine regler shows, in one answer (#323).
+        if (action === "rules-all") {
+          return ok({
+            rules: w.rules,
+            available: w.available,
+            built: this.inWords(w.built, params),
+            states: this.statesInWords(w.states, params),
+            ...homeOf({ town: w.town, travel_by: w.travelBy }),
+            towns: TOWNS.map(({ id, name }) => ({ id, name })),
+            week: w.winterWeek,
+          });
+        }
         if (action === "rules") return ok({ rules: w.rules });
         if (action === "rules-set" || action === "rules-set-times") {
           if (!Array.isArray(body.rules)) return fail(400, "Those rules can't be saved.");
