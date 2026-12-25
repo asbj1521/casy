@@ -228,7 +228,7 @@ final class HomeUITests: XCTestCase {
         shot("day-largest")
     }
 
-    /// Five dates at the largest text: the dates scroll, and every button can be reached.
+    /// Five dates at the largest text: every date and every button can be reached.
     @MainActor func testAReadyYesFitsTheLargestText() async throws {
         let app = try await openReadyVote(
             ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], yes: #""five""#)
@@ -239,8 +239,9 @@ final class HomeUITests: XCTestCase {
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'vote.ready.d'"))
         XCTAssertGreaterThanOrEqual(rows.element(boundBy: 1).frame.minY, rows.element(boundBy: 0).frame.maxY - 1)
         let dates = app.descendants(matching: .any)["vote.panel"].scrollViews.firstMatch
-        for _ in 0..<4 { dates.swipeUp() }
-        XCTAssertTrue(rows.element(boundBy: rows.count - 1).isHittable, "the last date can be scrolled to")
+        // A list only where they don't all fit (ViewThatFits).
+        if dates.exists { for _ in 0..<4 { dates.swipeUp() } }
+        XCTAssertTrue(rows.element(boundBy: rows.count - 1).isHittable, "the last date can be reached")
         shot("vote-ready-largest-end")
     }
 
