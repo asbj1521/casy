@@ -282,8 +282,6 @@ final class TogetherModel {
 
     private func remember() { PhoneKept.write(Self.kept, row) }
 
-    func isIn(_ id: String) -> Bool { row.contains(id) }
-
     /// Friends who aren't in it, by name: the rest of the list.
     var others: [TogetherPerson] { friends.filter { !row.contains($0.id) } }
 

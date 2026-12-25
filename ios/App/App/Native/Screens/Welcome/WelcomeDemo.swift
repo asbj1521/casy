@@ -1,5 +1,4 @@
 import CasyCore
-import CasyUI
 import Foundation
 
 // The welcome animation's made-up world (#228, #282): src/components/welcome/

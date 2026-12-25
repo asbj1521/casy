@@ -303,11 +303,6 @@ private struct RemoveFriend: Encodable, Sendable {
     let profileId: String
 }
 
-private struct Switch: Encodable, Sendable {
-    let action: String
-    let on: Bool
-}
-
 private struct Consent: Encodable, Sendable {
     let action = "ai-consent"
     let on: Bool
@@ -1621,16 +1616,6 @@ private struct LabelAsk: Encodable, Sendable {
     let corrections: [SentCorrection]
 }
 
-private struct RelabelAsk: Encodable, Sendable {
-    struct Correction: Encodable, Sendable {
-        let note: String
-        let previous: EventLabel
-    }
-    let events: [EventToLabel]
-    let correction: Correction
-    let corrections: [SentCorrection]
-}
-
 /// A label per event sent, in order; nil where the AI gave none.
 public struct LabelAnswer: Codable, Sendable, Equatable {
     public var labels: [EventLabel?]
@@ -1645,19 +1630,6 @@ extension EdgeFunctions {
         let answer: LabelAnswer = try await call(
             "calendar-label", body: LabelAsk(events: events, corrections: corrections), errorMessage: errorMessage)
         return answer.labels
-    }
-
-    /// One event labelled again from the person's note on what was wrong ("Forkert?").
-    public func relabelEvent(
-        _ event: EventToLabel, previous: EventLabel, note: String, corrections: [SentCorrection],
-        errorMessage: String
-    ) async throws -> EventLabel {
-        let answer: LabelAnswer = try await call(
-            "calendar-label",
-            body: RelabelAsk(events: [event], correction: .init(note: note, previous: previous), corrections: corrections),
-            errorMessage: errorMessage)
-        guard let label = answer.labels.first ?? nil else { throw APIError.unreadable(errorMessage) }
-        return label
     }
 }
 

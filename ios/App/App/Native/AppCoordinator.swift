@@ -17,12 +17,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     /// The app's root screen: everything is placed in it or presented over it.
     private(set) weak var root: UIViewController?
 
-    /// The screens this app draws: all of them, but in a test that keeps one away.
+    /// The screens this app draws.
     private static let nativeScreens: [String] = {
-        #if DEBUG
-            if TestLaunch.isActive, TestLaunch.webOnly { return [] }
-        #endif
-        return [
+        [
             "settings", "profile", "events", "calendars", "tell", "trip", "prime", "aiConsent", "push", "update",
             "home", "plan", "signIn", "welcome", "invitePaste", "join", "friend",
         ] + (nativeLabels ? ["labels", "dayFacts", "categorize", "tripLegs", "phoneSync", "stars", "votes", "trips", "asks", "notifications"] : [])
@@ -41,11 +38,8 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     }()
 
     private var openScreen: String? {
-        // Planlæg's own sheet over the native home page keeps it shown (placeHome).
         didSet {
             guard openScreen != oldValue else { return }
-            if oldValue == "plan" { holdHome() }
-            if openScreen == "plan" { planPending = false }
             HomeModel.shared.sheetOver = openScreen != nil
             DispatchQueue.main.async { self.placeHome() }
         }
@@ -184,8 +178,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                     Task { @MainActor in
                         guard await TestPhone.seed() else { return }
                         // As the page's setSession would: the phone sends, and the rest follows.
-                        PhoneSyncWork.shared.signedIn(
-                            connection.userId, pageDevice: nil, pageConnection: TestPhone.connection)
+                        PhoneSyncWork.shared.signedIn(connection.userId, connection: TestPhone.connection)
                         LabelsWork.shared.signedIn(connection.userId)
                         CategorizeWork.shared.signedIn(connection.userId)
                     }
@@ -194,18 +187,16 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                 if let theme = TestLaunch.theme { NativePreferences.shared.theme = theme }
                 if TestLaunch.nativeHome {
                     let model = HomeModel.shared
-                    // The test plays the page: a press the app doesn't answer itself goes nowhere.
-                    model.onAction = { _, _ in }
                     while root?.view.window == nil {
                         try? await Task.sleep(for: .milliseconds(100))
                     }
                     // A notification's tap that launched the app (#202): it waits for the home page.
                     if let path = TestLaunch.pushTap { PushWork.shared.open(path) }
-                    model.update(TestLaunch.homePage)
+                    model.play(TestLaunch.homePlayed)
                     placeHome()
                     if let path = TestLaunch.path {
                         try? await Task.sleep(for: .milliseconds(500))
-                        model.testAction = "path \(path): \(open(path: path) ? "opened" : "the page's")"
+                        model.testAction = "path \(path): \(open(path: path) ? "opened" : "not the app's")"
                     }
                 }
                 if TestLaunch.parityData {
@@ -251,9 +242,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         }
     #endif
 
-    /// A login (or none) passed on to every part of the app: the page's
-    /// (`setSession`) or, without the page, the app's own (`AppSession`).
-    private func apply(_ next: SessionBox.Connection?, phone: String? = nil, device: String? = nil) async {
+    /// A login (or none) from `AppSession` passed on to every part of the app. `phone`:
+    /// this phone's calendar connection, in a parity shot.
+    private func apply(_ next: SessionBox.Connection?, phone: String? = nil) async {
         await SessionBox.shared.set(next)
         await MainActor.run {
             // Someone else on this phone must never see the last person's choices (#312). Before
@@ -262,8 +253,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             lastPerson = next?.userId
             HomeModel.shared.signedIn(next?.userId)
             if PhoneSyncWork.on {
-                // The app keeps the phone's id and connection, the page's taken over once.
-                PhoneSyncWork.shared.signedIn(next?.userId, pageDevice: device, pageConnection: phone)
+                PhoneSyncWork.shared.signedIn(next?.userId, connection: phone)
             } else {
                 LabelsWork.shared.thisPhone = phone
             }
@@ -298,8 +288,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     }
 
     private func present(
-        _ screen: String, on presenter: UIViewController, build: String = "dev",
-        userAgent: String = "", state: [String: Any] = [:]
+        _ screen: String, on presenter: UIViewController, state: [String: Any] = [:]
     ) {
         // "calendars:accounts" in a test launch: the sheet on one of its screens.
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
@@ -443,7 +432,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             : screen == "profile"
             ? AnyView(
                 ProfileScreen(
-                    preferences: NativePreferences.shared, build: build, userAgent: userAgent,
+                    preferences: NativePreferences.shared, build: appBuild,
                     onChoose: onChoose, onDone: onDone, enablePush: enablePush, leave: leave,
                     start: ProfileStart(state["start"] as? String)))
             : AnyView(
@@ -586,65 +575,16 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    private static func tripAction(_ action: TripAction) -> [String: Any] {
-        switch action {
-        case .accept(let id): ["action": "accept", "id": id]
-        case .decline(let id): ["action": "decline", "id": id]
-        case .home(let city): ["action": "home", "city": city]
-        case .returned(let id, let day): ["action": "return", "id": id, "day": day]
-        case .left(let id, let day): ["action": "outbound", "id": id, "day": day]
-        case .addToCalendar(let id): ["action": "addToCalendar", "id": id]
-        }
-    }
-
-    /// The native home over the web view, while the switch is on, the page is
-    /// on its home page and nothing only the page draws is over the month.
+    /// The home page, there while someone is signed in.
     private var homeHost: UIHostingController<HomeScreen>?
-    /// The paper pile is up: it is thrown onto the native home page (#282), so that stays
-    /// shown though the page still counts its Planlæg as over the month (`covered`).
-    @MainActor private var pileUp = false {
-        didSet {
-            guard pileUp != oldValue else { return }
-            if oldValue { holdHome() }
-            placeHome()
-        }
-    }
+    /// The paper pile is up, thrown onto the home page (#282).
+    private var pileUp = false
     /// The pile on the screen now, for Ret planen to put Planlæg's sheet over.
     private weak var pileHost: UIViewController?
-    /// Planlæg or the pile just gone: the native home page stays until the page says its
-    /// Planlæg is no longer over it, else the page's own home page flickered between.
-    private var homeHeld = false
-    private var holdEnds: DispatchWorkItem?
 
-    /// Planlæg on its way: the native home page stays until its sheet is up (or 2 s).
-    private var planPending = false
-
-    private func planComing() {
-        planPending = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            guard let self, self.planPending else { return }
-            self.planPending = false
-            self.placeHome()
-        }
-    }
-
-    private func holdHome() {
-        homeHeld = true
-        holdEnds?.cancel()
-        let ends = DispatchWorkItem { [weak self] in
-            self?.homeHeld = false
-            self?.placeHome()
-        }
-        holdEnds = ends
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: ends)
-    }
 
     @MainActor private func placeHome() {
-        let page = HomeModel.shared.page
-        // The page counts its Planlæg as over the month; the app's own Planlæg sheet and pile
-        // are over the native home page, which stays: else the page's own home page showed
-        // under them, its buttons and rows a little off.
-        let wanted = NativeHome.on && page.shown && (!page.covered || pileUp || homeHeld || planPending || openScreen == "plan")
+        let wanted = HomeModel.shared.shown
         guard let main = root else { return }
         if wanted && homeHost == nil {
             let host = UIHostingController(rootView: HomeScreen(preferences: NativePreferences.shared))
@@ -662,16 +602,10 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             homeHost = host
         }
         homeHost?.view.isHidden = !wanted
-        // Casy's own light or dark, which the page may choose apart from the phone's.
+        // The app's own light or dark, which may be chosen apart from the phone's.
         let theme = NativePreferences.shared.theme
         homeHost?.overrideUserInterfaceStyle = theme == "dark" ? .dark : theme == "light" ? .light : .unspecified
         if wanted { HomeModel.shared.loadIfNeeded() }
-        if !NativeHome.on, let host = homeHost {
-            host.willMove(toParent: nil)
-            host.view.removeFromSuperview()
-            host.removeFromParent()
-            homeHost = nil
-        }
     }
 
     /// The phone's calendar written: by the app's own sync where it sends the phone's
@@ -820,7 +754,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         // Ikke nu, or swiped away; not when it closed for a page it links to.
         if screen == "aiConsent", then.isEmpty { Asks.shared.aiAnswered() }
         if openProfileOn(then) { return }
-        closedHere(screen, then)
+        closedHere(then)
         // Signed out: whatever closed, the welcome is what is left.
         if welcomeUp {
             DispatchQueue.main.async {
@@ -844,23 +778,22 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             return false
         }
         let state: [String: Any] = ["start": start.text]
-        present("profile", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: state)
+        present("profile", on: presenter, state: state)
         return true
     }
 
-    /// What the page last said about itself, for Profil's build line and feedback mail.
-    private var pageBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "dev"
-    private var pageUserAgent = ""
+    /// The build, for Profil's last line and the feedback mail.
+    private let appBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "dev"
     /// The star a Tid til hinanden sheet opened here is about: its Planlæg begins from it.
     private var openedPrime: Any?
 
     private func open(path: String) -> Bool {
         guard let route = appRoute(path), let presenter = root, openScreen == nil,
-            NativeHome.on, HomeModel.shared.page.shown
+            HomeModel.shared.shown
         else { return false }
         func sheet(_ screen: String, _ state: [String: Any]) -> Bool {
             guard Self.nativeScreens.contains(screen) else { return false }
-            present(screen, on: presenter, build: pageBuild, userAgent: pageUserAgent, state: state)
+            present(screen, on: presenter, state: state)
             return true
         }
         switch route {
@@ -902,7 +835,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     /// first press opens it as quickly as every later one.
     private var sheetsReady = false
     private func makeSheetsReady() {
-        guard !sheetsReady, NativeHome.on else { return }
+        guard !sheetsReady else { return }
         sheetsReady = true
         Task { @MainActor in
             async let profile: Void = ProfileModel.shared.load()
@@ -917,7 +850,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             AnyView(EventsSheet(preferences: prefs, onDone: {}, leave: none)),
             AnyView(
                 ProfileScreen(
-                    preferences: prefs, build: pageBuild, userAgent: pageUserAgent, onChoose: { _, _ in }, onDone: {},
+                    preferences: prefs, build: appBuild, onChoose: { _, _ in }, onDone: {},
                     enablePush: { "failed" }, leave: none)),
             AnyView(CalendarsSheet(preferences: prefs, start: nil, connect: nil, onDone: {}, leave: none)),
             AnyView(TellSheet(preferences: prefs, onDone: {}, leave: none)),
@@ -940,7 +873,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         return state
     }
 
-    /// A home page press the app answers with its own sheet; false leaves it to the page.
+    /// A press on the home page: its sheet opened; false when there is none for it, or one is open.
     private func route(_ action: String, _ day: Int64?) -> Bool {
         // The moments the app asks at (#202): a vote's last answer, an agreed date landed.
         if Asks.on && action == "answered" {
@@ -954,7 +887,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         // The + in the shared calendar's list (#306): Venner over it.
         if action == "friends" {
             guard let presenter = root, openScreen == nil else { return false }
-            present("profile", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: ["start": "friends"])
+            present("profile", on: presenter, state: ["start": "friends"])
             return true
         }
         guard Self.nativeScreens.contains(action), let presenter = root, openScreen == nil else {
@@ -975,14 +908,14 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         default:
             return false
         }
-        present(action, on: presenter, build: pageBuild, userAgent: pageUserAgent, state: state)
+        present(action, on: presenter, state: state)
         return true
     }
 
     /// A sheet the app opened has closed: what it asks for next, done here where the app
     /// can (the month to what was added, Planlæg from a star); the rest is still the
     /// page's (signing out, a page it draws, the notifications' ask), told with `leave`.
-    private func closedHere(_ screen: String, _ then: [String: Any]) {
+    private func closedHere(_ then: [String: Any]) {
         let prime = openedPrime
         openedPrime = nil
         if let added = then["added"] as? String, let start = parseInstant(added) {
@@ -994,7 +927,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         // Hjem from an invite or a friend link: the home page is under it already.
         if then["next"] as? String == "/" { return }
         if then["plan"] as? Bool == true, let presenter = root {
-            present("plan", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: prime.map { ["prime": $0] } ?? [:])
+            present("plan", on: presenter, state: prime.map { ["prime": $0] } ?? [:])
             return
         }
         // The next thing you do with a friend, from their sheet in Venner (#306): the event itself.
@@ -1012,7 +945,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                 return
             case "plan" where parts.count == 1:
                 if let presenter = root {
-                    present("plan", on: presenter, build: pageBuild, userAgent: pageUserAgent)
+                    present("plan", on: presenter)
                     return
                 }
             case "day" where parts.count == 2:
@@ -1042,7 +975,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         {
             pendingInvite = path
             pendingShare = then["share"] as? Bool == true
-            present("signIn", on: presenter, build: pageBuild, userAgent: pageUserAgent, state: ["signup": true])
+            present("signIn", on: presenter, state: ["signup": true])
             return
         }
         if let next = then["next"] as? String, openInviteWithoutPage(next) { return }
@@ -1087,7 +1020,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                         userId: s.user.id, email: s.user.email)
                 }
             }
-            let userBefore = HomeModel.shared.page.shown
+            let userBefore = HomeModel.shared.shown
             Task { @MainActor in
                 let wasSomeone = await SessionBox.shared.current()?.userId
                 if wasSomeone != connection?.userId || connection == nil || !userBefore {
@@ -1126,7 +1059,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         let up = { [weak self] in
             guard let self else { return }
             self.openScreen = nil
-            self.present("update", on: presenter, build: self.pageBuild, userAgent: self.pageUserAgent, state: state)
+            self.present("update", on: presenter, state: state)
         }
         if presenter.presentedViewController != nil {
             presenter.dismiss(animated: false, completion: up)
@@ -1141,17 +1074,14 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             NSLog("PageFree: signed %@, %@ open", signedIn ? "in" : "out", openScreen ?? "nothing")
         #endif
         welcomeUp = !signedIn
-        var page = HomeModel.shared.page
-        page.shown = signedIn
-        page.covered = false
-        if page != HomeModel.shared.page { HomeModel.shared.update(page) }
+        HomeModel.shared.show(signedIn)
         placeHome()
         guard let presenter = root else { return }
         if !signedIn {
             guard openScreen == nil else { return }
             // A link that came before the login was read: its screen instead of the welcome.
             if let waiting = PushWork.shared.takeWaiting(), openInviteWithoutPage(waiting) { return }
-            present("welcome", on: presenter, build: pageBuild, userAgent: pageUserAgent)
+            present("welcome", on: presenter)
         } else if openScreen == "welcome" || openScreen == "signIn",
             presenter.presentedViewController?.isBeingDismissed != true
         {
@@ -1220,7 +1150,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         #endif
         let show = { [weak self] in
             guard let self else { return }
-            self.present(screen, on: presenter, build: self.pageBuild, userAgent: self.pageUserAgent, state: state)
+            self.present(screen, on: presenter, state: state)
         }
         if let shown = presenter.presentedViewController {
             // The welcome (or sign-in) steps aside; it comes back when the invite closes signed out.

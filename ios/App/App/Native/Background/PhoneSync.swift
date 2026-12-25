@@ -76,14 +76,10 @@ final class PhoneSyncWork {
         }
     }
 
-    /// Signed in (or out): the page's phone id and connection taken over where the
-    /// app has none yet, then a send, as the page did on opening.
-    func signedIn(_ userId: String?, pageDevice: String?, pageConnection: String?) {
-        if UserDefaults.standard.string(forKey: Self.deviceKey) == nil, let pageDevice, !pageDevice.isEmpty {
-            UserDefaults.standard.set(pageDevice, forKey: Self.deviceKey)
-        }
-        if let userId, UserDefaults.standard.string(forKey: Self.connectionKey(userId)) == nil, let pageConnection {
-            UserDefaults.standard.set(pageConnection, forKey: Self.connectionKey(userId))
+    /// Signed in (or out), then a send. `connection`: a test's, where the app has none yet.
+    func signedIn(_ userId: String?, connection: String?) {
+        if let userId, UserDefaults.standard.string(forKey: Self.connectionKey(userId)) == nil, let connection {
+            UserDefaults.standard.set(connection, forKey: Self.connectionKey(userId))
         }
         let fresh = userId != self.userId
         self.userId = userId

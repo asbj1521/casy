@@ -87,10 +87,6 @@ private func run(_ input: ZoneCase.Input) throws -> Answer {
         return .number(Int64(dayOfWeek(try ms(), try zone())))
     case "startOfMonth":
         return .number(startOfMonth(try ms(), try zone(), a.n ?? 0))
-    case "dayOf":
-        let iso = try #require(a.iso)
-        let timeZone = try zone()
-        return .text(try #require(dayOf(iso, timeZone)))
     case "sameClock":
         return .flag(sameClock(try #require(a.a), try #require(a.b), try #require(a.year)))
     default:

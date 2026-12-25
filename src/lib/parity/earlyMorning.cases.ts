@@ -1,9 +1,8 @@
 /** earlyMorning.ts and eventWarnings.ts, for EarlyMorning.swift and EventWarnings.swift (#282). */
 import type { EventLabel } from "@/api/eventLabels";
-import type { Messages } from "@/i18n/da";
 import { edgeWarnings } from "@/lib/earlyMorning";
 import type { DateImpact } from "@/lib/eventImpact";
-import { clashSentence, importantClashes, type LabelledEvent } from "@/lib/eventWarnings";
+import { importantClashes, type LabelledEvent } from "@/lib/eventWarnings";
 import { EFFECTS } from "@/lib/eventVocabulary";
 import { startOfDay } from "@/lib/zone";
 import type { BusyInterval, Participant } from "@/types";
@@ -30,16 +29,6 @@ const EDGE_WORDS = {
     many: (list: string) => `EARLY-MANY ${list}`,
   },
   newYearsDay: "NEW-YEAR",
-};
-const CLASH_WORDS = {
-  and: "AND",
-  when: (n: number) => `WHEN${n}`,
-  nightBefore: (what: string, when: string, avoid: string) => `NIGHT ${what} ${when} ${avoid}`,
-  prepDayBefore: (what: string, when: string) => `PREPDAY ${what} ${when}`,
-  prep: (what: string, when: string) => `PREP ${what} ${when}`,
-  recovery: (what: string, when: string) => `RECOVER ${what} ${when}`,
-  kinds: { exam: "EXAM", deadline: "DEADLINE", flight: "FLIGHT", wedding: "WEDDING" },
-  avoid: { lateNight: "LATE", alcohol: "DRINK", travel: "TRAVEL", exercise: "SPORT" },
 };
 
 export function earlyMorningCases(): ParityCase[] {
@@ -102,16 +91,7 @@ export function earlyMorningCases(): ParityCase[] {
       return { title: `E${n}`, start: at, end: at + 2 * HOUR, allDay: false, label };
     }).sort((a, b) => a.start - b.start);
     const clashes = importantClashes(impact, mine, TZ);
-    add(
-      "clashes",
-      { impact, mine },
-      {
-        clashes,
-        sentences: clashes.map((c) =>
-          clashSentence(c, CLASH_WORDS as unknown as Messages["importantClash"]),
-        ),
-      },
-    );
+    add("clashes", { impact, mine }, clashes);
   }
   return cases;
 }

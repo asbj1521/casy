@@ -151,7 +151,6 @@ private let headlineWords = HeadlineWords(
         case "personalWords": return try json(personalWords(try a["values"].decoded()))
         case "checkPassword":
             return try json(checkPassword(try text(a, "password"), try a["personal"].decoded()))
-        case "breachCount": return try json(breachCount(try text(a, "answer"), suffix: try text(a, "suffix")))
         case "monthName": return try json(monthName(try milliseconds(a), try lang(a)))
         case "monthShortName": return try json(monthShortName(try milliseconds(a), try lang(a)))
         case "weekdayName": return try json(weekdayName(try milliseconds(a), try lang(a)))
@@ -477,11 +476,6 @@ private struct SpanAnswer: Encodable {
                 findBestDaySpan(
                     try a["participants"].decoded(), try #require(a["days"].int), try text(a, "searchStart"),
                     try text(a, "searchEnd"), try text(a, "timeZone")))
-        case "findVacationSuggestions":
-            return try json(
-                findVacationSuggestions(
-                    try a["participants"].decoded(), try #require(a["days"].int), try text(a, "searchStart"),
-                    try text(a, "searchEnd"), try text(a, "timeZone")))
         case "findWeeklySpan":
             return try json(
                 findWeeklySpan(
@@ -521,7 +515,6 @@ private func dayList(_ label: DayListLabel) -> JSONValue {
             let end = try text(a, "searchEnd")
             let found = findEventSlot(people, search, try text(a, "searchStart"), end, zone)
             let chosen = peopleForSearch(people, search.people)
-            let count = try #require(a["count"].int)
             return .object([
                 "found": try json(found),
                 "people": .object([
@@ -529,10 +522,6 @@ private func dayList(_ label: DayListLabel) -> JSONValue {
                     "quorum": chosen.quorum.map { .number(Double($0)) } ?? .null,
                 ]),
                 "title": .string(fallbackTitleId(search)),
-                "later": try json(
-                    found.slot.map {
-                        laterSlots(people, search, afterStart: $0.start, count: count, searchEnd: end, zone)
-                    } ?? []),
                 "review": try json(
                     reviewAnswer(found, search, you: a["you"].string, acceptedStart: a["accepted"].string)),
             ])
@@ -563,8 +552,6 @@ private func dayList(_ label: DayListLabel) -> JSONValue {
                 "around": .object(["startHour": .number(around.startHour), "startWindow": try json(around.startWindow)]),
                 "own": try json(flexWindow(Double(try #require(a["hour"].int)), try #require(a["flex"].int))),
             ])
-        case "daysUntil":
-            return .number(Double(daysUntil(try text(a, "day"), try text(a, "today"))))
         case "answer":
             let bigOn = a["bigOn"].int
             return try json(
@@ -697,7 +684,7 @@ private struct DateRange: Decodable {
             let settings: SchedulerSettings = try a["settings"].decoded()
             let times: [ShortcutTime] = try a["times"].decoded()
             let extras = EventExtras(place: "Hos Jonas", answerDays: a["answerDays"].int)
-            let raw = try JSONEncoder().encode(a["raw"])
+            let raw = try JSONSerialization.jsonObject(with: JSONEncoder().encode(a["raw"]), options: [.fragmentsAllowed])
             return .object([
                 "read": try json(readShortcutPlan(raw, base: try a["base"].decoded())),
                 "labels": .array(times.map { .string(shortcutTimeLabel($0, allDay: "Hele dagen")) }),
@@ -708,13 +695,7 @@ private struct DateRange: Decodable {
             let moves: [String] = try a["moves"].decoded()
             for move in moves {
                 let parts = move.split(separator: " ").map(String.init)
-                switch parts[0] {
-                case "jump": s = s.jump(parts[1])
-                case "day": s = s.jump(parts[1], day: true)
-                case "forward": s = s.forward(parts[1])
-                case "back": s = s.back()
-                default: s = s.accept(parts[1])
-                }
+                s = s.accept(parts[1])
             }
             return .object(["state": try json(s), "current": try json(s.current)])
         default:
@@ -729,22 +710,10 @@ private struct DateRange: Decodable {
         switch fn {
         case "apply":
             let applied = applyPlan(try a["settings"].decoded(), try a["plan"].decoded(), zone)
-            return .object(["applied": try json(applied), "back": try json(toPlanSettings(applied, zone))])
+            return .object(["applied": try json(applied)])
         case "plan":
             let plan: AiPlan = try a["plan"].decoded()
-            let names = mentionedNames(plan)
-            let matches = matchNames(names, try a["members"].decoded())
-            let resolved = Dictionary(
-                matches.filter { $0.candidates.count == 1 }.map { ($0.written, $0.candidates[0]) },
-                uniquingKeysWith: { a, _ in a })
-            return .object([
-                "names": try json(names),
-                "matches": try json(matches),
-                "people": try json(applyPeople(try a["choice"].decoded(), plan, resolved: resolved)),
-                "guessedFirst": try json(guessedFields(plan, first: true)),
-                "guessedLater": try json(guessedFields(plan, first: false)),
-                "stated": try json(statedFields(plan.settings, assumed: plan.assumed)),
-            ])
+            return try json(applyPeople(try a["choice"].decoded(), plan, resolved: try a["resolved"].decoded()))
         default:
             return unknown(fn)
         }
@@ -756,11 +725,6 @@ private struct DateRange: Decodable {
     let backToBack = BackToBackWords(you: "YOU", oneYou: "B2B-YOU", one: { "B2B-ONE \($0)" }, many: { "B2B-MANY \($0)" })
     let early = EarlyMorningWords(
         you: "YOU", oneYou: { "EARLY-YOU \($0)" }, one: { "EARLY-ONE \($0) \($1)" }, many: { "EARLY-MANY \($0)" })
-    let clash = ClashWords(
-        and: "AND", when: { "WHEN\($0)" }, nightBefore: { "NIGHT \($0) \($1) \($2)" }, prepDayBefore: { "PREPDAY \($0) \($1)" },
-        prep: { "PREP \($0) \($1)" }, recovery: { "RECOVER \($0) \($1)" },
-        kinds: ["exam": "EXAM", "deadline": "DEADLINE", "flight": "FLIGHT", "wedding": "WEDDING"],
-        avoid: ["lateNight": "LATE", "alcohol": "DRINK", "travel": "TRAVEL", "exercise": "SPORT"])
     try check("earlyMorning", atLeast: 150) { fn, a in
         switch fn {
         case "edge":
@@ -770,11 +734,7 @@ private struct DateRange: Decodable {
                     try a["participants"].decoded(), start: slot.start, end: slot.end, zone, you: a["you"].string,
                     try lang(a), backToBack: backToBack, earlyMorning: early, newYearsDay: "NEW-YEAR"))
         case "clashes":
-            let clashes = importantClashes(try a["impact"].decoded(), try a["mine"].decoded(), zone)
-            return .object([
-                "clashes": try json(clashes),
-                "sentences": .array(clashes.map { .string(clashSentence($0, clash)) }),
-            ])
+            return try json(importantClashes(try a["impact"].decoded(), try a["mine"].decoded(), zone))
         default:
             return unknown(fn)
         }
@@ -884,9 +844,6 @@ private func localDay(_ iso: String) -> Int {
             let added: [AddedLabel] = try a["added"].decoded()
             let present: [String]? = try a["present"].decoded()
             return try json(updateBook(try a["book"].decoded(), added.map { ($0.key, $0.label) }, present: present.map(Set.init)))
-        case "markCalendarStale":
-            let marked = markCalendarStale(try a["book"].decoded(), try text(a, "calendarId"))
-            return .object(["book": try json(marked.book), "keys": try json(marked.keys.sorted())])
         case "labelledEvents":
             return try json(labelledEvents(try a["events"].decoded(), try a["book"].decoded()))
         case "dayFacts":

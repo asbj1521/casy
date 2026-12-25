@@ -1,7 +1,6 @@
 // A screen's rows, for use inside a `List` (screens not yet redone in #281; the
-// redone ones use CardList and CardRow, the web's own list): choices are rows, picking puts an
-// orange tick at the end, on or off is a switch. At the largest text sizes the
-// icon goes, so the words fit.
+// redone ones use CardList and CardRow, the web's own list): a choice, picking puts an
+// orange tick at the end. At the largest text sizes the icon goes, so the words fit.
 
 import SwiftUI
 
@@ -49,81 +48,6 @@ private struct RowText: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.mutedForeground.color)
             }
-        }
-    }
-}
-
-/// A plain row: an icon, its words, and a value at the end. Put it in a
-/// `NavigationLink` or `Button` to make it do something.
-public struct ListRow: View {
-    private let systemImage: String?
-    private let label: String
-    private let detail: String?
-    private let value: String?
-    private let tone: RowTone
-
-    public init(
-        _ label: String,
-        systemImage: String? = nil,
-        detail: String? = nil,
-        value: String? = nil,
-        tone: RowTone = .standard
-    ) {
-        self.label = label
-        self.systemImage = systemImage
-        self.detail = detail
-        self.value = value
-        self.tone = tone
-    }
-
-    public var body: some View {
-        HStack(spacing: 12) {
-            RowIcon(
-                systemImage: systemImage,
-                color: tone == .standard ? Theme.mutedForeground.color : tone.color)
-            RowText(label: label, detail: detail, color: tone.color)
-            Spacer(minLength: 8)
-            if let value {
-                Text(value)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.mutedForeground.color)
-            }
-        }
-    }
-}
-
-/// A row led by a picture or a letter: a group, an invitation, a person.
-/// At the largest text sizes the picture goes, as a row's icon does.
-public struct ListAvatarRow<Trailing: View>: View {
-    private let label: String
-    private let detail: String?
-    private let index: Int
-    private let url: URL?
-    private let trailing: Trailing
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    public init(
-        _ label: String,
-        detail: String? = nil,
-        index: Int,
-        url: URL? = nil,
-        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
-    ) {
-        self.label = label
-        self.detail = detail
-        self.index = index
-        self.url = url
-        self.trailing = trailing()
-    }
-
-    public var body: some View {
-        HStack(spacing: 12) {
-            if !textSize.isAccessibilitySize {
-                Avatar(name: label, index: index, size: .row, url: url)
-            }
-            RowText(label: label, detail: detail, color: Theme.foreground.color)
-            Spacer(minLength: 8)
-            trailing
         }
     }
 }
@@ -177,35 +101,5 @@ public struct ListPickRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-/// Something on or off: a switch at the end of the row.
-public struct ListSwitchRow: View {
-    private let label: String
-    private let systemImage: String?
-    private let detail: String?
-    @Binding private var isOn: Bool
-
-    public init(
-        _ label: String,
-        isOn: Binding<Bool>,
-        systemImage: String? = nil,
-        detail: String? = nil
-    ) {
-        self.label = label
-        self._isOn = isOn
-        self.systemImage = systemImage
-        self.detail = detail
-    }
-
-    public var body: some View {
-        Toggle(isOn: $isOn) {
-            HStack(spacing: 12) {
-                RowIcon(systemImage: systemImage, color: Theme.mutedForeground.color)
-                RowText(label: label, detail: detail, color: Theme.foreground.color)
-            }
-        }
-        .tint(Theme.primary.color)
     }
 }

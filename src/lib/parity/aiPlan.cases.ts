@@ -4,12 +4,9 @@ import {
   type AiPlan,
   applyPeople,
   applyPlan,
-  guessedFields,
   matchNames,
   mentionedNames,
   type PlanSettings,
-  statedFields,
-  toPlanSettings,
 } from "@/lib/aiPlan";
 import { ALL_DOWS, type PeopleChoice, type SchedulerSettings } from "@/lib/scheduler";
 
@@ -92,7 +89,7 @@ export function aiPlanCases(): ParityCase[] {
     const s = settings();
     const p = planSettings();
     const applied = applyPlan(s, p, TZ);
-    add("apply", { settings: s, plan: p }, { applied, back: toPlanSettings(applied, TZ) });
+    add("apply", { settings: s, plan: p }, { applied });
   }
 
   for (let i = 0; i < 80; i++) {
@@ -120,20 +117,7 @@ export function aiPlanCases(): ParityCase[] {
       states: flag(0.5) ? { p1: "optional" } : {},
       atLeast: maybe(3),
     };
-    add(
-      "plan",
-      { plan, members, choice },
-      {
-        names,
-        matches,
-        people: applyPeople(choice, plan, resolved),
-        guessedFirst: guessedFields(plan, true),
-        guessedLater: guessedFields(plan, false),
-        stated: statedFields(plan, plan.assumed).filter((f) =>
-          (FIELDS as readonly string[]).includes(f),
-        ),
-      },
-    );
+    add("plan", { plan, resolved, choice }, applyPeople(choice, plan, resolved));
   }
   return cases;
 }

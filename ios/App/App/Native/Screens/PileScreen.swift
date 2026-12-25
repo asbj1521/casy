@@ -228,7 +228,7 @@ final class PileModel {
         landed = 0
         layers = nil
         onHome = nil
-        overHome = NativeHome.on && HomeModel.shared.page.shown
+        overHome = HomeModel.shared.shown
         scroll = 0
         flights = [:]
         weeksFrame = nil
@@ -385,7 +385,7 @@ final class PileModel {
     /// can't all be found (the pile then draws its own month).
     private static func scrollHome(to month: Int64) async -> CGRect? {
         let home = HomeModel.shared
-        guard NativeHome.on, home.page.shown, let weeks = home.months.first(where: { $0.id == month })?.weeks
+        guard home.shown, let weeks = home.months.first(where: { $0.id == month })?.weeks
         else { return nil }
         home.focus = month
         func measured() -> CGRect? {

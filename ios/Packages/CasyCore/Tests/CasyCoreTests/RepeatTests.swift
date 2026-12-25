@@ -11,8 +11,8 @@ private func ms(_ iso: String) -> Int64 { parseInstant(iso)! }
 
 @Test func aWeeklyTimeStaysTheSameAcrossSummerTime() {
     let start = ms("2026-10-20T17:00:00.000Z")
-    #expect(weekLater(start, 1, cph) == ms("2026-10-27T18:00:00.000Z"))
-    #expect(weekLater(start, 0, cph) == start)
+    #expect(repeatAt(start, 1, .weekly, cph) == ms("2026-10-27T18:00:00.000Z"))
+    #expect(repeatAt(start, 0, .weekly, cph) == start)
 }
 
 @Test func eachWeekSaysWhoCantMakeIt() {
@@ -31,8 +31,8 @@ private func ms(_ iso: String) -> Int64 { parseInstant(iso)! }
     // Tuesdays clash every other week for Maja; Wednesdays never.
     let busy = (0..<4).map { k in
         BusyInterval(
-            start: isoString(weekLater(ms("2026-11-03T17:00:00.000Z"), 2 * k, cph)),
-            end: isoString(weekLater(ms("2026-11-03T19:00:00.000Z"), 2 * k, cph)))
+            start: isoString(repeatAt(ms("2026-11-03T17:00:00.000Z"), 2 * k, .weekly, cph)),
+            end: isoString(repeatAt(ms("2026-11-03T19:00:00.000Z"), 2 * k, .weekly, cph)))
     }
     let maja = Participant(profileId: "m", name: "Maja", busy: busy)
     let tuesday = FoundDate(slot: TimeSlot(start: "2026-11-10T17:00:00.000Z", end: "2026-11-10T19:00:00.000Z"), conflicts: [])

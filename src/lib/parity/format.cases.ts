@@ -21,7 +21,7 @@ import {
   weekdayName,
   weekdayShortName,
 } from "@/lib/format";
-import { breachCount, checkPassword, personalWords } from "@/lib/passwordRules";
+import { checkPassword, personalWords } from "@/lib/passwordRules";
 import { addDays, APP_TIME_ZONE, startOfDay } from "@/lib/zone";
 
 import { caseBook, type ParityCase } from "./cases";
@@ -153,10 +153,5 @@ export function formatCases(): ParityCase[] {
       add("checkPassword", { password, personal }, checkPassword(password, personal));
     }
   }
-  add(
-    "breachCount",
-    { answer: "0018A45C4D1DEF81644B54AB7F969B88D65:1\r\nABCDE:12\r\nFFFF:0", suffix: "ABCDE" },
-    breachCount("0018A45C4D1DEF81644B54AB7F969B88D65:1\r\nABCDE:12\r\nFFFF:0", "ABCDE"),
-  );
   return cases;
 }

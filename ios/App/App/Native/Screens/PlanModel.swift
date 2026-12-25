@@ -624,11 +624,6 @@ final class PlanModel {
         research()
     }
 
-    func jump(to from: String, day: Bool = false) {
-        steps = steps.jump(from, day: day)
-        research()
-    }
-
     /// Your sign-off on the time off the date on screen costs you.
     func acceptOwnTimeOff() {
         guard let start = found?.slot?.start else { return }
@@ -677,11 +672,6 @@ final class PlanModel {
             "weekend": "Weekend trip", "vacation": "Vacation", "meeting": "Hangout",
         ]
         return stored[fallbackTitleId(search)] ?? "Hangout"
-    }
-
-    func stepBack() {
-        steps = steps.back()
-        research()
     }
 
     // MARK: Reading the calendars

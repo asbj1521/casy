@@ -7,7 +7,6 @@
 
 import Foundation
 
-private let candidateCount = 5
 private let meetingGapDays = 2
 private let varietyDays = 42
 private let maxLookedAt = 60
@@ -101,18 +100,6 @@ public struct RankedDates: Sendable {
     public var byPick: [FoundDate]
     /// Each of `pool`'s dates' comfort, in the same order.
     public var comfort: [Comfort]
-}
-
-public func pickCandidates(
-    _ participants: [Participant], _ search: EventSettings, _ options: CandidateOptions, _ timeZone: String
-) -> [FoundDate] {
-    rankCandidates(participants, search, options, timeZone).chosen
-}
-
-public func rankCandidates(
-    _ participants: [Participant], _ search: EventSettings, _ options: CandidateOptions, _ timeZone: String
-) -> RankedDates {
-    rankFromPool(findPool(participants, search, options, timeZone), participants, search, options, timeZone)
 }
 
 public func rankFromPool(

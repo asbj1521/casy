@@ -11,18 +11,14 @@
     // screen, so Liquid Glass doesn't show: glass is judged on a real phone.
 
     private struct Gallery: View {
-        @State private var on = true
         @State private var text = "Fredagsbar"
 
         var body: some View {
             NavigationStack {
                 List {
                     Section("Rækker") {
-                        ListRow("Grupper", systemImage: "person.2", value: "3")
-                        ListRow("Slet konto", systemImage: "trash", tone: .danger)
                         ListPickRow("Dansk", isSelected: true) {}
                         ListPickRow("English", isSelected: false) {}
-                        ListSwitchRow("Tid til hinanden", isOn: $on, detail: "Stjerner på din forside")
                     }
                     Section {
                         CasyField("Hvad skal I", text: $text)

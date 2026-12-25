@@ -3,7 +3,6 @@ import {
   findBestDaySpan,
   findMeetingSlot,
   onlyMaybe,
-  findVacationSuggestions,
   findWeeklySpan,
   isHardBlock,
   isSoftBlock,
@@ -132,11 +131,6 @@ export function availabilityCases(): ParityCase[] {
       { participants, days, searchStart, searchEnd, timeZone },
       findBestDaySpan(participants, days, searchStart, searchEnd, timeZone),
     );
-    add(
-      "findVacationSuggestions",
-      { participants, days, searchStart, searchEnd, timeZone },
-      findVacationSuggestions(participants, days, searchStart, searchEnd, timeZone),
-    );
     const shape = { anchorDow: pick([4, 5]), spanDays: 3, startHour: pick([12, 17]), endHour: 21 };
     add(
       "findWeeklySpan",
@@ -154,11 +148,6 @@ export function availabilityCases(): ParityCase[] {
       "findBestDaySpan",
       { participants, days, ...r, timeZone },
       findBestDaySpan(participants, days, r.searchStart, r.searchEnd, timeZone),
-    );
-    add(
-      "findVacationSuggestions",
-      { participants, days, ...r, timeZone },
-      findVacationSuggestions(participants, days, r.searchStart, r.searchEnd, timeZone),
     );
   }
 

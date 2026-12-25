@@ -3724,23 +3724,6 @@
         }
       }
     },
-    "myData.row": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dine data"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your data"
-          }
-        }
-      }
-    },
     "myData.privacyLink": {
       "extractionState": "manual",
       "localizations": {
@@ -4761,23 +4744,6 @@
         }
       }
     },
-    "myData.aiConsent": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dit ja til AI"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your yes to AI"
-          }
-        }
-      }
-    },
     "myData.aiConsentAgain": {
       "extractionState": "manual",
       "localizations": {
@@ -4791,23 +4757,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yes, but you need to say yes again"
-          }
-        }
-      }
-    },
-    "myData.aiConsentOff": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nej"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No"
           }
         }
       }
@@ -7256,23 +7205,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ was deleted, along with %2$d groups only they were in."
-          }
-        }
-      }
-    },
-    "admin.theAccount": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontoen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The account"
           }
         }
       }
@@ -10626,23 +10558,6 @@
         }
       }
     },
-    "calendarView.guessedCategory": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vi har gættet kategorien. Ret den, hvis den ikke passer."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We guessed this category. Change it if it's wrong."
-          }
-        }
-      }
-    },
     "calendarView.categoryFor": {
       "extractionState": "manual",
       "localizations": {
@@ -11863,23 +11778,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "We're checking which of your Apple calendars we may add events to. Press Sync now, or wait up to an hour."
-          }
-        }
-      }
-    },
-    "primaryCalendar.selectLabel": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vælg primær kalender"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose primary calendar"
           }
         }
       }
@@ -15488,23 +15386,6 @@
         }
       }
     },
-    "nav.home": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hjem"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Home"
-          }
-        }
-      }
-    },
     "nav.eventsShort": {
       "extractionState": "manual",
       "localizations": {
@@ -17001,91 +16882,6 @@
         }
       }
     },
-    "plan.newGroup": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ny gruppe"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New group"
-          }
-        }
-      }
-    },
-    "plan.newGroupDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inviter folk bagefter"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invite people afterwards"
-          }
-        }
-      }
-    },
-    "plan.examples": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eksempler"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Examples"
-          }
-        }
-      }
-    },
-    "plan.hintExample": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lav en gruppe for at foreslå aftaler til rigtige mennesker."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Make a group to suggest events to real people."
-          }
-        }
-      }
-    },
-    "plan.hintSignIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log ind og lav en gruppe for at foreslå aftaler."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in and make a group to suggest events."
-          }
-        }
-      }
-    },
     "plan.periodHint": {
       "extractionState": "manual",
       "localizations": {
@@ -17834,23 +17630,6 @@
         }
       }
     },
-    "pile.checking": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tjekker kalendere…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checking calendars…"
-          }
-        }
-      }
-    },
     "pile.hintAccept": {
       "extractionState": "manual",
       "localizations": {
@@ -17881,23 +17660,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Accept"
-          }
-        }
-      }
-    },
-    "pile.changedBeforeSending": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nogens kalender er ændret, så datoen er opdateret. Se den igen, og foreslå den, hvis den passer."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Someone's calendar changed, so the date was updated. Have a look, and suggest it if it works."
           }
         }
       }
@@ -23440,23 +23202,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "and"
-          }
-        }
-      }
-    },
-    "rules.strength": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hvor fast"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How firm"
           }
         }
       }

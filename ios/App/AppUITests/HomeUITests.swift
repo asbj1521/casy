@@ -1,9 +1,9 @@
 import XCTest
 
 /// The native home page (#201) on Mia's calendar from the fake backend, the
-/// page's part played by the test launch (`-casyNativeHome`): a vote's
+/// home page's votes, stars and trips played by the test launch (`-casyNativeHome`): a vote's
 /// pencilled date on Wednesday 14 October, a starred Friday the 16th, and the
-/// vote pill. A vote is answered here (#282); every other press is handed to the page, written down
+/// vote pill. A vote is answered here (#282); every other press is written down
 /// (`home.lastAction`) for the test to read.
 final class HomeUITests: XCTestCase {
     override func setUp() async throws {
@@ -624,7 +624,7 @@ final class HomeUITests: XCTestCase {
     }
 
     /// A notification's or a link's address opens the app's own screen (#202); one it
-    /// doesn't have yet stays the page's.
+    /// doesn't have opens nothing.
     func testAnAddressOpensTheAppsOwnScreen() {
         var app = launch(["-casyOpenPath", "/events"])
         XCTAssertTrue(app.navigationBars["Mine aftaler"].waitForExistence(timeout: 10))
@@ -633,12 +633,12 @@ final class HomeUITests: XCTestCase {
         app = launch(["-casyOpenPath", "/privacy"])
         XCTAssertTrue(app.staticTexts["home.lastAction"].waitForExistence(timeout: 10))
         let label = app.staticTexts["home.lastAction"]
-        expectation(for: NSPredicate(format: "label == %@", "path /privacy: the page's"), evaluatedWith: label)
+        expectation(for: NSPredicate(format: "label == %@", "path /privacy: not the app's"), evaluatedWith: label)
         waitForExpectations(timeout: 10)
     }
 
     /// A notification's tap that launches the app (#202): once the home page has
-    /// settled, the app opens its screen; one it doesn't have goes to the page.
+    /// settled, the app opens its screen; one it doesn't have opens nothing.
     func testANotificationsTapOpensItsScreenOnceHome() {
         var app = launch(["-casyPush", "YES", "-casyPushTap", "/events"])
         XCTAssertTrue(app.navigationBars["Mine aftaler"].waitForExistence(timeout: 10))
@@ -647,7 +647,7 @@ final class HomeUITests: XCTestCase {
         app = launch(["-casyPush", "YES", "-casyPushTap", "/privacy"])
         let label = app.staticTexts["home.lastAction"]
         XCTAssertTrue(label.waitForExistence(timeout: 10))
-        expectation(for: NSPredicate(format: "label == %@", "push /privacy: the page's"), evaluatedWith: label)
+        expectation(for: NSPredicate(format: "label == %@", "push /privacy: not the app's"), evaluatedWith: label)
         waitForExpectations(timeout: 10)
     }
 

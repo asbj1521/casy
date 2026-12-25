@@ -92,11 +92,6 @@ public func repeatAt(_ start: Int64, _ k: Int, _ rule: RepeatRule, _ timeZone: S
     }
 }
 
-/// The same local time `weeks` weeks on (a weekly series' `repeatAt`).
-public func weekLater(_ ms: Int64, _ weeks: Int, _ timeZone: String) -> Int64 {
-    repeatAt(ms, weeks, .weekly, timeZone)
-}
-
 /// Whether `repeatAt`'s time counts: a daily series keeps to its days, and a
 /// month or year without the first time's date is skipped.
 public func repeatKeeps(_ start: Int64, _ ms: Int64, _ rule: RepeatRule, _ timeZone: String) -> Bool {

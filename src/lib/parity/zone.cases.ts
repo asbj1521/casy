@@ -7,7 +7,6 @@
 import {
   addDays,
   atHour,
-  dayOf,
   dayOfWeek,
   localDate,
   offsetAt,
@@ -85,7 +84,7 @@ export function zoneCases(): ParityCase[] {
   for (let i = 0; i < 400; i++) {
     const timeZone = pick(ZONES);
     const ms = instant();
-    switch (i % 5) {
+    switch (i % 4) {
       case 0: {
         const args = {
           year: int(2024, 2030),
@@ -107,27 +106,14 @@ export function zoneCases(): ParityCase[] {
         add("atHour", { ms, hours: h, timeZone }, atHour(ms, h, timeZone));
         break;
       }
-      case 3: {
+      default: {
         const n = int(-30, 30);
         add("startOfMonth", { ms, n, timeZone }, startOfMonth(ms, timeZone, n));
         break;
       }
-      default: {
-        const iso = new Date(ms).toISOString();
-        add("dayOf", { iso, timeZone }, dayOf(iso, timeZone));
-        const micro = `${iso.slice(0, -1)}456+00:00`;
-        add("dayOf", { iso: micro, timeZone }, dayOf(micro, timeZone));
-      }
     }
   }
 
-  for (const iso of [
-    "2026-06-20T14:00:00+02:00",
-    "2026-06-20T14:00-05:30",
-    "2026-01-01T00:00:00Z",
-  ]) {
-    add("dayOf", { iso, timeZone: "Europe/Copenhagen" }, dayOf(iso, "Europe/Copenhagen"));
-  }
   for (const [a, b] of [
     ["Europe/Copenhagen", "Europe/Oslo"],
     ["Europe/Copenhagen", "Europe/London"],

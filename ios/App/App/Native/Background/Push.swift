@@ -29,8 +29,6 @@ final class PushWork: NSObject {
 
     /// The bridge's: the app's own screen for an address; false when it can't show it now.
     var openHere: (String) -> Bool = { _ in false }
-    /// The bridge's: the page goes to an address the app can't show.
-    var openOnPage: (String) -> Void = { _ in }
 
     private let store = UserDefaults.standard
     private static let tokenKey = "casy.push.token"
@@ -217,8 +215,8 @@ final class PushWork: NSObject {
         }
     }
 
-    /// Where a notification (or, without the page, a link) leads: the app's own
-    /// screen, the home page first when it launched the app, else the page's.
+    /// Where a notification or a link leads: its screen, the home page first when it
+    /// launched the app.
     func open(_ path: String) {
         #if DEBUG
             NSLog("PushWork: tap to %@", path)
@@ -231,15 +229,11 @@ final class PushWork: NSObject {
         if openHere(path) { return tested(path, "opened") }
         // Without the page, signed out: an invite's own screen over the welcome (#202).
         if PageFreeLinks.openSignedOut?(path) == true { return tested(path, "opened signed out") }
-        if NativeHome.on && !homeSettled {
+        if !homeSettled {
             waitingPath = path
             return
         }
-        #if DEBUG
-            if PageFree.on { NSLog("PageFree: the page would have opened %@", path) }
-        #endif
-        openOnPage(path)
-        tested(path, "the page's")
+        tested(path, "not the app's")
     }
 
     private func tested(_ path: String, _ outcome: String) {

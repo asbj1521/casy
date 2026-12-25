@@ -117,7 +117,7 @@ struct HowManySlider: View {
                 // end, so the pill (and its swollen glass) stays in the card.
                 let travel = max(width - Self.knob.width, 1)
                 if bare {
-                    track(pos: pos, pct: pct, width: width, travel: travel)
+                    track(pos: pos, pct: pct, travel: travel)
                 } else {
                     VStack(spacing: 0) {
                         // What the step buys rides over the knob, kept inside the card at the ends.
@@ -137,7 +137,7 @@ struct HowManySlider: View {
                         }
                         .frame(width: width, height: 52)
                         .animation(drag == nil ? .spring(response: 0.3, dampingFraction: 0.65) : nil, value: pct)
-                        track(pos: pos, pct: pct, width: width, travel: travel)
+                        track(pos: pos, pct: pct, travel: travel)
                         labels(step: step, width: width, travel: travel)
                     }
                 }
@@ -159,7 +159,7 @@ struct HowManySlider: View {
         }
     }
 
-    private func track(pos: Double, pct: Double, width: CGFloat, travel: CGFloat) -> some View {
+    private func track(pos: Double, pct: Double, travel: CGFloat) -> some View {
         let inset = Self.knob.width / 2
         return ZStack(alignment: .leading) {
             Capsule().fill(Theme.secondary.color).frame(height: 6)

@@ -300,9 +300,3 @@ public func parseInstant(_ text: String) -> Int64? {
         return utcMilliseconds(year: date.year, month: date.month - 1, day: date.day) + Int64(ofDay)
     }
 }
-
-/// The day containing an instant, named by its local midnight as an ISO
-/// string, or nil if `iso` is no instant.
-public func dayOf(_ iso: String, _ timeZone: String) -> String? {
-    parseInstant(iso).map { isoString(startOfDay($0, timeZone)) }
-}

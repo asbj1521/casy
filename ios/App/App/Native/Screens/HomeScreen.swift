@@ -404,7 +404,7 @@ struct HomeScreen: View {
             model.press("prime", day)
             return
         }
-        if model.dayIsThePages(day) {
+        if model.dayIsPlayed(day) {
             model.press("day", day)
             return
         }
@@ -748,7 +748,7 @@ struct HomeScreen: View {
 
     /// Nothing over the month: no vote, no open day, nothing of the page's, no flight.
     private var idle: Bool {
-        settled && deck == nil && shownDay == nil && !together.isOpen && !model.page.covered && flight == nil && agreed == nil
+        settled && deck == nil && shownDay == nil && !together.isOpen && flight == nil && agreed == nil
             && pendingLanding == nil
     }
 

@@ -59,9 +59,7 @@ public enum Theme {
     public static let background = CasyColor([250, 248, 245], [12, 12, 14])
     public static let foreground = CasyColor([31, 37, 51], [240, 238, 234])
     public static let card = CasyColor([255, 255, 255], [27, 27, 29])
-    public static let cardForeground = CasyColor([31, 37, 51], [240, 238, 234])
     public static let secondary = CasyColor([241, 238, 234], [42, 42, 45])
-    public static let secondaryForeground = CasyColor([31, 37, 51], [240, 238, 234])
     public static let muted = CasyColor([243, 241, 237], [37, 37, 40])
     public static let mutedForeground = CasyColor([103, 113, 131], [161, 161, 170])
     public static let border = CasyColor([226, 228, 233], [54, 54, 58])
@@ -120,9 +118,7 @@ public enum Theme {
         "background": background,
         "foreground": foreground,
         "card": card,
-        "cardForeground": cardForeground,
         "secondary": secondary,
-        "secondaryForeground": secondaryForeground,
         "muted": muted,
         "mutedForeground": mutedForeground,
         "border": border,

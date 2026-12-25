@@ -299,7 +299,7 @@ struct GroupsScreen: View {
                     CardList(CasyStrings.invitationsTitle) {
                         ForEach(Array(model.invitations.enumerated()), id: \.element.id) { i, invitation in
                             NavigationLink {
-                                InvitationScreen(invitation: invitation, index: i, leave: leave)
+                                InvitationScreen(invitation: invitation, leave: leave)
                             } label: {
                                 CardRow(
                                     invitation.groupName,
@@ -422,7 +422,6 @@ struct GroupsScreen: View {
 /// blocking goes back to Grupper.
 struct InvitationScreen: View {
     let invitation: Invitation
-    let index: Int
     let leave: (LeavingProfile) -> Void
 
     private enum Answer { case join, decline, block }

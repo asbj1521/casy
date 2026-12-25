@@ -50,14 +50,3 @@ public func checkPassword(_ password: String, _ personal: [String]) -> PasswordC
             && ascii.contains { ("0"..."9").contains($0) },
         notPersonal: !personal.contains { squashed.contains($0) })
 }
-
-/// How often a hash suffix appears in Have I Been Pwned's range answer ("SUFFIX:COUNT" per line).
-public func breachCount(_ rangeAnswer: String, suffix: String) -> Int {
-    for line in rangeAnswer.split(whereSeparator: \.isNewline) {
-        let parts = line.trimmingCharacters(in: .whitespaces).split(separator: ":", maxSplits: 1)
-        if parts.first.map({ $0.uppercased() == suffix }) == true {
-            return parts.count > 1 ? Int(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0 : 0
-        }
-    }
-    return 0
-}

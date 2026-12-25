@@ -57,14 +57,10 @@
         /// calendar it fills on this simulator, which the fake backend is told is
         /// this phone's (connection `conn-phone`).
         static var seedPhone: Bool { defaults.bool(forKey: "casySeedPhone") }
-        /// `-casyNativeHome YES`: the native home page, the page's part played
-        /// here (a vote's pencilled date, a starred day, the vote pill), and
+        /// `-casyNativeHome YES`: the home page with a vote's pencilled date, a
+        /// starred day and the vote pill played here (`HomePlayed`), and
         /// each press written where the test can read it (`home.lastAction`).
-        static var nativeHome: Bool { defaults.bool(forKey: "casyNativeHome") && !webOnly }
-        /// `-casyWebOnly YES` (#280): no screen is native, so the page draws every
-        /// one itself, as before the rewrite: the reference a parity shot
-        /// compares the native screen with (docs/native-visual-parity.md).
-        static var webOnly: Bool { defaults.bool(forKey: "casyWebOnly") }
+        static var nativeHome: Bool { defaults.bool(forKey: "casyNativeHome") }
         /// `-casyPageAuth YES`: sign-in's steps go to the page, signed out, as in real use (#282).
         static var pageAuth: Bool { defaults.bool(forKey: "casyPageAuth") }
 
@@ -78,87 +74,6 @@
         /// `-casyCopied <text>`: what "Indsæt link" reads as copied (#282), so a test
         /// never touches the simulator's pasteboard or iOS's question about it.
         static var copied: String? { defaults.string(forKey: "casyCopied") }
-
-        /// What a parity launch (#280) puts in the page before its first line
-        /// runs, as e2e/fixtures.ts does in Playwright: the page's storage
-        /// (`-casyWebSession`: the fake backend's `/parity/session` JSON in base64,
-        /// Mia's session and her phone's connection), the
-        /// clock stopped at `-casyNow`, Casy's "random" choices seeded, the theme
-        /// and language, and the address `-casyWebPath` (`/?day=2026-10-15`) put
-        /// in place before the router reads it. Both modes of a parity shot run
-        /// it: web only, the page draws the screen; native, it hands the native
-        /// screen its data as in real use. Nil without a session handed over.
-        static var webScript: String? {
-            guard isActive, defaults.string(forKey: "casyWebSession") != nil else { return nil }
-            // `-casyKeepIntro YES`: the welcome's intro plays, as for a real first visit.
-            var lines = (defaults.bool(forKey: "casyKeepIntro") ? [] : ["window.__casySkipIntro = true;"]) + [seededRandom]
-            if let now {
-                // Date() and Date.now() say `now`; timers and animations still run.
-                lines.append(
-                    """
-                    (() => {
-                      const fixed = \(now);
-                      const Real = Date;
-                      class Stopped extends Real {
-                        constructor(...args) { if (args.length === 0) super(fixed); else super(...args); }
-                        static now() { return fixed; }
-                      }
-                      window.Date = Stopped;
-                    })();
-                    """)
-            }
-            var stored: [String: String] = [:]
-            if let encoded = defaults.string(forKey: "casyWebSession"),
-                let data = Data(base64Encoded: encoded),
-                let given = try? JSONSerialization.jsonObject(with: data) as? [String: String]
-            {
-                stored = given
-            }
-            if let theme { stored["casy-theme"] = theme }
-            if let lang { stored["casy-lang"] = lang }
-            // Once per launch (a reload inside the test keeps what it changed): the
-            // simulator keeps the page's storage between runs, remembered queries
-            // too, so it starts empty and holds only what this shot asks for.
-            var fresh = ["localStorage.clear();"]
-            for (key, value) in stored.sorted(by: { $0.key < $1.key }) {
-                fresh.append("localStorage.setItem(\(literal(key)), \(literal(value)));")
-            }
-            if let path = defaults.string(forKey: "casyWebPath") {
-                fresh.append("history.replaceState(null, \"\", \(literal(path)));")
-            }
-            // `-casyWeakPassword YES`: the page's note about a weak password (weakPassword.ts), for Mia.
-            if defaults.bool(forKey: "casyWeakPassword"), let id = webPerson?.id {
-                fresh.append("sessionStorage.setItem(\"casy-weak-password\", \(literal(id)));")
-            }
-            fresh.append("sessionStorage.setItem(\"parity-seeded\", \"1\");")
-            lines.append(
-                "if (!sessionStorage.getItem(\"parity-seeded\")) {\n  \(fresh.joined(separator: "\n  "))\n}")
-            return lines.joined(separator: "\n")
-        }
-
-        /// The browser tests' seeded generator (e2e/fixtures.ts), for Math.random
-        /// and Casy's own choices (src/lib/appRandom.ts), so every load is the same.
-        private static let seededRandom = """
-            (() => {
-              const seeded = (start) => {
-                let seed = start;
-                return () => {
-                  seed = (seed + 0x6d2b79f5) | 0;
-                  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-                  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-                  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-                };
-              };
-              Math.random = seeded(20261007);
-              window.__casyRandom = seeded(20261007);
-            })();
-            """
-
-        /// `text` as a JavaScript string literal.
-        private static func literal(_ text: String) -> String {
-            let data = (try? JSONSerialization.data(withJSONObject: [text])) ?? Data("[\"\"]".utf8)
-            return String(String(decoding: data, as: UTF8.self).dropFirst().dropLast())
-        }
 
         /// What the page would answer a sign-in step (#282): "forkert1" is a
         /// wrong password, "password1" a leaked one, a new account waits for
@@ -179,9 +94,8 @@
             }
         }
 
-        @MainActor static var homePage: HomeFromPage {
-            var page = HomeFromPage()
-            page.shown = true
+        @MainActor static var homePlayed: HomePlayed {
+            var page = HomePlayed()
             page.tell = true
             page.extras = [
                 MonthItem(calendarId: "vote:v1", start: day(14, 17), end: day(14, 19), label: "Fredagsbar", pencil: true),

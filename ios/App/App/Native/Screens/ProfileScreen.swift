@@ -76,13 +76,13 @@ final class ProfileModel {
 
 extension ProfileModel {
     func setPicture(_ jpeg: String) {
-        changePicture(failedWith: CasyStrings.picturesSaveFailed) { api in
+        changePicture { api in
             try await api.setAvatar(jpeg, errorMessage: CasyStrings.picturesSaveFailed)
         }
     }
 
     func removePicture() {
-        changePicture(failedWith: CasyStrings.picturesRemoveFailed) { api in
+        changePicture { api in
             try await api.removeAvatar(errorMessage: CasyStrings.picturesRemoveFailed)
             return nil
         }
@@ -90,9 +90,7 @@ extension ProfileModel {
 
     func unreadable() { failure = CasyStrings.picturesUnreadable }
 
-    private func changePicture(
-        failedWith message: String, _ send: @escaping (EdgeFunctions) async throws -> String?
-    ) {
+    private func changePicture(_ send: @escaping (EdgeFunctions) async throws -> String?) {
         pictureBusy = true
         failure = nil
         Task {
@@ -183,7 +181,7 @@ private struct StartScreen: View {
                             switch inner {
                             case .invitation(let id):
                                 if let i = model.invitations.firstIndex(where: { $0.groupId == id }) {
-                                    InvitationScreen(invitation: model.invitations[i], index: i, leave: leave)
+                                    InvitationScreen(invitation: model.invitations[i], leave: leave)
                                 }
                             case .group(let id): GroupScreen(groupId: id)
                             default: EmptyView()
@@ -212,7 +210,6 @@ private struct StartScreen: View {
 struct ProfileScreen: View {
     let preferences: NativePreferences
     let build: String
-    let userAgent: String
     let onChoose: (_ lang: String, _ theme: String) -> Void
     let onDone: () -> Void
     let enablePush: () async -> String
@@ -494,7 +491,7 @@ struct ProfileScreen: View {
     /// An email with the build and device at the bottom, as the web's.
     private func sendFeedback() {
         let text =
-            "\(CasyStrings.profileFeedbackPrompt)\n\n\n\n---\n\(CasyStrings.appName) \(release) · \(build) (app)\n\(userAgent)"
+            "\(CasyStrings.profileFeedbackPrompt)\n\n\n\n---\n\(CasyStrings.appName) \(release) · \(build) (app)"
         // Mail apps read "+" as a plus sign, and "&" would end the field.
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")

@@ -2,14 +2,6 @@
 // ISO 8601 strings in UTC, as they arrive from the server and as the engine's
 // TypeScript reads them.
 
-public enum CalendarProvider: String, Codable, Sendable, CaseIterable {
-    case google, outlook, apple, ics, device
-}
-
-public enum CalendarPurpose: String, Codable, Sendable, CaseIterable {
-    case work, school, personal, other
-}
-
 public enum EventCategory: String, Codable, Sendable, CaseIterable {
     case work, school, social, health, travel, personal, family
 }
@@ -54,18 +46,6 @@ public struct Participant: Codable, Sendable, Equatable {
         self.profileId = profileId
         self.name = name
         self.busy = busy
-    }
-}
-
-public struct FriendGroup: Codable, Sendable, Equatable {
-    public var id: String
-    public var name: String
-    public var participants: [Participant]
-
-    public init(id: String, name: String, participants: [Participant]) {
-        self.id = id
-        self.name = name
-        self.participants = participants
     }
 }
 

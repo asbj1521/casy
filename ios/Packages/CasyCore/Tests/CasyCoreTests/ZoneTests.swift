@@ -53,7 +53,6 @@ private func instant(_ text: String) throws -> Int64 {
 @Test(arguments: ["", "tomorrow", "2026-06-20", "2026-06-20T12:00", "2026-13-01T12:00:00Z"])
 func whatIsNoInstantIsRefused(text: String) {
     #expect(parseInstant(text) == nil)
-    #expect(dayOf(text, copenhagen) == nil)
 }
 
 @Test func aBusyIntervalReadsTheServersJSON() throws {

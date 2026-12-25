@@ -8,7 +8,6 @@ import {
   hash,
   labelCandidates,
   labelKey,
-  markCalendarStale,
   normalise,
   presentKeys,
   tidyBook,
@@ -161,13 +160,6 @@ export function eventLabelsCases(): ParityCase[] {
       "updateBook",
       { book: known, added, present: withPresent ? [...present] : null },
       updateBook(known, added, withPresent ? present : undefined),
-    );
-    const calendarId = pick(calendars);
-    const marked = markCalendarStale(known, calendarId);
-    add(
-      "markCalendarStale",
-      { book: known, calendarId },
-      { book: marked.book, keys: [...marked.keys].sort() },
     );
     // The label as the native screens read it (EventLabel): the book's own fields
     // (count, corrected, calendarId, stale) ride along on the web and aren't read.

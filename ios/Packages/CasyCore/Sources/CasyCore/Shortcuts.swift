@@ -130,11 +130,6 @@ private func readTime(_ raw: Any?, _ base: ShortcutTime) -> ShortcutTime? {
 }
 
 /// A stored plan, every part checked, what is missing or wrong taken from `base`; nil if it isn't one.
-public func readShortcutPlan(_ data: Data, base: SchedulerSettings) -> ShortcutPlan? {
-    guard let raw = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else { return nil }
-    return readShortcutPlan(raw, base: base)
-}
-
 public func readShortcutPlan(_ raw: Any, base: SchedulerSettings) -> ShortcutPlan? {
     guard let o = raw as? [String: Any], number(o["v"]) == 1, let s = o["settings"] as? [String: Any] else {
         return nil
@@ -186,18 +181,6 @@ public struct AnswerSteps: Codable, Sendable, Equatable {
     }
 
     public var current: AnswerStep { index < steps.count ? steps[index] : AnswerStep(from: nil) }
-
-    public func jump(_ from: String, day: Bool = false) -> AnswerSteps {
-        AnswerSteps(steps: Array(steps.prefix(index + 1)) + [AnswerStep(from: from, day: day)], index: index + 1, accepted: nil)
-    }
-
-    public func forward(_ from: String) -> AnswerSteps {
-        index + 1 < steps.count ? AnswerSteps(steps: steps, index: index + 1, accepted: nil) : jump(from)
-    }
-
-    public func back() -> AnswerSteps {
-        index > 0 ? AnswerSteps(steps: steps, index: index - 1, accepted: nil) : self
-    }
 
     public func accept(_ slotStart: String) -> AnswerSteps {
         AnswerSteps(steps: steps, index: index, accepted: slotStart)

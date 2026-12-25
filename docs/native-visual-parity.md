@@ -97,17 +97,15 @@ Its pieces:
    Debug only, never released: `npm run ios` and `npm run release:ios` put the real site back.
    The fake backend (`scripts/native/fake-backend.ts`) answers every function and Supabase Auth
    (`/auth/v1/user`, `token`, `logout`), with the CORS headers the app's page needs.
-2. **`-casyWebOnly YES`** (TestLaunch): `NativeBridge.screens()` answers `[]`, the native home page
-   stays off and no native screen opens, so the page draws every screen itself.
+2. **`-casyWebOnly YES`** (the reference app, built from `scripts/native/reference-commit`): no native
+   screen opens, so the page draws every screen itself. The app itself has no page any more.
 3. **The page signed in and its clock frozen:** with `-casyWebSession <base64>` (the fake backend's
    `/parity/session`: the storage key and Mia's session from `e2e/session.ts`, which the browser
    tests use too), the app adds a `WKUserScript` before the page's first line that empties the
    page's storage once per launch, puts the session in, stops `Date` at `-casyNow`, seeds
    `Math.random` and `appRandom` as `e2e/fixtures.ts` does, and sets the theme (`-casyTheme`) and
-   language (`-casyLang`). It runs in **both** modes: web only, the page draws the screen; native,
-   the page hands the native screen its data over the bridge as in real use, so both shots show the
-   same world (the native run turns the home page on with `-casy.nativeHome YES`, Admin's switch,
-   not the made-up page of `HomeUITests`).
+   language (`-casyLang`). The native run gets the same session and clock, and its screens fetch
+   their data themselves, so both shots show the same world.
 4. **Opening a screen on the page:** `-casyWebPath <path and query>` (`/?day=2026-10-15`,
    `/?profile`) is put in place with `history.replaceState` before the router reads it.
 5. **`parity.sh`** builds the app once, starts the fake backend, runs the tests on iPhone 17e with

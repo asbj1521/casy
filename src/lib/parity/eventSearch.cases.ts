@@ -3,10 +3,8 @@ import { findAnswer } from "@/hooks/useDateSearch";
 import { findEventSlot, peopleForSearch, type EventSettings } from "@/lib/eventSearch";
 import {
   ALL_DOWS,
-  daysUntil,
   describeDays,
   fallbackTitleId,
-  laterSlots,
   type MemberState,
   peopleFromChoice,
   type Period,
@@ -99,19 +97,15 @@ export function eventSearchCases(): ParityCase[] {
     const searchStart = iso(NOW);
     const searchEnd = iso(NOW + int(10, 45) * 24 * HOUR);
     const found = findEventSlot(participants, search, searchStart, searchEnd, TZ);
-    const count = int(1, 4);
     const you = flag(0.5) ? "p0" : "p1";
     const accepted = flag(0.3) ? (found.slot?.start ?? null) : null;
     add(
       "findEventSlot",
-      { participants, search, searchStart, searchEnd, count, you, accepted },
+      { participants, search, searchStart, searchEnd, you, accepted },
       {
         found,
         people: peopleForSearch(participants, search.people),
         title: fallbackTitleId(search),
-        later: found.slot
-          ? laterSlots(participants, search, found.slot.start, count, searchEnd, TZ)
-          : [],
         review: reviewAnswer(found, search, you, accepted),
       },
     );
@@ -185,8 +179,6 @@ export function eventSearchCases(): ParityCase[] {
       { window, hour, flex },
       { around: flexAround(window), own: flexWindow(hour, flex) },
     );
-    const day = iso(NOW + int(-5, 400) * 24 * HOUR);
-    add("daysUntil", { day, today: iso(NOW) }, daysUntil(day, iso(NOW)));
   }
 
   return cases;

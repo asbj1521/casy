@@ -287,18 +287,6 @@ public func tidyBook(_ book: LabelBook, present: Set<String>, _ candidates: [Lab
     return changed ? next : nil
 }
 
-/// After a correction in `calendarId`: every other label there that isn't the
-/// person's own becomes stale. Returns the keys marked.
-public func markCalendarStale(_ book: LabelBook, _ calendarId: String) -> (book: LabelBook, keys: [String]) {
-    var keys: [String] = []
-    var next = book
-    for (key, label) in book.sorted(by: { $0.key < $1.key }) where label.calendarId == calendarId && label.corrected != true {
-        keys.append(key)
-        next[key]!.stale = true
-    }
-    return (next, keys)
-}
-
 /// Every key among the phone's events (labelled or not): what may be kept.
 public func presentKeys(_ events: [PhoneEventWithDetails]) -> Set<String> {
     Set(events.compactMap { e in

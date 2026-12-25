@@ -6,7 +6,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)/ios/Packages/CasyUI"
 
-DESTINATION="platform=iOS Simulator,name=${SNAPSHOT_DEVICE:-iPhone 17},OS=${SNAPSHOT_OS:-27.2}"
+DESTINATION="platform=iOS Simulator,name=${SNAPSHOT_DEVICE:-iPhone 17},OS=${SNAPSHOT_OS:-27.3}"
 [ "${1:-}" = "--record" ] && export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all
 
 xcodebuild test -scheme CasyUI -destination "$DESTINATION" CODE_SIGNING_ALLOWED=NO \

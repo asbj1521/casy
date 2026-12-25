@@ -4,17 +4,6 @@ import Foundation
 import Security
 import UIKit
 
-/// The app without its page (#202): it owns the login itself. Someone signed
-/// in on the page before has it taken over once (PageLogin), and the page's
-/// copy removed, so the two never refresh it both (a refresh token works once).
-enum PageFree {
-    private static let key = "casy.pageFree"
-
-    /// Always (#202): the app has no page. A UI test's made-up login stands in for
-    /// the app's own (TestLaunch); signed out (`-casyPageAuth YES`) it is the app's.
-    static var on: Bool { true }
-}
-
 /// Without the page and signed out (#202): an invite's or a friend link's
 /// screen opened by the bridge over the welcome; false when it isn't one, or
 /// the welcome isn't up (signed in, or the login not yet read).
@@ -71,28 +60,14 @@ enum SessionKeychain {
     }
 }
 
-/// Where the project is: what the page said (its build's Supabase address and
-/// publishable key), kept so the app can sign in without it; else what the app
-/// was built with (`ProjectBuiltIn`, scripts/native/project-endpoint.sh).
+/// Where the project is: its Supabase address and publishable key, built into the
+/// app (`ProjectBuiltIn`, scripts/native/project-endpoint.sh).
 enum ProjectEndpoint {
-    private static let urlKey = "casy.project.url"
-    private static let apiKeyKey = "casy.project.key"
-
-    static func remember(_ url: URL, apiKey: String) {
-        UserDefaults.standard.set(url.absoluteString, forKey: urlKey)
-        UserDefaults.standard.set(apiKey, forKey: apiKeyKey)
-    }
-
     static var current: (url: URL, apiKey: String)? {
         #if DEBUG
             // A UI test's made-up login never reaches the real project.
             if let backend = TestLaunch.backend { return (backend, "test-key") }
         #endif
-        if let url = UserDefaults.standard.string(forKey: urlKey).flatMap(URL.init(string:)),
-            let key = UserDefaults.standard.string(forKey: apiKeyKey)
-        {
-            return (url, key)
-        }
         guard let url = URL(string: ProjectBuiltIn.url), !ProjectBuiltIn.apiKey.isEmpty else { return nil }
         return (url, ProjectBuiltIn.apiKey)
     }

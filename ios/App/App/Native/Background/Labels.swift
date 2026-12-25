@@ -1,6 +1,5 @@
 import CasyAPI
 import CasyCore
-import CasyUI
 import EventKit
 import Foundation
 import UIKit
@@ -111,18 +110,6 @@ final class LabelsWork {
             refreshImportant(events: nil)
             kick()
         }
-    }
-
-    /// A correction made on the page ("Forkert?"): kept as theirs, sent with every
-    /// later call, and the rest of its calendar labelled again with it in hand.
-    func corrected(_ userId: String, correction: PhoneLabelCorrection, count: Int) {
-        guard userId == self.userId else { return }
-        corrections = addCorrection(corrections, correction)
-        let label = StoredLabel(label: correction.label, count: count, corrected: true, calendarId: correction.calendarId)
-        let marked = markCalendarStale(updateBook(book, [(correction.key, label)]), correction.calendarId)
-        for key in marked.keys { asked.remove(key) }
-        save(marked.book)
-        kick()
     }
 
     /// The AI's consent withdrawn (#120) for `userId`, or signed out (nil: everyone):

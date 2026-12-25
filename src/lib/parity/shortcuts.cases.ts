@@ -1,13 +1,5 @@
 /** shortcuts.ts and answerSteps.ts, for Shortcuts.swift (#282). */
-import {
-  accept,
-  back,
-  currentStep,
-  forward,
-  jump,
-  restart,
-  type AnswerSteps,
-} from "@/lib/answerSteps";
+import { accept, currentStep, restart, type AnswerSteps } from "@/lib/answerSteps";
 import { ALL_DOWS, DEFAULT_EXTRAS, type SchedulerSettings } from "@/lib/scheduler";
 import { readShortcutPlan, shortcutPlan, timeLabel, timeOf } from "@/lib/shortcuts";
 
@@ -73,19 +65,9 @@ export function shortcutsCases(): ParityCase[] {
     let s: AnswerSteps = restart(flag(0.5) ? null : "2026-10-10T22:00:00.000Z");
     const moves: string[] = [];
     for (let k = 0; k < int(1, 12); k++) {
-      const move = pick(["jump", "day", "forward", "back", "accept"]);
       const at = `2026-10-${String(int(10, 28)).padStart(2, "0")}T22:00:00.000Z`;
-      moves.push(`${move} ${at}`);
-      s =
-        move === "jump"
-          ? jump(s, at)
-          : move === "day"
-            ? jump(s, at, true)
-            : move === "forward"
-              ? forward(s, at)
-              : move === "back"
-                ? back(s)
-                : accept(s, at);
+      moves.push(`accept ${at}`);
+      s = accept(s, at);
     }
     add("steps", { start: s.steps[0].from, moves }, { state: s, current: currentStep(s) });
   }

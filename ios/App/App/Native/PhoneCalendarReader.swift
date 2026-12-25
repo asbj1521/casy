@@ -225,21 +225,4 @@ enum PhoneCalendarReader {
             startDay: startDay,
             endDay: endDay)
     }
-
-    /// An event's timing as the page reads it.
-    static func dictionary(_ e: PhoneEventInfo) -> [String: Any] {
-        var item: [String: Any] = [
-            "calendarId": e.calendarId, "allDay": e.allDay, "free": e.free,
-            "cancelled": e.cancelled, "declined": e.declined,
-        ]
-        if let start = e.start, let end = e.end {
-            item["start"] = start
-            item["end"] = end
-        }
-        if let startDay = e.startDay, let endDay = e.endDay {
-            item["startDay"] = startDay
-            item["endDay"] = endDay
-        }
-        return item
-    }
 }

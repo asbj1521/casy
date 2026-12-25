@@ -2446,6 +2446,5 @@
 {"name":"checkPassword {\"password\":\"Søren1990!\",\"personal\":[]}","input":{"fn":"checkPassword","args":{"password":"Søren1990!","personal":[]}},"output":{"length":true,"lettersAndDigits":true,"notPersonal":true}},
 {"name":"checkPassword {\"password\":\"langt kodeord 7\",\"personal\":[]}","input":{"fn":"checkPassword","args":{"password":"langt kodeord 7","personal":[]}},"output":{"length":true,"lettersAndDigits":true,"notPersonal":true}},
 {"name":"checkPassword {\"password\":\"BO123456\",\"personal\":[]}","input":{"fn":"checkPassword","args":{"password":"BO123456","personal":[]}},"output":{"length":true,"lettersAndDigits":true,"notPersonal":true}},
-{"name":"checkPassword {\"password\":\"x9\",\"personal\":[]}","input":{"fn":"checkPassword","args":{"password":"x9","personal":[]}},"output":{"length":false,"lettersAndDigits":true,"notPersonal":true}},
-{"name":"breachCount {\"answer\":\"0018A45C4D1DEF81644B54AB7F969B88D65:1\\r\\nABCDE:12\\r\\nFFFF:0\",\"suffix\":\"ABCDE\"}","input":{"fn":"breachCount","args":{"answer":"0018A45C4D1DEF81644B54AB7F969B88D65:1\r\nABCDE:12\r\nFFFF:0","suffix":"ABCDE"}},"output":12}
+{"name":"checkPassword {\"password\":\"x9\",\"personal\":[]}","input":{"fn":"checkPassword","args":{"password":"x9","personal":[]}},"output":{"length":false,"lettersAndDigits":true,"notPersonal":true}}
 ]

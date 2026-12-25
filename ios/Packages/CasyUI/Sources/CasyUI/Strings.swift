@@ -281,7 +281,6 @@ public enum CasyStrings {
     public static var deleteAccountFailed: String { text("deleteAccount.failed") }
 
     public static var myDataTitle: String { text("myData.title") }
-    public static var myDataRow: String { text("myData.row") }
     public static var myDataPrivacyLink: String { text("myData.privacyLink") }
     public static var myDataLoading: String { text("myData.loading") }
     public static var myDataAccount: String { text("myData.account") }
@@ -294,16 +293,12 @@ public enum CasyStrings {
     public static var myDataPictureNone: String { text("myData.pictureNone") }
     public static var myDataNameNotYet: String { text("myData.nameNotYet") }
     public static var myDataSignIn: String { text("myData.signIn") }
-    public static var myDataSignInMethodsEmail: String { text("myData.signInMethods.email") }
-    public static var myDataSignInMethodsGoogle: String { text("myData.signInMethods.google") }
-    public static var myDataSignInMethodsApple: String { text("myData.signInMethods.apple") }
     public static var myDataPush: String { text("myData.push") }
     public static var myDataPushOff: String { text("myData.pushOff") }
     public static var myDataPushDetail: String { text("myData.pushDetail") }
     public static var myDataAppleToken: String { text("myData.appleToken") }
     public static var myDataEmailLanguage: String { text("myData.emailLanguage") }
     public static var myDataLanguagesDa: String { text("myData.languages.da") }
-    public static var myDataLanguagesEn: String { text("myData.languages.en") }
     public static var myDataLanguageDefault: String { text("myData.languageDefault") }
     public static var myDataCreated: String { text("myData.created") }
     public static var myDataCalendars: String { text("myData.calendars") }
@@ -349,17 +344,12 @@ public enum CasyStrings {
     public static var myDataEntriesDeleted: String { text("myData.entriesDeleted") }
     public static var myDataAi: String { text("myData.ai") }
     public static var myDataAiCalls: String { text("myData.aiCalls") }
-    public static var myDataAiConsent: String { text("myData.aiConsent") }
     public static var myDataAiConsentAgain: String { text("myData.aiConsentAgain") }
-    public static var myDataAiConsentOff: String { text("myData.aiConsentOff") }
     public static var myDataLabels: String { text("myData.labels") }
     public static var myDataLabelsNote: String { text("myData.labelsNote") }
     public static var myDataAiNote: String { text("myData.aiNote") }
     public static var myDataPhoneKey: String { text("myData.phoneKey") }
     public static var myDataCredentials: String { text("myData.credentials") }
-    public static var myDataCredentialKindsOauth: String { text("myData.credentialKinds.oauth") }
-    public static var myDataCredentialKindsPassword: String { text("myData.credentialKinds.password") }
-    public static var myDataCredentialKindsLink: String { text("myData.credentialKinds.link") }
     public static var myDataCredentialNone: String { text("myData.credentialNone") }
     public static var myDataCredentialsNote: String { text("myData.credentialsNote") }
     public static var myDataDownload: String { text("myData.download") }
@@ -448,7 +438,6 @@ public enum CasyStrings {
     public static func adminFirstOnly(_ value: String) -> String { String(format: text("admin.firstOnly"), value) }
     public static func adminJoined(_ value: String) -> String { String(format: text("admin.joined"), value) }
     public static func adminLastSignIn(_ value: String) -> String { String(format: text("admin.lastSignIn"), value) }
-    public static var syncedJustNow: String { text("synced.justNow") }
     public static var adminLoadFailed: String { text("admin.loadFailed") }
     /// "AI i dag: 12 af 500 kald brugt."
     public static func adminAiToday(_ used: Int, of limit: Int) -> String {
@@ -478,7 +467,6 @@ public enum CasyStrings {
     public static var adminRemoveAndDelete: String { text("admin.removeAndDelete") }
     public static var adminRemove: String { text("admin.remove") }
     public static var adminDeleteAccount: String { text("admin.deleteAccount") }
-    public static var adminTheAccount: String { text("admin.theAccount") }
     public static var adminSyncFailed: String { text("admin.syncFailed") }
     public static var adminSyncTitle: String { text("admin.syncTitle") }
     // Waking the phones with old calendars (#309), the app's own.
@@ -756,11 +744,6 @@ public enum CasyStrings {
                 ? String(format: text("plan.howMany.sooner.days"), days)
                 : String(format: text("plan.howMany.sooner.weeks"), Int((Double(days) / 7).rounded()))
     }
-    public static var planNewGroup: String { text("plan.newGroup") }
-    public static var planNewGroupDetail: String { text("plan.newGroupDetail") }
-    public static var planExamples: String { text("plan.examples") }
-    public static var planHintExample: String { text("plan.hintExample") }
-    public static var planHintSignIn: String { text("plan.hintSignIn") }
     public static var planPeriodHint: String { text("plan.periodHint") }
     public static func planPeriodDaysHint(_ period: String) -> String { String(format: text("plan.periodDaysHint"), period) }
     public static var planTimeNote: String { text("plan.timeNote") }
@@ -921,10 +904,8 @@ public enum CasyStrings {
     public static func pilePriority(_ value: String) -> String { text("pile.priority.\(value)") }
     public static func pileNeedSkip(_ names: String) -> String { String(format: text("pile.needSkip"), names) }
     public static func pileNeedTimeOff(_ names: String) -> String { String(format: text("pile.needTimeOff"), names) }
-    public static var pileChecking: String { text("pile.checking") }
     public static var pileHintAccept: String { text("pile.hintAccept") }
     public static var pileAccept: String { text("pile.accept") }
-    public static var pileChangedBeforeSending: String { text("pile.changedBeforeSending") }
     public static var pileBusyLoading: String { text("pile.busyLoading") }
     public static var pileBusyFailed: String { text("pile.busyFailed") }
     public static var pileNoCalendars: String { text("pile.noCalendars") }
@@ -950,7 +931,6 @@ public enum CasyStrings {
     // MARK: The home page (#201)
 
     public static var homeToday: String { text("calendarView.today") }
-    public static var homeTitle: String { text("nav.home") }
     public static var homeEvents: String { text("nav.eventsShort") }
     public static var homeProfile: String { text("nav.profileShort") }
     /// "2 venter på dit svar": Aftaler's and Profil's badge, read with the button.
@@ -1158,7 +1138,6 @@ public enum CasyStrings {
     public static var calendarsNewCategoryYes: String { text("calendarView.newCategoryYes") }
     public static var calendarsNewCategoryNo: String { text("calendarView.newCategoryNo") }
     public static var calendarsNewCategorySave: String { text("calendarView.newCategorySave") }
-    public static var calendarsGuessedCategory: String { text("calendarView.guessedCategory") }
     public static func calendarsCategoryFor(_ name: String) -> String { format("calendarView.categoryFor", name) }
     public static func calendarsPriorityFor(_ name: String) -> String { format("calendarView.priorityFor", name) }
     public static func calendarsRename(_ name: String) -> String { format("calendarView.rename", name) }
@@ -1171,8 +1150,6 @@ public enum CasyStrings {
     public static var calendarsTryAgain: String { text("calendarView.tryAgain") }
     /// A group of the list by its provider: Google, Apple, Særlige, Telefon, Indbygget.
     public static func calendarsBrand(_ provider: String) -> String { named("calendarView.brands", provider) }
-    public static var calendarsAppleName: String { text("calendarView.providerNames.apple") }
-    public static var calendarsLinkName: String { text("calendarView.providerNames.ics") }
     /// A calendar's provider, as the web's `providerNames` ("Google", "Telefon").
     public static func providerName(_ provider: String) -> String? {
         switch provider {
@@ -1214,7 +1191,6 @@ public enum CasyStrings {
     public static var primaryAutoAddHelp: String { text("primaryCalendar.autoAddHelp") }
     public static var primaryNoWritable: String { text("primaryCalendar.noWritable") }
     public static var primaryWaitingForSync: String { text("primaryCalendar.waitingForSync") }
-    public static var primarySelectLabel: String { text("primaryCalendar.selectLabel") }
     public static var primaryChoose: String { text("primaryCalendar.choose") }
     public static var primaryNone: String { text("primaryCalendar.noneOption") }
     public static func primaryConfirmChange(_ name: String, from current: String) -> String {
@@ -1522,7 +1498,6 @@ public enum CasyStrings {
         String(format: text("rules.prose.\(key)"), arguments: values)
     }
     public static var rulesAnd: String { text("rules.and") }
-    public static var rulesStrength: String { text("rules.strength") }
     public static var rulesNever: String { text("rules.never") }
     public static var rulesNeverDetail: String { text("rules.never.detail") }
     public static var rulesRather: String { text("rules.rather") }

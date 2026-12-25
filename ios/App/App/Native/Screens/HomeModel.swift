@@ -23,29 +23,20 @@ struct HomeMonth: Identifiable, Equatable {
     let firstColumn: Int
 }
 
-/// What the page says about the home page while it is native (#201): the
-/// things it still works out itself (the votes' dates, the trips Casy found,
-/// the starred days) and whether something of its own is over the month.
-struct HomeFromPage: Equatable {
-    /// On the home page at all (signed in, at /).
-    var shown = false
-    /// Something only the page draws is over the month (the day view, Planlæg,
-    /// a vote, a card): the native home steps aside for it.
-    var covered = false
-    /// The votes' pencilled dates and chips, the trips' bars.
+/// What a UI test plays on the home page, whose finding out of votes, stars, trips and
+/// labels is switched off under test (`-casyNativeHome YES`, TestLaunch): empty in real use.
+struct HomePlayed: Equatable {
+    /// A vote's pencilled date, a trip's bar.
     var extras: [MonthItem] = []
     /// Their colours, "r, g, b".
     var colors: [String: String] = [:]
     /// Days a whole group is free (Tid til hinanden), local midnights.
     var starred: Set<Int64> = []
-    /// The vote pill's words, when votes are waiting.
+    /// The vote pill's words.
     var pill: String?
-    /// Tilføj til kalender is offered (the AI is there for this person).
+    /// Tilføj til kalender is offered.
     var tell = false
-    /// The counts on the buttons, as the page draws them (#281).
-    var badges = HomeBadges()
-    /// Your events that matter, with the AI's labels kept by the page (#114):
-    /// what a vote's date is warned against.
+    /// Events that matter, with their labels (#114).
     var important: [LabelledEvent] = []
 }
 
@@ -80,13 +71,13 @@ final class HomeModel {
     private(set) var loading = false
     @ObservationIgnored private var reading = false
     @ObservationIgnored private var readAgainAfter = false
-    private(set) var page = HomeFromPage()
+    /// Someone is signed in, so there is a home page.
+    private(set) var shown = false
+    private var played = HomePlayed()
 
     /// The last press, under a UI test, where it can read it.
     var testAction = ""
 
-    /// The bridge's: what a tap asks of the page.
-    var onAction: ((_ action: String, _ day: Int64?) -> Void)?
     /// One of the app's sheets, or the welcome, is over the home page (AppCoordinator).
     var sheetOver = false
     /// Nothing at all over the month (HomeScreen): something may be asked.
@@ -102,13 +93,12 @@ final class HomeModel {
     /// The bridge's: a press the app answers itself with its own sheet (#202), true when it did.
     @ObservationIgnored var route: ((_ action: String, _ day: Int64?) -> Bool)?
 
-    /// A press on the home page: the app's own sheet where it has one, else the page's.
+    /// A press on the home page: its sheet opens over it.
     func press(_ action: String, _ day: Int64? = nil) {
         #if DEBUG
             if TestLaunch.isActive { testAction = action + (day.map { " " + dayKey($0, appTimeZone) } ?? "") }
         #endif
-        if route?(action, day) == true { return }
-        onAction?(action, day)
+        _ = route?(action, day)
     }
 
     /// The window searched, as the web's SEARCH_WINDOW: this month and eleven more.
@@ -266,33 +256,31 @@ final class HomeModel {
     private var layoutTask: Task<Void, Never>?
 
     /// Your events that matter (#114): the app's own labels when it labels
-    /// (LabelsWork), else what the page sent.
-    var important: [LabelledEvent] { LabelsWork.on ? LabelsWork.shared.important : page.important }
+    /// (LabelsWork), else what a UI test plays.
+    var important: [LabelledEvent] { LabelsWork.on ? LabelsWork.shared.important : played.important }
 
     func color(_ calendarId: String) -> String {
         if Self.ownData && calendarId == casyVoteCalendar { return casyRGB }
-        return page.colors[calendarId] ?? colors[calendarId] ?? "113, 113, 122"
+        return played.colors[calendarId] ?? colors[calendarId] ?? "113, 113, 122"
     }
 
-    /// What the coordinator sent; your calendar is read the first time the page is shown.
-    func update(_ fresh: HomeFromPage) {
-        let relayout = fresh.extras != page.extras
-        // Only while it is drawn: with the switch off it reads nothing.
-        let reload = fresh.shown && NativeHome.on && !loaded
-        if fresh.extras != page.extras || fresh.colors != page.colors {
-            dayCache = [:]
-        }
-        page = fresh
-        if reload {
-            Task { await load() }
-        } else if relayout {
-            layOut()
-        }
+    /// Signed in or out; your calendar is read the first time.
+    func show(_ shown: Bool) {
+        self.shown = shown
+        loadIfNeeded()
     }
 
-    /// Switched on with the page already sent: read what it hasn't yet.
+    #if DEBUG
+        /// A UI test's home page: shown, with what the test plays on it.
+        func play(_ played: HomePlayed) {
+            self.played = played
+            show(true)
+        }
+    #endif
+
+    /// On the screen: read, unless it is already.
     func loadIfNeeded() {
-        if page.shown && !loaded { Task { await load() } }
+        if shown && !loaded { Task { await load() } }
     }
 
     func load() async {
@@ -431,10 +419,10 @@ final class HomeModel {
         return items.filter { !chips.contains("\($0.start)/\($0.end)") }
     }
 
-    /// What goes on the month besides your calendar: Casy's events (the app's own, or the
-    /// page's) and the trips' bars (the app's own where it finds them, else the page's).
+    /// What goes on the month besides your calendar: Casy's events, the trips'
+    /// bars, and what a UI test plays.
     private var extras: [MonthItem] {
-        (Self.ownData ? voteItems : []) + (HomeTrips.on ? HomeTrips.shared.bars : []) + page.extras
+        (Self.ownData ? voteItems : []) + (HomeTrips.on ? HomeTrips.shared.bars : []) + played.extras
     }
 
     /// Your own calendar's items, for the trips: one put in it is shown once, as that event.
@@ -454,7 +442,7 @@ final class HomeModel {
 
     /// The vote pill's words, when votes are waiting.
     var pill: String? {
-        guard Self.ownData else { return page.pill }
+        guard Self.ownData else { return played.pill }
         let waiting = waitingVotes(EventsModel.shared.events ?? [], now: Native.now)
         guard let first = waiting.first else { return nil }
         return waiting.count > 1 ? CasyStrings.homeVotesWaiting(waiting.count) : CasyStrings.homeVoteAnswer(CasyStrings.eventTitle(first.title))
@@ -619,26 +607,26 @@ final class HomeModel {
         return extras.contains { $0.pencil == true && $0.pulse != true && $0.start >= midnight && $0.start < next }
     }
 
-    // MARK: What the app works out itself (#202), else as the page sends it
+    // MARK: What the app works out itself (#202), else as a UI test plays it
 
-    /// The home page's data found here rather than told by the page: as its stars.
+    /// The home page's data found here rather than played by a UI test: as its stars.
     static var ownData: Bool { HomeStars.on }
 
     /// The counts on Kalendere (calendars still wanting a look in the tour), Aftaler
     /// (votes waiting for your answer) and Profil (invitations, and friends asking to share calendars).
     var badges: HomeBadges {
-        guard Self.ownData else { return page.badges }
+        guard Self.ownData else { return HomeBadges() }
         let now = Native.now
         return HomeBadges(
-            calendars: calendars.isEmpty ? page.badges.calendars : unsortedCalendars(calendars, seen: tourSeen).count,
-            events: EventsModel.shared.events.map { $0.filter { needsYourAnswer($0, now: now) }.count } ?? page.badges.events,
-            profile: ProfileModel.shared.whoAmI == nil ? page.badges.profile
+            calendars: calendars.isEmpty ? 0 : unsortedCalendars(calendars, seen: tourSeen).count,
+            events: EventsModel.shared.events.map { $0.filter { needsYourAnswer($0, now: now) }.count } ?? 0,
+            profile: ProfileModel.shared.whoAmI == nil ? 0
                 : ProfileModel.shared.invitations + GroupsModel.shared.shareAsks)
     }
 
     /// Tilføj til kalender offered: the AI is on for you, as last time until it is read again.
     var tell: Bool {
-        guard Self.ownData, let who = ProfileModel.shared.whoAmI else { return page.tell || keptTell }
+        guard Self.ownData, let who = ProfileModel.shared.whoAmI else { return played.tell || keptTell }
         return who.aiAllowed == true
     }
 
@@ -685,13 +673,14 @@ final class HomeModel {
         UserDefaults.standard.set(Array(tourSeen), forKey: Self.tourKey(userId))
     }
 
-    /// Tid til hinanden's starred days: the app's own (HomeStars) when it finds them, else the page's.
-    var starred: Set<Int64> { HomeStars.on ? Set(HomeStars.shared.stars.map(\.day)) : page.starred }
+    /// Tid til hinanden's starred days: the app's own (HomeStars) when it finds them, else a UI test's.
+    var starred: Set<Int64> { HomeStars.on ? Set(HomeStars.shared.stars.map(\.day)) : played.starred }
 
-    func dayIsThePages(_ midnight: Int64) -> Bool {
-        if !HomeStars.on && page.starred.contains(midnight) { return true }
+    /// A day a UI test plays something on: a press on it is only written down.
+    func dayIsPlayed(_ midnight: Int64) -> Bool {
+        if !HomeStars.on && played.starred.contains(midnight) { return true }
         let next = addDays(midnight, 1, appTimeZone)
-        return page.extras.contains { ($0.pencil == true || $0.pulse == true) && $0.end > midnight && $0.start < next }
+        return played.extras.contains { ($0.pencil == true || $0.pulse == true) && $0.end > midnight && $0.start < next }
     }
 
     func reset() {
@@ -711,7 +700,8 @@ final class HomeModel {
         colors = [:]
         failure = nil
         loaded = false
-        page = HomeFromPage()
+        shown = false
+        played = HomePlayed()
     }
 }
 

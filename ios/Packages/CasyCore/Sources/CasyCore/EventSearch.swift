@@ -215,12 +215,6 @@ public func describeDays(_ dows: [Int]) -> DayListLabel {
     return .list(allDows.filter(set.contains))
 }
 
-/// Whole days from today to a day, both local midnights as ISO strings.
-public func daysUntil(_ dayIso: String, _ todayIso: String) -> Int {
-    let days = Double((parseInstant(dayIso) ?? 0) - (parseInstant(todayIso) ?? 0)) / 86_400_000
-    return Int((days + 0.5).rounded(.down))
-}
-
 /// A date found: always with a slot.
 public struct FoundDate: Codable, Sendable, Equatable {
     public var slot: TimeSlot
@@ -232,23 +226,6 @@ public struct FoundDate: Codable, Sendable, Equatable {
         self.conflicts = conflicts
         self.absent = absent
     }
-}
-
-/// Up to `count` dates after `afterStart`, each the next one found a day after the last.
-public func laterSlots(
-    _ participants: [Participant], _ search: EventSettings, afterStart: String, count: Int, searchEnd: String,
-    _ timeZone: String
-) -> [FoundDate] {
-    var out: [FoundDate] = []
-    var from = afterStart
-    for _ in 0..<max(0, count) {
-        let next = isoString(addDays(parseInstant(from) ?? 0, 1, timeZone))
-        let found = findEventSlot(participants, search, next, searchEnd, timeZone)
-        guard let slot = found.slot else { break }
-        out.append(FoundDate(slot: slot, conflicts: found.conflicts, absent: found.absent))
-        from = slot.start
-    }
-    return out
 }
 
 /// What a date found means for you and the others (the web's AnswerReview).

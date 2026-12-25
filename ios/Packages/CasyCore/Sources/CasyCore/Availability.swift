@@ -78,16 +78,6 @@ public struct MultiDayResult: Codable, Sendable, Equatable {
     static var none: MultiDayResult { MultiDayResult(slot: nil, conflicts: []) }
 }
 
-/// A shorter stay that works, when the asked-for holiday length doesn't.
-public struct VacationSuggestion: Codable, Sendable, Equatable {
-    public var kind: String
-    public var days: Int
-    public var slot: TimeSlot
-    public var conflicts: [SpanConflict]
-    public var leaveAfterWork: Bool
-    public var homeBeforeWork: Bool
-}
-
 // MARK: - Shared primitives
 
 private func iso(_ ms: Int64) -> String { isoString(ms) }
@@ -208,11 +198,6 @@ public func spanAvailability(_ participants: [Participant], _ spanStart: Int64, 
 private struct Found {
     var slot: TimeSlot
     var present: [Participant]
-}
-
-/// The earliest meeting slot that works for everyone (or the quorum).
-public func findEarliestSlot(_ search: MeetingSearch) -> TimeSlot? {
-    earliestMeeting(search)?.slot
 }
 
 private func earliestMeeting(_ search: MeetingSearch) -> Found? {
@@ -570,49 +555,4 @@ public func findWeeklySpan(
         }
     }
     return best ?? .none
-}
-
-// MARK: - Vacation suggestions
-
-/// A shorter stay when the asked-for length has conflicts: the longest clean
-/// one a day or two shorter, else the least bad one a day shorter.
-public func findVacationSuggestions(
-    _ participants: [Participant], _ days: Int, _ searchStart: String, _ searchEnd: String, _ timeZone: String
-) -> [VacationSuggestion] {
-    func build(_ d: Int, _ res: MultiDayResult) -> VacationSuggestion? {
-        guard let slot = res.slot, let start = parseInstant(slot.start), let end = parseInstant(slot.end) else {
-            return nil
-        }
-        let timing = spanTiming(participants, start, end, timeZone)
-        return VacationSuggestion(
-            kind: "shorter", days: d, slot: slot, conflicts: res.conflicts,
-            leaveAfterWork: timing.leaveAfterWork, homeBeforeWork: timing.homeBeforeWork)
-    }
-    var d = days - 1
-    while d >= max(2, days - 2) {
-        let res = findBestDaySpan(participants, d, searchStart, searchEnd, timeZone)
-        if res.slot != nil && res.conflicts.isEmpty { return build(d, res).map { [$0] } ?? [] }
-        d -= 1
-    }
-    if days > 2, let s = build(days - 1, findBestDaySpan(participants, days - 1, searchStart, searchEnd, timeZone)) {
-        return [s]
-    }
-    return []
-}
-
-private func spanTiming(_ participants: [Participant], _ startMs: Int64, _ endMs: Int64, _ timeZone: String) -> (
-    leaveAfterWork: Bool, homeBeforeWork: Bool
-) {
-    let departure = atHour(startMs, departureHour, timeZone)
-    let dayAfter = addDays(endMs, 1, timeZone)
-    var leaveAfterWork = false
-    var homeBeforeWork = false
-    for p in participants {
-        for b in p.busy where isSoftBlock(b) {
-            guard let iv = blockRange(b) else { continue }
-            if iv.end > startMs && iv.end <= departure { leaveAfterWork = true }
-            if iv.start >= endMs && iv.start < dayAfter { homeBeforeWork = true }
-        }
-    }
-    return (leaveAfterWork, homeBeforeWork)
 }
