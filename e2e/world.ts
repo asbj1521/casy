@@ -579,8 +579,6 @@ export interface World {
    * given. Empty by default: nobody has shared anything, so no scores.
    */
   dateScores: Record<string, number>;
-  /** Corrections of the AI go to Casy for review (#122): on with the yes, a switch in Your data. */
-  aiShare: boolean;
   /** Notification kinds switched off (#139). */
   pushOff: string[];
   /** Personal rules (#66), as the account function keeps them; none by default. */
@@ -599,8 +597,6 @@ export interface World {
   travelBy: TravelBy | null;
   /** Available windows (#66, times free despite the calendar), as kept; none by default. */
   available: unknown[];
-  /** The corrections sent to Casy, as admin mode lists them (#122). */
-  corrections: { id: string; kind: "label" | "plan"; data: unknown; createdAt: string }[];
   /**
    * Mia is an admin, and how the admin function answers: as now, or as one
    * deployed before #111 (no AI per skill, no AI switch per user).
@@ -665,7 +661,6 @@ export function makeWorld(options: WorldOptions): World {
     aiConsent: true,
     aiConsentOld: false,
     dateScores: {},
-    aiShare: true,
     pushOff: [],
     rules: [],
     built: [],
@@ -675,7 +670,6 @@ export function makeWorld(options: WorldOptions): World {
     travelBy: null,
     ruleTimes: {},
     available: [],
-    corrections: [],
     admin: false,
     adminConnections: [],
     testers: new Set(),
@@ -842,7 +836,6 @@ export function myData(world: World): MyData {
     ai: {
       calls: 2,
       consent: world.aiConsent ? { givenAt: "2026-10-01T09:00:00.000Z", current: true } : null,
-      corrections: { kept: world.corrections.length, sharing: world.aiConsent && world.aiShare },
     },
   };
 }

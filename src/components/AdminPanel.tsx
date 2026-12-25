@@ -12,7 +12,6 @@ import {
   adminSyncUser,
   type AdminOverview,
 } from "@/api/admin";
-import AdminCorrections from "@/components/AdminCorrections";
 import AdminReports from "@/components/AdminReports";
 import StatTile from "@/components/StatTile";
 import Notice from "@/components/ui/Notice";
@@ -439,9 +438,7 @@ export default function AdminPanel({ youId }: { youId: string }) {
         )}
       </div>
 
-      {/* What people sent when the AI got it wrong, for review (#122). */}
       <AdminReports youId={youId} />
-      <AdminCorrections youId={youId} />
     </section>
   );
 }

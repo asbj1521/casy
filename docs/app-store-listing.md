@@ -229,7 +229,7 @@ stores": change all three together.
 | Identifiers > User ID | The account id |
 | Identifiers > Device ID | The phone's random id for its calendar connection, and the push token |
 | User Content > Photos or Videos | Profile, group and genvej pictures, if chosen |
-| User Content > Other User Content | Group and event names, places, notes, rules and periods (with the town a rule asks for, picked from a list), text for the AI, corrections sent for review |
+| User Content > Other User Content | Group and event names, places, notes, rules and periods (with the town a rule asks for, picked from a list), text for the AI |
 | Other Data > Other Data Types | Busy times: start and end only, never titles |
 | Usage Data > Product Interaction | Each AI call noted (when, which feature, for whom, never text), 30 days, for the daily limit |
 

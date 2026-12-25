@@ -50,11 +50,10 @@ final class ProfileModel {
         await friends
     }
 
-    /// A yes or a no to the AI saved elsewhere (Dine data): a no stops sharing too.
+    /// A yes or a no to the AI saved elsewhere (Dine data).
     func noteAiConsent(_ on: Bool) {
         whoAmI?.aiConsent = on
         whoAmI?.aiConsentCurrent = on
-        if !on { whoAmI?.aiShare = false }
     }
 
     func rename(to name: String) {

@@ -39,9 +39,7 @@ const da: LegalCopy = {
           læse navnene på dine kalendere og, i iPhone-appen, titlerne på dine aftaler: de sendes til
           Anthropic, men gemmes ikke hos os (se AI). Vi gemmer kun, hvornår dine vigtige aftaler
           starter, og hvor vigtige de er, så datoer kan rangeres for din gruppe, og vores gæt på,
-          hvor meget dine heldagsaftaler fylder, begge dele uden titel. En rettelse, du skriver til
-          AI'en, og de planer, du laver med AI, sendes til os til gennemsyn, medmindre du slår det
-          fra.
+          hvor meget dine heldagsaftaler fylder, begge dele uden titel.
         </p>
       ),
     },
@@ -226,8 +224,7 @@ const da: LegalCopy = {
               af teksten (se AI). Mærkater, som AI&apos;en laver af dine aftaler, gemmes kun på din
               telefon. Hvornår dine vigtige aftaler starter og hvor vigtige de er, uden titel,
               gemmes hos os, så datoer kan rangeres for din gruppe. Det gør også vores gæt på, hvor
-              meget en heldagsaftale fylder, og de rettelser af AI'en, du har sendt til gennemsyn,
-              og om du sender dem (se AI).
+              meget en heldagsaftale fylder (se AI).
             </li>
             <li>
               <Term>Rapporter og blokeringer:</Term> rapporterer du noget, gemmer vi, hvad det
@@ -458,32 +455,14 @@ const da: LegalCopy = {
             dine kalendere. Det slettes, når du trækker dit ja tilbage, og heldagsaftalen tæller så
             som optaget igen, medmindre du selv har valgt andet.
           </p>
-
-          <p>
-            <Term>Rettelser, du sender til os.</Term> Skriver du, at AI&apos;ens vurdering af en
-            aftale er forkert, sendes din rettelse også til os: aftalens titel, kalenderens navn
-            (uden e-mailadresser og links), vurderingen AI&apos;en gav, det, du skrev, og den nye
-            vurdering. Aldrig datoer, steder eller andre aftaler. Laver du en aftale med Planlæg med
-            AI, sendes også det, du skrev eller sagde, det AI&apos;en gjorde ud af det, hvad du
-            ændrede af dens gæt, og hvordan det endte, når aftalen sendes til gruppen; en plan, du
-            sender, som AI&apos;en lavede den, tæller som rigtig. Aldrig gruppen eller dens
-            medlemmer. Det er slået til, når du siger ja, og du kan slå det fra under Dine data uden
-            at tage dit ja tilbage. Vi gemmer det, så den, der driver tjenesten, kan gøre en
-            gentaget fejl til en skarpere regel i AI&apos;ens opgave og en ny, opfundet testsag;
-            ingen model trænes. Vedkommende ser kun det, der er sendt, aldrig hvem der sendte det.
-            Det slettes, når det er gennemgået, efter 90 dage, når du sletter dine rettelser under
-            Dine data, når du trækker dit ja tilbage, eller når du sletter din konto.
-          </p>
-
           <p>
             <Term>Hos Anthropic og hos os.</Term> Anthropic bruger ikke det, vi sender, til at træne
             sine modeller, og sletter det normalt inden for 30 dage. Anthropic ligger i USA, så det
             bliver behandlet uden for EU. Vi gemmer ikke selv teksten, titlerne eller svarene,
-            bortset fra det, du selv gemmer eller sender, og de rettelser, du sender til gennemsyn
-            (se ovenfor). Vi noterer kun, at et svar blev hentet, til hvem og til hvad (for eksempel
-            Planlæg med AI), og hvor stort det var, så der kan sættes en grænse for, hvor mange svar
-            hver person henter om dagen. Notatet slettes efter 30 dage, eller når du sletter din
-            konto, og du kan se dit antal under Dine data.
+            bortset fra det, du selv gemmer eller sender. Vi noterer kun, at et svar blev hentet,
+            til hvem og til hvad (for eksempel Planlæg med AI), og hvor stort det var, så der kan
+            sættes en grænse for, hvor mange svar hver person henter om dagen. Notatet slettes efter
+            30 dage, eller når du sletter din konto, og du kan se dit antal under Dine data.
           </p>
           <p>
             Trykker du på Tal, er det din browser, der gør din tale til tekst: Chrome sender lyden
@@ -575,9 +554,8 @@ const da: LegalCopy = {
             sidst loggede ind, hvor mange grupper og kalendere de har, alle grupper med deres
             medlemmer, og hvilke kalendertjenester hver person har forbundet, og om de
             synkroniserer. Den viser ikke e-mailadresser, optagede tidsrum eller noget om dine
-            aftaler. Dertil kommer de rettelser af AI'en, folk har sendt til gennemsyn (se AI), og
-            de rapporter, folk har sendt: hvad der blev rapporteret, hvorfor og teksten, som den
-            stod. Vedkommende ser dem, men aldrig, hvem der sendte dem.
+            aftaler. Dertil kommer de rapporter, folk har sendt: hvad der blev rapporteret, hvorfor
+            og teksten, som den stod. Vedkommende ser dem, men aldrig, hvem der sendte dem.
           </p>
           <p>
             Derfra kan vedkommende slette en gruppe, fjerne nogen fra en gruppe, slette en konto
@@ -643,7 +621,6 @@ const da: LegalCopy = {
             <li>dine svar på spørgsmål i dine egne regler 30 dage efter datoen;</li>
             <li>hvornår en regel sidst fandt en dag med en gruppe, efter et år;</li>
             <li>tider, du selv har tilføjet, 30 dage efter, at de er slut;</li>
-            <li>rettelser af AI'en, du har sendt til gennemsyn, efter 90 dage;</li>
             <li>
               rapporter 180 dage efter, de blev sendt, eller før, når den, der driver tjenesten, har
               behandlet dem;
@@ -731,9 +708,7 @@ const en: LegalCopy = {
           read the names of your calendars and, in the iPhone app, the titles of your events: they
           are sent to Anthropic, but not stored by us (see AI). We store only when your important
           events start and how important they are, so dates can be ranked for your group, and our
-          guess at how much of the day your all-day events take, both without titles. A correction
-          you write to the AI, and the plans you make with AI, are sent to us for review unless you
-          switch that off.
+          guess at how much of the day your all-day events take, both without titles.
         </p>
       ),
     },
@@ -917,9 +892,8 @@ const en: LegalCopy = {
               <Term>Your yes to AI:</Term> whether you said yes to the AI, when, and which version
               of the text (see AI). Labels the AI makes of your events are kept only on your phone.
               When your important events start and how important they are, without titles, is stored
-              by us, so dates can be ranked for your group. So are our guess at how much of the day
-              an all-day event takes, and the corrections of the AI you sent for review, and whether
-              you send them (see AI).
+              by us, so dates can be ranked for your group. So is our guess at how much of the day
+              an all-day event takes (see AI).
             </li>
             <li>
               <Term>Reports and blocks:</Term> if you report something, we keep what it is about (a
@@ -1151,32 +1125,14 @@ const en: LegalCopy = {
             phone sends your calendars. It is deleted when you withdraw your yes, and the all-day
             event then counts as busy again, unless you chose otherwise yourself.
           </p>
-
-          <p>
-            <Term>Corrections you send to us.</Term> If you write that the AI&apos;s judgement of an
-            event is wrong, your correction is also sent to us: the event&apos;s title, the
-            calendar&apos;s name (without email addresses and links), the judgement the AI gave,
-            what you wrote and the new judgement. Never dates, places or other events. If you make
-            an event with Plan with AI, what you wrote or said, what the AI made of it, what you
-            changed of its guesses and how it ended up when the event is sent to the group are sent
-            too; a plan you send as the AI made it counts as right. Never the group or its members.
-            It is on when you say yes, and you can turn it off under Your data without withdrawing
-            your yes. We store it so whoever runs the service can turn a repeated mistake into a
-            sharper rule in the AI&apos;s task and a new, made-up test case; no model is trained.
-            They see only what was sent, never who sent it. It is deleted once it has been reviewed,
-            after 90 days, when you delete your corrections under Your data, when you withdraw your
-            yes, or when you delete your account.
-          </p>
-
           <p>
             <Term>At Anthropic and with us.</Term> Anthropic does not use what we send to train its
             models, and normally deletes it within 30 days. Anthropic is in the United States, so it
             is processed outside the EU. We ourselves do not keep the text, the titles or the
-            answers, apart from what you save or send yourself and the corrections you send for
-            review (see above). It only notes that an answer was fetched, for whom and for what
-            (such as Plan with AI), and how large it was, so the number of answers each person
-            fetches a day can be limited. The note is deleted after 30 days, or when you delete your
-            account, and you can see your count under Your data.
+            answers, apart from what you save or send yourself. We only note that an answer was
+            fetched, for whom and for what (such as Plan with AI), and how large it was, so the
+            number of answers each person fetches a day can be limited. The note is deleted after 30
+            days, or when you delete your account, and you can see your count under Your data.
           </p>
           <p>
             If you press Speak, your browser turns your speech into text: Chrome sends the sound to
@@ -1268,9 +1224,8 @@ const en: LegalCopy = {
             last signed in, how many groups and calendars they have, every group with its members,
             and which calendar services each person connected and whether they are syncing. It does
             not show email addresses, busy times or anything about your events. In addition there
-            are the corrections of the AI people sent for review (see AI), and the reports people
-            sent: what was reported, why, and the text as it stood. They see them, but never who
-            sent them.
+            are the reports people sent: what was reported, why, and the text as it stood. They see
+            them, but never who sent them.
           </p>
           <p>
             From that view they can delete a group, remove someone from a group, delete an account,
@@ -1335,7 +1290,6 @@ const en: LegalCopy = {
             <li>your answers to questions in your own rules 30 days after the date;</li>
             <li>when a rule last found a day with a group, after a year;</li>
             <li>times you added yourself, 30 days after they end;</li>
-            <li>corrections of the AI you sent for review after 90 days;</li>
             <li>
               reports 180 days after they were sent, or sooner once the operator has dealt with
               them;

@@ -145,8 +145,8 @@ export interface MyData {
   ai: {
     calls: number;
     consent: { givenAt: string; current: boolean } | null;
-    /** Corrections of the AI you sent to Casy for review (#122): how many are kept, and whether they are sent. */
-    corrections: { kept: number; sharing: boolean };
+    /** Nothing since #333, but an app from before it can't read the answer without. */
+    corrections: { kept: 0; sharing: false };
   };
 }
 
@@ -381,7 +381,6 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     deleted,
     aiCalls,
     consent,
-    corrections,
     toldCasy,
     groupPictures,
     shortcuts,
@@ -452,12 +451,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
         .not("gone_at", "is", null),
     ),
     count(db.from("ai_calls").select("id", head).eq("profile_id", me)),
-    db
-      .from("ai_consent")
-      .select("version, given_at, share_corrections")
-      .eq("profile_id", me)
-      .maybeSingle(),
-    count(db.from("ai_corrections").select("id", head).eq("profile_id", me)),
+    db.from("ai_consent").select("version, given_at").eq("profile_id", me).maybeSingle(),
     count(db.from("casy_entries").select("id", head).eq("profile_id", me)),
     count(db.from("friend_groups").select("id", head).eq("picture_by", me)),
     count(db.from("plan_presets").select("id", head).eq("profile_id", me)),
@@ -488,7 +482,6 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
   const consentRow = consent.data as {
     version: number;
     given_at: string;
-    share_corrections: boolean;
   } | null;
 
   const primaryRow = primary.data as unknown as {
@@ -570,11 +563,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       consent: consentRow
         ? { givenAt: consentRow.given_at, current: consentRow.version >= CONSENT_STILL_GOOD }
         : null,
-      corrections: {
-        kept: corrections,
-        sharing:
-          !!consentRow && consentRow.version >= CONSENT_STILL_GOOD && consentRow.share_corrections,
-      },
+      corrections: { kept: 0, sharing: false },
     },
   };
 }

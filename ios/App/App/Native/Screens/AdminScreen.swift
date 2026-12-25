@@ -163,8 +163,8 @@ enum AdminAsk: Identifiable {
 /// AdminPanel on a phone (#281): the heading and Opdater, health, the push
 /// test, the numbers and the AI's use, then one card with the tabs for
 /// groups, users and calendar health (searchable, the last two filterable
-/// to problems), each row with its own small buttons; then the reports and
-/// the AI's corrections, folded away until opened. Every "yes?" is the
+/// to problems), each row with its own small buttons; then the reports,
+/// folded away until opened. Every "yes?" is the
 /// small "Er du sikker?" sheet, as the web's ConfirmPanel on a phone.
 struct AdminScreen: View {
     private enum Tab: Hashable { case groups, users, calendars }

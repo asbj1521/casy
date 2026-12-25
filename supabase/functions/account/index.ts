@@ -6,9 +6,6 @@
  * - export: the same, with every stored busy time, as a file to keep.
  * - ai-consent: says yes (`on: true`, with the wording's `version` they read) or takes the yes back (`on: false`) to
  *   Casy's AI using content from their calendar (#120); see _shared/aiAccess.ts.
- * - ai-share: switches the sending of their corrections of the AI to Casy for
- *   review on or off (#122), without touching the yes.
- * - corrections-delete: deletes every correction they have sent (#122).
  * - reasons-delete: deletes every reason they gave for not being able to make a date (#66).
  * - apple-token: right after a Sign in with Apple in the app (#138), its
  *   one-time `code`, kept (as a refresh token) only so the sign-in can be
@@ -48,7 +45,7 @@
  * (_shared/auth.ts), never from the request.
  */
 import { deleteAccount } from "../_shared/accounts.ts";
-import { setAiConsent, setAiSharing } from "../_shared/aiAccess.ts";
+import { setAiConsent } from "../_shared/aiAccess.ts";
 import { saveAppleSignIn } from "../_shared/appleSignIn.ts";
 import {
   cleanToken,
@@ -89,18 +86,9 @@ serve("account", async (req, body) => {
       await setAiConsent(db, profileId, body.on, shown);
       return { outcome: body.on ? "given" : "withdrawn" };
     }
-    case "ai-share": {
-      if (typeof body.on !== "boolean") throw new HttpError(400, "on must be true or false");
-      if (!(await setAiSharing(db, profileId, body.on))) {
-        throw new HttpError(400, "Say yes to the AI using your calendar first.");
-      }
-      return { outcome: body.on ? "sharing" : "not sharing" };
-    }
-    case "corrections-delete": {
-      const { error } = await db.from("ai_corrections").delete().eq("profile_id", profileId);
-      if (error) throw error;
-      return { outcome: "deleted" };
-    }
+    // The switch in apps from before corrections of the AI stopped being sent (#333): always off.
+    case "ai-share":
+      return { outcome: "not sharing" };
     case "reasons-delete": {
       const { error } = await db.from("event_decline_reasons").delete().eq("profile_id", profileId);
       if (error) throw error;

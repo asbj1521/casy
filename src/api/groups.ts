@@ -285,11 +285,6 @@ export interface WhoAmI {
    * new (#310); the website does nothing that needs it.
    */
   aiConsentCurrent?: boolean;
-  /**
-   * Whether their corrections of the AI are sent to Casy for review (#122):
-   * on with the yes, switched off in Your data. Missing reads as no.
-   */
-  aiShare?: boolean;
 }
 
 /** The cache key for the signed-in person's resolved display name. */

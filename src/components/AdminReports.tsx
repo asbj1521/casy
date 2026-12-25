@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
  * What people reported (#142), in admin mode: what it was about, why, their
  * note and the text as it was when reported, never who sent it. "Klaret"
  * deletes a report; "Slet gruppen" deletes the group it came from (asked
- * first). Folded away until opened, like the corrections above it.
+ * first). Folded away until opened.
  */
 export default function AdminReports({ youId }: { youId: string }) {
   const t = useT();

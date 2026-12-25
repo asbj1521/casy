@@ -199,10 +199,6 @@
     "consent": {
       "givenAt": "2026-10-01T09:00:00.000Z",
       "current": true
-    },
-    "corrections": {
-      "kept": 0,
-      "sharing": true
     }
   }
 }

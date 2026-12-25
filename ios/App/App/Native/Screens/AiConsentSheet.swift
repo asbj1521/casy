@@ -79,7 +79,7 @@ struct AiConsentSheet: View {
         return [
             [CasyStrings.aiConsentIntro],
             [CasyStrings.aiConsentSent],
-            [CasyStrings.aiConsentShared, CasyStrings.aiConsentCorrections],
+            [CasyStrings.aiConsentShared],
             [
                 CasyStrings.aiConsentSafe,
                 "\(CasyStrings.aiConsentPrivateNote) \(privacyLine)",

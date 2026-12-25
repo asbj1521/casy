@@ -3,12 +3,10 @@ import { assertEquals } from "jsr:@std/assert@1";
 import {
   aiConsented,
   aiContentAllowed,
-  aiSharesCorrections,
   CONSENT_STILL_GOOD,
   CONSENT_VERSION,
   GUESS_CONSENT,
   setAiConsent,
-  setAiSharing,
 } from "./aiAccess.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
@@ -18,7 +16,7 @@ interface World {
   /** ai_access: whether the person has AI, and whether they are a tester. */
   access?: { tester: boolean };
   /** ai_consent: the wording they agreed to. */
-  consent?: { version: number; share_corrections?: boolean };
+  consent?: { version: number };
 }
 
 /** Answers ai_access and ai_consent from `world`, and records what is written to consent. */
@@ -148,53 +146,9 @@ Deno.test("saying yes records the wording; taking it back deletes the row", asyn
   await setAiConsent(no.db, "u", false);
   assertEquals(no.written.deletedFor, "u");
   // The facts shared for ranking dates (#119) go with the yes.
-  assertEquals(no.written.deletedFrom, ["ai_consent", "ai_day_facts", "ai_corrections"]);
+  assertEquals(no.written.deletedFrom, ["ai_consent", "ai_day_facts"]);
   // So does what it guessed their all-day events take (#310).
   assertEquals(no.written.unguessed, ["calendar_busy_cache", { guess: null }, ["c1", "c2"]]);
   assertEquals(no.written.upsert, undefined);
   assertEquals(yes.written.deletedFrom, []);
-});
-
-Deno.test(
-  "saying yes again never switches sharing back on: the row is not rewritten with it",
-  async () => {
-    const again = fakeDb({ consent: { version: CONSENT_VERSION - 1, share_corrections: false } });
-    await setAiConsent(again.db, "u", true);
-    assertEquals("share_corrections" in (again.written.upsert ?? {}), false);
-  },
-);
-
-Deno.test("corrections are stored only under a wording that counts, with sharing on", async () => {
-  const current = { version: CONSENT_VERSION };
-  assertEquals(await aiSharesCorrections(fakeDb({}).db, "u"), false);
-  assertEquals(
-    await aiSharesCorrections(fakeDb({ consent: { ...current, share_corrections: true } }).db, "u"),
-    true,
-  );
-  // Switched off in Your data.
-  assertEquals(
-    await aiSharesCorrections(
-      fakeDb({ consent: { ...current, share_corrections: false } }).db,
-      "u",
-    ),
-    false,
-  );
-  // A yes to older wording didn't name it.
-  assertEquals(
-    await aiSharesCorrections(
-      fakeDb({ consent: { version: CONSENT_STILL_GOOD - 1, share_corrections: true } }).db,
-      "u",
-    ),
-    false,
-  );
-  // Admins and testers need the yes too.
-  assertEquals(await asAdmin(() => aiSharesCorrections(fakeDb({}).db, ADMIN)), false);
-});
-
-Deno.test("the sharing switch needs a yes to sit on", async () => {
-  const none = fakeDb({});
-  assertEquals(await setAiSharing(none.db, "u", false), false);
-  const yes = fakeDb({ consent: { version: CONSENT_VERSION } });
-  assertEquals(await setAiSharing(yes.db, "u", false), true);
-  assertEquals(yes.written.updated, { share_corrections: false });
 });

@@ -1227,23 +1227,11 @@ extension EdgeFunctions {
     }
 
     /// Your yes to the AI reading your calendars' names and events' titles
-    /// (#120), given or taken back; taking it back deletes what was sent for review.
+    /// (#120), given or taken back.
     /// `version`: which wording they read; a yes covers no more than that.
     public func setAiConsent(_ on: Bool, version: Int, errorMessage: String? = nil) async throws {
         let _: Outcome = try await call(
             "account", body: Consent(on: on, version: version), errorMessage: errorMessage)
-    }
-
-    /// Whether your corrections of the AI are sent to us for review (#122).
-    public func setAiShare(_ on: Bool, errorMessage: String? = nil) async throws {
-        let _: Outcome = try await call(
-            "account", body: Switch(action: "ai-share", on: on), errorMessage: errorMessage)
-    }
-
-    /// Deletes every correction you sent (#122).
-    public func deleteMyCorrections(errorMessage: String? = nil) async throws {
-        let _: Outcome = try await call(
-            "account", body: Action(action: "corrections-delete"), errorMessage: errorMessage)
     }
 
     /// Deletes every reason you gave for not being able to make a date (#66).
@@ -1601,19 +1589,6 @@ extension EdgeFunctions {
         let _: Outcome = try await call(
             "admin", body: AdminGroup(action: "removeGroupPicture", groupId: groupId),
             errorMessage: errorMessage)
-    }
-
-    /// The corrections of the AI sent for review, newest first (#122).
-    public func adminCorrections(errorMessage: String? = nil) async throws -> [AdminCorrection] {
-        let answer: AdminCorrections = try await call(
-            "admin", body: Action(action: "corrections"), errorMessage: errorMessage)
-        return answer.corrections
-    }
-
-    /// One reviewed: its lesson is in the prompt or the evals now, so it is deleted.
-    public func adminCorrectionHandled(_ id: String, errorMessage: String? = nil) async throws {
-        let _: Outcome = try await call(
-            "admin", body: AdminId(action: "correctionHandled", id: id), errorMessage: errorMessage)
     }
 
     /// A test notification to the admin's own phones (#139).

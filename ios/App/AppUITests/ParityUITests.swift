@@ -326,7 +326,7 @@ final class ParityUITests: XCTestCase {
 
     func testAccountDark() async throws { try await shootAccount(theme: "dark") }
 
-    /// Admin, with Mia an admin and reports and corrections waiting: its top, then its end.
+    /// Admin, with Mia an admin and reports waiting: its top, then its end.
     private func openAdmin(theme: String) async throws -> XCUIApplication {
         var reset = URLRequest(url: URL(string: "\(Self.backend)/reset")!)
         reset.httpMethod = "POST"
@@ -350,7 +350,7 @@ final class ParityUITests: XCTestCase {
     }
 
     /// Admin's other states, each pushed to the end: the Brugere tab, then
-    /// Rapporter opened, then Rettelser til AI'en opened.
+    /// Rapporter opened.
     private func shootAdminParts(theme: String) async throws {
         let app = try await openAdmin(theme: theme)
         shoot(app, "admin-parts-\(theme)", when: "Kalendersynkroniseringen virker", native: "admin.screen")
@@ -370,10 +370,6 @@ final class ParityUITests: XCTestCase {
         tap("Rapporter")
         toEnd()
         shot("admin-reports-\(theme)-\(mode)")
-        tap("Rapporter")
-        tap("Rettelser")
-        toEnd()
-        shot("admin-corrections-\(theme)-\(mode)")
     }
 
     func testAdminPartsLight() async throws { try await shootAdminParts(theme: "light") }

@@ -353,11 +353,6 @@ public enum CasyStrings {
     public static var myDataAiConsentAgain: String { text("myData.aiConsentAgain") }
     public static var myDataAiConsentOff: String { text("myData.aiConsentOff") }
     public static var myDataLabels: String { text("myData.labels") }
-    public static var myDataShareCorrections: String { text("myData.shareCorrections") }
-    public static var myDataShareOn: String { text("myData.shareOn") }
-    public static var myDataShareOff: String { text("myData.shareOff") }
-    public static var myDataCorrectionsKept: String { text("myData.correctionsKept") }
-    public static var myDataCorrectionsDelete: String { text("myData.correctionsDelete") }
     public static var myDataLabelsNote: String { text("myData.labelsNote") }
     public static var myDataAiNote: String { text("myData.aiNote") }
     public static var myDataPhoneKey: String { text("myData.phoneKey") }
@@ -588,21 +583,8 @@ public enum CasyStrings {
     /// What a report is about: "group", "event" or "member".
     public static func adminReportKind(_ kind: String) -> String { named("adminReports.kind", kind) }
     public static var adminReportsFailed: String { text("adminReports.failed") }
-    public static var adminCorrectionsTitle: String { text("admin.correctionsTitle") }
-    public static var adminCorrectionsIntro: String { text("admin.correctionsIntro") }
-    public static var adminCorrectionsNone: String { text("admin.correctionsNone") }
-    public static var adminCorrectionPlan: String { text("admin.correctionPlan") }
-    public static var adminCorrectionPlanUnchanged: String { text("admin.correctionPlanUnchanged") }
-    public static var adminCorrectionPlanChanged: String { text("admin.correctionPlanChanged") }
-    public static var adminCorrectionBefore: String { text("admin.correctionBefore") }
-    public static var adminCorrectionAfter: String { text("admin.correctionAfter") }
-    public static var adminCorrectionNote: String { text("admin.correctionNote") }
-    public static var adminCorrectionHandled: String { text("admin.correctionHandled") }
-    /// An event label's kind and importance, by the AI's names for them.
+    /// An event label's kind, by the AI's name for it.
     public static func eventLabelKind(_ kind: String) -> String { named("eventLabel.kind", kind) }
-    public static func eventLabelImportance(_ importance: String) -> String {
-        named("eventLabel.importance", importance)
-    }
     public static var pushTestButton: String { text("push.testButton") }
     public static var pushTestSending: String { text("push.testSending") }
     public static var pushTestDenied: String { text("push.testDenied") }
@@ -1440,7 +1422,6 @@ public enum CasyStrings {
     public static var aiConsentNewSeen: String { text("aiConsent.new.seen") }
     public static var aiConsentIntro: String { text("aiConsent.intro") }
     public static var aiConsentSent: String { text("aiConsent.sent") }
-    public static var aiConsentCorrections: String { text("aiConsent.corrections") }
     public static var aiConsentShared: String { text("aiConsent.shared") }
     public static var aiConsentSafe: String { text("aiConsent.safe") }
     public static var aiConsentPrivateNote: String { text("aiConsent.privateNote") }

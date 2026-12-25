@@ -742,8 +742,6 @@ export const en: Messages = {
     intro:
       "Then you can plan by writing or saying what you want, and we can sort your calendars, find your trips and understand what your events mean, for example that an exam is important.",
     sent: "What you write or say to the AI, and the name, place and note of what you plan, are sent to Anthropic in the United States, which makes the AI. So are the names of your calendars and the titles of your events (in the iPhone app), and for flights, trains and buses the place. If one of your rules asks what the plan is, its words go along when someone is planning, never that they are yours. From your calendar never notes, guests or dates.",
-    corrections:
-      "We also receive the corrections you write to the AI's judgements, with the event's title, and the plans you make with AI, with what you wrote and what you changed, so the AI can learn from them. You can turn that off under Your data.",
     shared:
       "We also share, without titles, when something important starts, so dates can be ranked for the group, and our guess at whether an all-day event takes all day. The others only see a score for each date, and whether you can, might or can't make it. If you say in the iPhone app why you can't make it, the AI makes a short line for whoever suggested the event, but only once you send it yourself.",
     safe: "We do not store names or titles, Anthropic does not train on them, and you can turn it off at any time under Your data.",
@@ -758,7 +756,7 @@ export const en: Messages = {
     saving: "Saving",
     failed: "That didn't work. Try again.",
     turnOffMessage:
-      "AI is turned off, and the labels kept on this phone, what you shared about important events, our guesses about your all-day events and your sent corrections are deleted.",
+      "AI is turned off, and the labels kept on this phone, what you shared about important events and our guesses about your all-day events are deleted.",
     turnOff: "Turn off",
   },
   connectPrompt: {
@@ -1343,9 +1341,6 @@ export const en: Messages = {
     recovery: (days: number) => (days === 1 ? "1 day to recover" : `${days} days to recover`),
     corrected: "Corrected by you",
     onlyYou: "Only you see this. It and your corrections stay on your phone.",
-    // With sharing on (#122), a correction also goes to Casy.
-    onlyYouShared:
-      "Only you see this, and it stays on your phone. Your correction is also sent to us, so the AI can get better. You can turn that off under Your data.",
     wrong: "Wrong?",
     wrongPrompt:
       "What's wrong? We label the event again from what you write, and remembers it for events like it.",
@@ -1656,11 +1651,6 @@ export const en: Messages = {
     aiConsentAgain: "Yes, but you need to say yes again",
     aiConsentOff: "No",
     labels: "Labels on this phone",
-    shareCorrections: "Send my corrections to us",
-    shareOn: "We get your corrections of the AI, so it can get better",
-    shareOff: "Off",
-    correctionsKept: "Corrections sent to us",
-    correctionsDelete: "Delete my sent corrections",
     labelsNote:
       "Labels are the AI's judgement of your events. They are kept only on the phone and are not part of the copy you download. Turning off AI and your calendar under Profile deletes them.",
     aiNote: "We note when and how much, never what you wrote. The note is deleted after 30 days.",
@@ -1953,17 +1943,6 @@ export const en: Messages = {
     healthFailing: "Over 30% of calendar accounts are failing to sync.",
     statBusy: "Busy blocks stored",
     dismiss: "Dismiss",
-    correctionsTitle: "Corrections of the AI",
-    correctionsIntro:
-      "What people sent when the AI got it wrong: the event's title, what the AI said, what they wrote, and what came of it. Never who. Turn a repeated mistake into a sharper rule and a new, made-up test case, then mark the correction handled and it is deleted.",
-    correctionsNone: "No corrections yet.",
-    correctionPlan: "Plan with AI",
-    correctionPlanUnchanged: "Sent as the AI made it",
-    correctionPlanChanged: "Changed by the person",
-    correctionBefore: "The AI said",
-    correctionAfter: "After the correction",
-    correctionNote: "Wrote",
-    correctionHandled: "Handled",
     tabGroups: "Groups",
     tabUsers: "Users",
     tabCalendars: "Calendar health",

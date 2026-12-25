@@ -4829,91 +4829,6 @@
         }
       }
     },
-    "myData.shareCorrections": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send mine rettelser til os"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send my corrections to us"
-          }
-        }
-      }
-    },
-    "myData.shareOn": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vi får dine rettelser af AI'en, så den kan blive bedre"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We get your corrections of the AI, so it can get better"
-          }
-        }
-      }
-    },
-    "myData.shareOff": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slået fra"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Off"
-          }
-        }
-      }
-    },
-    "myData.correctionsKept": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rettelser sendt til os"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrections sent to us"
-          }
-        }
-      }
-    },
-    "myData.correctionsDelete": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slet mine sendte rettelser"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete my sent corrections"
-          }
-        }
-      }
-    },
     "myData.labelsNote": {
       "extractionState": "manual",
       "localizations": {
@@ -5430,13 +5345,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI slås fra, og de mærkater, der er gemt på denne telefon, det, du har delt om vigtige aftaler, vores gæt på dine heldagsaftaler og dine sendte rettelser slettes."
+            "value": "AI slås fra, og de mærkater, der er gemt på denne telefon, det, du har delt om vigtige aftaler, og vores gæt på dine heldagsaftaler slettes."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI is turned off, and the labels kept on this phone, what you shared about important events, our guesses about your all-day events and your sent corrections are deleted."
+            "value": "AI is turned off, and the labels kept on this phone, what you shared about important events and our guesses about your all-day events are deleted."
           }
         }
       }
@@ -8076,176 +7991,6 @@
         }
       }
     },
-    "admin.correctionsTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rettelser til AI'en"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrections of the AI"
-          }
-        }
-      }
-    },
-    "admin.correctionsIntro": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Det, folk har sendt, når AI'en tog fejl: aftalens titel, hvad AI'en sagde, hvad de skrev, og hvad der kom ud af det. Aldrig hvem. Gør et gentaget fejlskøn til en skarpere regel og en ny, opfundet testsag, og markér rettelsen som håndteret, så den slettes."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What people sent when the AI got it wrong: the event's title, what the AI said, what they wrote, and what came of it. Never who. Turn a repeated mistake into a sharper rule and a new, made-up test case, then mark the correction handled and it is deleted."
-          }
-        }
-      }
-    },
-    "admin.correctionsNone": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen rettelser endnu."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No corrections yet."
-          }
-        }
-      }
-    },
-    "admin.correctionPlan": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Planlæg med AI"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan with AI"
-          }
-        }
-      }
-    },
-    "admin.correctionPlanUnchanged": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sendt, som AI'en lavede den"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sent as the AI made it"
-          }
-        }
-      }
-    },
-    "admin.correctionPlanChanged": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ændret af personen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changed by the person"
-          }
-        }
-      }
-    },
-    "admin.correctionBefore": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI'en sagde"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The AI said"
-          }
-        }
-      }
-    },
-    "admin.correctionAfter": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Efter rettelsen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "After the correction"
-          }
-        }
-      }
-    },
-    "admin.correctionNote": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skrev"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wrote"
-          }
-        }
-      }
-    },
-    "admin.correctionHandled": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Håndteret"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Handled"
-          }
-        }
-      }
-    },
     "push.testButton": {
       "extractionState": "manual",
       "localizations": {
@@ -8837,74 +8582,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unclear"
-          }
-        }
-      }
-    },
-    "eventLabel.importance.low": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Betyder ikke så meget"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doesn't matter much"
-          }
-        }
-      }
-    },
-    "eventLabel.importance.normal": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Almindelig"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordinary"
-          }
-        }
-      }
-    },
-    "eventLabel.importance.high": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vigtig"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Important"
-          }
-        }
-      }
-    },
-    "eventLabel.importance.critical": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meget vigtig"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Very important"
           }
         }
       }
@@ -14277,23 +13954,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "What you write or say to the AI, and the name, place and note of what you plan, are sent to Anthropic in the United States, which makes the AI. So are the names of your calendars and the titles of your events (in the iPhone app), and for flights, trains and buses the place. If one of your rules asks what the plan is, its words go along when someone is planning, never that they are yours. From your calendar never notes, guests or dates."
-          }
-        }
-      }
-    },
-    "aiConsent.corrections": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vi modtager også de rettelser, du skriver til AI'ens vurderinger, med aftalens titel, og de planer, du laver med AI, med det du skrev og det du ændrede, så AI'en kan lære af dem. Du kan slå det fra under Dine data."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We also receive the corrections you write to the AI's judgements, with the event's title, and the plans you make with AI, with what you wrote and what you changed, so the AI can learn from them. You can turn that off under Your data."
           }
         }
       }

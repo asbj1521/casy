@@ -17,7 +17,6 @@ public struct WhoAmI: Codable, Sendable, Equatable {
     public var aiConsent: Bool?
     /// Whether that yes names everything the AI may do now (#310).
     public var aiConsentCurrent: Bool?
-    public var aiShare: Bool?
 }
 
 public struct DisplayName: Codable, Sendable, Equatable {
@@ -569,15 +568,9 @@ public struct MyData: Codable, Sendable, Equatable {
         public var current: Bool
     }
 
-    public struct Corrections: Codable, Sendable, Equatable {
-        public var kept: Int
-        public var sharing: Bool
-    }
-
     public struct AI: Codable, Sendable, Equatable {
         public var calls: Int
         public var consent: Consent?
-        public var corrections: Corrections
     }
 
     public var account: Account
@@ -674,63 +667,10 @@ public struct AdminReports: Codable, Sendable, Equatable {
     public var reports: [AdminReport]
 }
 
-/// A correction of the AI sent for review (#122), never whose. `data` is a
-/// label correction or a plan's feedback, by `kind`.
-public struct AdminCorrection: Codable, Sendable, Equatable, Identifiable {
-    public var id: String
-    /// "label" or "plan".
-    public var kind: String
-    public var data: JSONValue
-    public var createdAt: String
-}
-
-public struct AdminCorrections: Codable, Sendable, Equatable {
-    public var corrections: [AdminCorrection]
-}
-
 /// A test notification (#139): how many phones got it, and Apple's reasons for the rest.
 public struct PushTestAnswer: Codable, Sendable, Equatable {
     public var sent: Int
     public var failed: [String]
-}
-
-extension JSONValue {
-    /// The value read as a type of its own, or nil when it isn't one.
-    public func decoded<T: Decodable>(as type: T.Type) -> T? {
-        guard let data = try? JSONEncoder().encode(self) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
-    }
-
-    /// As JavaScript's JSON.stringify writes it: `16`, `"evening"`, `[5,6]`.
-    public var compactJSON: String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return (try? encoder.encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
-    }
-}
-
-/// A label correction (`LabelCorrectionView`): the event's title and calendar,
-/// the label the AI gave, what the person wrote, and the label that came of it.
-public struct LabelCorrection: Codable, Sendable, Equatable {
-    public struct Label: Codable, Sendable, Equatable {
-        public var kind: String
-        public var importance: String
-    }
-
-    public var title: String
-    public var calendar: String
-    public var previous: Label
-    public var note: String
-    public var label: Label
-}
-
-/// A plan's feedback (`PlanFeedback`): what was written, what the AI made of
-/// it, the fields changed by hand and what was sent.
-public struct PlanCorrection: Codable, Sendable, Equatable {
-    public var texts: [String]
-    public var plan: [String: JSONValue]
-    public var overridden: [String]
-    public var final: [String: JSONValue]
 }
 
 /// Every event you were asked about (`eventsCall` in src/api/events.ts).

@@ -336,14 +336,7 @@ export class FakeBackend {
           w.aiConsent = body.on === true;
           // Without the wording they read, as from an app from before it was sent: an older one.
           w.aiConsentOld = typeof body.version !== "number";
-          // Withdrawing takes the corrections sent for review with it (#122).
-          if (!w.aiConsent) w.corrections = [];
           return ok({ outcome: w.aiConsent ? "given" : "withdrawn" });
-        }
-        if (action === "ai-share") {
-          if (!w.aiConsent) return fail(400, "Say yes to the AI using your calendar first.");
-          w.aiShare = body.on === true;
-          return ok({ outcome: w.aiShare ? "sharing" : "not sharing" });
         }
         if (action === "apple-token") return ok({ outcome: "saved" });
         if (action === "push-register") return ok({ outcome: "registered" });
@@ -432,34 +425,15 @@ export class FakeBackend {
               : [...new Set([...w.pushOff, String(body.kind)])];
           return ok({ off: w.pushOff });
         }
-        if (action === "corrections-delete") {
-          w.corrections = [];
-          return ok({ outcome: "deleted" });
-        }
         if (action === "reasons-delete") {
           for (const event of w.events) this.reason(event, null);
           return ok({ outcome: "deleted" });
         }
         if (action === "delete") return ok({});
         return undefined;
-      case "ai-feedback":
-        // As the real one: only from someone who said yes and shares (#122).
-        if (!w.aiConsent || !w.aiShare) return fail(403, "Sharing is switched off.");
-        w.corrections.unshift({
-          id: `corr-${w.corrections.length + 1}`,
-          kind: body.kind as "label" | "plan",
-          data: body.data,
-          createdAt: NOW,
-        });
-        return ok({ stored: true });
       case "admin":
         if (action === "status") return ok({ isAdmin: w.admin !== false });
         if (!w.admin) return fail(403, "Kun for administratorer.");
-        if (action === "corrections") return ok({ corrections: w.corrections });
-        if (action === "correctionHandled") {
-          w.corrections = w.corrections.filter((c) => c.id !== body.id);
-          return ok({ outcome: "handled" });
-        }
         if (action === "pushTest") return ok({ sent: 1, failed: [] });
         if (action === "reports") return ok({ reports: w.reports });
         if (action === "reportHandled") {
@@ -1206,7 +1180,6 @@ export class FakeBackend {
       aiTester: w.aiTester || w.admin !== false,
       aiConsent: w.aiConsent,
       aiConsentCurrent: w.aiConsent && !w.aiConsentOld,
-      aiShare: w.aiConsent && w.aiShare,
       avatarUrl: w.avatarUrl,
     });
     switch (action) {

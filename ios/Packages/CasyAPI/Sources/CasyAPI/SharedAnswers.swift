@@ -23,9 +23,9 @@ public actor SharedAnswers {
         ],
         "account": [
             "data", "rules-all", "built", "built-say", "states", "states-say", "rule-asks", "rule-times",
-            "push-settings", "push-set", "push-register", "push-unregister", "corrections",
+            "push-settings", "push-set", "push-register", "push-unregister",
         ],
-        "admin": ["status", "overview", "reports", "corrections"],
+        "admin": ["status", "overview", "reports"],
         "pictures": [],
     ]
 

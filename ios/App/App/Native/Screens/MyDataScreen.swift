@@ -15,8 +15,6 @@ final class MyDataModel {
     /// Labels kept only on this phone (#112), counted by the page that keeps them.
     private(set) var labels: Int?
     private(set) var consentSaving = false
-    private(set) var shareSaving = false
-    private(set) var removingCorrections = false
     private(set) var removingReasons = false
     private(set) var unblocking: String?
     private(set) var exporting = false
@@ -65,32 +63,6 @@ final class MyDataModel {
             try await api.setAiConsent(on, version: Asks.aiWording, errorMessage: CasyStrings.aiConsentFailed)
             ProfileModel.shared.noteAiConsent(on)
             onAiConsent?(on)
-            await load()
-        } catch {
-            failure = error.localizedDescription
-        }
-    }
-
-    func setShare(_ on: Bool) async {
-        shareSaving = true
-        failure = nil
-        defer { shareSaving = false }
-        do {
-            let api = try await signedIn()
-            try await api.setAiShare(on, errorMessage: CasyStrings.aiConsentFailed)
-            await load()
-        } catch {
-            failure = error.localizedDescription
-        }
-    }
-
-    func deleteCorrections() async {
-        removingCorrections = true
-        failure = nil
-        defer { removingCorrections = false }
-        do {
-            let api = try await signedIn()
-            try await api.deleteMyCorrections(errorMessage: CasyStrings.aiConsentFailed)
             await load()
         } catch {
             failure = error.localizedDescription
@@ -504,25 +476,6 @@ struct MyDataScreen: View {
         CardList(CasyStrings.myDataAi, footnote: "\(CasyStrings.myDataAiNote) \(CasyStrings.myDataLabelsNote)") {
             if model.consented {
                 consentRow(data)
-                switchRow(
-                    CasyStrings.myDataShareCorrections,
-                    detail: data.ai.corrections.sharing ? CasyStrings.myDataShareOn : CasyStrings.myDataShareOff,
-                    isOn: Binding(
-                        get: { data.ai.corrections.sharing },
-                        set: { on in Task { await model.setShare(on) } }),
-                    saving: model.shareSaving)
-                fact(CasyStrings.myDataCorrectionsKept, "\(data.ai.corrections.kept)")
-                if data.ai.corrections.kept > 0 {
-                    Button {
-                        Task { await model.deleteCorrections() }
-                    } label: {
-                        CardRow(CasyStrings.myDataCorrectionsDelete, tone: .danger) {
-                            busyIcon("trash", busy: model.removingCorrections, color: Theme.red600.color)
-                        }
-                    }
-                    .buttonStyle(.cardRow)
-                    .disabled(model.removingCorrections)
-                }
             }
             fact(CasyStrings.myDataLabels, model.labels.map { "\($0)" } ?? "-")
             if HomeTrips.on && Self.testing { TripsTesting() }

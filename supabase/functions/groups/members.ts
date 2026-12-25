@@ -2,7 +2,6 @@
 import { DEFAULT_ZONE } from "../_shared/timezones.ts";
 import {
   aiConsentVersion,
-  aiSharesCorrections,
   aiTesterAllowed,
   CONSENT_STILL_GOOD,
   CONSENT_VERSION,
@@ -228,12 +227,10 @@ export async function whoAmI(db: Db, profileId: string, callerName: string, lang
     console.error(`whoami: couldn't check ${what}`, err);
     return false;
   };
-  const [name, consent, share, tester, avatarUrl] = await Promise.all([
+  const [name, consent, tester, avatarUrl] = await Promise.all([
     resolveOwnName(db, profileId, callerName),
     // Which wording they said yes to the AI under (#120).
     aiConsentVersion(db, profileId).catch(orNo("AI consent")),
-    // Whether their corrections of the AI go to Casy for review (#122).
-    aiSharesCorrections(db, profileId).catch(orNo("sharing")),
     // Whether this person is an admin or AI tester. Also as eventLabels, the name app builds from
     // before testers read it by.
     aiTesterAllowed(db, profileId).catch(orNo("AI testers")),
@@ -252,7 +249,6 @@ export async function whoAmI(db: Db, profileId: string, callerName: string, lang
     aiConsent: Number(consent) >= CONSENT_STILL_GOOD,
     // Whether that yes names everything the AI may do now (#310): if not, the app asks about the rest.
     aiConsentCurrent: Number(consent) >= CONSENT_VERSION,
-    aiShare: share,
     aiTester: tester,
     eventLabels: tester,
     avatarUrl,

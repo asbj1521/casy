@@ -4,16 +4,14 @@ import CasyUI
 import SwiftUI
 
 /// What waits for the admin's review (#198): reports of what people wrote
-/// (#142) and corrections of the AI (#122), never who sent either, as the
-/// web's AdminReports and AdminCorrections. Dealing with one deletes it.
+/// (#142), never who sent them, as the web's AdminReports. Dealing with one
+/// deletes it.
 @MainActor @Observable
 final class AdminReviewsModel {
     static let shared = AdminReviewsModel()
 
     private(set) var reports: [AdminReport]?
-    private(set) var corrections: [AdminCorrection]?
     private(set) var reportsFailure: String?
-    private(set) var correctionsFailure: String?
     /// The ids being dealt with right now, each spinning on its own.
     private(set) var working: Set<String> = []
     /// Reports whose picture was taken down from here.
@@ -21,9 +19,7 @@ final class AdminReviewsModel {
 
     func reset() {
         reports = nil
-        corrections = nil
         reportsFailure = nil
-        correctionsFailure = nil
         picturesRemoved = []
     }
 
@@ -33,39 +29,12 @@ final class AdminReviewsModel {
     }
 
     func load() async {
-        async let reports: Void = loadReports()
-        async let corrections: Void = loadCorrections()
-        _ = await (reports, corrections)
-    }
-
-    func loadReports() async {
         do {
             reports = try await api().adminReports(errorMessage: CasyStrings.adminReportsFailed)
             reportsFailure = nil
         } catch {
             reportsFailure = error.localizedDescription
         }
-    }
-
-    func loadCorrections() async {
-        do {
-            corrections = try await api().adminCorrections(errorMessage: CasyStrings.adminLoadFailed)
-            correctionsFailure = nil
-        } catch {
-            correctionsFailure = error.localizedDescription
-        }
-    }
-
-    /// Where the AI was wrong first; a plan sent as it was made has no lesson
-    /// in it, only a case that works, so it goes last. Newest first within each.
-    var sortedCorrections: [AdminCorrection]? {
-        guard let corrections else { return nil }
-        let wrong = corrections.filter { !Self.isRight($0) }
-        return wrong + corrections.filter(Self.isRight)
-    }
-
-    static func isRight(_ c: AdminCorrection) -> Bool {
-        c.kind == "plan" && (c.data.decoded(as: PlanCorrection.self)?.overridden.isEmpty ?? false)
     }
 
     private func busy(_ id: String, _ action: () async throws -> Void) async throws {
@@ -99,13 +68,6 @@ final class AdminReviewsModel {
         try await busy(report.id) {
             try await AdminModel.shared.deleteGroup(group)
             reports?.removeAll { $0.id == report.id }
-        }
-    }
-
-    func handleCorrection(_ id: String) async throws {
-        try await busy(id) {
-            try await api().adminCorrectionHandled(id, errorMessage: CasyStrings.adminAiAccessFailed)
-            corrections?.removeAll { $0.id == id }
         }
     }
 }
@@ -166,8 +128,8 @@ struct AdminPushTest: View {
     }
 }
 
-/// Rapporter and Rettelser til AI'en (#142, #122), as the web's AdminReports
-/// and AdminCorrections: a card each, folded away until opened, its title
+/// Rapporter (#142), as the web's AdminReports: a card folded away until
+/// opened, its title
 /// (14 semibold) and count after a chevron that turns down; open, what it is
 /// for (12 muted), then each one as it was sent, never who sent it, with
 /// Klaret (dealing with one deletes it) and, for a report, taking a picture
@@ -177,19 +139,13 @@ struct AdminReviewCards: View {
 
     private let model = AdminReviewsModel.shared
     @State private var reportsOpen = false
-    @State private var correctionsOpen = false
     @State private var failure: String?
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
     var body: some View {
-        VStack(spacing: 16) {
-            fold(CasyStrings.adminReportsTitle, count: model.reports?.count, open: $reportsOpen) {
-                reports
-            }
-            fold(CasyStrings.adminCorrectionsTitle, count: model.sortedCorrections?.count, open: $correctionsOpen) {
-                corrections
-            }
+        fold(CasyStrings.adminReportsTitle, count: model.reports?.count, open: $reportsOpen) {
+            reports
         }
         .padding(.top, 16)
         .task { await model.load() }
@@ -345,94 +301,6 @@ struct AdminReviewCards: View {
             .opacity(busy ? 0.6 : 1)
         }
         .padding(.vertical, 12)
-    }
-
-    // MARK: Corrections
-
-    @ViewBuilder private var corrections: some View {
-        let list = model.sortedCorrections
-        opening(
-            intro: CasyStrings.adminCorrectionsIntro, loaded: list != nil, error: model.correctionsFailure,
-            none: list?.isEmpty == true ? CasyStrings.adminCorrectionsNone : nil)
-        if let list, !list.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(list) { c in
-                    HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            correction(c)
-                            Text(formatDayMonth(c.createdAt, lang))
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.mutedForeground.color)
-                                .padding(.top, 4)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        OutlineCapsule(label: CasyStrings.adminCorrectionHandled, icon: "check", small: true) {
-                            run { try await model.handleCorrection(c.id) }
-                        }
-                        .disabled(model.working.contains(c.id))
-                        .opacity(model.working.contains(c.id) ? 0.6 : 1)
-                    }
-                    .padding(.vertical, 12)
-                    .hairlineAbove()
-                }
-            }
-            .padding(.top, 12)
-        }
-    }
-
-    /// One correction in words: what the AI said, what the person wrote, what came of it.
-    @ViewBuilder private func correction(_ c: AdminCorrection) -> some View {
-        if c.kind == "label", let d = c.data.decoded(as: LabelCorrection.self) {
-            let label = { (l: LabelCorrection.Label) in
-                "\(CasyStrings.eventLabelKind(l.kind)) · \(CasyStrings.eventLabelImportance(l.importance))"
-            }
-            (Text(d.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.foreground.color)
-                + Text(" · \(d.calendar)").font(.system(size: 14)).foregroundStyle(Theme.mutedForeground.color))
-            Text(
-                "\(CasyStrings.adminCorrectionBefore): \(label(d.previous)). \(CasyStrings.adminCorrectionAfter): \(label(d.label))."
-            )
-            .font(.system(size: 12))
-            .foregroundStyle(Theme.mutedForeground.color)
-            .cssLineHeight(16, size: 12)
-            .padding(.top, 2)
-            Text("\(CasyStrings.adminCorrectionNote): “\(d.note)”")
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.foreground.color)
-                .cssLineHeight(16, size: 12)
-                .padding(.top, 2)
-        } else if let d = c.data.decoded(as: PlanCorrection.self) {
-            let show = { (v: JSONValue?) in v == nil || v == .null ? "-" : v!.compactJSON }
-            Text(CasyStrings.adminCorrectionPlan)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Theme.foreground.color)
-            ForEach(Array(d.texts.enumerated()), id: \.offset) { _, text in
-                Text("\(CasyStrings.adminCorrectionNote): “\(text)”")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.foreground.color)
-                    .cssLineHeight(16, size: 12)
-                    .padding(.top, 2)
-            }
-            if d.overridden.isEmpty {
-                Text(CasyStrings.adminCorrectionPlanUnchanged)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.mutedForeground.color)
-                    .cssLineHeight(16, size: 12)
-                    .padding(.top, 2)
-            } else {
-                Text("\(CasyStrings.adminCorrectionPlanChanged):")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.mutedForeground.color)
-                    .cssLineHeight(16, size: 12)
-                    .padding(.top, 2)
-                ForEach(d.overridden, id: \.self) { field in
-                    Text("\(field): \(show(d.plan[field])) → \(show(d.final[field]))")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.mutedForeground.color)
-                        .cssLineHeight(16, size: 12)
-                }
-            }
-        }
     }
 
     private func run(_ action: @escaping () async throws -> Void) {

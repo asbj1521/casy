@@ -228,7 +228,6 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
 
 @Test func dineDataActionsRead() throws {
     _ = try readsWithNothingLost("account-ai-consent", as: Outcome.self)
-    _ = try readsWithNothingLost("account-corrections-delete", as: Outcome.self)
     _ = try readsWithNothingLost("groups-blocked", as: BlockedAnswer.self)
     _ = try readsWithNothingLost("groups-unblock", as: BlockedAnswer.self)
     // The export is handed on whole: every field comes back out.
@@ -250,7 +249,6 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     _ = try readsWithNothingLost("admin-report-handled", as: Outcome.self)
     _ = try readsWithNothingLost("admin-remove-avatar", as: Outcome.self)
     _ = try readsWithNothingLost("admin-remove-group-picture", as: Outcome.self)
-    _ = try readsWithNothingLost("admin-correction-handled", as: Outcome.self)
     _ = try readsWithNothingLost("admin-push-test", as: PushTestAnswer.self)
     _ = try readsWithNothingLost("admin-sync-connection", as: AdminConnectionSync.self)
     #expect(try readsWithNothingLost("admin-wake-phones", as: AdminWoken.self) == AdminWoken(woken: 0, refused: 0, cannot: 0))
@@ -261,15 +259,6 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     let reports = try readsWithNothingLost("admin-reports", as: AdminReports.self).reports
     #expect(reports.map(\.kind) == ["group", "member"])
     #expect(reports[1].content.memberId == "p-kim")
-    let corrections = try readsWithNothingLost("admin-corrections", as: AdminCorrections.self).corrections
-    #expect(corrections.map(\.kind) == ["plan", "label", "plan"])
-    let label = try #require(corrections[1].data.decoded(as: LabelCorrection.self))
-    #expect(label.previous.importance == "normal" && label.label.importance == "critical")
-    let plan = try #require(corrections[2].data.decoded(as: PlanCorrection.self))
-    #expect(plan.overridden == ["startHour"])
-    #expect(plan.plan["startHour"]?.compactJSON == "18" && plan.final["startHour"]?.compactJSON == "16")
-    #expect(plan.plan["weekdays"]?.compactJSON == "[5,6]")
-    #expect(plan.plan["kind"]?.compactJSON == "\"evening\"")
 }
 
 @Test func eventsRead() throws {

@@ -786,8 +786,6 @@ export const da = {
     intro:
       "Så kan du planlægge ved at skrive eller sige, hvad I vil, og vi kan sortere dine kalendere, finde dine rejser og forstå, hvad dine aftaler betyder, for eksempel at en eksamen er vigtig.",
     sent: "Det, du skriver eller siger til AI'en, og navn, sted og note på det, du planlægger, sendes til Anthropic i USA, som laver AI'en. Det samme gør navnene på dine kalendere og titlerne på dine aftaler (i iPhone-appen), og for fly, tog og busser stedet. Spørger en af dine regler til, hvad I skal, sendes dens ord med, når nogen planlægger, aldrig at de er dine. Fra din kalender aldrig noter, gæster eller datoer.",
-    corrections:
-      "Vi modtager også de rettelser, du skriver til AI'ens vurderinger, med aftalens titel, og de planer, du laver med AI, med det du skrev og det du ændrede, så AI'en kan lære af dem. Du kan slå det fra under Dine data.",
     shared:
       "Vi deler også, uden titler, hvornår noget vigtigt starter, så datoer kan rangeres for gruppen, og vores gæt på, om en heldagsaftale fylder hele dagen. De andre ser kun en score for hver dato, og om du kan, måske kan eller ikke kan. Siger du i iPhone-appen, hvorfor du ikke kan, laver AI'en en kort linje til den, der foreslog aftalen, men først når du selv sender den.",
     safe: "Vi gemmer ikke navne eller titler, Anthropic træner ikke på dem, og du kan slå det fra når som helst under Dine data.",
@@ -802,7 +800,7 @@ export const da = {
     saving: "Gemmer",
     failed: "Det lykkedes ikke. Prøv igen.",
     turnOffMessage:
-      "AI slås fra, og de mærkater, der er gemt på denne telefon, det, du har delt om vigtige aftaler, vores gæt på dine heldagsaftaler og dine sendte rettelser slettes.",
+      "AI slås fra, og de mærkater, der er gemt på denne telefon, det, du har delt om vigtige aftaler, og vores gæt på dine heldagsaftaler slettes.",
     turnOff: "Slå fra",
   },
   connectPrompt: {
@@ -1400,9 +1398,6 @@ export const da = {
       days === 1 ? "1 dag til at komme sig efter" : `${days} dage til at komme sig efter`,
     corrected: "Rettet af dig",
     onlyYou: "Kun du ser vurderingen. Den og dine rettelser bliver på din telefon.",
-    // With sharing on (#122), a correction also goes to Casy.
-    onlyYouShared:
-      "Kun du ser vurderingen, og den bliver på din telefon. Din rettelse sendes også til os, så AI'en kan blive bedre. Du kan slå det fra under Dine data.",
     wrong: "Forkert?",
     wrongPrompt:
       "Hvad er forkert? Vi vurderer aftalen igen ud fra det, du skriver, og husker det til lignende aftaler.",
@@ -1727,11 +1722,6 @@ export const da = {
     aiConsentAgain: "Ja, men du skal sige ja igen",
     aiConsentOff: "Nej",
     labels: "Mærkater på denne telefon",
-    shareCorrections: "Send mine rettelser til os",
-    shareOn: "Vi får dine rettelser af AI'en, så den kan blive bedre",
-    shareOff: "Slået fra",
-    correctionsKept: "Rettelser sendt til os",
-    correctionsDelete: "Slet mine sendte rettelser",
     labelsNote:
       "Mærkater er AI'ens vurdering af dine aftaler. De gemmes kun på telefonen og kommer ikke med i din hentede kopi. Slår du AI og din kalender fra under Profil, slettes de.",
     aiNote:
@@ -2030,17 +2020,6 @@ export const da = {
     healthFailing: "Over 30 % af kalenderkontiene fejler, når de synkroniseres.",
     statBusy: "Gemte optagede tidsrum",
     dismiss: "Luk",
-    correctionsTitle: "Rettelser til AI'en",
-    correctionsIntro:
-      "Det, folk har sendt, når AI'en tog fejl: aftalens titel, hvad AI'en sagde, hvad de skrev, og hvad der kom ud af det. Aldrig hvem. Gør et gentaget fejlskøn til en skarpere regel og en ny, opfundet testsag, og markér rettelsen som håndteret, så den slettes.",
-    correctionsNone: "Ingen rettelser endnu.",
-    correctionPlan: "Planlæg med AI",
-    correctionPlanUnchanged: "Sendt, som AI'en lavede den",
-    correctionPlanChanged: "Ændret af personen",
-    correctionBefore: "AI'en sagde",
-    correctionAfter: "Efter rettelsen",
-    correctionNote: "Skrev",
-    correctionHandled: "Håndteret",
     tabGroups: "Grupper",
     tabUsers: "Brugere",
     tabCalendars: "Kalendersundhed",

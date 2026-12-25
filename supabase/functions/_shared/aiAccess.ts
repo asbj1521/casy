@@ -30,9 +30,7 @@ export async function aiTesterAllowed(db: Pick<Db, "from">, profileId: string): 
  * again: a yes under an older number counts as none. 2 (#119): the phone also
  * shares, for each important event, when it starts and how much it matters
  * (never its title), so a vote's dates can be ranked for the whole group. 3
- * (#122): corrections of the AI are sent to Casy for review (a label
- * correction with its title, a plan with its text), unless the person switches
- * that off in Your data. 4 (#115): for flights, trains and buses the event's
+ * (#122): corrections of the AI were sent to us for review, which stopped with #333. 4 (#115): for flights, trains and buses the event's
  * place goes too, so the app can find trips. 5 (#147): one yes for all of the
  * AI, now that it is there for everyone. 6 (#66): why someone can't make a
  * date, said in their own words, becomes a line for whoever suggested it, once
@@ -58,10 +56,8 @@ export const GUESS_CONSENT = 8;
 /**
  * Say yes under the wording they were `shown` (an app or page from before it said so showed 7 at
  * most, so nobody has said yes to what they never read), or take the yes back: the row goes, and
- * so do the facts the person's phone shared for ranking dates (#119), the
- * corrections they sent for review (#122) and what it took their all-day events
- * for (#310), which were only shared under the yes. Saying yes again keeps a choice to share no corrections: that switch is
- * the person's own.
+ * so do the facts the person's phone shared for ranking dates (#119) and what it took their
+ * all-day events for (#310), which were only shared under the yes.
  */
 export async function setAiConsent(
   db: Pick<Db, "from">,
@@ -81,10 +77,11 @@ export async function setAiConsent(
     : await db.from("ai_consent").delete().eq("profile_id", profileId);
   if (error) throw error;
   if (!on) {
-    for (const table of ["ai_day_facts", "ai_corrections"]) {
-      const { error: sharedError } = await db.from(table).delete().eq("profile_id", profileId);
-      if (sharedError) throw sharedError;
-    }
+    const { error: factsError } = await db
+      .from("ai_day_facts")
+      .delete()
+      .eq("profile_id", profileId);
+    if (factsError) throw factsError;
     // When the things their rules ask about are (#301): found by the AI's labels.
     // Those found by a word alone, the phone sends again.
     const { error: timesError } = await db
@@ -108,44 +105,6 @@ export async function setAiConsent(
       if (guessError) throw guessError;
     }
   }
-}
-
-/**
- * Switch the sending of corrections to Casy for review (#122) on or off,
- * without touching the yes itself. Only for someone who has said yes: the
- * switch lives on that row. Returns false when there is none.
- */
-export async function setAiSharing(
-  db: Pick<Db, "from">,
-  profileId: string,
-  on: boolean,
-): Promise<boolean> {
-  const { data, error } = await db
-    .from("ai_consent")
-    .update({ share_corrections: on })
-    .eq("profile_id", profileId)
-    .select("profile_id");
-  if (error) throw error;
-  return (data ?? []).length > 0;
-}
-
-/**
- * Whether this person's corrections of the AI may be stored for review
- * (#122): they said yes under a wording that still counts, and haven't switched sharing
- * off. Admins and testers need the yes too: sharing is for real use.
- */
-export async function aiSharesCorrections(
-  db: Pick<Db, "from">,
-  profileId: string,
-): Promise<boolean> {
-  const { data, error } = await db
-    .from("ai_consent")
-    .select("version, share_corrections")
-    .eq("profile_id", profileId)
-    .maybeSingle();
-  if (error) throw error;
-  const row = data as { version?: number; share_corrections?: boolean } | null;
-  return (row?.version ?? 0) >= CONSENT_STILL_GOOD && row?.share_corrections === true;
 }
 
 /** The wording this person last said yes to; 0 for no yes. */

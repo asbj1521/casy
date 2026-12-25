@@ -2,7 +2,7 @@ import XCTest
 
 /// Native Admin (#198) against the fake backend, with Mia an admin: the
 /// overview of Mia and Sara, no groups and no calendar accounts, and the
-/// made-up reports and AI corrections of e2e/adminReviews.ts.
+/// made-up reports of e2e/adminReviews.ts.
 final class AdminUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
@@ -129,26 +129,6 @@ final class AdminUITests: XCTestCase {
         XCTAssertTrue(
             any(app, containing: "Reklamer hele tiden").waitForNonExistence(timeout: 10), "still listed")
         XCTAssertTrue(any(app, containing: "Medlem · Stødende eller upassende").exists)
-    }
-
-    /// Where the AI was wrong comes first, in words; Håndteret deletes it (#122).
-    func testACorrectionSaysWhatTheAiSaidAndIsHandled() {
-        let app = openAdmin()
-        let corrections = button(app, "Rettelser til AI'en")
-        XCTAssertTrue(corrections.waitForExistence(timeout: 10))
-        corrections.tap()
-        for _ in 0..<2 { app.screenList.swipeUp(velocity: .slow) }
-        // The label correction was sent second, but a plan sent as it was goes last.
-        let label = any(app, containing: "Eksamen i statistik")
-        let right = any(app, containing: "Sendt, som AI'en lavede den")
-        XCTAssertTrue(label.waitForExistence(timeout: 10))
-        XCTAssertTrue(!right.exists || right.frame.minY > label.frame.minY, "a right plan came first")
-        XCTAssertTrue(
-            any(app, containing: "AI'en sagde: Eksamen · Almindelig. Efter rettelsen: Eksamen · Meget vigtig.").exists)
-        XCTAssertTrue(any(app, containing: "startHour: 18 → 16").exists)
-
-        button(app, "Håndteret").tap()
-        XCTAssertTrue(any(app, containing: "Eksamen i statistik").waitForNonExistence(timeout: 10))
     }
 
     /// The push test goes the whole way and says how many phones got it (#139).

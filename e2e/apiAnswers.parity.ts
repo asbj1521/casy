@@ -22,7 +22,7 @@ const asAdmin = (w: World) => {
   w.admin = "current";
 };
 
-/** An admin with reports and AI corrections waiting. */
+/** An admin with reports waiting. */
 const withReviews = (w: World) => {
   asAdmin(w);
   addReviews(w);
@@ -350,14 +350,6 @@ const ASKED: [
     { action: "removeGroupPicture", groupId: "g-badminton" },
     withReviews,
   ],
-  ["admin-corrections", DEFAULT_WORLD, "admin", { action: "corrections" }, withReviews],
-  [
-    "admin-correction-handled",
-    DEFAULT_WORLD,
-    "admin",
-    { action: "correctionHandled", id: "corr-label" },
-    withReviews,
-  ],
   ["admin-push-test", DEFAULT_WORLD, "admin", { action: "pushTest", lang: "da" }, asAdmin],
   ["admin-sync-user", DEFAULT_WORLD, "admin", { action: "syncUser", userId: "p-x" }, asAdmin],
   [
@@ -377,7 +369,6 @@ const ASKED: [
   ],
   ["account-export", DEFAULT_WORLD, "account", { action: "export" }],
   ["account-ai-consent", DEFAULT_WORLD, "account", { action: "ai-consent", on: false }],
-  ["account-corrections-delete", DEFAULT_WORLD, "account", { action: "corrections-delete" }],
   ["account-reasons-delete", DEFAULT_WORLD, "account", { action: "reasons-delete" }],
   ["groups-blocked", DEFAULT_WORLD, "groups", { action: "blocked" }],
   ["groups-unblock", DEFAULT_WORLD, "groups", { action: "unblock", profileId: "p-x" }],

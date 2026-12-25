@@ -21,13 +21,6 @@ export function useAiConsent(): boolean {
   return !!user && data?.aiConsent === true;
 }
 
-/** Whether this person's corrections of the AI are sent to Casy for review (#122). */
-export function useAiShare(): boolean {
-  const { user } = useAuth();
-  const { data } = useQuery({ ...whoAmIQuery(user?.id ?? ""), enabled: !!user });
-  return !!user && data?.aiConsent === true && data?.aiShare === true;
-}
-
 /**
  * Whether Casy's AI may work for this person: they said yes, or are an admin
  * or AI tester (#120, #147). The server asks the same (aiContentAllowed), so

@@ -52,10 +52,7 @@ export default function AiConsentSheet({
   const pages = [
     <p key="gives">{t.intro}</p>,
     <p key="sent">{t.sent}</p>,
-    <div key="receives" className="space-y-3">
-      <p>{t.shared}</p>
-      <p>{t.corrections}</p>
-    </div>,
+    <p key="receives">{t.shared}</p>,
     <div key="control" className="space-y-3">
       <p>{t.safe}</p>
       <p>

@@ -9,7 +9,7 @@
  * `{ busy: [...] }` with more in the others' calendars (#308),
  * `{ comesIn: [...] }` with that coming in when the group is refreshed (#309),
  * `{ admin: true }` with Mia an admin, `{ phones: true }` with phones for her to wake (#309), and `{ reviews: true }` with reports
- * and AI corrections waiting for her (e2e/adminReviews.ts), and
+ * waiting for her (e2e/adminReviews.ts), and
  * `{ calendars: "none" }` with nothing connected and `{ aiConsent: false }`
  * without the yes to the AI (#200), or `"old"` with one from before the newest wording (#310), and `{ outdated: true }` with every
  * app too old, so the page asks it to update (#281), and `{ phoneCalendar:
