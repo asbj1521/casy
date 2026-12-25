@@ -263,8 +263,12 @@ struct GroupScreen: View {
     }
 
     private func question(_ group: CasyAPI.Group, sole: Bool) -> String {
-        if asking == .delete { return CasyStrings.groupsDeleteConfirm(group.name, members: group.members.count) }
-        return sole ? CasyStrings.groupLeaveSole(group.name) : CasyStrings.groupLeaveConfirm(group.name)
+        if asking == .delete {
+            return CasyStrings.groupsDeleteConfirm(
+                group.name, members: group.members.count, coming: group.comingEvents)
+        }
+        return sole
+            ? CasyStrings.groupLeaveSole(group.name, coming: group.comingEvents) : CasyStrings.groupLeaveConfirm(group.name)
     }
 
     private func remove(_ group: CasyAPI.Group, forAll: Bool) {

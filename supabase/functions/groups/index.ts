@@ -40,6 +40,7 @@
  */
 import { isTimeZoneName } from "../_shared/events.ts";
 import { requireCaller } from "../_shared/auth.ts";
+import { takeOutGone } from "../_shared/calendarWrites.ts";
 import { groupForFriends, readPicked, refuseHidden } from "./planWith.ts";
 import { langOf } from "../_shared/i18n.ts";
 import {
@@ -471,7 +472,10 @@ serve("groups", async (req, body) => {
       if (error) throw error;
       if (outcome === "not_a_member") throw new HttpError(403, "You are not in that group.");
       // The group went with its last member: its picture too (#188).
-      if (outcome === "group_deleted") await deletePictures(db, [picture]);
+      if (outcome === "group_deleted") {
+        afterResponse("calendar writes after deleting a group", () => takeOutGone(db));
+        await deletePictures(db, [picture]);
+      }
       return { ...(await list()), outcome };
     }
 
@@ -490,12 +494,16 @@ serve("groups", async (req, body) => {
       if (group.created_by !== profileId) {
         throw new HttpError(403, "Only the person who made this group can delete it.");
       }
-      // group_members and group_invites cascade off this delete (see the
-      // friend_groups migration's foreign keys); its picture (#188) is a file
-      // they can't reach.
+      // Its members and links go with it (the friend_groups migration's
+      // foreign keys); its picture (#188) is a file they can't reach. Its
+      // coming events are cancelled for everyone, who are told (#320).
       const picture = await groupPicturePath(db, groupId);
-      const { error } = await db.from("friend_groups").delete().eq("id", groupId);
+      const { error } = await db.rpc("delete_friend_group", {
+        p_group_id: groupId,
+        p_by: profileId,
+      });
       if (error) throw error;
+      afterResponse("calendar writes after deleting a group", () => takeOutGone(db));
       await deletePictures(db, [picture]);
       return { ...(await list()), outcome: "deleted" };
     }

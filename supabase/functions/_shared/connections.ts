@@ -4,11 +4,8 @@
  *
  * An "account" is identified by (profile_id, provider, account_label), where
  * account_label is the email the provider reported. Connecting the same
- * account again therefore replaces its old connection rather than adding a
- * second copy; connecting a different account simply adds a row. Categories
- * (work, school, ...), priorities and tick boxes the user set on the old
- * connection's calendars are carried over to the new one, matched by the
- * provider's calendar id.
+ * account again fills the connection it has (storeCalendars.ts); connecting a
+ * different account simply adds a row.
  */
 import type { Db } from "./supabaseAdmin.ts";
 
@@ -18,67 +15,10 @@ import type { Db } from "./supabaseAdmin.ts";
 const STALE_PENDING_MS = 10 * 60_000;
 
 /**
- * Copy calendar categories (with who set them), priorities and tick boxes
- * (calendar_sources .purpose, .purpose_source, .priority and .included) from connections that are about to be
- * deleted onto the calendars of their replacement, matching by external_calendar_id. If several old
- * connections disagree, the newest wins. Never throws: losing a category is a
- * nuisance, not a reason to fail.
- */
-export async function carryOverPurposes(
-  db: Db,
-  fromConnectionIds: string[],
-  toConnectionId: string,
-): Promise<void> {
-  if (fromConnectionIds.length === 0) return;
-  try {
-    const { data: oldSources, error: oldErr } = await db
-      .from("calendar_sources")
-      .select("external_calendar_id, purpose, purpose_source, priority, included")
-      .in("connection_id", fromConnectionIds)
-      .or("purpose.not.is.null,purpose_source.not.is.null,priority.neq.normal,included.is.false")
-      .order("created_at", { ascending: true });
-    if (oldErr) throw oldErr;
-    if (!oldSources || oldSources.length === 0) return;
-
-    const { data: newSources, error: newErr } = await db
-      .from("calendar_sources")
-      .select("id, external_calendar_id")
-      .eq("connection_id", toConnectionId);
-    if (newErr) throw newErr;
-
-    // Later rows overwrite earlier ones.
-    const wanted = new Map<
-      string,
-      {
-        purpose: string | null;
-        purpose_source: string | null;
-        priority: string;
-        included: boolean;
-      }
-    >();
-    for (const o of oldSources) {
-      wanted.set(o.external_calendar_id, {
-        purpose: o.purpose,
-        purpose_source: o.purpose_source,
-        priority: o.priority,
-        included: o.included,
-      });
-    }
-    for (const n of newSources ?? []) {
-      const labels = wanted.get(n.external_calendar_id);
-      if (!labels) continue;
-      const { error } = await db.from("calendar_sources").update(labels).eq("id", n.id);
-      if (error) throw error;
-    }
-  } catch (err) {
-    console.error("carryOverPurposes failed (categories may need re-setting)", err);
-  }
-}
-
-/**
  * Call after a connection has reached status 'connected'. Deletes, for the
  * same profile and provider:
- *  - older connections for the same account (case-insensitive email match),
+ *  - any other connection for the same account (case-insensitive email match;
+ *    only from before an account kept its connection),
  *  - failed attempts (their error is now history, and the profile page would
  *    otherwise keep showing it),
  *  - long-stale pending attempts.
@@ -114,13 +54,6 @@ export async function pruneSupersededConnections(
       (c) =>
         c.status === "error" ||
         (c.status === "pending" && new Date(c.created_at).getTime() < staleBefore),
-    );
-
-    // The replacement inherits the categories set on the account it replaces.
-    await carryOverPurposes(
-      db,
-      sameAccount.map((c) => c.id),
-      opts.keepId,
     );
 
     const doomed = [...sameAccount, ...noise].map((c) => c.id);

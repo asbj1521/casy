@@ -56,6 +56,8 @@ public struct Group: Codable, Sendable, Equatable, Identifiable {
     public var createdBy: String?
     public var pictureUrl: String?
     public var primeDates: Bool?
+    /// How many coming events deleting it cancels for everyone (#320).
+    public var comingEvents: Int?
     public var members: [GroupMember]
     public var invited: [String]
     /// A plan with friends (#285): never shown in Grupper or as a group to pick.
@@ -362,6 +364,7 @@ public struct AdminOverview: Codable, Sendable, Equatable {
         public var createdAt: String
         public var createdBy: String?
         public var createdByName: String?
+        public var comingEvents: Int?
         public var members: [Member]
     }
 

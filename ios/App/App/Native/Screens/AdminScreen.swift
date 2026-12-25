@@ -803,7 +803,8 @@ struct AdminScreen: View {
         switch ask {
         case .deleteGroup(let g):
             return ConfirmAsk(
-                message: CasyStrings.adminDeleteGroupConfirm(g.name, members: g.members.count),
+                message: CasyStrings.adminDeleteGroupConfirm(
+                    g.name, members: g.members.count, coming: g.comingEvents),
                 confirmLabel: CasyStrings.adminDeleteGroup
             ) {
                 try await model.deleteGroup(g.id)

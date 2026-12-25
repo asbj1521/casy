@@ -334,7 +334,10 @@ struct GroupsScreen: View {
             presenting: asking,
             words: {
                 AskWords(
-                    message: CasyStrings.groupsDeleteConfirm($0.name, members: $0.members.count),
+                    message: model.swipe(for: $0) == .deleteAlone
+                        ? CasyStrings.groupLeaveSole($0.name, coming: $0.comingEvents)
+                        : CasyStrings.groupsDeleteConfirm(
+                            $0.name, members: $0.members.count, coming: $0.comingEvents),
                     confirm: CasyStrings.groupsDelete)
             }
         ) { model.leaveOrDelete($0) }
@@ -387,7 +390,9 @@ struct GroupsScreen: View {
                 get: { swiped == group.id },
                 set: { open in swiped = open ? group.id : (swiped == group.id ? nil : swiped) }),
             onPress: {
-                if swipe == .deleteForAll { asking = group } else { model.leaveOrDelete(group) }
+                // Alone in it there is nobody to ask about, unless it has events coming (#320).
+                let asked = swipe == .deleteForAll || (swipe == .deleteAlone && (group.comingEvents ?? 0) > 0)
+                if asked { asking = group } else { model.leaveOrDelete(group) }
             }
         ) {
             NavigationLink {

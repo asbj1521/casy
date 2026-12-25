@@ -74,8 +74,7 @@ serve("calendar-add-apple", async (req, body) => {
     })),
   });
 
-  // Same account added before: the new connection supersedes it (and failed
-  // attempts), carrying over any work/school labels. Never throws.
+  // Clears failed attempts. Never throws.
   await pruneSupersededConnections(db, {
     profileId,
     provider: "apple",

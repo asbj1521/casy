@@ -318,6 +318,7 @@ function groups(): Group[] {
       description: "En øl efter arbejde, når det passer de fleste",
       createdAt: "2026-09-01T12:00:00.000Z",
       createdBy: ME.id,
+      comingEvents: 2,
       members: [
         member(ME, "2026-09-01T12:00:00.000Z"),
         member(PEOPLE.jonas, "2026-09-02T12:00:00.000Z"),

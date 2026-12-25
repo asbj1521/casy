@@ -8,7 +8,7 @@ import {
   CONSENT_VERSION,
 } from "../_shared/aiAccess.ts";
 import { type Caller } from "../_shared/auth.ts";
-import { displayNameFor } from "../_shared/groups.ts";
+import { comingPerGroup, displayNameFor } from "../_shared/groups.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
 import { HttpError } from "../_shared/http.ts";
 import { pictureLinks } from "../_shared/pictures.ts";
@@ -117,6 +117,7 @@ export async function listGroups(
     { data: names, error: namesErr },
     { data: invitations, error: invitationsErr },
     { data: friends, error: friendsErr },
+    coming,
   ] = await Promise.all([
     db.from("profiles").select("id, display_name, name_is_custom, avatar_path").in("id", memberIds),
     db
@@ -127,6 +128,10 @@ export async function listGroups(
         groups.map((g) => g.id),
       ),
     db.from("friends").select("friend_id").eq("profile_id", profileId),
+    comingPerGroup(
+      db,
+      groups.map((g) => g.id),
+    ),
   ]);
   if (namesErr) throw namesErr;
   if (friendsErr) throw friendsErr;
@@ -177,6 +182,8 @@ export async function listGroups(
     pictureUrl: (g.picture_path && pictures.get(g.picture_path)) ?? null,
     // Your own choice (#171): whether your home page stars the days it is all free.
     primeDates: !primeOff.has(g.id),
+    // What deleting the group cancels for everyone, said in the question before it (#320).
+    comingEvents: coming.get(g.id) ?? 0,
     members: [...g.group_members]
       .sort((a, b) => Date.parse(a.joined_at) - Date.parse(b.joined_at))
       .map((m) => ({

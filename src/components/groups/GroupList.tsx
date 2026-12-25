@@ -51,8 +51,10 @@ export default function GroupList({
     leave.reset();
     remove.reset();
     const action = groupSwipe(group, youId);
-    if (action === "delete-for-all") setAsking(group);
-    else leave.mutate(group.id);
+    // Alone in it there is nobody to ask about, unless it has events coming (#320).
+    if (action === "delete-for-all" || (action === "delete-alone" && group.comingEvents)) {
+      setAsking(group);
+    } else leave.mutate(group.id);
   }
 
   if (isPending) {
@@ -110,11 +112,23 @@ export default function GroupList({
                 {/* Under its own row, where it can't end up out of sight. */}
                 {asking?.id === group.id && (
                   <ConfirmPanel
-                    message={t.groupsSection.deleteConfirm(asking.name, asking.members.length)}
+                    message={
+                      groupSwipe(asking, youId) === "delete-alone"
+                        ? t.groupsSection.leaveSole(asking.name, asking.comingEvents)
+                        : t.groupsSection.deleteConfirm(
+                            asking.name,
+                            asking.members.length,
+                            asking.comingEvents,
+                          )
+                    }
                     confirmLabel={t.groupsSection.swipeDelete}
-                    busy={remove.isPending}
-                    error={remove.error?.message}
-                    onConfirm={() => remove.mutate(asking.id)}
+                    busy={leave.isPending || remove.isPending}
+                    error={failed}
+                    onConfirm={() =>
+                      (groupSwipe(asking, youId) === "delete-alone" ? leave : remove).mutate(
+                        asking.id,
+                      )
+                    }
                     onCancel={() => {
                       setAsking(null);
                       setSwiped(null);

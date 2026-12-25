@@ -590,7 +590,7 @@
   "privacy": {
     "da": {
       "title": "Privatlivspolitik",
-      "updated": "Senest opdateret 23. december 2026",
+      "updated": "Senest opdateret 25. december 2026",
       "sections": [
         {
           "title": "Kort fortalt",
@@ -769,8 +769,8 @@
             },
             {
               "list": [
-                "foreslåede aftaler 12 måneder efter, at deres sidste dato var slut, sammen med datoerne, svarene, hvem der var inviteret, og hvorfor nogen ikke kunne;",
-                "aflyste aftaler og aftaler, der ikke fandt en dato, 30 dage efter de blev lukket (lidt senere, hvis vi endnu ikke har fået fjernet en aflyst aftale fra nogens kalender);",
+                "foreslåede aftaler 12 måneder efter, at deres sidste dato var slut, sammen med datoerne, svarene, hvem der var inviteret, og hvorfor nogen ikke kunne. En aftale, der gentages, gemmes, til den bliver aflyst;",
+                "aflyste aftaler og aftaler, der ikke fandt en dato, 30 dage efter de blev lukket. Er en slettet aftale endnu ikke ude af din kalender, husker vi kun, at den skal fjernes, i højst 30 dage;",
                 "invitations- og venskabslinks 30 dage efter, at de er holdt op med at virke;",
                 "spørgsmål om at dele kalender, der ikke blev sagt ja til, 30 dage efter, at de blev stillet;",
                 "notatet om, at du har slået en e-mailadresse op, efter et døgn;",
@@ -825,7 +825,7 @@
     },
     "en": {
       "title": "Privacy policy",
-      "updated": "Last updated 23 December 2026",
+      "updated": "Last updated 25 December 2026",
       "sections": [
         {
           "title": "In short",
@@ -1004,8 +1004,8 @@
             },
             {
               "list": [
-                "suggested events 12 months after their last date ended, along with their dates, the answers, who was invited and why anyone couldn't make it;",
-                "cancelled events, and events that found no date, 30 days after they closed (a little later if we have not yet managed to take a cancelled event out of someone's calendar);",
+                "suggested events 12 months after their last date ended, along with their dates, the answers, who was invited and why anyone couldn't make it. A repeating event is kept until it is cancelled;",
+                "cancelled events, and events that found no date, 30 days after they closed. If a deleted event is not out of your calendar yet, we only remember that it has to go, for at most 30 days;",
                 "invite and friend links 30 days after they stopped working;",
                 "questions about sharing calendars that nobody said yes to, 30 days after they were asked;",
                 "the note that you looked up an email address, after a day;",

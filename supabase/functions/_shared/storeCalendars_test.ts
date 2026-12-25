@@ -7,23 +7,47 @@ import { StoreError, storeCalendars } from "./storeCalendars.ts";
 
 interface Call {
   table: string;
-  op: "insert" | "update" | "delete";
+  op: "insert" | "upsert" | "update" | "delete" | "rpc";
   payload?: unknown;
+  /** The ids or the id it was for. */
+  on?: unknown;
+}
+
+interface Known {
+  id: string;
+  account_label: string | null;
+  calendar_secrets: { ics_url_hash: string | null } | null;
 }
 
 /**
  * Just enough of the Supabase query builder for storeCalendars: records every
  * write, hands back plausible ids, and can be told to fail one table/op.
+ * `known` are the connections already there, each with the calendar "cal-a"
+ * (its row "old-a") and "cal-gone".
  */
-function fakeDb(failOn?: string) {
+function fakeDb(failOn?: string, known: Known[] = []) {
   const calls: Call[] = [];
+  const boom = { data: null, error: { message: "boom" } };
   const db = {
     from(table: string) {
-      const call: Call = { table, op: "insert" };
-      const fails = () => failOn === `${table}:${call.op}`;
+      let call: Call | null = null;
+      let connection: unknown;
       const outcome = () => {
-        if (fails()) return { data: null, error: { message: "boom" } };
-        if (table === "calendar_sources" && call.op === "insert") {
+        if (call && failOn === `${table}:${call.op}`) return boom;
+        if (table === "calendar_connections" && !call) return { data: known, error: null };
+        if (table === "calendar_sources" && !call) {
+          const there = known.some((k) => k.id === connection);
+          return {
+            data: there
+              ? [
+                  { id: "old-a", external_calendar_id: "cal-a" },
+                  { id: "old-gone", external_calendar_id: "cal-gone" },
+                ]
+              : [],
+            error: null,
+          };
+        }
+        if (table === "calendar_sources" && call?.op === "upsert") {
           const rows = call.payload as { external_calendar_id: string }[];
           return {
             data: rows.map((r, i) => ({
@@ -35,37 +59,53 @@ function fakeDb(failOn?: string) {
         }
         return { data: null, error: null };
       };
+      const write = (op: Call["op"]) => (payload?: unknown) => {
+        call = { table, op, payload };
+        calls.push(call);
+        return chain;
+      };
       const chain = {
-        insert(payload: unknown) {
-          Object.assign(call, { op: "insert", payload });
-          calls.push(call);
+        insert: write("insert"),
+        upsert: write("upsert"),
+        update: write("update"),
+        delete: write("delete"),
+        eq(column: string, value: unknown) {
+          if (column === "connection_id") connection = value;
+          if (call) call.on = value;
           return chain;
         },
-        update(payload: unknown) {
-          Object.assign(call, { op: "update", payload });
-          calls.push(call);
+        in(_: string, values: unknown) {
+          if (call) call.on = values;
           return chain;
         },
-        delete() {
-          call.op = "delete";
-          calls.push(call);
-          return chain;
-        },
-        eq: () => chain,
+        order: () => chain,
         select: () => chain,
-        single: () =>
-          Promise.resolve(
-            fails()
-              ? { data: null, error: { message: "boom" } }
-              : { data: { id: "conn-1" }, error: null },
-          ),
+        single: () => {
+          const done = outcome();
+          const row = { id: "conn-1", created_at: "2026-12-01T10:00:00Z" };
+          return Promise.resolve(done.error ? done : { data: row, error: null });
+        },
         then: (resolve: (v: unknown) => unknown) => Promise.resolve(outcome()).then(resolve),
       };
       return chain;
     },
+    rpc(name: string, payload: Record<string, unknown>) {
+      calls.push({ table: name, op: "rpc", payload });
+      const blocks = payload.p_blocks as unknown[];
+      return Promise.resolve(
+        failOn === `${name}:rpc` ? boom : { data: blocks.length, error: null },
+      );
+    },
   };
   return { db: db as unknown as Parameters<typeof storeCalendars>[0], calls };
 }
+
+const blocksOf = (calls: Call[]) =>
+  (
+    calls.find((c) => c.table === "replace_busy_blocks")!.payload as {
+      p_blocks: { source_id: string }[];
+    }
+  ).p_blocks;
 
 const iv = (n: number) => ({
   start: `2026-10-${String(n).padStart(2, "0")}T10:00:00.000Z`,
@@ -88,43 +128,18 @@ Deno.test(
     });
     assertEquals(res, { connectionId: "conn-1" });
 
-    const busy = calls.find((c) => c.table === "calendar_busy_cache")!.payload as {
-      source_id: string;
-    }[];
     assertEquals(
-      busy.map((b) => b.source_id),
+      blocksOf(calls).map((b) => b.source_id),
       ["source-0", "source-0", "source-1"],
     );
 
     const last = calls[calls.length - 1];
     assertEquals(last.table, "calendar_connections");
     assertEquals(last.op, "update");
-    assertEquals(last.payload as Record<string, unknown>, {
-      status: "connected",
-      account_label: "me@icloud.com",
-      last_synced_at: (last.payload as { last_synced_at: string }).last_synced_at,
-    });
+    const { status, account_label, needs_reconnect } = last.payload as Record<string, unknown>;
+    assertEquals([status, account_label, needs_reconnect], ["connected", "me@icloud.com", false]);
   },
 );
-
-Deno.test("inserts busy blocks in chunks of 500", async () => {
-  const { db, calls } = fakeDb();
-  const many = Array.from({ length: 1200 }, (_, i) => ({
-    start: new Date(Date.UTC(2026, 9, 1) + i * 7_200_000).toISOString(),
-    end: new Date(Date.UTC(2026, 9, 1) + i * 7_200_000 + 3_600_000).toISOString(),
-  }));
-  await storeCalendars(db, {
-    profileId: "p",
-    provider: "ics",
-    accountLabel: "x",
-    secrets: { ics_url: "https://example.com/a.ics" },
-    calendars: [{ externalId: "ics", displayName: "x", intervals: many }],
-  });
-  const sizes = calls
-    .filter((c) => c.table === "calendar_busy_cache")
-    .map((c) => (c.payload as unknown[]).length);
-  assertEquals(sizes, [500, 500, 200]);
-});
 
 Deno.test("a calendar with no busy time is still saved", async () => {
   const { db, calls } = fakeDb();
@@ -136,11 +151,11 @@ Deno.test("a calendar with no busy time is still saved", async () => {
     calendars: [{ externalId: "empty", displayName: "Empty", intervals: [] }],
   });
   assert(calls.some((c) => c.table === "calendar_sources"));
-  assert(!calls.some((c) => c.table === "calendar_busy_cache"));
+  assertEquals(blocksOf(calls), []);
 });
 
 Deno.test("a failure while saving deletes the half-made connection", async () => {
-  const { db, calls } = fakeDb("calendar_busy_cache:insert");
+  const { db, calls } = fakeDb("replace_busy_blocks:rpc");
   await assertRejects(
     () =>
       storeCalendars(db, {
@@ -171,4 +186,81 @@ Deno.test("if the connection row can't be created, nothing else is attempted", a
     StoreError,
   );
   assertEquals(calls.length, 1);
+});
+
+const APPLE = {
+  profileId: "p",
+  provider: "apple" as const,
+  accountLabel: "Nora@example.com",
+  secrets: { caldav_username: "nora@example.com", caldav_password: "new" },
+  calendars: [
+    { externalId: "cal-a", displayName: "Home", intervals: [iv(1)] },
+    { externalId: "cal-new", displayName: "Choir", intervals: [] },
+  ],
+};
+const there = (extra: Partial<Known> = {}): Known => ({
+  id: "conn-old",
+  account_label: "nora@example.com",
+  calendar_secrets: { ics_url_hash: null },
+  ...extra,
+});
+
+Deno.test("an account connected again keeps its connection and its calendars (#321)", async () => {
+  const { db, calls } = fakeDb(undefined, [
+    there({ id: "conn-other", account_label: "emil@example.com" }),
+    there(),
+  ]);
+  assertEquals(await storeCalendars(db, APPLE), { connectionId: "conn-old" });
+  assert(!calls.some((c) => c.op === "insert"), "no new connection");
+  const secret = calls.find((c) => c.table === "calendar_secrets")!;
+  assertEquals(
+    [secret.op, secret.payload],
+    ["upsert", { connection_id: "conn-old", ...APPLE.secrets }],
+  );
+  // Only the calendar that is gone is deleted; the rest are matched by their id.
+  const deleted = calls.filter((c) => c.op === "delete");
+  assertEquals(
+    deleted.map((c) => [c.table, c.on]),
+    [["calendar_sources", ["old-gone"]]],
+  );
+});
+
+Deno.test("the same link again is the same connection, another link is not (#321)", async () => {
+  const link = (hash: string) => ({
+    profileId: "p",
+    provider: "ics" as const,
+    accountLabel: "Timetable",
+    secrets: { ics_url: "enc", ics_url_hash: hash },
+    calendars: [{ externalId: "ics", displayName: "Timetable", intervals: [] }],
+  });
+  const known = [there({ account_label: "Timetable", calendar_secrets: { ics_url_hash: "h1" } })];
+  assertEquals(await storeCalendars(fakeDb(undefined, known).db, link("h1")), {
+    connectionId: "conn-old",
+  });
+  assertEquals(await storeCalendars(fakeDb(undefined, known).db, link("h2")), {
+    connectionId: "conn-1",
+  });
+});
+
+Deno.test("an attempt becomes a new account's connection, and goes for an old one", async () => {
+  const attempt = { id: "try-1", created_at: "2026-12-24T10:00:00Z" };
+  const google = { ...APPLE, provider: "google" as const, attempt };
+
+  const fresh = fakeDb();
+  assertEquals(await storeCalendars(fresh.db, google), { connectionId: "try-1" });
+  assert(!fresh.calls.some((c) => c.op === "delete"));
+
+  const again = fakeDb(undefined, [there()]);
+  assertEquals(await storeCalendars(again.db, google), { connectionId: "conn-old" });
+  const update = again.calls.find((c) => c.op === "update")!;
+  // So a repeated callback still finds an attempt from the same moment (connections.ts).
+  assertEquals((update.payload as { created_at: string }).created_at, attempt.created_at);
+  const last = again.calls[again.calls.length - 1];
+  assertEquals([last.table, last.op, last.on], ["calendar_connections", "delete", "try-1"]);
+});
+
+Deno.test("a failure never deletes a connection that was there before", async () => {
+  const { db, calls } = fakeDb("replace_busy_blocks:rpc", [there()]);
+  await assertRejects(() => storeCalendars(db, APPLE), StoreError, "boom");
+  assert(!calls.some((c) => c.table === "calendar_connections" && c.op === "delete"));
 });

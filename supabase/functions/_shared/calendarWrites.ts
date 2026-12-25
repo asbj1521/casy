@@ -22,6 +22,10 @@
  * "Add it again", and "Add automatically" leaves it alone rather than fight
  * its owner.
  *
+ * A row outlives its event (#320): when a group is deleted, its coming events
+ * are marked to be taken out as they go (take_out_with_event in the database),
+ * and taking one out needs only its id.
+ *
  * An event that moves to another date (a vote whose decided date someone
  * can no longer make, #74) marks its added entries `requeue`: each is taken
  * out like a cancelled one, and then its row is deleted, so the new date
@@ -38,12 +42,15 @@ import { type AgreedEvent, buildEventIcs, eventResourceName, eventUid } from "./
 import { ruleOf, seriesTimes, type RepeatRule } from "./series.ts";
 import { currentDate } from "./events.ts";
 import { type Lang, NO_NAME } from "./i18n.ts";
-import { decryptSecret } from "./secretBox.ts";
+import { decryptSecret, encryptionKeyFromEnv } from "./secretBox.ts";
 import type { Db } from "./supabaseAdmin.ts";
 import { APP_NAME } from "./brand.ts";
 
-/** Failed tries before a write is left alone; the person can still click again. */
-export const MAX_ATTEMPTS = 6;
+/**
+ * Failed tries before a write is left alone: about two days at four an hour (#320),
+ * so an event cancelled while Apple can't be reached still leaves the calendar.
+ */
+export const MAX_ATTEMPTS = 200;
 /** Rows handled per run; the rest wait for the next. */
 const BATCH = 50;
 
@@ -216,37 +223,46 @@ export async function markGoneEntries(
 ): Promise<number> {
   const { data, error } = await db
     .from("calendar_event_writes")
-    .select(
-      "proposal_id, profile_id, updated_at, calendar_sources!inner(connection_id), " +
-        "event_proposals!inner(status, event_proposal_dates(starts_at, ends_at, declined_at, created_at, chosen_at))",
-    )
+    .select("proposal_id, profile_id, updated_at, calendar_sources!inner(connection_id)")
     .eq("added", true)
     .eq("wanted", true)
     .eq("calendar_sources.connection_id", connectionId);
   if (error) throw error;
 
-  type Row = {
-    proposal_id: string;
-    profile_id: string;
-    updated_at: string;
-    event_proposals: {
-      status: string;
-      event_proposal_dates: {
-        starts_at: string;
-        ends_at: string;
-        declined_at: string | null;
-        created_at: string;
-        chosen_at: string | null;
-      }[];
-    };
+  const rows = (data ?? []) as { proposal_id: string; profile_id: string; updated_at: string }[];
+  if (rows.length === 0) return 0;
+  // Asked for on their own: a row may outlive its event, so the two aren't tied
+  // together in the database.
+  const { data: events, error: eventsErr } = await db
+    .from("event_proposals")
+    .select(
+      "id, status, event_proposal_dates(starts_at, ends_at, declined_at, created_at, chosen_at)",
+    )
+    .in(
+      "id",
+      rows.map((r) => r.proposal_id),
+    );
+  if (eventsErr) throw eventsErr;
+  type EventRow = {
+    id: string;
+    status: string;
+    event_proposal_dates: {
+      starts_at: string;
+      ends_at: string;
+      declined_at: string | null;
+      created_at: string;
+      chosen_at: string | null;
+    }[];
   };
-  const rows = (data ?? []) as unknown as Row[];
-  const entries = rows.map((r) => {
-    const current = currentDate(r.event_proposals.event_proposal_dates);
+  const eventOf = new Map(((events ?? []) as unknown as EventRow[]).map((e) => [e.id, e]));
+  const entries = rows.flatMap((r) => {
+    const event = eventOf.get(r.proposal_id);
+    if (!event) return [];
+    const current = currentDate(event.event_proposal_dates);
     return {
       proposal_id: r.proposal_id,
       updated_at: r.updated_at,
-      status: r.event_proposals.status,
+      status: event.status,
       start: current?.starts_at ?? null,
       end: current?.ends_at ?? null,
     };
@@ -294,6 +310,14 @@ export async function unwantEverywhere(
   if (profileId) query = query.eq("profile_id", profileId);
   const { error } = await query;
   if (error) throw error;
+}
+
+/**
+ * After a group is deleted: take its events out now rather than at the next
+ * run. Whatever else is waiting is done with them.
+ */
+export async function takeOutGone(db: Db): Promise<void> {
+  await processWrites(db, encryptionKeyFromEnv(), {}, { budgetMs: 30_000 });
 }
 
 /**

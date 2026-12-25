@@ -108,9 +108,14 @@ public enum CasyStrings {
     public static var groupsDelete: String { text("groups.delete") }
     public static var groupsLeaveFailed: String { text("groups.leaveFailed") }
     public static var groupsDeleteFailed: String { text("groups.deleteFailed") }
-    /// Asked before deleting a group other people are in.
-    public static func groupsDeleteConfirm(_ name: String, members count: Int) -> String {
-        String(format: text("groups.deleteConfirm"), name, members(count))
+    /// Asked before deleting a group other people are in; its coming events go with it (#320).
+    public static func groupsDeleteConfirm(_ name: String, members count: Int, coming: Int?) -> String {
+        String(format: text("groups.deleteConfirm"), name, members(count)) + eventsCancelled(coming)
+    }
+    /// The question's last sentence, when there are any (and the server says so).
+    private static func eventsCancelled(_ n: Int?) -> String {
+        guard let n, n > 0 else { return "" }
+        return " " + (n == 1 ? text("groups.eventsCancelled.one") : String(format: text("groups.eventsCancelled.many"), n))
     }
 
     public static var invitationsTitle: String { text("invitations.title") }
@@ -145,7 +150,9 @@ public enum CasyStrings {
     public static var groupLeave: String { text("group.leave") }
     public static var groupDeleteGroup: String { text("group.deleteGroup") }
     public static func groupLeaveConfirm(_ value: String) -> String { String(format: text("group.leaveConfirm"), value) }
-    public static func groupLeaveSole(_ value: String) -> String { String(format: text("group.leaveSole"), value) }
+    public static func groupLeaveSole(_ value: String, coming: Int?) -> String {
+        String(format: text("group.leaveSole"), value) + eventsCancelled(coming)
+    }
     public static var groupDeleteForAll: String { text("group.deleteForAll") }
     public static var groupPrimeTitle: String { text("group.primeTitle") }
     public static var groupPrimeFootnote: String { text("group.primeFootnote") }
@@ -503,10 +510,10 @@ public enum CasyStrings {
     public static func adminTesterTurnOff(_ name: String) -> String { String(format: text("admin.testerTurnOff"), name) }
     public static func adminTypeToConfirm(_ name: String) -> String { String(format: text("admin.typeToConfirm"), name) }
     /// Asked before deleting a group for everyone in it.
-    public static func adminDeleteGroupConfirm(_ name: String, members: Int) -> String {
-        members == 1
+    public static func adminDeleteGroupConfirm(_ name: String, members: Int, coming: Int?) -> String {
+        (members == 1
             ? String(format: text("admin.deleteGroupConfirm.one"), name)
-            : String(format: text("admin.deleteGroupConfirm.many"), name, members)
+            : String(format: text("admin.deleteGroupConfirm.many"), name, members)) + eventsCancelled(coming)
     }
     /// Asked before taking someone out of a group; the last one out deletes it.
     public static func adminRemoveMember(_ name: String, from group: String, last: Bool) -> String {

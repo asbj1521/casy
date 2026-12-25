@@ -290,9 +290,9 @@ export default function GroupDetails({
         <ConfirmPanel
           message={
             confirm === "delete"
-              ? t.groupsSection.deleteConfirm(group.name, group.members.length)
+              ? t.groupsSection.deleteConfirm(group.name, group.members.length, group.comingEvents)
               : soleMember
-                ? t.groupsSection.leaveSole(group.name)
+                ? t.groupsSection.leaveSole(group.name, group.comingEvents)
                 : t.groupPanel.leaveConfirm(group.name)
           }
           confirmLabel={

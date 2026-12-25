@@ -29,7 +29,7 @@ import type { RawBusyInterval } from "./intervals.ts";
 import * as outlook from "./outlook.ts";
 import { encryptionKeyFromEnv, encryptSecret } from "./secretBox.ts";
 import { signState, verifyState } from "./state.ts";
-import { createConnection, fillConnection } from "./storeCalendars.ts";
+import { createConnection, type NewConnection, storeCalendars } from "./storeCalendars.ts";
 import { supabaseAdmin } from "./supabaseAdmin.ts";
 import { syncWindow } from "./syncWindow.ts";
 
@@ -141,9 +141,9 @@ export function serveOAuthCallback(provider: OAuthProvider): void {
     // somewhere to be shown and a repeated callback something to be measured
     // against (connections.ts).
     const db = supabaseAdmin();
-    let connection: { id: string; created_at: string };
+    let attempt: NewConnection;
     try {
-      connection = await createConnection(db, profileId, provider);
+      attempt = await createConnection(db, profileId, provider);
     } catch (err) {
       console.error(`oauth-${provider}-callback could not record the attempt`, err);
       return fail("db_error");
@@ -164,7 +164,10 @@ export function serveOAuthCallback(provider: OAuthProvider): void {
         range.end.toISOString(),
       );
 
-      await fillConnection(db, connection.id, {
+      const { connectionId } = await storeCalendars(db, {
+        profileId,
+        provider,
+        attempt,
         accountLabel,
         secrets: {
           access_token: await encryptSecret(tokens.access_token, config.key),
@@ -177,13 +180,12 @@ export function serveOAuthCallback(provider: OAuthProvider): void {
           intervals: failed.includes(c.id) ? null : (busy[c.id] ?? []),
         })),
       });
-      // Several accounts per provider are fine: this replaces an older
-      // connection of the same account and clears failed attempts, but
-      // leaves other accounts alone.
+      // Several accounts per provider are fine: this clears failed attempts
+      // and leaves other accounts alone.
       await pruneSupersededConnections(db, {
         profileId,
         provider,
-        keepId: connection.id,
+        keepId: connectionId,
         accountLabel,
       });
       return back({ connected: provider });
@@ -193,13 +195,20 @@ export function serveOAuthCallback(provider: OAuthProvider): void {
       // The provider hands its one-time code to the first request and refuses
       // the second with invalid_grant, which is no failure at all: the
       // account connected. Drop this duplicate instead of recording an error.
-      if (await discardIfRepeatedCallback(db, { connection, profileId, provider, failure: err })) {
+      if (
+        await discardIfRepeatedCallback(db, {
+          connection: attempt,
+          profileId,
+          provider,
+          failure: err,
+        })
+      ) {
         return back({ connected: provider });
       }
       await db
         .from("calendar_connections")
         .update({ status: "error", error_message: String(err) })
-        .eq("id", connection.id);
+        .eq("id", attempt.id);
       return fail("connect_failed");
     }
   });

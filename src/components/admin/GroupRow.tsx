@@ -86,7 +86,7 @@ export default function GroupRow({
 
       {confirm?.kind === "group" && (
         <ConfirmPanel
-          message={t.admin.deleteGroupConfirm(group.name, group.members.length)}
+          message={t.admin.deleteGroupConfirm(group.name, group.members.length, group.comingEvents)}
           confirmLabel={t.admin.deleteGroup}
           busy={deleting}
           error={error}

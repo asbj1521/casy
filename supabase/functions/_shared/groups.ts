@@ -161,3 +161,17 @@ export async function requireMember(db: Db, groupId: string, profileId: string):
     throw new HttpError(403, "You are not in that group.");
   }
 }
+
+/**
+ * How many coming events each group has: what deleting it cancels for everyone,
+ * asked about first (#320). A group with none is left out.
+ */
+export async function comingPerGroup(db: Db, groupIds: string[]): Promise<Map<string, number>> {
+  const { data, error } = await db.rpc("coming_events", { p_group_ids: groupIds });
+  if (error) throw error;
+  const coming = new Map<string, number>();
+  for (const { group_id } of data as { group_id: string }[]) {
+    coming.set(group_id, (coming.get(group_id) ?? 0) + 1);
+  }
+  return coming;
+}

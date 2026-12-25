@@ -27,6 +27,8 @@ export interface AdminGroup {
   createdAt: string;
   createdBy: string | null;
   createdByName: string | null;
+  /** How many coming events deleting it cancels for everyone (#320). */
+  comingEvents: number;
   members: { profileId: string; name: string; joinedAt: string }[];
 }
 

@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 23. december 2026",
+  updated: "Senest opdateret 25. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -620,11 +620,13 @@ const da: LegalCopy = {
           <ul className="list-disc space-y-2 pl-5">
             <li>
               foreslåede aftaler 12 måneder efter, at deres sidste dato var slut, sammen med
-              datoerne, svarene, hvem der var inviteret, og hvorfor nogen ikke kunne;
+              datoerne, svarene, hvem der var inviteret, og hvorfor nogen ikke kunne. En aftale, der
+              gentages, gemmes, til den bliver aflyst;
             </li>
             <li>
-              aflyste aftaler og aftaler, der ikke fandt en dato, 30 dage efter de blev lukket (lidt
-              senere, hvis vi endnu ikke har fået fjernet en aflyst aftale fra nogens kalender);
+              aflyste aftaler og aftaler, der ikke fandt en dato, 30 dage efter de blev lukket. Er
+              en slettet aftale endnu ikke ude af din kalender, husker vi kun, at den skal fjernes,
+              i højst 30 dage;
             </li>
             <li>invitations- og venskabslinks 30 dage efter, at de er holdt op med at virke;</li>
             <li>
@@ -714,7 +716,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 23 December 2026",
+  updated: "Last updated 25 December 2026",
   sections: [
     {
       title: "In short",
@@ -1312,12 +1314,13 @@ const en: LegalCopy = {
           <ul className="list-disc space-y-2 pl-5">
             <li>
               suggested events 12 months after their last date ended, along with their dates, the
-              answers, who was invited and why anyone couldn&apos;t make it;
+              answers, who was invited and why anyone couldn&apos;t make it. A repeating event is
+              kept until it is cancelled;
             </li>
             <li>
-              cancelled events, and events that found no date, 30 days after they closed (a little
-              later if we have not yet managed to take a cancelled event out of someone&apos;s
-              calendar);
+              cancelled events, and events that found no date, 30 days after they closed. If a
+              deleted event is not out of your calendar yet, we only remember that it has to go, for
+              at most 30 days;
             </li>
             <li>invite and friend links 30 days after they stopped working;</li>
             <li>

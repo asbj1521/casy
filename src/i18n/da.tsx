@@ -13,6 +13,10 @@ import { APP_LABEL, APP_NAME } from "@/i18n/brand";
 
 const days = (n: number) => (n === 1 ? "1 dag" : `${n} dage`);
 const hours = (n: number) => (n === 1 ? "1 time" : `${n} timer`);
+/** What deleting a group does to its events (#320), after the question about it. */
+const eventsCancelled = (n: number) =>
+  n === 1 ? "1 kommende aftale aflyses for alle." : `${n} kommende aftaler aflyses for alle.`;
+const alsoCancelled = (n: number) => (n > 0 ? ` ${eventsCancelled(n)}` : "");
 
 export const da = {
   language: {
@@ -831,6 +835,7 @@ export const da = {
     calendars: (n: number) => (n === 1 ? "1 kalender" : `${n} kalendere`),
     busyBlocks: (n: number) => (n === 1 ? "1 optaget tidsrum" : `${n} optagede tidsrum`),
     members: (n: number) => (n === 1 ? "1 medlem" : `${n} medlemmer`),
+    eventsCancelled,
   },
   syncedShort: {
     justNow: "lige nu",
@@ -1040,10 +1045,10 @@ export const da = {
     made: (date: string) => `lavet ${date}`,
     renameTitle: "Omdøb gruppen",
     deleteTitle: "Slet gruppen for alle",
-    deleteConfirm: (name: string, members: number) =>
-      `Slet "${name}" for alle? Alle ${members === 1 ? "1 medlem" : `${members} medlemmer`} mister adgangen med det samme.`,
-    leaveSole: (name: string) =>
-      `Forlad "${name}"? Du er det eneste medlem, så gruppen bliver slettet for altid.`,
+    deleteConfirm: (name: string, members: number, coming = 0) =>
+      `Slet "${name}" for alle? Alle ${members === 1 ? "1 medlem" : `${members} medlemmer`} mister adgangen med det samme.${alsoCancelled(coming)}`,
+    leaveSole: (name: string, coming = 0) =>
+      `Forlad "${name}"? Du er det eneste medlem, så gruppen bliver slettet for altid.${alsoCancelled(coming)}`,
   },
   authErrors: {
     invalidCredentials: "Forkert e-mail eller adgangskode.",
@@ -2053,8 +2058,8 @@ export const da = {
       `${members} · lavet ${date}${by ? ` af ${by}` : ""}`,
     removeMemberTitle: (name: string, group: string) => `Fjern ${name} fra ${group}`,
     deleteGroupTitle: "Slet gruppen for alle",
-    deleteGroupConfirm: (group: string, members: number) =>
-      `Slet "${group}"? Alle ${members === 1 ? "1 medlem" : `${members} medlemmer`} mister den med det samme, sammen med dens invitationslinks. Det kan ikke fortrydes.`,
+    deleteGroupConfirm: (group: string, members: number, coming = 0) =>
+      `Slet "${group}"? Alle ${members === 1 ? "1 medlem" : `${members} medlemmer`} mister den med det samme, sammen med dens invitationslinks. Det kan ikke fortrydes.${alsoCancelled(coming)}`,
     deleteGroup: "Slet gruppe",
     removeLast: (name: string, group: string) =>
       `Fjern ${name}? Personen er det eneste medlem, så "${group}" bliver også slettet.`,

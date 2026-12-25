@@ -27,6 +27,8 @@ interface QueueRow {
   week_at?: string | null;
   /** The friend who said yes to sharing calendars (#306). */
   friend_id?: string | null;
+  /** The name of an event that is deleted (#320), as there is none to look it up in. */
+  event_title?: string | null;
   attempts: number;
 }
 
@@ -130,7 +132,7 @@ export async function drainQueue(
           topic: row.topic,
           proposalId: row.proposal_id,
           actorName: row.actor_name,
-          eventTitle: event?.title ?? null,
+          eventTitle: event?.title ?? row.event_title ?? null,
           groupName: group,
           groupId: row.group_id,
           friendId: row.friend_id ?? null,
@@ -173,6 +175,7 @@ export async function drainQueue(
             actor_name: row.actor_name,
             week_at: row.week_at ?? null,
             friend_id: row.friend_id ?? null,
+            event_title: row.event_title ?? null,
             attempts: row.attempts + 1,
           });
         } else dropped++;

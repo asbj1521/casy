@@ -88,6 +88,8 @@ const WEB: Record<string, (t: Messages) => string> = {
   "groups.make": (t) => t.groupsSection.makeGroup,
   "groups.leave": (t) => t.groupsSection.swipeLeave,
   "groups.delete": (t) => t.groupsSection.swipeDelete,
+  "groups.eventsCancelled.one": (t) => t.counts.eventsCancelled(1),
+  "groups.eventsCancelled.many": (t) => t.counts.eventsCancelled(7).replace("7", "%d"),
   "groups.deleteConfirm": (t) =>
     t.groupsSection.deleteConfirm("%1$@", 7).replace(t.counts.members(7), "%2$@"),
   "groups.leaveFailed": (t) => t.api.leaveGroup,

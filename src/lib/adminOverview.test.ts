@@ -50,6 +50,7 @@ const OVERVIEW: AdminOverview = {
       createdAt: "",
       createdBy: "ann",
       createdByName: "ann",
+      comingEvents: 0,
       members: [member("ann"), member("bo")],
     },
     {
@@ -58,6 +59,7 @@ const OVERVIEW: AdminOverview = {
       createdAt: "",
       createdBy: "bo",
       createdByName: "bo",
+      comingEvents: 0,
       members: [member("bo")],
     },
   ],

@@ -51,6 +51,11 @@ export interface Group {
    */
   primeDates?: boolean;
   /**
+   * How many coming events deleting the group cancels for everyone (#320).
+   * Missing from answers cached before it existed.
+   */
+  comingEvents?: number;
+  /**
    * A plan with friends picked one by one in the app (#285): only ever sent to
    * the app, which asks for them (`withHidden`); the website never sees one.
    */

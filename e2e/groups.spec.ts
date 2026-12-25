@@ -404,7 +404,9 @@ test.describe("swiping a group in the list (#223)", () => {
     await swipe(page, /^Fredagsbar/);
     await page.getByRole("button", { name: "Slet", exact: true }).click();
     expect(backend.calls.some((c) => c.body.action === "delete")).toBe(false);
-    await expect(page.getByText(/^Slet "Fredagsbar" for alle\?/)).toBeVisible();
+    await expect(
+      page.getByText(/^Slet "Fredagsbar" for alle\?.* 2 kommende aftaler aflyses for alle\.$/),
+    ).toBeVisible();
     await page
       .getByRole("dialog", { name: "Er du sikker?" })
       .getByRole("button", { name: "Slet", exact: true })

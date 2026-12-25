@@ -10,13 +10,12 @@
  * its one calendar source, the link (encrypted, plus a lookup hash), and the
  * busy blocks (see _shared/storeCalendars.ts). The feed is fully processed
  * before anything is written, so a bad link leaves no rows. Adding the same
- * link again replaces the earlier connection; the hourly sync keeps it fresh
- * in between.
+ * link again fills the connection it has; the hourly sync keeps it fresh in
+ * between.
  *
  * The link is stored as the signed-in caller's.
  */
 import { requireCaller } from "../_shared/auth.ts";
-import { carryOverPurposes } from "../_shared/connections.ts";
 import { HttpError, requireString, serve } from "../_shared/http.ts";
 import { assertSafeFeedUrl, fetchFeedText, IcsError, parseBusyIntervals } from "../_shared/ics.ts";
 import { encryptionKeyFromEnv, encryptSecret, lookupHash } from "../_shared/secretBox.ts";
@@ -48,7 +47,7 @@ serve("calendar-add-ics", async (req, body) => {
 
   const label = name || parsed.calendarName || feedUrl.hostname;
   // The link is a bearer secret, so only its encrypted form is stored. The
-  // hash is what finds "this same link, added before" below.
+  // hash is what finds "this same link, added before" (storeCalendars.ts).
   const normalizedUrl = feedUrl.toString();
   const urlHash = await lookupHash(normalizedUrl, key);
 
@@ -63,26 +62,6 @@ serve("calendar-add-ics", async (req, body) => {
     },
     calendars: [{ externalId: "ics", displayName: label, intervals: parsed.intervals }],
   });
-
-  // Same link added before by this profile: the new connection supersedes it.
-  try {
-    const { data: older, error } = await db
-      .from("calendar_secrets")
-      .select("connection_id, calendar_connections!inner(profile_id, provider)")
-      .eq("ics_url_hash", urlHash)
-      .eq("calendar_connections.profile_id", profileId)
-      .eq("calendar_connections.provider", "ics")
-      .neq("connection_id", connectionId);
-    if (error) throw error;
-    const oldIds = older.map((r) => r.connection_id);
-    if (oldIds.length > 0) {
-      // Keep any category the user set on the link's calendar.
-      await carryOverPurposes(db, oldIds, connectionId);
-      await db.from("calendar_connections").delete().in("id", oldIds);
-    }
-  } catch (err) {
-    console.error("Failed to remove superseded ICS connection (new one is fine)", err);
-  }
 
   return { connectionId, label, busyBlocks: parsed.intervals.length };
 });

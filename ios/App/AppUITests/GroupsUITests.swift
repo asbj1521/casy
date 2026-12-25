@@ -92,9 +92,11 @@ final class GroupsUITests: XCTestCase {
         XCTAssertTrue(friday.waitForExistence(timeout: 10))
         friday.swipeLeft()
         app.buttons["Slet"].firstMatch.tap()
-        // The question names the group and how many lose it.
+        // The question names the group, how many lose it and what is cancelled (#320).
         XCTAssertTrue(
-            app.staticTexts["Slet \"Fredagsbar\" for alle? Alle 4 medlemmer mister adgangen med det samme."]
+            app.staticTexts[
+                "Slet \"Fredagsbar\" for alle? Alle 4 medlemmer mister adgangen med det samme. 2 kommende aftaler aflyses for alle."
+            ]
                 .waitForExistence(timeout: 10))
         // iOS 26 shows the question as a popover with no Annuller: a tap
         // outside it is the no. Earlier iOS has the button.

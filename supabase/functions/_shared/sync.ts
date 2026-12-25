@@ -14,11 +14,11 @@
  * temporary and simply retried on the next run.
  */
 import { fetchAppleBusy } from "./appleBusy.ts";
+import { type FreshBusy, storeBusy } from "./busyCache.ts";
 import { CalDavLoginError } from "./caldav.ts";
 import { markGoneEntries } from "./calendarWrites.ts";
 import * as google from "./google.ts";
 import { assertSafeFeedUrl, fetchFeedText, parseBusyIntervals } from "./ics.ts";
-import type { RawBusyInterval } from "./intervals.ts";
 import type { OAuthTokens } from "./oauth.ts";
 import * as outlook from "./outlook.ts";
 import { ReauthRequired } from "./reauth.ts";
@@ -28,8 +28,6 @@ import { syncWindow } from "./syncWindow.ts";
 
 /** An access token this close to expiry is refreshed rather than used. */
 const TOKEN_MARGIN_MS = 2 * 60_000;
-
-const KEEP_PAGE = 1000;
 
 /** "device": the iPhone app's phone calendars, which the phone sends itself (calendar-phone). */
 export type Provider = "google" | "outlook" | "apple" | "ics" | "device";
@@ -146,37 +144,7 @@ async function refreshBusy(db: Db, target: SyncTarget, key: string, now: Date): 
     now,
   );
 
-  const blocks = (sources ?? []).flatMap((s: { id: string; external_calendar_id: string }) =>
-    (fresh.busy[s.external_calendar_id] ?? []).map((iv) => ({
-      source_id: s.id,
-      start_at: iv.start,
-      end_at: iv.end,
-    })),
-  );
-  // A calendar whose own feed failed keeps what it had, rather than looking
-  // free until the feed answers again. The rest of the account still updates.
-  const keepIds = (sources ?? [])
-    .filter((s: { external_calendar_id: string }) => fresh.failed?.includes(s.external_calendar_id))
-    .map((s: { id: string }) => s.id);
-  // Paged: the API returns at most 1000 rows per request (max_rows).
-  for (let from = 0; keepIds.length > 0; from += KEEP_PAGE) {
-    const { data: kept, error: keptErr } = await db
-      .from("calendar_busy_cache")
-      .select("source_id, start_at, end_at")
-      .in("source_id", keepIds)
-      .gt("end_at", windowStart.toISOString())
-      .order("id")
-      .range(from, from + KEEP_PAGE - 1);
-    if (keptErr) throw keptErr;
-    blocks.push(...(kept ?? []));
-    if ((kept ?? []).length < KEEP_PAGE) break;
-  }
-  const { data: stored, error: replaceErr } = await db.rpc("replace_busy_blocks", {
-    p_connection_id: target.id,
-    p_from: windowStart.toISOString(),
-    p_blocks: blocks,
-  });
-  if (replaceErr) throw replaceErr;
+  const stored = await storeBusy(db, target.id, sources ?? [], fresh, windowStart);
 
   // Whether Casy may add events to each calendar can change (a share turned
   // view-only), and accounts connected before it was recorded start at false.
@@ -205,19 +173,15 @@ async function refreshBusy(db: Db, target: SyncTarget, key: string, now: Date): 
       console.error(`checking Casy's entries in connection ${target.id} failed`, err);
     }
   }
-  return stored as number;
+  return stored;
 }
 
 /** A fresh fetch: busy intervals, plus which calendars Casy may write to where known. */
-interface Fresh {
-  /** Busy intervals keyed by the provider's calendar id. */
-  busy: Record<string, RawBusyInterval[]>;
+interface Fresh extends FreshBusy {
   /** Per calendar id; only iCloud reports it so far. */
   writable?: Record<string, boolean>;
   /** Every event UID in the whole account (iCloud only), for markGoneEntries. */
   seenUids?: Set<string>;
-  /** Calendar ids that couldn't be read this time; their old blocks are kept. */
-  failed?: string[];
 }
 
 async function fetchFresh(

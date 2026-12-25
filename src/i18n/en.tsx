@@ -7,6 +7,12 @@ import type { Messages } from "@/i18n/da";
 
 const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
 const hours = (n: number) => (n === 1 ? "1 hour" : `${n} hours`);
+/** What deleting a group does to its events (#320), after the question about it. */
+const eventsCancelled = (n: number) =>
+  n === 1
+    ? "1 coming event is cancelled for everyone."
+    : `${n} coming events are cancelled for everyone.`;
+const alsoCancelled = (n: number) => (n > 0 ? ` ${eventsCancelled(n)}` : "");
 
 export const en: Messages = {
   language: {
@@ -786,6 +792,7 @@ export const en: Messages = {
     calendars: (n: number) => (n === 1 ? "1 calendar" : `${n} calendars`),
     busyBlocks: (n: number) => (n === 1 ? "1 busy block" : `${n} busy blocks`),
     members: (n: number) => (n === 1 ? "1 member" : `${n} members`),
+    eventsCancelled,
   },
   syncedShort: {
     justNow: "just now",
@@ -991,10 +998,10 @@ export const en: Messages = {
     made: (date: string) => `made ${date}`,
     renameTitle: "Rename this group",
     deleteTitle: "Delete this group for everyone",
-    deleteConfirm: (name: string, members: number) =>
-      `Delete "${name}" for everyone? All ${members === 1 ? "1 member" : `${members} members`} lose access right away.`,
-    leaveSole: (name: string) =>
-      `Leave "${name}"? You're the only member, so this deletes it for good.`,
+    deleteConfirm: (name: string, members: number, coming = 0) =>
+      `Delete "${name}" for everyone? All ${members === 1 ? "1 member" : `${members} members`} lose access right away.${alsoCancelled(coming)}`,
+    leaveSole: (name: string, coming = 0) =>
+      `Leave "${name}"? You're the only member, so this deletes it for good.${alsoCancelled(coming)}`,
   },
   authErrors: {
     invalidCredentials: "Wrong email or password.",
@@ -1974,8 +1981,8 @@ export const en: Messages = {
       `${members} · made ${date}${by ? ` by ${by}` : ""}`,
     removeMemberTitle: (name: string, group: string) => `Remove ${name} from ${group}`,
     deleteGroupTitle: "Delete this group for everyone",
-    deleteGroupConfirm: (group: string, members: number) =>
-      `Delete "${group}"? All ${members === 1 ? "1 member" : `${members} members`} lose it right away, along with its invite links. This can't be undone.`,
+    deleteGroupConfirm: (group: string, members: number, coming = 0) =>
+      `Delete "${group}"? All ${members === 1 ? "1 member" : `${members} members`} lose it right away, along with its invite links. This can't be undone.${alsoCancelled(coming)}`,
     deleteGroup: "Delete group",
     removeLast: (name: string, group: string) =>
       `Remove ${name}? They are the only member, so "${group}" is deleted too.`,

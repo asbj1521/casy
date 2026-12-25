@@ -245,3 +245,23 @@ Deno.test("a secret is the same only when every byte is", () => {
   assertEquals(sameSecret("abc", "abcd"), false);
   assertEquals(sameSecret("", "a"), false);
 });
+
+Deno.test("an event deleted with its group is told of by the name in the row (#320)", async () => {
+  const key = await newKey();
+  const deleted = { topic: "cancelled", proposal_id: null, event_title: "Middag" };
+  const w = world({ queue: [row(deleted)] });
+  const seen = await withApple(ok, async () => {
+    assertEquals((await drainQueue(fakeDb(w), key)).sent, 1);
+  });
+  const body = await seen[0].json();
+  assertEquals(body.aps.alert, { title: "Middag", body: "Sara aflyste aftalen." });
+  assertEquals(body.url, "/events");
+
+  // Put back when Apple can't be reached, the name with it.
+  const again = world({ queue: [row(deleted)] });
+  await withApple(refused(503, "ServiceUnavailable"), async () => {
+    await drainQueue(fakeDb(again), key);
+  });
+  const back = again.writes.find((x) => x.table === "push_queue")!;
+  assertEquals((back.payload as { event_title: string }).event_title, "Middag");
+});

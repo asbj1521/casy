@@ -21,9 +21,10 @@ import { isAdminId } from "../_shared/admin.ts";
 import { usageSummary, type UsageRow } from "../_shared/ai.ts";
 import { deleteAccount } from "../_shared/accounts.ts";
 import { requireCaller } from "../_shared/auth.ts";
-import { displayNameFor } from "../_shared/groups.ts";
+import { takeOutGone } from "../_shared/calendarWrites.ts";
+import { comingPerGroup, displayNameFor } from "../_shared/groups.ts";
 import { healthOf, readSyncFacts } from "../_shared/health.ts";
-import { HttpError, requireString, serve } from "../_shared/http.ts";
+import { afterResponse, HttpError, requireString, serve } from "../_shared/http.ts";
 import { deletePictures, groupPicturePath, pictureLinks } from "../_shared/pictures.ts";
 import { apnsKeyFromEnv } from "../_shared/apns.ts";
 import { wake } from "../_shared/phoneWakes.ts";
@@ -148,6 +149,10 @@ async function overview(db: Db) {
   // the overview.
   const { data: aiRows, error: aiError } = await db.rpc("ai_usage");
   if (aiError) console.error("admin: couldn't read the AI's usage", aiError);
+  const coming = await comingPerGroup(
+    db,
+    (groups ?? []).map((g: { id: string }) => g.id),
+  );
   const failing = connectionRows.filter(
     (c) => c.status === "connected" && (c.needs_reconnect || c.sync_error),
   ).length;
@@ -170,6 +175,7 @@ async function overview(db: Db) {
         createdAt: g.created_at,
         createdBy: g.created_by,
         createdByName: g.created_by ? name(g.created_by) : null,
+        comingEvents: coming.get(g.id) ?? 0,
         members: memberRows
           .filter((m) => m.group_id === g.id)
           .map((m) => ({
@@ -359,15 +365,15 @@ serve("admin", async (req, body) => {
       // Members and invites cascade off the group (friend_groups migration);
       // its picture (#188) is a file they can't reach.
       const picture = await groupPicturePath(db, groupId);
-      const { data, error } = await db
-        .from("friend_groups")
-        .delete()
-        .eq("id", groupId)
-        .select("name");
+      // Its coming events are cancelled for everyone, who are told (#320).
+      const { data: existed, error } = await db.rpc("delete_friend_group", {
+        p_group_id: groupId,
+      });
       if (error) throw error;
-      if (data.length === 0) throw new HttpError(404, "That group no longer exists.");
+      if (!existed) throw new HttpError(404, "That group no longer exists.");
+      afterResponse("calendar writes after deleting a group", () => takeOutGone(db));
       await deletePictures(db, [picture]);
-      console.log(`admin ${caller.id} deleted group ${groupId} ("${data[0].name}")`);
+      console.log(`admin ${caller.id} deleted group ${groupId}`);
       return { outcome: "deleted" };
     }
 
@@ -383,7 +389,10 @@ serve("admin", async (req, body) => {
       });
       if (error) throw error;
       if (outcome === "not_a_member") throw new HttpError(404, "They are not in that group.");
-      if (outcome === "group_deleted") await deletePictures(db, [picture]);
+      if (outcome === "group_deleted") {
+        afterResponse("calendar writes after deleting a group", () => takeOutGone(db));
+        await deletePictures(db, [picture]);
+      }
       console.log(`admin ${caller.id} removed ${profileId} from group ${groupId}: ${outcome}`);
       return { outcome };
     }

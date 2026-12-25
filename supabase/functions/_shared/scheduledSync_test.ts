@@ -1,6 +1,12 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 
-import { claimDue, SCHEDULED_BATCH, SCHEDULED_PARALLEL, syncWithin } from "./scheduledSync.ts";
+import {
+  claimDue,
+  SCHEDULED_BATCH,
+  SCHEDULED_PARALLEL,
+  STALE_AFTER_MS,
+  syncAll,
+} from "./scheduledSync.ts";
 import type { Db } from "./supabaseAdmin.ts";
 import type { SyncOutcome, SyncTarget } from "./sync.ts";
 
@@ -40,15 +46,15 @@ Deno.test("claimDue passes a database error on", async () => {
   await assertRejects(() => claimDue(db), Error, "down");
 });
 
-Deno.test("syncWithin counts successes and failures", async () => {
-  const result = await syncWithin(targets(4), (t) => Promise.resolve(outcome(t, t.id !== "c2")));
-  assertEquals(result, { ok: 3, failed: 1, notStarted: [] });
+Deno.test("syncAll counts successes and failures", async () => {
+  const result = await syncAll(targets(4), (t) => Promise.resolve(outcome(t, t.id !== "c2")));
+  assertEquals(result, { ok: 3, failed: 1 });
 });
 
-Deno.test("syncWithin never runs more than its share at once", async () => {
+Deno.test("syncAll never runs more than its share at once", async () => {
   let running = 0;
   let most = 0;
-  await syncWithin(targets(20), async (t) => {
+  await syncAll(targets(20), async (t) => {
     running++;
     most = Math.max(most, running);
     await wait(2);
@@ -58,15 +64,10 @@ Deno.test("syncWithin never runs more than its share at once", async () => {
   assertEquals(most, SCHEDULED_PARALLEL);
 });
 
-Deno.test("syncWithin hands back what the budget left unstarted", async () => {
-  const result = await syncWithin(
-    targets(SCHEDULED_PARALLEL + 3),
-    async (t) => {
-      await wait(20);
-      return outcome(t, true);
-    },
-    5,
+Deno.test("the database counts with the same numbers when it makes the calls", async () => {
+  const sql = await Deno.readTextFile(
+    new URL("../../migrations/20270104120000_sync_small_calls.sql", import.meta.url),
   );
-  assertEquals(result.ok, SCHEDULED_PARALLEL);
-  assertEquals(result.notStarted.length, 3);
+  assertEquals(sql.includes(`count(*) / ${SCHEDULED_BATCH}.0`), true);
+  assertEquals(sql.includes(`interval '${STALE_AFTER_MS / 60_000} minutes'`), true);
 });
