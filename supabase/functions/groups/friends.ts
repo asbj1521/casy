@@ -12,6 +12,7 @@ import { type Db } from "../_shared/supabaseAdmin.ts";
 import { pictureLinks } from "../_shared/pictures.ts";
 import { shownName, type Lang } from "../_shared/i18n.ts";
 import { namedInviter } from "./invitations.ts";
+import { readPicked } from "./planWith.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A person sends a link now and then; more than this in a day is not that. */
@@ -60,6 +61,10 @@ export async function listFriends(db: Db, profileId: string, lang: Lang): Promis
 
 /** Both directions go: once either of you removes the other, neither is listed. */
 export async function removeFriend(db: Db, profileId: string, friendId: string): Promise<void> {
+  // The id is written into the filter below, so it must be an id and nothing more.
+  if (!readPicked([friendId], profileId)) {
+    throw new HttpError(400, "That person isn't one of your friends.");
+  }
   const { error } = await db
     .from("friends")
     .delete()
