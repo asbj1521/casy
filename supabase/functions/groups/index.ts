@@ -218,6 +218,7 @@ serve("groups", async (req, body) => {
         profileId,
         readInvitees(body),
         await hasName(db, caller),
+        null,
       );
       const description = cleanGroupDescription(body.description);
       refuseBlockedWords(name, description);
@@ -262,7 +263,13 @@ serve("groups", async (req, body) => {
         db,
         groupId,
         profileId,
-        await resolveInvitees(db, profileId, readInvitees(body), await hasName(db, caller)),
+        await resolveInvitees(
+          db,
+          profileId,
+          readInvitees(body),
+          await hasName(db, caller),
+          groupId,
+        ),
       );
       return await list();
     }
@@ -361,7 +368,7 @@ serve("groups", async (req, body) => {
 
     case "share-answer": {
       if (typeof body.yes !== "boolean") throw new HttpError(400, "Say yes or no.");
-      const joinedId = await answerShare(
+      const joined = await answerShare(
         db,
         profileId,
         friendIn(body, profileId),
@@ -370,8 +377,8 @@ serve("groups", async (req, body) => {
       );
       return {
         friends: await listFriends(db, profileId, lang),
-        // The group they are in now, to open.
-        ...(joinedId ? { joinedId } : {}),
+        // The group they are in now, to open, or why they aren't.
+        ...joined,
       };
     }
 

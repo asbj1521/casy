@@ -255,11 +255,11 @@ final class ParityUITests: XCTestCase {
     }
 
     /// Fredagsbar (four members: Tid til hinanden shows), pushed from Grupper.
-    /// Venner, with Tilde from a group since gone, so Fjern shows too.
+    /// Venner, with Tilde, a friend in none of your groups.
     private func openFriends(theme: String) async throws -> XCUIApplication {
         var reset = URLRequest(url: URL(string: "\(Self.backend)/reset")!)
         reset.httpMethod = "POST"
-        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde"}]}"#.utf8)
+        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde","share":"on"}]}"#.utf8)
         _ = try await URLSession.shared.data(for: reset)
         if mode == "web" { return try await launch("/?profile=friends", theme: theme) }
         let app = try await launch("/?profile", theme: theme)
@@ -271,12 +271,12 @@ final class ParityUITests: XCTestCase {
 
     func testFriendsLight() async throws {
         let app = try await openFriends(theme: "light")
-        shoot(app, "friends-light", when: "Tilføj en ven", native: "friends.list")
+        shoot(app, "friends-light", when: "Send et link til appen", native: "friends.list")
     }
 
     func testFriendsDark() async throws {
         let app = try await openFriends(theme: "dark")
-        shoot(app, "friends-dark", when: "Tilføj en ven", native: "friends.list")
+        shoot(app, "friends-dark", when: "Send et link til appen", native: "friends.list")
     }
 
     /// Dine data: its top, then its end, the screen pushed as far as it
@@ -469,7 +469,7 @@ final class ParityUITests: XCTestCase {
         try await shootCalendars("/?calendars=tour", name: "tour", words: "Familie", theme: "light")
     }
 
-    // MARK: Ny kategori, Tilføj en ven, Ny gruppe (#281)
+    // MARK: Ny kategori, Send et link til appen, Ny gruppe (#281)
 
     /// A button in either mode by its words: the page's on the web, the Swift one natively.
     private func press(_ app: XCUIApplication, _ words: String) {
@@ -492,10 +492,10 @@ final class ParityUITests: XCTestCase {
 
     func testCategoryDark() async throws { try await shootCategory(theme: "dark") }
 
-    /// Tilføj en ven, from Venner; then with its link made and the QR code shown.
+    /// Send et link til appen, from Venner; then with its link made and the QR code shown.
     private func shootAddFriend(theme: String) async throws {
         let app = try await openFriends(theme: theme)
-        press(app, "Tilføj en ven")
+        press(app, "Send et link til appen")
         shoot(app, "friend-\(theme)", when: "Lav et link", native: "addFriend.screen")
         press(app, "Vis QR-kode")
         _ = XCTWaiter.wait(for: [expectation(description: "the link")], timeout: 3)

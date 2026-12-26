@@ -34,6 +34,7 @@ const withShares = (w: World) => {
     { profileId: "p-past", name: "Tilde", share: "asked" },
     { profileId: "p-ida", name: "Ida", share: "asks" },
     { profileId: "p-bo", name: "Bo", share: "on" },
+    ...w.friends,
   ];
   w.groups.push({
     ...w.groups[0],
@@ -164,7 +165,7 @@ const ASKED: [
       to: "2026-10-14T00:00:00.000Z",
     },
     (w) => {
-      w.strangers = ["p-freja", "p-oliver"];
+      w.friends = [];
     },
   ],
   // Picked in the shared calendar, with no group between you.

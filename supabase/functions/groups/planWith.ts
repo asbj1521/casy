@@ -4,13 +4,12 @@
  * same people (`friend_groups.hidden`), so votes, the live pulse, push and
  * calendar writes work as for any group. The same people again reuse it.
  *
- * Only friends (the `friends` table: people you have shared a group with or
- * added by link) can be picked, and a block either way refuses. They join
- * without an invitation (decided 3 Dec 2026): they already chose to be your
- * friends, and the vote they get can be answered no or left. That says nothing
- * of their calendar: `busy` tells only of those who share with whoever plans
- * (#306, _shared/calendarShares.ts).
+ * Only friends (#334, _shared/calendarShares.ts) can be picked, and a block
+ * either way refuses. They join without an invitation (decided 3 Dec 2026):
+ * they said yes to being your friends, and the vote they get can be answered
+ * no or left. `busy` tells only of those who still are.
  */
+import { sharesOf } from "../_shared/calendarShares.ts";
 import { MAX_GROUP_NAME_LENGTH } from "../_shared/groups.ts";
 import { HttpError } from "../_shared/http.ts";
 import type { Lang } from "../_shared/i18n.ts";
@@ -60,8 +59,8 @@ export async function groupForFriends(
   picked: string[],
   lang: Lang,
 ): Promise<string> {
-  const [friendsRes, blocksRes] = await Promise.all([
-    db.from("friends").select("friend_id").eq("profile_id", profileId).in("friend_id", picked),
+  const [shares, blocksRes] = await Promise.all([
+    sharesOf(db, profileId),
     db
       .from("blocked_people")
       .select("blocker_id")
@@ -69,10 +68,9 @@ export async function groupForFriends(
         `and(blocker_id.eq.${profileId},blocked_id.in.(${picked.join(",")})),and(blocked_id.eq.${profileId},blocker_id.in.(${picked.join(",")}))`,
       ),
   ]);
-  if (friendsRes.error) throw friendsRes.error;
   if (blocksRes.error) throw blocksRes.error;
   // Never says which one: a block is never told.
-  if (friendsRes.data.length !== picked.length || blocksRes.data.length > 0) {
+  if (picked.some((id) => shares.get(id) !== "on") || blocksRes.data.length > 0) {
     throw new HttpError(400, "You can only plan with your friends.");
   }
 

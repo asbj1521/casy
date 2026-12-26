@@ -74,8 +74,8 @@ export function earlyMorningCases(): ParityCase[] {
       { start: iso(start + 11 * HOUR), end: iso(start + 15 * HOUR) },
     ];
     for (const participants of [
-      unnamedPeople([busy]),
-      [{ profileId: "p1", name: "P1", busy }, ...unnamedPeople([busy, busy])],
+      unnamedPeople([busy], ["s1"]),
+      [{ profileId: "p1", name: "P1", busy }, ...unnamedPeople([busy, busy], ["s1", "s2"])],
     ]) {
       add(
         "edge",

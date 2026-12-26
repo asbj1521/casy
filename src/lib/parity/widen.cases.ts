@@ -160,13 +160,15 @@ export function widenCases(): ParityCase[] {
   for (const strangers of [["s2", "s1"], ["s1"], ["s1", "s2", "s3"]]) {
     const participants = [
       { profileId: "you", name: "you", busy: [] },
-      ...unnamedPeople([[block()], [block()]]),
+      ...unnamedPeople([[block()], [block()]], strangers),
     ];
     const dates = [1, 2].map((k) => ({
       id: `d${k}`,
       start: iso(NOW + k * 24 * HOUR),
       end: iso(NOW + (k * 24 + 2) * HOUR),
-      answers: Object.fromEntries(["you", ...strangers].map((id) => [id, pick(ANSWERS)])),
+      answers: Object.fromEntries(
+        ["you", "a friend with no calendar", ...strangers].map((id) => [id, pick(ANSWERS)]),
+      ),
     }));
     add("withAnswers", { participants, dates }, withAnswers(participants, dates));
   }

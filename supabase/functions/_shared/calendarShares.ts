@@ -126,20 +126,25 @@ export async function addToGroup(
   return data as Added;
 }
 
+/**
+ * What a yes did about the group the question was about: you are in it (`joinedId`), or why
+ * you aren't: it is full, or it waits as an invitation (you are in as many as one can be).
+ */
+export interface Joined {
+  joinedId?: string;
+  missed?: "full" | "invited";
+}
+
 /** The group a question was about, once there is a yes to it. A full one stops no friendship. */
-async function joinAsked(
-  db: Db,
-  me: string,
-  row: ShareRow | null,
-  yes: boolean,
-): Promise<string | null> {
-  if (!row?.group_id || row.asked_by === me) return null;
+async function joinAsked(db: Db, me: string, row: ShareRow | null, yes: boolean): Promise<Joined> {
+  if (!row?.group_id || row.asked_by === me) return {};
   try {
     const added = await addToGroup(db, row.group_id, row.asked_by, me, yes);
-    return added === "added" || added === "member" ? row.group_id : null;
+    if (added === "invited") return { missed: "invited" };
+    return added === "no" ? {} : { joinedId: row.group_id };
   } catch (err) {
     if (!(err instanceof HttpError)) throw err;
-    return null;
+    return { missed: "full" };
   }
 }
 
@@ -251,8 +256,8 @@ export async function askToShare(
 
 /**
  * Your answer to someone who asked. A yes also puts you in the group the question was
- * about, and answers its id. `sawGroup`: your app showed which; an older one doesn't, and
- * then you are added as by any friend.
+ * about, and answers what came of that. `sawGroup`: your app showed which; an older one
+ * doesn't, and then you are added as by any friend.
  */
 export async function answerShare(
   db: Db,
@@ -260,7 +265,7 @@ export async function answerShare(
   other: string,
   yes: boolean,
   sawGroup: string | null = null,
-): Promise<string | null> {
+): Promise<Joined> {
   const row = await shareRow(db, me, other);
   if (shareFor(row, me, Date.now()) !== "asks") {
     throw new HttpError(404, "That question is no longer open.");
@@ -276,7 +281,7 @@ export async function answerShare(
     .eq("asked_by", other)
     .is("agreed_at", null);
   if (error) throw error;
-  return null;
+  return {};
 }
 
 /** The groups those asking you want you in, by who asks: what a yes also says yes to. */

@@ -16,23 +16,21 @@ describe("a yes said before there was an account", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("is carried out once, as it was said", () => {
-    keepFriendYes("abc", true, NOW);
-    expect(takeFriendYes("abc", NOW + HOUR)).toEqual({ share: true });
-    expect(takeFriendYes("abc", NOW + HOUR)).toBeNull();
-    keepFriendYes("abc", false, NOW);
-    expect(takeFriendYes("abc", NOW)).toEqual({ share: false });
+  it("is carried out once", () => {
+    keepFriendYes("abc", NOW);
+    expect(takeFriendYes("abc", NOW + HOUR)).toBe(true);
+    expect(takeFriendYes("abc", NOW + HOUR)).toBe(false);
   });
 
   it("never counts for another link, or a day later", () => {
-    keepFriendYes("abc", true, NOW);
-    expect(takeFriendYes("xyz", NOW)).toBeNull();
-    keepFriendYes("abc", true, NOW);
-    expect(takeFriendYes("abc", NOW + 25 * HOUR)).toBeNull();
+    keepFriendYes("abc", NOW);
+    expect(takeFriendYes("xyz", NOW)).toBe(false);
+    keepFriendYes("abc", NOW);
+    expect(takeFriendYes("abc", NOW + 25 * HOUR)).toBe(false);
   });
 
   it("is nothing when what is kept can't be read", () => {
     localStorage.setItem("casy-friend-yes", "{nope");
-    expect(takeFriendYes("abc", NOW)).toBeNull();
+    expect(takeFriendYes("abc", NOW)).toBe(false);
   });
 });

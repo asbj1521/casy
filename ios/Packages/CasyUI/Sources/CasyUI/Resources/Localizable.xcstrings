@@ -517,13 +517,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du bliver inviteret til en gruppe eller til at dele kalender"
+            "value": "Nogen vil være venner eller føjer dig til en gruppe"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You are invited to a group or to share calendars"
+            "value": "Someone wants to be friends or adds you to a group"
           }
         }
       }
@@ -1622,13 +1622,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle i en gruppe kan se hinandens navne, og hvornår de er optaget, og om en kalender ikke er opdateret i flere dage. Ingen kan se din e-mailadresse, navnene på dine kalendere eller hvad dine aftaler hedder. Vi gemmer slet ikke titler på aftaler i dine kalendere."
+            "value": "Alle i en gruppe kan se hinandens navne og billeder. Kun dine venner kan se, hvornår du er optaget, og om din kalender ikke er opdateret i flere dage, men den tæller med, når nogen finder en dag. Ingen kan se din e-mailadresse, navnene på dine kalendere eller hvad dine aftaler hedder. Vi gemmer slet ikke titler på aftaler i dine kalendere."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everyone in a group can see each other's name, when they are busy, and whether a calendar hasn't been updated for days. Nobody sees your email address, your calendars' names, or what any of your events are called. We never store the titles of events in your calendars at all."
+            "value": "Everyone in a group can see each other's name and picture. Only your friends can see when you are busy, and whether your calendar hasn't been updated for days, but it counts when anyone finds a day. Nobody sees your email address, your calendars' names, or what any of your events are called. We never store the titles of events in your calendars at all."
           }
         }
       }
@@ -2693,13 +2693,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ kan ikke invitere dig til flere grupper. I er stadig i de grupper, I deler, til en af jer forlader dem."
+            "value": "%1$@ kan ikke finde dig, blive venner med dig eller føje dig til grupper. I er stadig i de grupper, I deler, til en af jer forlader dem."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ can't invite you to any more groups. You stay in the groups you share until one of you leaves."
+            "value": "%1$@ can't find you, be friends with you or add you to groups. You stay in the groups you share until one of you leaves."
           }
         }
       }
@@ -2874,57 +2874,6 @@
         }
       }
     },
-    "invite.people": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folk fra dine grupper"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "People from your groups"
-          }
-        }
-      }
-    },
-    "invite.peopleEmpty": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Når du er i en gruppe med nogen, kan du invitere dem herfra."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Once you're in a group with someone, you can invite them from here."
-          }
-        }
-      }
-    },
-    "invite.allIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle, du kender fra dine grupper, er allerede med."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everyone you know from your groups is already in."
-          }
-        }
-      }
-    },
     "invite.from": {
       "extractionState": "manual",
       "localizations": {
@@ -2938,57 +2887,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "From %@"
-          }
-        }
-      }
-    },
-    "invite.fromPast": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Din ven"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your friend"
-          }
-        }
-      }
-    },
-    "invite.filter": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Søg efter navn"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search by name"
-          }
-        }
-      }
-    },
-    "invite.noMatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen med det navn."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nobody by that name."
           }
         }
       }
@@ -3125,23 +3023,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "If the address already has an account, that person gets an invitation. You won't be told whether it does."
-          }
-        }
-      }
-    },
-    "invite.consent": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De bliver først medlemmer, når de selv siger ja."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "They only become members once they say yes themselves."
           }
         }
       }
@@ -3730,13 +3611,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle, du er i en gruppe med, kommer her."
+            "value": "Søg efter dem, du kender, eller send dem et link."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everyone you are in a group with shows up here."
+            "value": "Search for people you know, or send them a link."
           }
         }
       }
@@ -3764,81 +3645,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fjern %@? I kan ikke invitere hinanden, før I er venner igen."
+            "value": "Fjern %@ som ven? I kan ikke længere se, hvornår hinanden er optaget. Vi giver ikke besked om det."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove %@? You can't invite each other until you are friends again."
-          }
-        }
-      }
-    },
-    "share.wantsTo": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ vil dele kalender"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ wants to share calendars"
-          }
-        }
-      }
-    },
-    "share.onlyWhen": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kun hvornår, aldrig hvad"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only when, never what"
-          }
-        }
-      }
-    },
-    "share.byGroup": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gennem jeres gruppe"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Through your group"
-          }
-        }
-      }
-    },
-    "share.byGroups": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gennem jeres grupper"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Through your groups"
+            "value": "Remove %@ as a friend? You can no longer see when each other is busy. We don't tell anyone."
           }
         }
       }
@@ -3856,23 +3669,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove friend"
-          }
-        }
-      }
-    },
-    "friends.removeSharingAsk": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fjern %@? I deler ikke længere kalender og kan ikke invitere hinanden, før I er venner igen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove %@? You no longer share calendars, and you can't invite each other until you are friends again."
           }
         }
       }
@@ -3928,104 +3724,19 @@
         }
       }
     },
-    "friendLink.asksShare": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ vil være venner og dele kalender med dig"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ wants to be friends and share calendars with you"
-          }
-        }
-      }
-    },
-    "friendLink.asksShareAnon": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du er inviteret til at blive venner og dele kalender"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You are invited to be friends and share calendars"
-          }
-        }
-      }
-    },
-    "friendLink.acceptShare": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bliv venner og del kalender"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Be friends and share calendars"
-          }
-        }
-      }
-    },
-    "friendLink.friendsOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kun venner"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Friends only"
-          }
-        }
-      }
-    },
     "friendLink.shares": {
       "extractionState": "manual",
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Siger din ven ja, ser I også, hvornår hinanden er optaget, men aldrig med hvad."
+            "value": "Siger din ven ja, ser I, hvornår hinanden er optaget, men aldrig med hvad."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If your friend says yes, you also see when each other is busy, but never with what."
-          }
-        }
-      }
-    },
-    "friendLink.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "så I kan finde dage sammen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "so you can find days together"
+            "value": "If your friend says yes, you see when each other is busy, but never with what."
           }
         }
       }
@@ -4043,57 +3754,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Become friends"
-          }
-        }
-      }
-    },
-    "friendLink.about": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hvad betyder det?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What does this mean?"
-          }
-        }
-      }
-    },
-    "friendLink.promise": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I kan invitere hinanden til grupper. Ingen af jer kan se den andens kalender, før I begge har sagt ja til det."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can invite each other to groups. Neither of you can see the other's calendar until you have both said yes to it."
-          }
-        }
-      }
-    },
-    "friendLink.add": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tilføj en ven"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add a friend"
           }
         }
       }
@@ -4138,13 +3798,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle med linket kan blive din ven, men kun den første deler kalender med dig. Andre må spørge. Det virker i %@."
+            "value": "Den første, der siger ja til linket, bliver din ven. Andre må spørge dig først. Det virker i %@."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone with the link can become your friend, but only the first shares calendars with you. Others have to ask. It works for %@."
+            "value": "The first to say yes to the link becomes your friend. Others have to ask you first. It works for %@."
           }
         }
       }
@@ -5957,13 +5617,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folk, du har blokeret, kan ikke invitere dig til grupper. De får ikke at vide, at du har blokeret dem."
+            "value": "Folk, du har blokeret, kan ikke finde dig eller føje dig til grupper. De får ikke at vide, at du har blokeret dem."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "People you blocked can't invite you to groups. They aren't told that you blocked them."
+            "value": "People you blocked can't find you or add you to groups. They aren't told that you blocked them."
           }
         }
       }
@@ -6382,13 +6042,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Venner fra grupper"
+            "value": "Folk, du kender"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friends from groups"
+            "value": "People you know"
           }
         }
       }
@@ -21903,13 +21563,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dem, du har været i en gruppe med. Vælg en eller flere, så får de afstemningen, når du sender den."
+            "value": "Vælg en eller flere, så får de afstemningen, når du sender den."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "People you've shared a group with. Pick one or more, and they get the vote when you send it."
+            "value": "Pick one or more, and they get the vote when you send it."
           }
         }
       }
@@ -30397,23 +30057,6 @@
         }
       }
     },
-    "share.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Del kalender"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share calendars"
-          }
-        }
-      }
-    },
     "share.ask": {
       "extractionState": "manual",
       "localizations": {
@@ -30448,53 +30091,19 @@
         }
       }
     },
-    "share.none": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deler ikke kalender"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not sharing calendars"
-          }
-        }
-      }
-    },
-    "share.askOne": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Siger %@ ja, ser I, hvornår hinanden er optaget, men aldrig med hvad. I kan begge stoppe når som helst."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If %@ says yes, you see when each other is busy, but never with what. Either of you can stop at any time."
-          }
-        }
-      }
-    },
     "share.askMany": {
       "extractionState": "manual",
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Med hver af dem, der siger ja, ser I, hvornår hinanden er optaget, men aldrig med hvad. Alle kan stoppe når som helst."
+            "value": "Siger de ja, bliver I venner og kan se, hvornår hinanden er optaget, men aldrig med hvad."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With each of them who says yes, you see when each other is busy, but never with what. Anyone can stop at any time."
+            "value": "If they say yes, you become friends and see when each other is busy, but never with what."
           }
         }
       }
@@ -30601,23 +30210,6 @@
         }
       }
     },
-    "share.wants": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ vil dele kalender med dig"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ wants to share calendars with you"
-          }
-        }
-      }
-    },
     "share.promise": {
       "extractionState": "manual",
       "localizations": {
@@ -30669,57 +30261,6 @@
         }
       }
     },
-    "share.sharing": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deler kalender"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharing calendars"
-          }
-        }
-      }
-    },
-    "share.stop": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop"
-          }
-        }
-      }
-    },
-    "share.stopAsk": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop med at dele kalender med %@? I kan ikke længere se, hvornår hinanden er optaget. Vi giver ikke besked om det."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop sharing calendars with %@? You can no longer see when each other is busy. We don't tell anyone."
-          }
-        }
-      }
-    },
     "share.answerFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -30737,36 +30278,19 @@
         }
       }
     },
-    "share.stopFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vi kunne ikke stoppe det. Prøv igen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We couldn't stop it. Try again."
-          }
-        }
-      }
-    },
     "friends.sharingInData": {
       "extractionState": "manual",
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deler kalender med"
+            "value": "Venner"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sharing calendars with"
+            "value": "Friends"
           }
         }
       }
@@ -30777,13 +30301,744 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spørgsmål om at dele kalender"
+            "value": "Venneanmodninger"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questions about sharing calendars"
+            "value": "Friend requests"
+          }
+        }
+      }
+    },
+    "friends.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søg efter navn"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search by name"
+          }
+        }
+      }
+    },
+    "friends.searchNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi fandt ingen med det navn"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We found nobody by that name"
+          }
+        }
+      }
+    },
+    "friends.fromGroups": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fra dine grupper"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From your groups"
+          }
+        }
+      }
+    },
+    "friends.isFriend": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ven"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friend"
+          }
+        }
+      }
+    },
+    "friends.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        }
+      }
+    },
+    "friends.sendLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send et link til appen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a link to the app"
+          }
+        }
+      }
+    },
+    "friends.addToGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Føj til en gruppe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to a group"
+          }
+        }
+      }
+    },
+    "friends.searchFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi kunne ikke søge. Prøv igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't search. Try again."
+          }
+        }
+      }
+    },
+    "friends.mutual.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 fælles ven"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 friend in common"
+          }
+        }
+      }
+    },
+    "friends.mutual.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d fælles venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d friends in common"
+          }
+        }
+      }
+    },
+    "friendRequest.askTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj ven"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add friend"
+          }
+        }
+      }
+    },
+    "friendRequest.bringAlong": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag med i en gruppe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bring them into a group"
+          }
+        }
+      }
+    },
+    "friendRequest.promise": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siger %@ ja, bliver I venner og kan se, hvornår hinanden er optaget, men aldrig med hvad."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If %@ says yes, you become friends and see when each other is busy, but never with what."
+          }
+        }
+      }
+    },
+    "friendRequest.ask": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spørg %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask %@"
+          }
+        }
+      }
+    },
+    "friendRequest.yourName": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit navn"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your name"
+          }
+        }
+      }
+    },
+    "friendRequest.yourNameHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Så %@ kan se, hvem der spørger."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So %@ can see who is asking."
+          }
+        }
+      }
+    },
+    "friendRequest.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %@"
+          }
+        }
+      }
+    },
+    "friendRequest.addPromise": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ får besked og kan altid gå ud igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is told, and can always leave again."
+          }
+        }
+      }
+    },
+    "friendRequest.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venneanmodning"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friend request"
+          }
+        }
+      }
+    },
+    "friendRequest.wants": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vil være venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wants to be friends"
+          }
+        }
+      }
+    },
+    "friendRequest.bringsYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Og have dig med i %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "And have you in %@"
+          }
+        }
+      }
+    },
+    "friendRequest.joins": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kommer med i %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You join %@"
+          }
+        }
+      }
+    },
+    "friendRequest.joinsFriends.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 af dem er din ven"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 of them is your friend"
+          }
+        }
+      }
+    },
+    "friendRequest.joinsFriends.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d af dem er dine venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d of them are your friends"
+          }
+        }
+      }
+    },
+    "friendRequest.see": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I ser, hvornår hinanden er optaget"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You see when each other is busy"
+          }
+        }
+      }
+    },
+    "friendRequest.seeNever": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aldrig med hvad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never with what"
+          }
+        }
+      }
+    },
+    "friendRequest.addEachOther": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I kan føje hinanden til grupper"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can add each other to groups"
+          }
+        }
+      }
+    },
+    "friendRequest.addEachOtherTold": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du får besked og kan altid gå ud igen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're told, and can always leave again"
+          }
+        }
+      }
+    },
+    "group.yourFriends": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dine venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your friends"
+          }
+        }
+      }
+    },
+    "group.others": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andre i gruppen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Others in the group"
+          }
+        }
+      }
+    },
+    "group.othersCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles kalendere tæller med, når I finder en dag. Kun venner kan se, hvornår du er optaget."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone's calendar counts when you find a day. Only friends can see when you are busy."
+          }
+        }
+      }
+    },
+    "group.addedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ har tilføjet dig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ added you"
+          }
+        }
+      }
+    },
+    "invite.orLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eller del et link"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or share a link"
+          }
+        }
+      }
+    },
+    "invite.friendsJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dine venner kommer med med det samme og får besked."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your friends join at once, and are told."
+          }
+        }
+      }
+    },
+    "invite.othersAsked": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De får en venneanmodning og kommer med, når de siger ja."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They get a friend request, and join when they say yes."
+          }
+        }
+      }
+    },
+    "invite.added": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De er med i gruppen nu."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They are in the group now."
+          }
+        }
+      }
+    },
+    "invite.addFriends.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj til gruppen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to the group"
+          }
+        }
+      }
+    },
+    "invite.addFriends.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj %d til gruppen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %d to the group"
+          }
+        }
+      }
+    },
+    "friends.clearSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ryd søgningen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the search"
+          }
+        }
+      }
+    },
+    "friendRequest.friendsNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I er venner nu"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're friends now"
+          }
+        }
+      }
+    },
+    "friendRequest.groupFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ er fuld, så du kom ikke med"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is full, so you weren't added"
+          }
+        }
+      }
+    },
+    "friendRequest.groupWaits": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du er med i 20 grupper, og flere kan man ikke være i. %@ venter som en invitation."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're in 20 groups, which is the most you can be in. %@ is waiting as an invitation."
+          }
+        }
+      }
+    },
+    "invite.others": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Others"
           }
         }
       }

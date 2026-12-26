@@ -14,9 +14,9 @@ import { inviteExpiryLabel } from "@/lib/groups";
 import { isNativeApp } from "@/lib/nativeApp";
 
 /**
- * Adding a friend (#226), the way a member is invited: from the contacts (a
- * text with the link), a link to share, or its QR code. Whoever opens it says
- * yes there (pages/FriendLink).
+ * A link to the app for whoever isn't here yet (#226, #334), the way a member is invited:
+ * from the contacts (a text with the link), a link to share, or its QR code. Whoever opens
+ * it says yes to being friends there (pages/FriendLink).
  */
 export default function AddFriendSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   // A new round each time it opens: no link from last time.
@@ -40,7 +40,7 @@ function AddFriend({ open, onClose }: { open: boolean; onClose: () => void }) {
   const canShare = isNativeApp || typeof navigator.share === "function";
 
   return (
-    <Sheet open={open} onClose={onClose} title={words.add} closeLabel={t.common.done}>
+    <Sheet open={open} onClose={onClose} title={t.friends.sendLink} closeLabel={t.common.done}>
       <ListGroup className="mt-0">
         {isNativeApp && (
           <ListRow
@@ -70,7 +70,7 @@ function AddFriend({ open, onClose }: { open: boolean; onClose: () => void }) {
           {t.invite.textFailed}
         </Notice>
       )}
-      {/* Sending it is your yes to sharing (#306), so it is said before there is a link. */}
+      {/* Sending it is your yes to being friends (#306), so it is said before there is a link. */}
       <p className="mt-1.5 px-4 text-xs text-muted-foreground">{words.shares}</p>
       {link.data && (
         <p className="mt-1.5 px-4 text-xs text-muted-foreground">

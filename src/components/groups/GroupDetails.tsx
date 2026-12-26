@@ -24,6 +24,8 @@ import InlineTextEdit from "@/components/InlineTextEdit";
 import EditGroupSheet from "@/components/groups/EditGroupSheet";
 import GroupDescriptionSheet from "@/components/groups/GroupDescriptionSheet";
 import InviteDialog from "@/components/InviteDialog";
+import { PersonRow } from "@/components/groups/PeopleSearch";
+import PersonSheets from "@/components/groups/PersonSheets";
 import PictureButton from "@/components/pictures/PictureButton";
 import { removeGroupPicture, setGroupPicture } from "@/api/pictures";
 import ReportDialog from "@/components/safety/ReportDialog";
@@ -31,8 +33,10 @@ import Avatar from "@/components/ui/Avatar";
 import ConfirmPanel from "@/components/ui/ConfirmPanel";
 import HelpButton from "@/components/ui/HelpButton";
 import { ListGroup, ListRow, ListSwitchRow } from "@/components/ui/ListGroup";
+import { type Face, usePeople } from "@/hooks/usePeople";
+import { usePersonSheets } from "@/hooks/usePersonSheets";
 import { useLang, useT } from "@/i18n/lang";
-import { formatMonthYear } from "@/lib/format";
+import { formatLongDate, formatMonthYear } from "@/lib/format";
 import { MAX_GROUP_NAME_LENGTH } from "@/lib/groups";
 import { MIN_BLIND_GROUP } from "@/lib/blindDates";
 
@@ -117,6 +121,14 @@ export default function GroupDetails({
 
   const centred = layout === "screen";
 
+  // With people who aren't your friends in it (#334), your friends come first and the others
+  // are a list of their own. Before your friends are read, nobody is known not to be one.
+  const { read, share, face } = usePeople();
+  const sheets = usePersonSheets();
+  const others = read ? group.members.filter((m) => !m.isYou && share(m.profileId) !== "on") : [];
+  const near = group.members.filter((m) => !others.includes(m));
+  const membersTitle = others.length > 0 ? t.groupsPage.yourFriends : t.groupsPage.members;
+
   return (
     <>
       {centred ? (
@@ -188,22 +200,23 @@ export default function GroupDetails({
         </div>
       )}
 
+      {group.addedBy && <AddedBy by={group.addedBy} face={face(group.addedBy)} />}
       <ListGroup
         title={
           centred ? (
             <span id={membersHelp} className="flex items-center gap-2">
-              {t.groupsPage.members}
+              {membersTitle}
               <HelpButton label={t.groupsPage.whatMembersSee} anchorId={membersHelp}>
                 {() => t.groupPanel.whatMembersSeeBody}
               </HelpButton>
             </span>
           ) : (
-            t.groupsPage.members
+            membersTitle
           )
         }
         footnote={centred ? undefined : t.groupPanel.whatMembersSeeBody}
       >
-        {group.members.map((m, i) => (
+        {near.map((m, i) => (
           <ListRow
             key={m.profileId}
             leading={<Avatar name={m.name} index={i} size="row" src={m.avatarUrl} />}
@@ -219,6 +232,13 @@ export default function GroupDetails({
           />
         )}
       </ListGroup>
+      {others.length > 0 && (
+        <ListGroup title={t.groupsPage.others} footnote={t.groupsPage.othersCount}>
+          {others.map((m) => (
+            <PersonRow key={m.profileId} person={m} detailed={false} onPress={sheets.open} />
+          ))}
+        </ListGroup>
+      )}
 
       {centred ? (
         <ListGroup>
@@ -321,6 +341,7 @@ export default function GroupDetails({
           onClose={() => setDescribing(false)}
         />
       )}
+      <PersonSheets sheets={sheets} />
       <InviteDialog group={group} open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <ReportDialog
         open={reporting}
@@ -341,5 +362,27 @@ export default function GroupDetails({
         ]}
       />
     </>
+  );
+}
+
+/** The friend who put you in it (#334), for its first week. */
+function AddedBy({ by, face }: { by: NonNullable<Group["addedBy"]>; face: Face }) {
+  const t = useT();
+  const { lang } = useLang();
+  const [before, after] = t.groupsPage.addedYou(face.called).split(face.called);
+  return (
+    <ListGroup>
+      <ListRow
+        leading={<Avatar name={face.name} index={face.index} size="row" src={face.avatarUrl} />}
+        label={
+          <span className="whitespace-normal font-normal">
+            {before}
+            <b>{face.called}</b>
+            {after}
+          </span>
+        }
+        detail={formatLongDate(by.at, lang)}
+      />
+    </ListGroup>
   );
 }

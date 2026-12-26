@@ -10,6 +10,7 @@ import {
   type Invitees,
   looksLikeInviteToken,
   MAX_EMAIL_LOOKUPS_PER_DAY,
+  MAX_GROUP_MEMBERS,
   MAX_PICKED_PER_DAY,
 } from "../_shared/groups.ts";
 import { HttpError } from "../_shared/http.ts";
@@ -63,7 +64,8 @@ export interface ResolvedInvitees {
  * Picked people must be known to the caller (knownPeople) or be found by name (#334);
  * anyone else is dropped without a word, since only a doctored request could name them.
  * Those who aren't friends are asked to be, and `named` says whether the caller has a
- * name to ask by.
+ * name to ask by. Whatever would stop it halfway is said here: no room for the friends
+ * picked, or somebody the caller has blocked. `groupId` is null for a group not made yet.
  *
  * Email addresses are where care is needed: nothing the caller gets back may
  * say whether an address has an account. So their limit counts every lookup
@@ -75,18 +77,31 @@ export async function resolveInvitees(
   profileId: string,
   invitees: Invitees,
   named: boolean,
+  groupId: string | null,
 ): Promise<ResolvedInvitees> {
   const since = new Date(Date.now() - DAY_MS).toISOString();
 
   if (invitees.profileIds.length > 0) {
-    const { count, error } = await db
-      .from("group_invitations")
-      .select("profile_id", { count: "exact", head: true })
-      .eq("invited_by", profileId)
-      .eq("via_email", false)
-      .gt("created_at", since);
-    if (error) throw error;
-    if ((count ?? 0) + invitees.profileIds.length > MAX_PICKED_PER_DAY) {
+    const [invited, added] = await Promise.all([
+      db
+        .from("group_invitations")
+        .select("profile_id", { count: "exact", head: true })
+        .eq("invited_by", profileId)
+        .eq("via_email", false)
+        .gt("created_at", since),
+      // Friends put in at once, who are told of it like of an invitation.
+      db
+        .from("group_members")
+        .select("profile_id", { count: "exact", head: true })
+        .eq("added_by", profileId)
+        .gt("joined_at", since),
+    ]);
+    if (invited.error) throw invited.error;
+    if (added.error) throw added.error;
+    if (
+      (invited.count ?? 0) + (added.count ?? 0) + invitees.profileIds.length >
+      MAX_PICKED_PER_DAY
+    ) {
       throw new HttpError(429, "You have sent too many invitations today. Try again tomorrow.");
     }
   }
@@ -128,7 +143,7 @@ export async function resolveInvitees(
   }
 
   if (invitees.profileIds.length === 0) return { friends: [], others: [], byEmail };
-  const [known, shares, findable] = await Promise.all([
+  const [known, shares, findable, blocked, members] = await Promise.all([
     knownPeople(db, profileId),
     sharesOf(db, profileId),
     db
@@ -136,8 +151,19 @@ export async function resolveInvitees(
       .select("id")
       .in("id", invitees.profileIds)
       .not("findable_since", "is", null),
+    db
+      .from("blocked_people")
+      .select("blocked_id")
+      .eq("blocker_id", profileId)
+      .in("blocked_id", invitees.profileIds),
+    groupId === null
+      ? { data: [{ profile_id: profileId }], error: null }
+      : db.from("group_members").select("profile_id").eq("group_id", groupId),
   ]);
   if (findable.error) throw findable.error;
+  if (blocked.error) throw blocked.error;
+  if (members.error) throw members.error;
+  if (blocked.data.length > 0) throw new HttpError(400, "You have blocked someone you picked.");
   const found = new Set(findable.data.map((p) => p.id as string));
   const picked = invitees.profileIds.filter(
     (id) => id !== profileId && (known.has(id) || found.has(id)),
@@ -146,6 +172,15 @@ export async function resolveInvitees(
   const others = picked.filter((id) => shares.get(id) !== "on");
   if (!named && others.some((id) => !known.has(id))) {
     throw new HttpError(400, "Give yourself a name.");
+  }
+  const inside = new Set(members.data.map((m) => m.profile_id as string));
+  if (inside.size + friends.filter((id) => !inside.has(id)).length > MAX_GROUP_MEMBERS) {
+    throw new HttpError(
+      400,
+      inside.size >= MAX_GROUP_MEMBERS
+        ? "This group is full (20 members)."
+        : "A group holds 20 people. Pick fewer.",
+    );
   }
   const asks = others.filter((id) => !shares.has(id)).length;
   if (asks > 0 && asks > (await asksLeft(db, profileId))) throw tooManyAsks();

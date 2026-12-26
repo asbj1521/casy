@@ -132,6 +132,38 @@ final class GroupsUITests: XCTestCase {
                 .firstMatch.waitForExistence(timeout: 10))
     }
 
+    /// Those who aren't your friends are a list of their own, each with the way to ask, and the
+    /// friend who put you in it is said (#334).
+    @MainActor func testAGroupYouWerePutInShowsYourFriendsAndTheOthers() async throws {
+        try await seed(#"{"friends":[{"profileId":"p-oliver","name":"Oliver"}],"addedBy":true}"#)
+        let app = openGroups()
+        let running = row(app, "Løbeklubben")
+        XCTAssertTrue(running.waitForExistence(timeout: 10))
+        running.tap()
+        let by = app.descendants(matching: .any)["group.addedBy"]
+        XCTAssertTrue(by.waitForExistence(timeout: 10))
+        XCTAssertTrue(by.label.contains("Freja har tilføjet dig"), by.label)
+        let oliver = app.buttons["person.Oliver"]
+        XCTAssertTrue(oliver.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["person.Freja"].exists, "she is your friend")
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("group-others")
+        oliver.tap()
+        let send = app.buttons["ask.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertEqual(send.label, "Spørg Oliver")
+        send.tap()
+        XCTAssertTrue(send.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(oliver.label.contains("Spurgt"), oliver.label)
+    }
+
+    private func seed(_ world: String) async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(world.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
     func testRenamingIsSavedAndShownAtOnce() {
         let app = openFriday()
         row(app, "Rediger gruppe").tap()
@@ -214,16 +246,68 @@ final class GroupsUITests: XCTestCase {
         return app
     }
 
-    func testPeopleFromYourGroupsAreTickedAndSent() {
+    /// A friend is in the group at once (#334).
+    func testFriendsAreTickedAndPutInTheGroup() {
         let app = openInvite()
         let jonas = row(app, "Jonas")
         XCTAssertTrue(jonas.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Fra Fredagsbar"].exists)
-        XCTAssertFalse(app.buttons["Send invitation"].exists, "a send button with nobody picked")
+        let add = app.buttons["Tilføj til gruppen"]
+        XCTAssertFalse(add.exists, "a button with nobody picked")
         jonas.tap()
-        XCTAssertTrue(app.staticTexts["De bliver først medlemmer, når de selv siger ja."].waitForExistence(timeout: 10))
-        app.buttons["Send invitation"].tap()
+        XCTAssertTrue(
+            app.staticTexts["Dine venner kommer med med det samme og får besked."].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("invite-friends")
+        add.tap()
+        XCTAssertTrue(app.staticTexts["De er med i gruppen nu."].waitForExistence(timeout: 10))
+        XCTAssertFalse(jonas.exists, "in it, so not to be picked again")
+    }
+
+    /// Anyone else gets a friend request with the group along: from your groups, or found by name.
+    @MainActor func testOthersAreAskedToBeFriendsAndComeAlong() async throws {
+        try await seed(#"{"friends":[{"profileId":"p-sara","name":"Sara"}]}"#)
+        let app = openInvite()
+        let sara = row(app, "Sara")
+        XCTAssertTrue(sara.waitForExistence(timeout: 10))
+        sara.tap()
+        XCTAssertTrue(
+            app.staticTexts["De får en venneanmodning og kommer med, når de siger ja."].waitForExistence(timeout: 10))
+        let field = app.textFields["people.search"]
+        field.tap()
+        field.typeText("Fred")
+        let frederik = row(app, "Frederik Bak")
+        XCTAssertTrue(frederik.waitForExistence(timeout: 10))
+        frederik.tap()
+        shot("invite-search")
+        app.buttons["people.clear"].tap()
+        // The search is over and he is still there, ticked, to be seen and unticked.
+        XCTAssertTrue(sara.waitForExistence(timeout: 5))
+        XCTAssertTrue(frederik.isSelected, "picked in the search, then out of sight")
+        shot("invite-picked-stranger")
+        app.buttons["Send 2 invitationer"].tap()
         XCTAssertTrue(app.staticTexts["Invitationerne er sendt."].waitForExistence(timeout: 10))
+        XCTAssertTrue(sara.waitForExistence(timeout: 5))
+        XCTAssertTrue(sara.label.contains("Spurgt") || (sara.value as? String ?? "").contains("Spurgt"), sara.label)
+    }
+
+    /// Someone who has asked you is answered first: ticking them would be a yes nobody told you about.
+    @MainActor func testOneWhoHasAskedYouIsAnsweredNotTicked() async throws {
+        try await seed(#"{"friends":[{"profileId":"p-past","name":"Tilde","share":"asks"}]}"#)
+        let app = openInvite()
+        let tilde = app.buttons["person.Tilde"]
+        XCTAssertTrue(tilde.waitForExistence(timeout: 10))
+        XCTAssertTrue(tilde.label.contains("Svar"), tilde.label)
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("invite-asks-you")
+        tilde.tap()
+        XCTAssertTrue(app.staticTexts["Tilde vil være venner"].waitForExistence(timeout: 10))
+        app.buttons["share.yes"].tap()
+        // A friend now, to tick or not.
+        XCTAssertTrue(tilde.waitForNonExistence(timeout: 10))
+        let friend = row(app, "Tilde")
+        XCTAssertTrue(friend.waitForExistence(timeout: 10))
+        XCTAssertFalse(friend.isSelected)
     }
 
     func testALinkIsMadeAndShownAsAQrCode() {

@@ -73,15 +73,6 @@ export function knownPeople(
   return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The friends you share no group with now: everyone else is listed under a group already. */
-export function friendsOutsideGroups<F extends { profileId: string }>(
-  friends: F[],
-  groups: { members: { profileId: string }[] }[],
-): F[] {
-  const inGroups = new Set(groups.flatMap((g) => g.members.map((m) => m.profileId)));
-  return friends.filter((f) => !inGroups.has(f.profileId));
-}
-
 /**
  * Who is in which group, as one string: equal for the same memberships in
  * any order. A change means some group's calendars need fetching again (a new
@@ -145,6 +136,16 @@ export function groupSwipe(
 ): "delete-alone" | "delete-for-all" | "leave" {
   if (group.members.length <= 1) return "delete-alone";
   return group.createdBy === youId ? "delete-for-all" : "leave";
+}
+
+/** Whether a name has these words in it, whatever its accents: "soren" finds Sören. */
+export function nameMatches(name: string, words: string): boolean {
+  const plain = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase();
+  return plain(name).includes(plain(words.trim()));
 }
 
 /** What each is called under their face: the first name, or the whole one where two share it. */

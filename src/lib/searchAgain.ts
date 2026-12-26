@@ -25,21 +25,25 @@ interface AnsweredDate {
  * Everyone's busy time, with their answers to the vote's dates added to it. The
  * answers of those who aren't your friends have a name and their times don't
  * (unnamed.ts), so each such person's answers go to one of the unnamed: how many
- * can't is then right, and nobody is told which times are whose.
+ * can't is then right, and nobody is told which times are whose. With more of them than
+ * times (one has no calendar), some share: no answer is lost.
  */
 export function withAnswers(participants: Participant[], dates: AnsweredDate[]): Participant[] {
-  const known = new Set(participants.map((p) => p.profileId));
-  const rest = [...new Set(dates.flatMap((d) => Object.keys(d.answers)))]
-    .filter((id) => !known.has(id))
+  const unnamed = participants.filter((p) => isUnnamed(p.profileId));
+  const strangers = new Set(unnamed.flatMap((p) => p.among ?? []));
+  const answering = [...new Set(dates.flatMap((d) => Object.keys(d.answers)))]
+    .filter((id) => strangers.has(id))
     .sort();
-  const unnamed = participants.filter((p) => isUnnamed(p.profileId)).map((p) => p.profileId);
-  const answersAs = new Map(unnamed.map((id, i) => [id, rest[i]]));
+  const answersOf = (p: Participant) => {
+    const place = unnamed.indexOf(p);
+    return place < 0 ? [p.profileId] : answering.filter((_, i) => i % unnamed.length === place);
+  };
   return participants.map((p) => {
-    const id = answersAs.has(p.profileId) ? answersAs.get(p.profileId) : p.profileId;
+    const ids = answersOf(p);
     const answered = dates.flatMap((d): BusyInterval[] => {
-      const answer = id === undefined ? undefined : d.answers[id];
-      if (answer === "declined") return [{ start: d.start, end: d.end, priority: "never" }];
-      if (answer === "maybe") return [{ start: d.start, end: d.end, priority: "skip" }];
+      const answers = ids.map((id) => d.answers[id]);
+      if (answers.includes("declined")) return [{ start: d.start, end: d.end, priority: "never" }];
+      if (answers.includes("maybe")) return [{ start: d.start, end: d.end, priority: "skip" }];
       return [];
     });
     return answered.length > 0 ? { ...p, busy: [...p.busy, ...answered] } : p;

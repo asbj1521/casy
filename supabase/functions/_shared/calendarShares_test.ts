@@ -26,6 +26,7 @@ import {
   removeFriend,
 } from "../groups/friends.ts";
 import { resolveInvitees, sendInvites } from "../groups/invitations.ts";
+import { groupForFriends } from "../groups/planWith.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [ME, IDA, BO, EVA] = [id(1), id(2), id(3), id(4)];
@@ -45,7 +46,7 @@ const row = (asker: string, other: string, more: Partial<ShareRow> = {}): ShareR
 });
 
 /** Tables in memory, with the filters the code uses really applied. `asked` is every id a read asked for. */
-function memory(tables: Record<string, Row[]>) {
+function memory(tables: Record<string, Row[]>, answers: Record<string, unknown> = {}) {
   const asked = new Set<string>();
   const at = (r: Row, path: string): unknown =>
     path.split(".").reduce<unknown>((v, k) => (v as Row | undefined)?.[k], r);
@@ -60,6 +61,8 @@ function memory(tables: Record<string, Row[]>) {
     const condition = (text: string): ((r: Row) => boolean) => {
       const there = /^(.+)\.not\.is\.null$/.exec(text)?.[1].replace("->", ".");
       if (there) return (r) => (at(r, there) ?? null) !== null;
+      const among = /^(\w+)\.in\.\((.*)\)$/.exec(text);
+      if (among) return (r) => among[2].split(",").includes(String(at(r, among[1])));
       const [, path, value] = /^(\w+)\.eq\.(.+)$/.exec(text)!;
       return (r) => at(r, path) === value;
     };
@@ -79,11 +82,12 @@ function memory(tables: Record<string, Row[]>) {
       gt: (path: string, value: string) => keep((r) => time(r, path) > Date.parse(value)),
       lt: (path: string, value: string) => keep((r) => time(r, path) < Date.parse(value)),
       or: (text: string) => {
-        const parts = text.match(/and\([^)]*\)|[^,]+/g)!;
+        // A comma inside a list's own brackets parts nothing.
+        const parts = text.match(/and\((?:[^()]|\([^)]*\))*\)|(?:[^,()]|\([^)]*\))+/g)!;
         const any = parts.map((part) => {
           const all = part
-            .replace(/^and\(|\)$/g, "")
-            .split(",")
+            .replace(/^and\((.*)\)$/, "$1")
+            .match(/(?:[^,()]|\([^)]*\))+/g)!
             .map(condition);
           return (r: Row) => all.every((test) => test(r));
         });
@@ -116,14 +120,14 @@ function memory(tables: Record<string, Row[]>) {
     };
     return query;
   };
-  // add_friend_to_group, as the database would answer; tried for real in no test here.
+  // add_friend_to_group, as the database would answer (`answers` by group); tried for real in no test here.
   const adds: string[] = [];
   const rpc = (
     _: string,
     a: { p_group_id: string; p_by: string; p_friend: string; p_yes: boolean },
   ) => {
     adds.push(`${a.p_by} puts ${a.p_friend} in ${a.p_group_id}${a.p_yes ? ", who said yes" : ""}`);
-    return Promise.resolve({ data: "added", error: null });
+    return Promise.resolve(answers[a.p_group_id] ?? { data: "added", error: null });
   };
   return { db: { from, rpc } as unknown as Db, tables, asked, adds };
 }
@@ -220,7 +224,7 @@ Deno.test("a question about a group: one yes is friends and in it (#334)", async
   await askToShare(db, ME, IDA, { groupId: "g" });
   assertEquals(await groupsOffered(db, IDA), new Map([[ME, "g"]]));
   assertEquals(await groupsOffered(db, ME), new Map());
-  assertEquals(await answerShare(db, IDA, ME, true, "g"), "g");
+  assertEquals(await answerShare(db, IDA, ME, true, "g"), { joinedId: "g" });
   assertEquals(adds, [`${ME} puts ${IDA} in g, who said yes`]);
   // An app that didn't show the group says yes to being friends only.
   await askToShare(db, ME, BO, { groupId: "g" });
@@ -228,8 +232,23 @@ Deno.test("a question about a group: one yes is friends and in it (#334)", async
   assertEquals(adds.pop(), `${ME} puts ${BO} in g`);
   // A no puts nobody in anything.
   await askToShare(db, ME, EVA, { groupId: "g" });
-  assertEquals(await answerShare(db, EVA, ME, false, "g"), null);
+  assertEquals(await answerShare(db, EVA, ME, false, "g"), {});
   assertEquals([adds.length, (await groupsOffered(db, EVA)).size], [1, 0]);
+});
+
+Deno.test("a yes that couldn't put you in the group makes you friends, and says why", async () => {
+  const { db } = memory(
+    { friends: friendsWith(IDA, BO) },
+    {
+      full: { data: null, error: { code: "23514", message: "This group is full (20 members)." } },
+      many: { data: "invited", error: null },
+    },
+  );
+  await askToShare(db, ME, IDA, { groupId: "full" });
+  assertEquals(await answerShare(db, IDA, ME, true, "full"), { missed: "full" });
+  await askToShare(db, ME, BO, { groupId: "many" });
+  assertEquals(await answerShare(db, BO, ME, true, "many"), { missed: "invited" });
+  assertEquals([...(await sharesOf(db, ME)).values()], ["on", "on"]);
 });
 
 Deno.test("a friend is put in the group, and asking back settles both groups", async () => {
@@ -320,7 +339,7 @@ Deno.test(
       profiles: [{ id: EVA, findable_since: null }],
     });
     const pick = { profileIds: [IDA, BO, EVA], emails: [] };
-    await sendInvites(db, "g", ME, await resolveInvitees(db, ME, pick, true));
+    await sendInvites(db, "g", ME, await resolveInvitees(db, ME, pick, true, "g"));
     assertEquals(adds, [`${ME} puts ${IDA} in g`]);
     assertEquals(
       [...(await sharesOf(db, ME))],
@@ -332,6 +351,40 @@ Deno.test(
     assertEquals(tables.calendar_shares.at(-1)?.group_id, "g");
   },
 );
+
+Deno.test("inviting is refused before anyone is added, never halfway", async () => {
+  const inGroup = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ group_id: "g", profile_id: id(200 + i) }));
+  const world = () =>
+    memory({
+      friends: friendsWith(IDA, BO, EVA),
+      calendar_shares: [row(ME, IDA, { agreed_at: ago(0) }), row(ME, BO, { agreed_at: ago(0) })],
+      group_members: inGroup(19),
+    });
+  const { db, tables } = world();
+  const pick = (...profileIds: string[]) =>
+    resolveInvitees(db, ME, { profileIds, emails: [] }, true, "g");
+  assertEquals((await pick(IDA)).friends, [IDA]);
+  await assertRejects(() => pick(IDA, BO), Error, "Pick fewer");
+  // Asked, not added: there is no telling who is in it by the time they answer.
+  assertEquals((await pick(EVA)).others, [EVA]);
+  tables.group_members.push({ group_id: "g", profile_id: id(300) });
+  await assertRejects(() => pick(IDA), Error, "full");
+  tables.group_members.length = 0;
+  tables.blocked_people.push({ blocker_id: ME, blocked_id: EVA });
+  await assertRejects(() => pick(IDA, EVA), Error, "blocked");
+  // Friends added at once count towards the day too.
+  tables.blocked_people.length = 0;
+  tables.group_members.push(
+    ...Array.from({ length: 50 }, (_, i) => ({
+      group_id: `g${i}`,
+      profile_id: IDA,
+      added_by: ME,
+      joined_at: ago(DAY / 2),
+    })),
+  );
+  await assertRejects(() => pick(BO), Error, "too many invitations");
+});
 
 Deno.test("a day's questions have an end", async () => {
   const others = Array.from({ length: MAX_ASKS_PER_DAY + 1 }, (_, i) => id(100 + i));
@@ -527,11 +580,35 @@ Deno.test("a link answers a question between you, also one with a no", async () 
   assertEquals([tables.calendar_shares.length, tables.calendar_shares[0].asked_by], [1, ME]);
 });
 
-Deno.test("an older link, or an older app, makes friends only", async () => {
-  const { db, tables } = memory({ blocked_people: [], calendar_shares: [] });
-  await addFriendByLink(db, IDA, await linkOf(db, tables, false), true);
+Deno.test("a link that didn't say what a yes means asks whoever made it", async () => {
+  const { db, tables } = memory({ profiles: [], blocked_people: [], calendar_shares: [] });
+  const token = await linkOf(db, tables, false);
+  // An older app, whose page didn't say so either: you only know each other.
+  await addFriendByLink(db, BO, token, false);
   assertEquals((await sharesOf(db, ME)).size, 0);
   assertEquals(tables.friends.length, 2);
+  await addFriendByLink(db, IDA, token, true);
+  assertEquals([...(await sharesOf(db, ME))], [[IDA, "asks"]]);
+});
+
+Deno.test("only friends are put in a plan, not someone you just know (#334)", async () => {
+  const everyone = [ME, IDA].map((profile_id) => ({ profile_id }));
+  const { db } = memory({
+    blocked_people: [],
+    friends: [{ profile_id: ME, friend_id: BO }],
+    calendar_shares: [row(IDA, ME, { agreed_at: ago(0) }), row(ME, EVA)],
+    group_members: [
+      { profile_id: ME, friend_groups: { id: "plan", hidden: true, group_members: everyone } },
+    ],
+  });
+  assertEquals(await groupForFriends(db, ME, "Mia", [IDA], "da"), "plan");
+  for (const picked of [[BO], [EVA], [IDA, BO]]) {
+    await assertRejects(
+      () => groupForFriends(db, ME, "Mia", picked, "da"),
+      Error,
+      "You can only plan with your friends.",
+    );
+  }
 });
 
 Deno.test(

@@ -325,7 +325,7 @@ struct TogetherPeople: View {
     private func under(_ n: Int) -> CGFloat {
         CGFloat(n) * Self.step + (model.row.isEmpty || model.others.isEmpty || n < model.row.count ? 0 : Self.gap)
     }
-    private var groupsTall: CGFloat { CGFloat(model.groups.count + 1) * Self.step - (Self.step - Self.big) + 2 * Self.pad }
+    private var groupsTall: CGFloat { CGFloat(model.pickable.count + 1) * Self.step - (Self.step - Self.big) + 2 * Self.pad }
 
     private var size: CGSize {
         switch place {
@@ -593,7 +593,7 @@ struct TogetherPeople: View {
     private func groups(_ size: CGSize) -> some View {
         let tall = max(18, size.height - note - Self.step)
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: Self.step - Self.big) { ForEach(model.groups) { tile($0) } }
+            VStack(spacing: Self.step - Self.big) { ForEach(model.pickable) { tile($0) } }
                 .padding(.vertical, Self.pad)
         }
         .scrollBounceBehavior(.basedOnSize)

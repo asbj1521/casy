@@ -2,116 +2,97 @@ import { useId, useState } from "react";
 import { Mail, Plus, X } from "lucide-react";
 
 import type { Invitees } from "@/api/groups";
+import { RowPill } from "@/components/groups/PeopleSearch";
 import Avatar from "@/components/ui/Avatar";
 import { FIELD } from "@/components/ui/field";
 import GlassButton from "@/components/ui/GlassButton";
 import { ListGroup, ListPickRow, ListRow } from "@/components/ui/ListGroup";
 import { type EmailEntry } from "@/hooks/useEmailEntry";
+import type { Invite } from "@/hooks/useInvite";
+import type { Someone } from "@/hooks/usePeople";
 import { useT } from "@/i18n/lang";
-import { looksLikeEmail, type KnownPerson } from "@/lib/groups";
+import { looksLikeEmail } from "@/lib/groups";
 
-/** Past this many people, a search box keeps the list usable. */
-const FILTER_FROM = 8;
-/** Folded on a phone (#227): this many show, with the rest behind "Vis alle". */
+/** Folded (#227): this many show, with the rest behind "Vis alle". */
 const FOLDED_TO = 4;
 
-/** The people to tick; `folded` shows the first few, and anyone picked, until asked for all. */
-export function PeopleList({
-  people,
-  invited = [],
-  allInWhenEmpty = false,
-  folded = false,
-  value,
-  onChange,
+/** Somebody to tick; asked already, only said so; or, asking you, to answer first. */
+export function PersonPick({
+  person,
+  index,
+  invite,
 }: {
-  people: KnownPerson[];
-  invited?: string[];
-  allInWhenEmpty?: boolean;
-  folded?: boolean;
-  value: Invitees;
-  onChange: (value: Invitees) => void;
+  person: Someone;
+  index: number;
+  invite: Invite;
 }) {
   const t = useT();
-  const [filter, setFilter] = useState("");
-  const [all, setAll] = useState(false);
-  const invitedSet = new Set(invited);
-  const needle = filter.trim().toLowerCase();
-  const matching = needle ? people.filter((p) => p.name.toLowerCase().includes(needle)) : people;
-  const count = value.profileIds.length + value.emails.length;
-  const canFold = folded && people.length > FOLDED_TO;
-  const shut = canFold && !all;
-  const shown = shut
-    ? matching.filter((p, i) => i < FOLDED_TO || value.profileIds.includes(p.profileId))
-    : matching;
-  const searchable = people.length > FILTER_FROM && !shut;
-
-  function toggle(profileId: string) {
-    const picked = value.profileIds.includes(profileId);
-    onChange({
-      ...value,
-      profileIds: picked
-        ? value.profileIds.filter((id) => id !== profileId)
-        : [...value.profileIds, profileId],
-    });
-  }
-
-  if (people.length === 0) {
+  const id = person.profileId;
+  const picked = invite.invitees.profileIds.includes(id);
+  const waiting = invite.waiting(id);
+  const leading = <Avatar name={person.name} index={index} size="row" src={person.avatarUrl} />;
+  const detail = person.groupNames?.length
+    ? t.invite.from(person.groupNames.join(", "))
+    : person.mutual
+      ? t.friends.mutual(person.mutual)
+      : undefined;
+  if (invite.asksYou(id)) {
     return (
-      <p className="mt-6 px-4 text-xs text-muted-foreground">
-        {allInWhenEmpty ? t.invite.allIn : t.invite.peopleEmpty}
-      </p>
+      <ListRow
+        leading={leading}
+        label={person.name}
+        detail={detail}
+        onClick={() => invite.answer(person)}
+        trailing={<RowPill>{t.share.answer}</RowPill>}
+      />
     );
   }
   return (
-    <>
-      {searchable && (
-        <input
-          type="search"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-          placeholder={t.invite.filter}
-          aria-label={t.invite.filter}
-          className={`${FIELD} mt-6`}
+    <ListPickRow
+      type="checkbox"
+      checked={picked}
+      disabled={!!waiting}
+      onChange={() => invite.toggle(person)}
+      leading={leading}
+      label={person.name}
+      detail={detail}
+      value={waiting}
+    />
+  );
+}
+
+/** People to tick: the first few, and anyone picked, until asked for all. */
+export function PeopleList({
+  title,
+  people,
+  note,
+  invite,
+}: {
+  title: string;
+  people: Someone[];
+  /** What happens to them, said once one is picked. */
+  note: string;
+  invite: Invite;
+}) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  if (people.length === 0) return null;
+  const picked = (p: Someone) => invite.invitees.profileIds.includes(p.profileId);
+  const shown = all ? people : people.filter((p, i) => i < FOLDED_TO || picked(p));
+  return (
+    <ListGroup title={title} footnote={people.some(picked) ? note : undefined}>
+      {shown.map((p, i) => (
+        <PersonPick key={p.profileId} person={p} index={i} invite={invite} />
+      ))}
+      {people.length > FOLDED_TO && (
+        <ListRow
+          tone="primary"
+          label={all ? t.invite.showFewer : t.invite.showAll(people.length)}
+          expanded={all}
+          onClick={() => setAll(!all)}
         />
       )}
-      <ListGroup
-        title={t.invite.people}
-        footnote={count > 0 ? t.invite.consent : undefined}
-        className={searchable ? "mt-3" : undefined}
-      >
-        {shown.map((p, i) => {
-          const already = invitedSet.has(p.profileId);
-          return (
-            <ListPickRow
-              key={p.profileId}
-              type="checkbox"
-              checked={value.profileIds.includes(p.profileId)}
-              disabled={already}
-              onChange={() => toggle(p.profileId)}
-              leading={<Avatar name={p.name} index={i} size="row" src={p.avatarUrl} />}
-              label={p.name}
-              detail={
-                p.groupNames.length > 0 ? t.invite.from(p.groupNames.join(", ")) : t.invite.fromPast
-              }
-              value={already ? t.invite.invited : undefined}
-            />
-          );
-        })}
-        {shown.length === 0 && <ListRow label={t.invite.noMatch} />}
-        {canFold && (
-          <ListRow
-            tone="primary"
-            label={all ? t.invite.showFewer : t.invite.showAll(people.length)}
-            expanded={all}
-            onClick={() => {
-              setAll(!all);
-              setFilter("");
-            }}
-          />
-        )}
-      </ListGroup>
-    </>
+    </ListGroup>
   );
 }
 

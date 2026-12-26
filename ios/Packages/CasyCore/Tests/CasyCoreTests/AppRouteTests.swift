@@ -18,6 +18,7 @@ import Testing
     #expect(appRoute("/profile/friends") == .profile("friends"))
     #expect(appRoute("/profile/friends?with=p-1") == .together("p-1"))
     #expect(appRoute("/profile/friends?with=") == .profile("friends"))
+    #expect(appRoute("/profile/friends?from=p-1") == .profile("friends:p-1"))
     #expect(appRoute("/profile/password?password=new") == .profile("newPassword"))
     #expect(appRoute("/blind/b-1") == .blind("b-1"))
     #expect(appRoute("/plan/g-1") == .plan(group: "g-1", day: nil))

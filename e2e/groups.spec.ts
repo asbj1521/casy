@@ -82,19 +82,23 @@ test.describe("a group on a phone (#227)", () => {
     await expect.poll(() => backend.calls.some((c) => c.body.action === "leave")).toBe(true);
   });
 
-  test("inviting shows email and link first, and folds a long list of people", async ({
+  test("inviting shows your friends first, folded when they are many, and links under them", async ({
     page,
     backend,
   }) => {
     backend.world.friends = ["Ane", "Bo", "Carl", "Dan", "Eva", "Finn"].map((name) => ({
       profileId: `p-${name}`,
       name,
+      share: "on" as const,
     }));
+    // Nobody else to pick.
+    backend.world.groups[0].members = backend.world.groups[0].members.filter((m) => m.isYou);
     await page.goto("/groups/g-running");
     await page.getByRole("button", { name: /Invitér folk/ }).click();
     const sheet = page.getByRole("dialog", { name: "Invitér til Løbeklubben" });
     const words = (await sheet.textContent()) ?? "";
-    expect(words.indexOf("Med e-mail")).toBeLessThan(words.indexOf("Folk fra dine grupper"));
+    expect(words.indexOf("Dine venner")).toBeGreaterThan(-1);
+    expect(words.indexOf("Dine venner")).toBeLessThan(words.indexOf("Med e-mail"));
 
     await expect(sheet.getByRole("checkbox")).toHaveCount(4);
     await sheet.getByRole("button", { name: /^Vis alle/ }).click();
@@ -112,38 +116,10 @@ test.describe("a group on a phone (#227)", () => {
     await page.getByRole("button", { name: "Næste" }).click();
     const sheet = page.getByRole("dialog", { name: "Invitér til Fredagsfilm" });
     await sheet.getByRole("checkbox").first().check();
-    await sheet.getByRole("button", { name: "Send invitation" }).click();
+    await sheet.getByRole("button", { name: "Tilføj til gruppen" }).click();
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-  });
-
-  test("friends have their own screen, not a place among the groups", async ({ page, backend }) => {
-    backend.world.friends = [{ profileId: "p-past", name: "Tilde" }];
-    await page.goto("/?profile");
-    await page.getByRole("link", { name: "Venner", exact: true }).click();
-    await expect(page).toHaveURL(/\?profile=friends$/);
-    // People still in a group are here too, but only those from gone ones can go.
-    await page.getByRole("button", { name: "Jonas", exact: true }).click();
-    const jonas = page.getByRole("dialog", { name: "Jonas" });
-    await expect(jonas.getByText("Gennem jeres gruppe")).toBeVisible();
-    await expect(jonas.getByRole("button", { name: "Fjern ven" })).toHaveCount(0);
-    await jonas.getByRole("button", { name: "Færdig" }).click();
-    await expect(jonas).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Tilde", exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Tilde" })
-      .getByRole("button", { name: "Fjern ven" })
-      .click();
-    await page
-      .getByRole("dialog", { name: "Er du sikker?" })
-      .getByRole("button", { name: "Fjern" })
-      .click();
-    await expect(page.getByRole("button", { name: "Tilde", exact: true })).toHaveCount(0);
-
-    await page.goto("/groups");
-    await expect(page.getByText("Venner fra tidligere grupper")).toHaveCount(0);
   });
 });
 
@@ -253,21 +229,90 @@ test("a new group is named, then invited to, then opened (#153)", async ({ page,
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("people picked in the invite get an invitation, and show as invited", async ({
-  page,
-  backend,
-}) => {
+async function openInvite(page: Page) {
   await page.goto("/groups/g-running");
   await page
     .getByRole("button", { name: /Invitér folk/ })
     .first()
     .click();
-  const sheet = page.getByRole("dialog", { name: "Invitér til Løbeklubben" });
+  return page.getByRole("dialog", { name: "Invitér til Løbeklubben" });
+}
+
+test("friends picked in the invite are in the group at once (#334)", async ({ page, backend }) => {
+  const sheet = await openInvite(page);
   // A tap on the row picks the person: a tick at its end, a real checkbox over it.
   await sheet.getByRole("checkbox", { name: /^Emil/ }).check();
-  await sheet.getByRole("button", { name: "Send invitation" }).click();
+  await expect(sheet.getByText(/^Dine venner kommer med med det samme/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Tilføj til gruppen" }).click();
+  await expect(sheet.getByText("De er med i gruppen nu.")).toBeVisible();
+  // In it, so not there to pick again.
+  await expect(sheet.getByRole("checkbox", { name: /^Emil/ })).toHaveCount(0);
+  expect(backend.calls.find((c) => c.body.action === "invite-members")?.body).toMatchObject({
+    profileIds: ["p-emil"],
+  });
+});
+
+test("anyone else is asked to be friends and come along, also found by name (#334)", async ({
+  page,
+  backend,
+}) => {
+  backend.world.friends = backend.world.friends.filter((f) => f.name !== "Sara");
+  const sheet = await openInvite(page);
+  await sheet.getByRole("checkbox", { name: /^Sara/ }).check();
+  await expect(sheet.getByText(/^De får en venneanmodning/)).toBeVisible();
+  await sheet.getByRole("textbox", { name: "Søg efter navn" }).fill("Fred");
+  await sheet.getByRole("checkbox", { name: /^Frederik Bak/ }).check();
+  await sheet.getByRole("button", { name: "Ryd søgningen" }).click();
+  // The search is over and he is still there, to be seen and unticked.
+  const frederik = sheet.getByRole("checkbox", { name: /^Frederik Bak/ });
+  await expect(frederik).toBeChecked();
+  await sheet.getByRole("button", { name: "Send 2 invitationer" }).click();
   await expect(sheet.getByText("Invitationerne er sendt.")).toBeVisible();
-  expect(backend.calls.find((c) => c.body.action === "invite-members")).toBeTruthy();
+  // Waiting for her answer, so nothing to pick.
+  await expect(sheet.getByRole("checkbox", { name: /^Sara/ })).toBeDisabled();
+});
+
+test("someone who has asked you is answered in the invite, never ticked (#334)", async ({
+  page,
+  backend,
+}) => {
+  backend.world.friends.push({ profileId: "p-past", name: "Tilde", share: "asks" });
+  const sheet = await openInvite(page);
+  await sheet.getByRole("checkbox", { name: /^Emil/ }).check();
+  await expect(sheet.getByRole("checkbox", { name: /^Tilde/ })).toHaveCount(0);
+  await sheet.getByRole("button", { name: /^Tilde.*Svar/ }).click();
+  const answer = page.getByRole("dialog", { name: "Venneanmodning" });
+  await expect(answer.getByText("Tilde vil være venner")).toBeVisible();
+  await answer.getByRole("button", { name: "Bliv venner" }).click();
+  await expect(answer).toHaveCount(0);
+  // A friend now, to tick or not; nothing was sent meanwhile.
+  await expect(sheet.getByRole("checkbox", { name: /^Tilde/ })).not.toBeChecked();
+  await expect(sheet.getByRole("checkbox", { name: /^Emil/ })).toBeChecked();
+  expect(backend.calls.some((c) => c.body.action === "invite-members")).toBe(false);
+});
+
+test("a group you were put in says who did it, and lists those who aren't your friends (#334)", async ({
+  page,
+  backend,
+}) => {
+  backend.world.friends = backend.world.friends.filter((f) => f.name !== "Oliver");
+  backend.world.groups[1].addedBy = {
+    profileId: "p-freja",
+    name: "Freja",
+    at: "2026-10-07T07:10:00.000Z",
+  };
+  await page.goto("/groups/g-running");
+  await expect(page.getByText("Freja har tilføjet dig")).toBeVisible();
+  await expect(page.getByText(/^Alles kalendere tæller med/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Freja/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Oliver.*Tilføj/ }).click();
+  const ask = page.getByRole("dialog", { name: "Tilføj ven" });
+  await ask.getByRole("button", { name: "Spørg Oliver" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.getByText("Spurgt")).toBeVisible();
+  expect(backend.calls.find((c) => c.body.action === "share-ask")?.body).toMatchObject({
+    profileId: "p-oliver",
+  });
 });
 
 /**
@@ -342,51 +387,6 @@ test.describe("in the app", () => {
   });
 });
 
-test.describe("friends from groups since gone (#222)", () => {
-  test("can be invited again", async ({ page, backend }) => {
-    backend.world.friends = [{ profileId: "p-past", name: "Tilde" }];
-    // Offered when inviting, though no group of yours holds them any more.
-    await page.goto("/groups/g-running");
-    await page
-      .getByRole("button", { name: /Invitér folk/ })
-      .first()
-      .click();
-    const sheet = page.getByRole("dialog", { name: "Invitér til Løbeklubben" });
-    await sheet.getByRole("checkbox", { name: /^Tilde/ }).check();
-    await expect(sheet.getByText("Din ven")).toBeVisible();
-    await sheet.getByRole("button", { name: "Send invitation" }).click();
-    await expect
-      .poll(() => backend.calls.find((c) => c.body.action === "invite-members")?.body)
-      .toMatchObject({ profileIds: ["p-past"] });
-  });
-
-  test("can be removed", async ({ page, backend }) => {
-    backend.world.friends = [{ profileId: "p-past", name: "Tilde" }];
-    await page.goto("/?profile=friends");
-    await page.getByRole("button", { name: "Tilde", exact: true }).click();
-    await page.getByRole("button", { name: "Fjern ven" }).click();
-    await expect(page.getByText(/^Fjern Tilde\?/)).toBeVisible();
-    await page.getByRole("button", { name: "Fjern", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Tilde", exact: true })).toHaveCount(0);
-    expect(backend.calls.find((c) => c.body.action === "remove-friend")?.body).toMatchObject({
-      profileId: "p-past",
-    });
-  });
-
-  test("someone still in a group of yours isn't listed apart", async ({ page, backend }) => {
-    const member = backend.world.groups[0].members.find((m) => !m.isYou)!;
-    backend.world.friends = [{ profileId: member.profileId, name: member.name }];
-    await page.goto("/groups");
-    await expect(
-      page
-        .getByRole("button", { name: /Fredagsbar/ })
-        .or(page.getByRole("link", { name: /Fredagsbar/ }))
-        .first(),
-    ).toBeVisible();
-    await expect(page.getByText("Venner fra tidligere grupper")).toHaveCount(0);
-  });
-});
-
 test.describe("swiping a group in the list (#223)", () => {
   async function swipe(page: import("@playwright/test").Page, name: RegExp) {
     const row = page.getByRole("link", { name });
@@ -450,201 +450,5 @@ test.describe("swiping a group in the list (#223)", () => {
     await page.goto("/groups");
     await page.getByRole("link", { name: /^Fredagsbar/ }).click();
     await expect(page).toHaveURL(/g-friday/);
-  });
-});
-
-test.describe("sharing calendars with a friend (#306)", () => {
-  const past = { profileId: "p-past", name: "Tilde" };
-
-  test("a friend is asked from their sheet", async ({ page, backend }) => {
-    backend.world.friends = [past];
-    await page.goto("/?profile=friends");
-    await page.getByRole("button", { name: "Tilde", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "Tilde" });
-    await sheet.getByRole("button", { name: "Spørg" }).click();
-    // What a yes would mean, before anything is sent.
-    expect(backend.calls.some((c) => c.body.action === "share-ask")).toBe(false);
-    await page
-      .getByRole("dialog", { name: "Del kalender" })
-      .getByRole("button", { name: "Spørg" })
-      .click();
-    await expect(sheet.getByText("Spurgt")).toBeVisible();
-    expect(backend.calls.find((c) => c.body.action === "share-ask")?.body).toMatchObject({
-      profileId: "p-past",
-    });
-  });
-
-  test("one who asks is counted on the way in", async ({ page, backend }) => {
-    backend.world.friends = [{ ...past, share: "asks" }];
-    backend.world.invitations = [];
-    await page.goto("/");
-    await expect(
-      page.getByRole("button", { name: "Profil" }).getByLabel("1 venter på dit svar"),
-    ).toBeVisible();
-  });
-
-  test("one who asks is answered, and goes back among the faces", async ({ page, backend }) => {
-    backend.world.friends = [{ ...past, share: "asks" }];
-    await page.goto("/?profile=friends");
-    const ask = page.getByRole("button", { name: "Tilde vil dele kalender" });
-    await expect(page.getByRole("button", { name: "Tilde", exact: true })).toHaveCount(0);
-    await ask.click();
-    const question = page.getByRole("dialog", { name: "Del kalender" });
-    await expect(question.getByText("Tilde vil dele kalender med dig")).toBeVisible();
-    await question.getByRole("button", { name: "Del kalender" }).click();
-    await expect(question).toHaveCount(0);
-    await expect(ask).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Tilde", exact: true })).toBeVisible();
-    expect(backend.calls.find((c) => c.body.action === "share-answer")?.body).toMatchObject({
-      yes: true,
-    });
-  });
-
-  test("sharing is stopped from the friend's sheet, asked first", async ({ page, backend }) => {
-    backend.world.friends = [{ ...past, share: "on" }];
-    await page.goto("/?profile=friends");
-    await page.getByRole("button", { name: "Tilde", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "Tilde" });
-    const sharing = sheet.getByRole("switch", { name: "Deler kalender" });
-    await expect(sharing).toBeChecked();
-    await sharing.click();
-    expect(backend.calls.some((c) => c.body.action === "share-stop")).toBe(false);
-    await page
-      .getByRole("dialog", { name: "Er du sikker?" })
-      .getByRole("button", { name: "Stop" })
-      .click();
-    await expect(sheet.getByText("Deler ikke kalender")).toBeVisible();
-    expect(backend.calls.find((c) => c.body.action === "share-stop")?.body).toMatchObject({
-      profileId: "p-past",
-    });
-  });
-
-  test("a no leaves them a friend", async ({ page, backend }) => {
-    backend.world.friends = [{ ...past, share: "asks" }];
-    await page.goto("/?profile=friends");
-    await page.getByRole("button", { name: "Tilde vil dele kalender" }).click();
-    await page
-      .getByRole("dialog", { name: "Del kalender" })
-      .getByRole("button", { name: "Nej tak" })
-      .click();
-    await expect(page.getByRole("button", { name: "Tilde", exact: true })).toBeVisible();
-    expect(backend.calls.find((c) => c.body.action === "share-answer")?.body).toMatchObject({
-      yes: false,
-    });
-  });
-
-  test("a friend's sheet leads to the group you share", async ({ page }) => {
-    await page.goto("/?profile=friends");
-    await page.getByRole("button", { name: "Jonas", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "Jonas" });
-    await sheet.getByRole("link", { name: "Fredagsbar" }).click();
-    await expect(sheet).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Fredagsbar" })).toBeVisible();
-  });
-});
-
-test.describe("adding a friend by link (#226)", () => {
-  const added = (c: { body: Record<string, unknown> }) => c.body.action === "add-friend";
-
-  test("the Venner screen makes a link to send", async ({ page, backend }) => {
-    await page.goto("/?profile=friends");
-    await page.getByRole("button", { name: "Tilføj en ven" }).click();
-    const sheet = page.getByRole("dialog", { name: "Tilføj en ven" });
-    await sheet.getByRole("button", { name: "Lav et link" }).click();
-    // Sending it is a yes to sharing, so that is said before there is a link.
-    await expect(sheet.getByText(/^Siger din ven ja, ser I også/)).toBeVisible();
-    await expect(sheet.getByText("casy.app/friend/test-friend-token")).toBeVisible();
-    expect(backend.calls.find((c) => c.body.action === "friend-link")?.body).toMatchObject({
-      share: true,
-    });
-  });
-
-  test("a tap on the link's page is the yes, to sharing calendars too (#306)", async ({
-    page,
-    backend,
-  }) => {
-    await page.goto("/friend/a-token");
-    await expect(
-      page.getByRole("heading", { name: "Sara vil være venner og dele kalender med dig" }),
-    ).toBeVisible();
-    // What it shares, before the yes.
-    await expect(page.getByText(/^I ser, hvornår hinanden er optaget/)).toBeVisible();
-    await page.getByRole("button", { name: "Bliv venner og del kalender" }).click();
-    await expect.poll(() => backend.calls.find(added)?.body).toMatchObject({ share: true });
-    await expect(page).toHaveURL(/\?profile=friends$/);
-    // There is a Sara in a group already, so both go by their whole names.
-    await expect(page.getByRole("button", { name: "Sara Ny", exact: true })).toBeVisible();
-  });
-
-  test("Kun venner shares nothing", async ({ page, backend }) => {
-    await page.goto("/friend/a-token");
-    await page.getByRole("button", { name: "Kun venner" }).click();
-    await expect.poll(() => backend.calls.find(added)?.body).toMatchObject({ share: false });
-    await page.getByRole("button", { name: "Sara Ny", exact: true }).click();
-    await expect(page.getByText("Deler ikke kalender")).toBeVisible();
-  });
-
-  test("a link from before makes friends only, as it promised", async ({ page, backend }) => {
-    await page.goto("/friend/older-token");
-    await expect(
-      page.getByRole("heading", { name: "Sara vil være venner", exact: true }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Kun venner" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Bliv venner", exact: true }).click();
-    await expect.poll(() => backend.calls.find(added)?.body).toMatchObject({ share: false });
-  });
-
-  test("your own link says so", async ({ page }) => {
-    await page.goto("/friend/own-token");
-    await page.getByRole("button", { name: "Bliv venner og del kalender" }).click();
-    await expect(page.getByText("This is your own friend link.")).toBeVisible();
-  });
-
-  test("back from signing up, the yes already given counts once", async ({ page, backend }) => {
-    await page.addInitScript(() => {
-      if (sessionStorage.getItem("said")) return;
-      sessionStorage.setItem("said", "1");
-      localStorage.setItem(
-        "casy-friend-yes",
-        JSON.stringify({ token: "a-token", share: true, at: Date.now() }),
-      );
-    });
-    await page.goto("/friend/a-token?add=1");
-    await expect(page).toHaveURL(/\?profile=friends$/);
-    expect(backend.calls.filter(added).map((c) => c.body.share)).toEqual([true]);
-    expect(await page.evaluate(() => localStorage.getItem("casy-friend-yes"))).toBeNull();
-  });
-
-  test("an address alone never shares: without a yes said here, it asks", async ({
-    page,
-    backend,
-  }) => {
-    await page.goto("/friend/a-token?add=1");
-    await expect(page.getByRole("button", { name: "Bliv venner og del kalender" })).toBeEnabled();
-    expect(backend.calls.some(added)).toBe(false);
-    // A link that shares nothing is still carried out, as it always was.
-    await page.goto("/friend/older-token?add=1");
-    await expect(page).toHaveURL(/\?profile=friends$/);
-    expect(backend.calls.filter(added).map((c) => c.body.share)).toEqual([false]);
-  });
-
-  test.describe("signed out", () => {
-    test.use({ signedIn: false });
-
-    test("says who asks, and goes through sign-up", async ({ page }) => {
-      await page.goto("/friend/a-token");
-      await expect(page.getByRole("heading", { name: /^Sara vil være venner/ })).toBeVisible();
-      await page.getByRole("button", { name: "Bliv venner og del kalender" }).click();
-      await expect(page).toHaveURL(/\/sign-in\?signup=1&next=%2Ffriend%2Fa-token%3Fadd%3D1/);
-      // Kept here until then, not in the address.
-      expect(await page.evaluate(() => localStorage.getItem("casy-friend-yes"))).toContain(
-        '"share":true',
-      );
-    });
-
-    test("an expired link says so", async ({ page }) => {
-      await page.goto("/friend/expired-token");
-      await expect(page.getByRole("heading", { name: "Invitationen virker ikke" })).toBeVisible();
-    });
   });
 });

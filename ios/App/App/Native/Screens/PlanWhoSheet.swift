@@ -18,6 +18,8 @@ struct PlanWhoSheet: View {
     @State private var pickedGroup: CasyAPI.Group?
     /// The friends picked, in the order they came.
     @State private var picked: [Person] = []
+    /// Those it opened with: picked still, nothing was changed.
+    @State private var before: Set<String> = []
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
@@ -164,12 +166,12 @@ struct PlanWhoSheet: View {
     }
 
     private var friendList: some View {
-        CardList(footnote: CasyStrings.planFriendsNote, spaced: false) {
+        CardList(footnote: friends.isEmpty ? nil : CasyStrings.planFriendsNote, spaced: false) {
+            if friends.isEmpty, model.friends != nil { CardRow(CasyStrings.friendsEmpty, wrap: true).environment(\.cardRowWrapsLabel, true) }
             ForEach(friends) { person in
                 let isPicked = picked.contains(person)
                 PickRow(
-                    label: person.name, detail: model.isUnknown(person.id) ? CasyStrings.shareNone : nil,
-                    picked: isPicked, action: { toggle(person) }
+                    label: person.name, picked: isPicked, action: { toggle(person) }
                 ) {
                     // Flies up while picked: an empty place is left behind, the name stays.
                     if isPicked {
@@ -191,20 +193,12 @@ struct PlanWhoSheet: View {
 
     // MARK: Who
 
-    /// Everyone who can be picked: your friends, and anyone else in your groups.
+    /// Everyone who can be picked: your friends (#334). Whoever the plan is with but isn't one any
+    /// more stays in it until you pick others, and can't come along then.
     private var friends: [Person] {
-        var seen = Set<String>()
-        var people: [(id: String, name: String, url: String?)] = []
-        for f in model.friends ?? [] where seen.insert(f.profileId).inserted {
-            people.append((f.profileId, f.name, f.avatarUrl))
-        }
-        for g in model.visibleGroups {
-            for m in g.members where !m.isYou && seen.insert(m.profileId).inserted {
-                people.append((m.profileId, m.name, m.avatarUrl))
-            }
-        }
-        return people.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            .enumerated().map { Person(id: $1.id, name: $1.name, avatarUrl: $1.url, index: $0) }
+        (model.friends ?? []).filter { $0.share == .on }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            .enumerated().map { Person(id: $1.profileId, name: $1.name, avatarUrl: $1.avatarUrl, index: $0) }
     }
 
     // MARK: Picking
@@ -218,6 +212,7 @@ struct PlanWhoSheet: View {
         if group.isHidden {
             let ids = Set(group.members.filter { !$0.isYou }.map(\.profileId))
             picked = friends.filter { ids.contains($0.id) }
+            before = Set(picked.map(\.id))
             tab = .friends
         } else {
             pickedGroup = group
@@ -257,11 +252,7 @@ struct PlanWhoSheet: View {
         }
         guard !picked.isEmpty else { return }
         let ids = picked.map(\.id)
-        if let now = model.activeGroup, now.isHidden,
-            Set(now.members.filter { !$0.isYou }.map(\.profileId)) == Set(ids)
-        {
-            return
-        }
+        guard Set(ids) != before else { return }
         let names = nameList(picked.map(\.name), lang)
         let model = model
         Task { _ = await model.planWith(ids, names: names) }

@@ -24,7 +24,8 @@ public enum AppRoute: Equatable, Sendable {
     case calendars(accounts: Bool)
     /// An auth email's link (#202, `/sign-in?token_hash=…&type=…`): the app signs in with it.
     case emailLink(tokenHash: String, type: String)
-    /// Profil on one of its screens, as ProfileStart names it: Grupper
+    /// Profil on one of its screens, as ProfileStart names it: Venner with a friend request open
+    /// (`/profile/friends?from=<id>`, "friends:<id>", #334), Grupper
     /// (`/groups`, "groups"), a group (`/groups/<id>`, "group:<id>"), an
     /// invitation waiting for you (`/invited/<id>`, "invitation:<id>").
     case profile(String)
@@ -63,7 +64,8 @@ public func appRoute(_ path: String) -> AppRoute? {
     case 1 where parts[0] == "calendar-overview": return .calendars(accounts: false)
     case 2 where parts == ["calendar-overview", "accounts"]: return .calendars(accounts: true)
     case 1 where parts[0] == "groups": return .profile("groups")
-    case 2 where parts == ["profile", "friends"]: return asked("with").map { .together($0) } ?? .profile("friends")
+    case 2 where parts == ["profile", "friends"]: 
+        return asked("with").map { .together($0) } ?? .profile(asked("from").map { "friends:\($0)" } ?? "friends")
     // The weak password's note (`?password=new`) and the old address of Sikkerhed.
     case 2 where parts == ["profile", "password"]: return .profile("newPassword")
     case 2 where parts[0] == "groups": return .profile("group:\(parts[1])")

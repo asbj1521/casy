@@ -15,6 +15,8 @@ final class InviteModel {
     let groupName: String
 
     var picked: [String] = []
+    /// Those ticked, as they were shown: one found by name is on no list once the search is over.
+    private var ticked: [Someone] = []
     var emails: [String] = []
     var emailOpen = false
     var draft = "" { didSet { emailError = nil } }
@@ -47,9 +49,32 @@ final class InviteModel {
 
     var isFriend: Bool { groupId == nil }
     var count: Int { picked.count + emails.count }
-    var people: [KnownPerson] { groupId.map { groups.people(for: $0) } ?? [] }
-    var invited: Set<String> { Set(groupId.flatMap { groups.indexed($0)?.group.invited } ?? []) }
-    var title: String { isFriend ? CasyStrings.friendLinkAdd : CasyStrings.inviteTitle(groupName) }
+    private var group: CasyAPI.Group? { groupId.flatMap { groups.indexed($0)?.group } }
+    /// Who is in it already.
+    var inside: Set<String> { Set(group?.members.map(\.profileId) ?? []) }
+    private var people: [KnownPerson] { groupId.map { groups.people(for: $0) } ?? [] }
+    /// Your friends, who are put in it at once, and the others you know, who are asked (#334).
+    var friends: [Someone] { people.filter { groups.share($0.profileId) == .on }.map { Someone($0) } }
+    /// Anyone ticked in the search is one of them.
+    var others: [Someone] {
+        let people = people
+        let strangers = ticked.filter { someone in
+            picked.contains(someone.id) && !people.contains { $0.profileId == someone.id }
+        }
+        return strangers + people.filter { groups.share($0.profileId) != .on }.map { Someone($0) }
+    }
+    /// They have asked you, so they are answered, never ticked: that would be a yes unsaid.
+    func asking(_ profileId: String) -> Friend? {
+        groups.friends.first { $0.profileId == profileId && $0.share == .asks }
+    }
+    /// Only friends picked: they are put in it, and nobody has to say yes.
+    var onlyFriends: Bool { emails.isEmpty && picked.allSatisfy { groups.share($0) == .on } }
+    /// Asked already, so there is nothing to pick.
+    func waiting(_ profileId: String) -> String? {
+        if group?.invited.contains(profileId) == true { return CasyStrings.inviteInvited }
+        return groups.share(profileId) == .asked ? CasyStrings.shareAsked : nil
+    }
+    var title: String { isFriend ? CasyStrings.friendsSendLink : CasyStrings.inviteTitle(groupName) }
     var message: String { isFriend ? CasyStrings.friendLinkMessage : CasyStrings.inviteMessage(groupName) }
     var shareTitle: String {
         isFriend ? CasyStrings.friendLinkShareTitle : CasyStrings.inviteShareTitle(groupName)
@@ -57,9 +82,15 @@ final class InviteModel {
     var qrLabel: String { isFriend ? CasyStrings.friendLinkShareTitle : CasyStrings.inviteQrLabel(groupName) }
     var qrHelp: String { isFriend ? CasyStrings.friendLinkQrHelp : CasyStrings.inviteQrHelp }
 
-    func toggle(_ profileId: String) {
+    func toggle(_ person: Someone) {
         sentNote = nil
-        if let i = picked.firstIndex(of: profileId) { picked.remove(at: i) } else { picked.append(profileId) }
+        ticked.removeAll { $0.id == person.id }
+        if let i = picked.firstIndex(of: person.id) {
+            picked.remove(at: i)
+        } else {
+            picked.append(person.id)
+            ticked.append(person)
+        }
     }
 
     /// Adds what is in the field; false if it wasn't an address that could be.
@@ -94,7 +125,10 @@ final class InviteModel {
         defer { sending = false }
         do {
             try await groups.invite(groupId, profileIds: picked, emails: emails)
-            sentNote = emails.isEmpty ? CasyStrings.inviteSent : CasyStrings.inviteSentWithEmail
+            // A friend who left it before is asked instead, so what is said goes by who is in it now.
+            sentNote =
+                !emails.isEmpty ? CasyStrings.inviteSentWithEmail
+                : picked.allSatisfy(inside.contains) ? CasyStrings.inviteAdded : CasyStrings.inviteSent
             picked = []
             emails = []
             return true
@@ -177,12 +211,12 @@ struct InviteSheet: View {
     }
 }
 
-/// What an invite sheet holds, the web's InviteBody on a phone (#227, #281):
-/// one list of the ways that need no list (the contacts, email and the
-/// addresses added, the link, copying and sharing it, its QR code), the email
-/// field under it once opened, the link's lifetime, the QR code, then the
-/// people from your groups to tick, folded past four. Its main button sends
-/// the picks. Adding a friend (#226) is the contacts and the link alone. As
+/// What an invite sheet holds, the web's InviteBody on a phone (#227, #281, #334):
+/// a field that finds anyone by name, your friends to tick, who are put in the
+/// group at once, and the others from your groups, who are asked; both folded
+/// past four. Then the ways for whoever isn't here: the contacts, email and the
+/// addresses added, the link, its lifetime, and its QR code. Its main button
+/// sends the picks. Adding a friend (#226) is the contacts and the link alone. As
 /// tall as what is in it, in iOS's glass.
 struct InviteContent: View {
     let model: InviteModel
@@ -193,14 +227,13 @@ struct InviteContent: View {
 
     /// Folded (#227): this many show, with the rest behind Vis alle.
     private static let foldedTo = 4
-    /// Past this many, a search field keeps the list usable.
-    private static let filterFrom = 8
 
     @Environment(\.dismiss) private var dismiss
-    @State private var showAll = false
-    @State private var filter = ""
+    @State private var search = PeopleSearch()
+    @State private var unfolded: Set<String> = []
     @State private var copied = false
     @State private var contentHeight: CGFloat = 300
+    @State private var answering: Friend?
 
     var body: some View {
         @Bindable var model = model
@@ -212,7 +245,8 @@ struct InviteContent: View {
                     if let sent = model.sentNote { Notice(sent, tone: .success).padding(.bottom, 16) }
                     if let error = model.sendError { Notice(error, tone: .error).padding(.bottom, 16) }
 
-                    CardList(spaced: false) {
+                    if !model.isFriend { people }
+                    CardList(model.isFriend ? nil : CasyStrings.inviteOrLink, spaced: !model.isFriend) {
                         contactsRow
                         if !model.isFriend { emailRows }
                         linkRows
@@ -239,7 +273,6 @@ struct InviteContent: View {
                         .padding(.top, 12)
                     }
                     if let error = model.linkError { Notice(error, tone: .error, bare: true).padding(.top, 8) }
-                    if !model.isFriend { people }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
@@ -253,7 +286,9 @@ struct InviteContent: View {
                         if await model.send() { onSent?() }
                     }
                 } label: {
-                    Text(CasyStrings.inviteSend(model.count))
+                    Text(
+                        model.onlyFriends
+                            ? CasyStrings.inviteAddFriends(model.count) : CasyStrings.inviteSend(model.count))
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -264,6 +299,10 @@ struct InviteContent: View {
         // Without its button, the bar alone over the words.
         .sheetFits(contentHeight, chrome: model.count > 0 ? 150 : 90)
         .task { await GroupsModel.shared.loadFriends() }
+        .sheet(item: $answering) { friend in
+            FriendAnswerSheet(friend: friend)
+                .nativeSheetLook(NativePreferences.shared)
+        }
     }
 
     private func footnote(_ text: String) -> some View {
@@ -404,67 +443,69 @@ struct InviteContent: View {
         .buttonStyle(.cardRow)
     }
 
-    /// PeopleList, folded: the first few and anyone picked, until asked for all.
+    /// Anyone by name; until something is written, your friends and the others you know.
     @ViewBuilder private var people: some View {
-        let everyone = model.people
-        if everyone.isEmpty {
-            footnote(
-                (GroupsModel.shared.groups?.count ?? 0) > 1
-                    ? CasyStrings.inviteAllIn : CasyStrings.invitePeopleEmpty
-            )
-            .padding(.horizontal, 16)
-            .padding(.top, 24)
+        SearchField(search: search)
+        if search.isOn {
+            PeopleFound(search: search, except: model.inside) { person, i in pick(person, i) }
+                .padding(.top, 12)
         } else {
-            let canFold = everyone.count > Self.foldedTo
-            let shut = canFold && !showAll
-            let needle = filter.trimmingCharacters(in: .whitespaces).lowercased()
-            let matching = needle.isEmpty ? everyone : everyone.filter { $0.name.lowercased().contains(needle) }
-            let shown =
-                shut
-                ? matching.enumerated().filter { $0.offset < Self.foldedTo || model.picked.contains($0.element.profileId) }
-                    .map(\.element)
-                : matching
-            let searchable = everyone.count > Self.filterFrom && !shut
-            let invited = model.invited
-            if searchable {
-                CasyField(nil, text: $filter, placeholder: CasyStrings.inviteFilter)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(.top, 24)
+            let friends = model.friends
+            let others = model.others
+            if !friends.isEmpty {
+                picks(
+                    CasyStrings.groupYourFriends, friends,
+                    footnote: picked(friends) ? CasyStrings.inviteFriendsJoin : nil)
             }
-            CardList(
-                CasyStrings.invitePeople, footnote: model.count > 0 ? CasyStrings.inviteConsent : nil,
-                spaced: false
+            if !others.isEmpty {
+                picks(
+                    CasyStrings.inviteOthers, others,
+                    footnote: picked(others) ? CasyStrings.inviteOthersAsked : nil)
+            }
+        }
+    }
+
+    private func picked(_ people: [Someone]) -> Bool { people.contains { model.picked.contains($0.id) } }
+
+    /// Folded: the first few and anyone picked, until asked for all.
+    private func picks(_ title: String, _ people: [Someone], footnote: String?) -> some View {
+        let open = unfolded.contains(title)
+        let shown =
+            open
+            ? people
+            : people.enumerated().filter { $0.offset < Self.foldedTo || model.picked.contains($0.element.id) }
+                .map(\.element)
+        return CardList(title, footnote: footnote) {
+            ForEach(Array(shown.enumerated()), id: \.element.id) { i, person in pick(person, i) }
+            if people.count > Self.foldedTo {
+                Button {
+                    if open { unfolded.remove(title) } else { unfolded.insert(title) }
+                } label: {
+                    CardRow(
+                        open ? CasyStrings.inviteShowFewer : CasyStrings.inviteShowAll(people.count),
+                        tone: .primary, expanded: open)
+                }
+                .buttonStyle(.cardRow)
+            }
+        }
+    }
+
+    /// Somebody to tick; asked already, only said so; or, asking you, to answer first.
+    @ViewBuilder private func pick(_ person: Someone, _ i: Int) -> some View {
+        if let friend = model.asking(person.id) {
+            PersonRow(person: person) { _ in answering = friend }
+        } else {
+            PickRow(
+                label: person.name,
+                detail: !person.groups.isEmpty
+                    ? CasyStrings.inviteFrom(person.groups.joined(separator: ", "))
+                    : person.mutual > 0 ? CasyStrings.friendsMutual(person.mutual) : nil,
+                picked: model.picked.contains(person.id),
+                value: model.waiting(person.id),
+                action: { model.toggle(person) }
             ) {
-                ForEach(Array(shown.enumerated()), id: \.element.id) { i, person in
-                    PickRow(
-                        label: person.name,
-                        detail: person.groupNames.isEmpty
-                            ? CasyStrings.inviteFromPast
-                            : CasyStrings.inviteFrom(person.groupNames.joined(separator: ", ")),
-                        picked: model.picked.contains(person.profileId),
-                        value: invited.contains(person.profileId) ? CasyStrings.inviteInvited : nil,
-                        action: { model.toggle(person.profileId) }
-                    ) {
-                        Avatar(
-                            name: person.name, index: i, size: .row,
-                            url: person.avatarUrl.flatMap(URL.init(string:)))
-                    }
-                }
-                if shown.isEmpty { CardRow(CasyStrings.inviteNoMatch) }
-                if canFold {
-                    Button {
-                        showAll.toggle()
-                        filter = ""
-                    } label: {
-                        CardRow(
-                            showAll ? CasyStrings.inviteShowFewer : CasyStrings.inviteShowAll(everyone.count),
-                            tone: .primary, expanded: showAll)
-                    }
-                    .buttonStyle(.cardRow)
-                }
+                Avatar(name: person.name, index: i, size: .row, url: person.avatarUrl.flatMap(URL.init(string:)))
             }
-            .padding(.top, searchable ? 12 : 24)
         }
     }
 }

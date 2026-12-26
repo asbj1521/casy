@@ -317,9 +317,9 @@ final class PlanModel {
         }
     }
 
-    // MARK: Sharing calendars (#306)
+    // MARK: Friends (#306, #334)
 
-    /// Your friends as read now; one who shares since has their time read.
+    /// Your friends as read now; a new one has their time read.
     func friendsNow(_ now: [Friend]) {
         let sharing = { (friends: [Friend]?) in Set((friends ?? []).filter { $0.share == .on }.map(\.profileId)) }
         let changed = friends != nil && sharing(friends) != sharing(now)
@@ -330,13 +330,12 @@ final class PlanModel {
         Task { await loadBusy() }
     }
 
-    /// Whether a friend's time can't be known: no group in common, and no calendars shared.
-    func isUnknown(_ profileId: String) -> Bool {
+    /// Whether somebody's time can't be known in a plan with friends: they aren't one any more.
+    private func isUnknown(_ profileId: String) -> Bool {
         friends?.first { $0.profileId == profileId }?.share != .on
-            && !visibleGroups.contains { $0.members.contains { $0.profileId == profileId } }
     }
 
-    /// Those the plan is for whose time isn't known, as they don't share calendars with
+    /// Those the plan is for whose time isn't known, as they are no longer friends with
     /// you: as the server says, or worked out here until it has.
     var unknown: [GroupMember] {
         guard let group = activeGroup, group.isHidden, friends != nil else { return [] }
@@ -346,7 +345,7 @@ final class PlanModel {
         }
     }
 
-    /// Those of them who can be asked: friends not asked yet, or who are asking you.
+    /// Those of them who can be asked: not asked yet, or asking you.
     var friendsToAsk: [Friend] {
         let ids = Set(unknown.map(\.profileId))
         return (friends ?? []).filter { ids.contains($0.profileId) && $0.share != .asked && $0.share != .on }

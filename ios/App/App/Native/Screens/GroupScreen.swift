@@ -29,10 +29,14 @@ struct GroupScreen: View {
     @State private var reporting = false
     @State private var inviting = false
     @State private var aboutMembers = false
+    /// Somebody in it you are asking, or answering.
+    @State private var person: PersonSheet?
     /// The switch moves at once while the choice is saved (as the web's).
     @State private var blindSaving: Bool?
     @State private var blindFailure: String?
     @State private var kept: Shown?
+    /// Another group a yes put you in.
+    @State private var next: String?
 
     /// With only two, one that came to nothing would tell what the other answered (#311).
     private static let blindMinimum = 3
@@ -69,21 +73,8 @@ struct GroupScreen: View {
             VStack(spacing: 0) {
                 header(group, index: index)
 
-                CardList(CasyStrings.groupMembers, accessory: AnyView(membersHelp)) {
-                    ForEach(Array(group.members.enumerated()), id: \.element.id) { i, member in
-                        CardRow(member.isYou ? CasyStrings.groupWithYou(member.name) : member.name) {
-                            Avatar(
-                                name: member.name, index: i, size: .row,
-                                url: member.avatarUrl.flatMap(URL.init(string:)))
-                        }
-                    }
-                    Button {
-                        inviting = true
-                    } label: {
-                        CardRow(CasyStrings.groupInvitePeople, icon: "plus", tone: .primary)
-                    }
-                    .buttonStyle(.cardRow)
-                }
+                if let by = group.addedBy { added(by, group) }
+                members(group)
 
                 CardList {
                     Button {
@@ -159,6 +150,9 @@ struct GroupScreen: View {
             .padding(.bottom, 16)
         }
         .accessibilityIdentifier("group.screen")
+        .task { if !model.friendsRead { await model.loadFriends() } }
+        .personSheets($person) { way in if case .group(let id) = way, id != groupId { next = id } }
+        .navigationDestination(item: $next) { GroupScreen(groupId: $0) }
         .casyPushedBar(group.name, close: CasyStrings.done, action: closeSheet)
         .askFirst(
             isPresented: isAsking, presenting: asking,
@@ -185,6 +179,61 @@ struct GroupScreen: View {
         .sheet(isPresented: $reporting) {
             ReportSheet(group: group)
                 .nativeSheetLook(NativePreferences.shared)
+        }
+    }
+
+    /// The friend who put you in it (#334), for its first week.
+    private func added(_ by: CasyAPI.Group.AddedBy, _ group: CasyAPI.Group) -> some View {
+        let member = group.members.first { $0.profileId == by.profileId }
+        let face = model.face(Someone(id: by.profileId, name: by.name, avatarUrl: member?.avatarUrl))
+        return CardList {
+            HStack(spacing: 12) {
+                TogetherFace(person: face, size: 40, ring: true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(boldName(face.first, in: CasyStrings.groupAddedYou(face.first), size: 15))
+                        .foregroundStyle(Theme.foreground.color)
+                    Text(formatLongDate(by.at, CasyStrings.language == "en" ? .en : .da))
+                        .font(.casy(size: 13))
+                        .foregroundStyle(Theme.mutedForeground.color)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(minHeight: 60)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("group.addedBy")
+        }
+    }
+
+    /// Who is in it. With people who aren't your friends in it (#334), your friends first, then
+    /// the others, each with the way to become friends, and who sees what; else one list.
+    @ViewBuilder private func members(_ group: CasyAPI.Group) -> some View {
+        let known = model.friendsRead
+        let others = known ? group.members.filter { !$0.isYou && model.share($0.profileId) != .on } : []
+        let near = group.members.filter { member in !others.contains { $0.id == member.id } }
+        CardList(
+            others.isEmpty ? CasyStrings.groupMembers : CasyStrings.groupYourFriends, accessory: AnyView(membersHelp)
+        ) {
+            ForEach(Array(near.enumerated()), id: \.element.id) { i, member in
+                CardRow(member.isYou ? CasyStrings.groupWithYou(member.name) : member.name) {
+                    Avatar(
+                        name: member.name, index: i, size: .row,
+                        url: member.avatarUrl.flatMap(URL.init(string:)))
+                }
+            }
+            Button {
+                inviting = true
+            } label: {
+                CardRow(CasyStrings.groupInvitePeople, icon: "plus", tone: .primary)
+            }
+            .buttonStyle(.cardRow)
+        }
+        if !others.isEmpty {
+            CardList(CasyStrings.groupOthers, footnote: CasyStrings.groupOthersCount) {
+                ForEach(others) { member in PersonRow(person: Someone(member), detailed: false) { person = $0 } }
+            }
         }
     }
 
@@ -454,6 +503,19 @@ struct ReportSheet: View {
             + group.members.filter { !$0.isYou }.map {
                 Choice(label: $0.name, target: .member(groupId: group.id, memberId: $0.profileId), person: $0)
             }
+    }
+
+    /// Somebody who asks to be friends (#334), with no group between you: blocked with it unless
+    /// that is switched off.
+    init(asker: Friend) {
+        group = nil
+        choices = [
+            Choice(
+                label: asker.name, target: .person(id: asker.profileId),
+                person: GroupMember(
+                    profileId: asker.profileId, name: asker.name, isYou: false, avatarUrl: asker.avatarUrl))
+        ]
+        _block = State(initialValue: true)
     }
 
     /// Someone else's event: only the event itself, as the web's ReportEventButton.

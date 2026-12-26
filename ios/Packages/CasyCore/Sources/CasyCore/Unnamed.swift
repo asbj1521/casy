@@ -9,7 +9,10 @@ private let unnamedPrefix = "unnamed:"
 
 public func isUnnamed(_ profileId: String) -> Bool { profileId.hasPrefix(unnamedPrefix) }
 
-/// A participant for each list of times that came without a name.
-public func unnamedPeople(_ others: [[BusyInterval]]) -> [Participant] {
-    others.enumerated().map { i, busy in Participant(profileId: "\(unnamedPrefix)\(i + 1)", name: "", busy: busy) }
+/// A participant for each list of times that came without a name. `among` is everyone in the
+/// group whose time you can't see: one of them is whose it is.
+public func unnamedPeople(_ others: [[BusyInterval]], among: [String]) -> [Participant] {
+    others.enumerated().map { i, busy in
+        Participant(profileId: "\(unnamedPrefix)\(i + 1)", name: "", busy: busy, among: among)
+    }
 }

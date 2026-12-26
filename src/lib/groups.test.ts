@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { da } from "@/i18n/da";
 import { en } from "@/i18n/en";
 import {
-  friendsOutsideGroups,
   groupSwipe,
   inviteExpiryLabel,
   knownPeople,
   looksLikeEmail,
   membershipKey,
+  nameMatches,
 } from "@/lib/groups";
 
 describe("inviteExpiryLabel", () => {
@@ -129,9 +129,6 @@ describe("friends from groups since gone (#222)", () => {
   it("aren't offered for the group they are already in", () => {
     expect(knownPeople(groups, "g1", friends).map((p) => p.name)).toEqual(["Cille"]);
   });
-  it("are listed apart only when no group shows them", () => {
-    expect(friendsOutsideGroups(friends, groups)).toEqual([{ profileId: "c", name: "Cille" }]);
-  });
 });
 
 describe("groupSwipe (#223)", () => {
@@ -144,5 +141,14 @@ describe("groupSwipe (#223)", () => {
     expect(groupSwipe({ createdBy: "me", members: [{}, {}] }, "me")).toBe("delete-for-all");
     expect(groupSwipe({ createdBy: "other", members: [{}, {}] }, "me")).toBe("leave");
     expect(groupSwipe({ createdBy: null, members: [{}, {}] }, "me")).toBe("leave");
+  });
+});
+
+describe("nameMatches (#334)", () => {
+  it("finds what is written anywhere in the name, whatever the accents", () => {
+    expect(nameMatches("Frederik Bak", "bak ")).toBe(true);
+    expect(nameMatches("Zoé Sören", "zoe s")).toBe(true);
+    expect(nameMatches("Åse", "ase")).toBe(true);
+    expect(nameMatches("Frederik Bak", "freja")).toBe(false);
   });
 });

@@ -1,202 +1,146 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, UserPlus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ChevronRight, Link2 } from "lucide-react";
 
-import { answerShare, type Friend, friendsQuery, friendsQueryKey, groupsQuery } from "@/api/groups";
+import type { Friend } from "@/api/groups";
 import AddFriendSheet from "@/components/groups/AddFriendSheet";
-import FriendSheet from "@/components/groups/FriendSheet";
-import { InviteAction } from "@/components/invite/InviteScreen";
+import { PeopleFound, PersonRow, SearchField } from "@/components/groups/PeopleSearch";
+import PersonSheets from "@/components/groups/PersonSheets";
 import Avatar from "@/components/ui/Avatar";
 import FlowButton from "@/components/ui/FlowButton";
-import Notice from "@/components/ui/Notice";
-import Sheet from "@/components/ui/Sheet";
-import { useSignedInUser } from "@/context/auth";
-import { useOpenRound } from "@/hooks/useOpenRound";
+import { ListGroup } from "@/components/ui/ListGroup";
+import { type Someone, usePeople } from "@/hooks/usePeople";
+import { usePeopleSearch } from "@/hooks/usePeopleSearch";
+import { usePersonSheets } from "@/hooks/usePersonSheets";
 import { useT } from "@/i18n/lang";
-import { calledNames, knownPeople } from "@/lib/groups";
-
-/** Someone in Venner: `index` is their colour, the same wherever they are shown there. */
-export interface FriendFace {
-  profileId: string;
-  name: string;
-  avatarUrl?: string | null;
-  index: number;
-}
 
 /**
- * Your friends, a screen in a phone's Profil sheet (#227, #306): everyone you share a
- * group with or once did, as faces to tap (FriendSheet). A friend who asks to share
- * calendars is a capsule over them until you answer; "Tilføj en ven" sends a link (#226).
+ * Venner, a screen in the Profil sheet (#227, #306, #334): a field that finds anyone by name,
+ * those waiting for your answer, your friends as faces to tap (FriendSheet), and the people
+ * from your groups you aren't friends with. For someone who isn't here, a link to the app
+ * (#226). `?from=<id>`, a notification's address, opens that person's question.
  */
 export default function FriendsContent() {
   const t = useT();
-  const userId = useSignedInUser().id;
-  const { data: friends } = useQuery(friendsQuery(userId));
-  const { data: groups } = useQuery(groupsQuery(userId));
-  const [adding, setAdding] = useState(false);
-  // Kept while its sheet slides away.
-  const [opened, setOpened] = useState<{ face: FriendFace; open: boolean } | null>(null);
-  const [answering, setAnswering] = useState<{ face: FriendFace; open: boolean } | null>(null);
+  const { faces, friends, read, groups, share } = usePeople();
+  const search = usePeopleSearch();
+  const sheets = usePersonSheets();
+  const [linking, setLinking] = useState(false);
+
+  // Once, and only while they still ask.
+  const from = useSearchParams()[0].get("from");
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!from || !read || opened.current) return;
+    opened.current = true;
+    const asking = friends.find((f) => f.profileId === from && f.share === "asks");
+    if (asking) sheets.open(asking);
+  }, [from, read, friends, sheets]);
+
   if (!groups) return null; // almost always cached already
 
-  const people = knownPeople(groups, undefined, friends);
-  const called = calledNames(people.map((p) => p.name));
-  const asking = new Set(
-    (friends ?? []).filter((f) => f.share === "asks").map((f: Friend) => f.profileId),
-  );
-  const faces = people.map((p, index) => ({
-    profileId: p.profileId,
-    name: p.name,
-    avatarUrl: p.avatarUrl,
-    index,
-    called: called[index],
-  }));
+  const asking = friends.filter((f) => f.share === "asks");
+  const mine = faces.filter((f) => share(f.profileId) === "on");
+  const asked = faces.filter((f) => share(f.profileId) === "asked");
+  // Only once your friends have been read is anyone known not to be one.
+  const others = read ? faces.filter((f) => !share(f.profileId)) : [];
+  const list = (title: string, people: Someone[]) =>
+    people.length > 0 && (
+      <ListGroup title={title}>
+        {people.map((p) => (
+          <PersonRow key={p.profileId} person={p} onPress={sheets.open} />
+        ))}
+      </ListGroup>
+    );
 
   return (
     <>
-      {faces
-        .filter((f) => asking.has(f.profileId))
-        .map((face) => (
-          <button
-            key={face.profileId}
-            type="button"
-            onClick={() => setAnswering({ face, open: true })}
-            className="glass-pill mb-2 flex min-h-14 w-full items-center gap-3 rounded-full py-2 pl-2 pr-4 text-left text-base text-foreground transition active:scale-[0.98]"
-          >
-            <Avatar name={face.name} index={face.index} size="row" src={face.avatarUrl} />
-            <span className="min-w-0 flex-1">{t.share.wantsTo(<b>{face.called}</b>)}</span>
-            <ChevronRight className="h-[18px] w-[18px] shrink-0 text-primary" aria-hidden />
-          </button>
-        ))}
-      {faces.length === 0 ? (
-        <p className="mt-12 text-center text-[0.9375rem] text-muted-foreground">
-          {t.friends.empty}
-        </p>
+      <SearchField search={search} />
+      {search.isOn ? (
+        <PeopleFound search={search}>
+          {(p) => <PersonRow key={p.profileId} person={p} onPress={sheets.open} />}
+        </PeopleFound>
       ) : (
-        <ul className="mt-5 grid grid-cols-4 gap-x-2 gap-y-6 pb-6 large-text:grid-cols-2">
-          {faces
-            .filter((f) => !asking.has(f.profileId))
-            .map((face) => (
-              <li key={face.profileId}>
-                <button
-                  type="button"
-                  onClick={() => setOpened({ face, open: true })}
-                  aria-label={face.name}
-                  className="flex w-full flex-col items-center gap-[7px] text-sm font-medium text-foreground transition active:scale-[0.96]"
-                >
-                  <Avatar
-                    name={face.name}
-                    index={face.index}
-                    size="lg"
-                    src={face.avatarUrl}
-                    className="h-[68px] w-[68px] text-[1.75rem]"
-                  />
-                  <span className="line-clamp-2 w-full break-words text-center">{face.called}</span>
-                </button>
-              </li>
-            ))}
-        </ul>
+        <>
+          {asking.length > 0 && (
+            <div className="mt-5 flex flex-col gap-2">
+              {asking.map((f) => (
+                <Asks key={f.profileId} friend={f} onPress={() => sheets.open(f)} />
+              ))}
+            </div>
+          )}
+          {mine.length > 0 ? (
+            <ul className="mt-6 grid grid-cols-4 gap-x-2 gap-y-6 large-text:grid-cols-2">
+              {mine.map((face) => (
+                <li key={face.profileId}>
+                  <button
+                    type="button"
+                    onClick={() => sheets.open(face)}
+                    aria-label={face.name}
+                    className="flex w-full flex-col items-center gap-[7px] text-sm font-medium text-foreground transition active:scale-[0.96]"
+                  >
+                    <Avatar
+                      name={face.name}
+                      index={face.index}
+                      size="lg"
+                      src={face.avatarUrl}
+                      className="h-[68px] w-[68px] text-[1.75rem]"
+                    />
+                    <span className="line-clamp-2 w-full break-words text-center">
+                      {face.called}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            read &&
+            asking.length === 0 && (
+              <p className="mt-12 text-center text-[0.9375rem] text-muted-foreground">
+                {t.friends.empty}
+              </p>
+            )
+          )}
+          {list(t.share.asked, asked)}
+          {list(t.friends.fromGroups, others)}
+        </>
       )}
-      <div className="sticky bottom-0 mt-auto pt-2">
-        <FlowButton onClick={() => setAdding(true)}>
-          <UserPlus className="h-5 w-5" aria-hidden />
-          {t.friendLink.add}
+      <div className="sticky bottom-0 mt-auto pt-6">
+        <FlowButton onClick={() => setLinking(true)}>
+          <Link2 className="h-5 w-5" aria-hidden />
+          {t.friends.sendLink}
         </FlowButton>
       </div>
 
-      <AddFriendSheet open={adding} onClose={() => setAdding(false)} />
-      {opened && (
-        <FriendSheet
-          key={opened.face.profileId}
-          face={opened.face}
-          open={opened.open}
-          onClose={() => setOpened({ ...opened, open: false })}
-          onAnswer={() => setAnswering({ face: opened.face, open: true })}
-        />
-      )}
-      {answering && (
-        <ShareAnswerSheet
-          face={answering.face}
-          open={answering.open}
-          onClose={() => setAnswering({ ...answering, open: false })}
-        />
-      )}
+      <AddFriendSheet open={linking} onClose={() => setLinking(false)} />
+      <PersonSheets sheets={sheets} />
     </>
   );
 }
 
-/** A friend asks to share calendars (#306): what a yes means for you both, and the answer. */
-function ShareAnswerSheet(props: { face: FriendFace; open: boolean; onClose: () => void }) {
-  // A new round each time it opens: no error from last time.
-  return <ShareAnswer key={useOpenRound(props.open)} {...props} />;
-}
-
-function ShareAnswer({
-  face,
-  open,
-  onClose,
-}: {
-  face: FriendFace;
-  open: boolean;
-  onClose: () => void;
-}) {
+/** "Alma vil være venner", and the group she wants you in: pressed, what a yes means. */
+function Asks({ friend, onPress }: { friend: Friend; onPress: () => void }) {
   const t = useT();
-  const userId = useSignedInUser().id;
-  const queryClient = useQueryClient();
-  const answer = useMutation({
-    mutationFn: (yes: boolean) => answerShare(face.profileId, yes),
-    onSuccess: (list) => {
-      queryClient.setQueryData(friendsQueryKey(userId), list);
-      onClose();
-    },
-    // Gone meanwhile (they removed you, say): the fresh list drops it.
-    onError: () => void queryClient.invalidateQueries({ queryKey: friendsQueryKey(userId) }),
-  });
-
+  const { index, called } = usePeople().face(friend);
+  const [before, after] = t.friendRequest.wants(called).split(called);
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={t.share.title}
-      closeLabel={t.common.cancel}
-      busy={answer.isPending}
+    <button
+      type="button"
+      onClick={onPress}
+      className="glass-pill flex min-h-16 w-full items-center gap-3 rounded-[1.25rem] px-3.5 py-2.5 text-left text-base text-foreground transition active:scale-[0.98]"
     >
-      <div className="py-2 text-center">
-        <Avatar
-          name={face.name}
-          index={face.index}
-          size="lg"
-          src={face.avatarUrl}
-          className="mx-auto h-28 w-28 text-[2.5rem]"
-        />
-        <p className="mt-5 text-[1.375rem] font-bold leading-tight text-foreground">
-          {t.share.wants(face.name)}
-        </p>
-        <p className="mt-2 text-[0.9375rem] text-foreground">{t.share.promise}</p>
-        <div className="mt-8 flex flex-col gap-2">
-          <InviteAction
-            onClick={() => answer.mutate(true)}
-            disabled={answer.isPending}
-            busy={answer.isPending && answer.variables}
-          >
-            {t.share.title}
-          </InviteAction>
-          <FlowButton
-            quiet
-            onClick={() => answer.mutate(false)}
-            disabled={answer.isPending}
-            busy={answer.isPending && !answer.variables}
-          >
-            {t.events.noThanks}
-          </FlowButton>
-          {answer.isError && (
-            <Notice tone="error" bare className="mt-1">
-              {answer.error.message}
-            </Notice>
-          )}
-          <p className="mt-1 text-xs text-muted-foreground">{t.share.noIsQuiet(face.name)}</p>
-        </div>
-      </div>
-    </Sheet>
+      <Avatar name={friend.name} index={index} size="row" src={friend.avatarUrl} />
+      <span className="min-w-0 flex-1">
+        {before}
+        <b>{called}</b>
+        {after}
+        {friend.group && (
+          <span className="block text-[0.8125rem] text-muted-foreground">
+            {t.friendRequest.bringsYou(friend.group.name)}
+          </span>
+        )}
+      </span>
+      <ChevronRight className="h-[18px] w-[18px] shrink-0 text-primary" aria-hidden />
+    </button>
   );
 }

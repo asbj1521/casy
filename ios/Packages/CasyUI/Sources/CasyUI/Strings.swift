@@ -180,13 +180,7 @@ public enum CasyStrings {
     public static func reportReason(_ reason: String) -> String { text("report.reason.\(reason)") }
 
     public static func inviteTitle(_ value: String) -> String { String(format: text("invite.title"), value) }
-    public static var invitePeople: String { text("invite.people") }
-    public static var invitePeopleEmpty: String { text("invite.peopleEmpty") }
-    public static var inviteAllIn: String { text("invite.allIn") }
     public static func inviteFrom(_ value: String) -> String { String(format: text("invite.from"), value) }
-    public static var inviteFromPast: String { text("invite.fromPast") }
-    public static var inviteFilter: String { text("invite.filter") }
-    public static var inviteNoMatch: String { text("invite.noMatch") }
     public static var inviteInvited: String { text("invite.invited") }
     public static var inviteEmail: String { text("invite.email") }
     public static var inviteEmailPlaceholder: String { text("invite.emailPlaceholder") }
@@ -195,7 +189,6 @@ public enum CasyStrings {
     public static var inviteNotAnEmail: String { text("invite.notAnEmail") }
     public static func inviteTooManyEmails(_ n: Int) -> String { String(format: text("invite.tooManyEmails"), n) }
     public static var inviteEmailHelp: String { text("invite.emailHelp") }
-    public static var inviteConsent: String { text("invite.consent") }
     public static var inviteSent: String { text("invite.sent") }
     public static var inviteSentWithEmail: String { text("invite.sentWithEmail") }
     public static func inviteLinkHelp(_ value: String) -> String { String(format: text("invite.linkHelp"), value) }
@@ -244,26 +237,15 @@ public enum CasyStrings {
     public static var friendsRemove: String { text("friends.remove") }
     public static func friendsRemoveAsk(_ value: String) -> String { String(format: text("friends.removeAsk"), value) }
     public static var friendsRemoveFriend: String { text("friends.removeFriend") }
-    public static func friendsRemoveSharingAsk(_ name: String) -> String { String(format: text("friends.removeSharingAsk"), name) }
     public static var friendsFailed: String { text("friends.failed") }
-    public static var friendLinkAdd: String { text("friendLink.add") }
     public static var weakPasswordMessage: String { text("weakPasswordNotice.message") }
     public static var weakPasswordAction: String { text("weakPasswordNotice.action") }
     public static var weakPasswordDismiss: String { text("weakPasswordNotice.dismiss") }
     public static func friendLinkAsks(_ name: String) -> String { String(format: text("friendLink.asks"), name) }
     public static var friendLinkAsksAnon: String { text("friendLink.asksAnon") }
-    /// The same, when a yes shares calendars too (#306).
-    public static func friendLinkAsksShare(_ name: String) -> String {
-        String(format: text("friendLink.asksShare"), name)
-    }
-    public static var friendLinkAsksShareAnon: String { text("friendLink.asksShareAnon") }
-    public static var friendLinkAcceptShare: String { text("friendLink.acceptShare") }
-    public static var friendLinkFriendsOnly: String { text("friendLink.friendsOnly") }
+    /// What sending it says yes to, before there is a link.
     public static var friendLinkShares: String { text("friendLink.shares") }
-    public static var friendLinkDetail: String { text("friendLink.detail") }
     public static var friendLinkAccept: String { text("friendLink.accept") }
-    public static var friendLinkAbout: String { text("friendLink.about") }
-    public static var friendLinkPromise: String { text("friendLink.promise") }
     public static var friendLinkMessage: String { text("friendLink.message") }
     public static var friendLinkShareTitle: String { text("friendLink.shareTitle") }
     public static func friendLinkHelp(_ value: String) -> String { String(format: text("friendLink.linkHelp"), value) }
@@ -1086,28 +1068,62 @@ public enum CasyStrings {
     public static var planSwipeToFind: String { text("plan.swipeToFind") }
     public static var planFriendsTitle: String { text("plan.friendsTitle") }
     public static var planFriendsNote: String { text("plan.friendsNote") }
-    /// Sharing calendars with a friend (#306).
+    /// Being friends: finding people, asking, answering (#306, #334).
+    public static var friendsSearch: String { text("friends.search") }
+    public static var friendsClearSearch: String { text("friends.clearSearch") }
+    public static var friendsSearchNone: String { text("friends.searchNone") }
+    public static var friendsFromGroups: String { text("friends.fromGroups") }
+    public static var friendsIsFriend: String { text("friends.isFriend") }
+    public static var friendsAdd: String { text("friends.add") }
+    public static var friendsSendLink: String { text("friends.sendLink") }
+    public static var friendsAddToGroup: String { text("friends.addToGroup") }
+    public static var friendsSearchFailed: String { text("friends.searchFailed") }
+    public static func friendsMutual(_ n: Int) -> String {
+        n == 1 ? text("friends.mutual.one") : String(format: text("friends.mutual.many"), n)
+    }
+    public static var friendRequestAskTitle: String { text("friendRequest.askTitle") }
+    public static var friendRequestBringAlong: String { text("friendRequest.bringAlong") }
+    public static func friendRequestPromise(_ value: String) -> String { String(format: text("friendRequest.promise"), value) }
+    public static func friendRequestAsk(_ value: String) -> String { String(format: text("friendRequest.ask"), value) }
+    public static var friendRequestYourName: String { text("friendRequest.yourName") }
+    public static func friendRequestYourNameHelp(_ value: String) -> String { String(format: text("friendRequest.yourNameHelp"), value) }
+    public static func friendRequestAdd(_ value: String) -> String { String(format: text("friendRequest.add"), value) }
+    public static func friendRequestAddPromise(_ value: String) -> String { String(format: text("friendRequest.addPromise"), value) }
+    public static var friendRequestTitle: String { text("friendRequest.title") }
+    public static func friendRequestWants(_ value: String) -> String { String(format: text("friendRequest.wants"), value) }
+    public static func friendRequestBringsYou(_ value: String) -> String { String(format: text("friendRequest.bringsYou"), value) }
+    public static func friendRequestJoins(_ value: String) -> String { String(format: text("friendRequest.joins"), value) }
+    public static func friendRequestJoinsFriends(_ n: Int) -> String {
+        n == 1 ? text("friendRequest.joinsFriends.one") : String(format: text("friendRequest.joinsFriends.many"), n)
+    }
+    public static var friendRequestSee: String { text("friendRequest.see") }
+    public static var friendRequestSeeNever: String { text("friendRequest.seeNever") }
+    public static var friendRequestAddEachOther: String { text("friendRequest.addEachOther") }
+    public static var friendRequestAddEachOtherTold: String { text("friendRequest.addEachOtherTold") }
+    public static var friendRequestFriendsNow: String { text("friendRequest.friendsNow") }
+    public static func friendRequestGroupFull(_ value: String) -> String { String(format: text("friendRequest.groupFull"), value) }
+    public static func friendRequestGroupWaits(_ value: String) -> String { String(format: text("friendRequest.groupWaits"), value) }
+    public static var groupYourFriends: String { text("group.yourFriends") }
+    public static var groupOthers: String { text("group.others") }
+    public static var groupOthersCount: String { text("group.othersCount") }
+    public static func groupAddedYou(_ value: String) -> String { String(format: text("group.addedYou"), value) }
+    public static var inviteOrLink: String { text("invite.orLink") }
+    public static var inviteFriendsJoin: String { text("invite.friendsJoin") }
+    public static var inviteOthers: String { text("invite.others") }
+    public static var inviteOthersAsked: String { text("invite.othersAsked") }
+    public static var inviteAdded: String { text("invite.added") }
+    public static func inviteAddFriends(_ n: Int) -> String {
+        n == 1 ? text("invite.addFriends.one") : String(format: text("invite.addFriends.many"), n)
+    }
     public static func planUnknown(_ names: String) -> String { String(format: text("plan.unknown"), names) }
-    public static var shareTitle: String { text("share.title") }
     public static var shareAsk: String { text("share.ask") }
     public static var shareAsked: String { text("share.asked") }
-    public static var shareNone: String { text("share.none") }
-    public static func shareAskOne(_ name: String) -> String { String(format: text("share.askOne"), name) }
     public static var shareAskMany: String { text("share.askMany") }
     public static var shareFailed: String { text("share.failed") }
-    public static func shareWants(_ name: String) -> String { String(format: text("share.wants"), name) }
-    public static func shareWantsTo(_ name: String) -> String { String(format: text("share.wantsTo"), name) }
     public static var sharePromise: String { text("share.promise") }
     public static func shareNoIsQuiet(_ name: String) -> String { String(format: text("share.noIsQuiet"), name) }
     public static var shareAnswer: String { text("share.answer") }
-    public static var shareSharing: String { text("share.sharing") }
-    public static var shareOnlyWhen: String { text("share.onlyWhen") }
-    public static var shareByGroup: String { text("share.byGroup") }
-    public static var shareByGroups: String { text("share.byGroups") }
-    public static var shareStop: String { text("share.stop") }
-    public static func shareStopAsk(_ name: String) -> String { String(format: text("share.stopAsk"), name) }
     public static var shareAnswerFailed: String { text("share.answerFailed") }
-    public static var shareStopFailed: String { text("share.stopFailed") }
     public static var planWithFailed: String { text("plan.withFailed") }
     /// "U41": the week number in the day view's corner.
     public static func dayWeek(_ n: Int) -> String { String(format: text("swipe.week"), n) }

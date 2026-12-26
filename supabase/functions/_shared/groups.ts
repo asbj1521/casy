@@ -107,7 +107,10 @@ export const MAX_PICKED_PER_REQUEST = 19;
 /** Most email addresses one request may look up. */
 export const MAX_EMAILS_PER_REQUEST = 10;
 
-/** Picked people one person may invite in a day; email invitations don't count here. */
+/** As many as a group holds: the database's own limit (enforce_group_limits). */
+export const MAX_GROUP_MEMBERS = 20;
+
+/** Picked people one person may invite or add in a day; email invitations don't count here. */
 export const MAX_PICKED_PER_DAY = 50;
 
 /** Email addresses one person may look up in a day, whether or not they match an account. */

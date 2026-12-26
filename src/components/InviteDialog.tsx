@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 
-import InviteBody, { SendButton } from "@/components/groups/InviteBody";
+import InviteBody, { InviteAnswer, SendButton } from "@/components/groups/InviteBody";
 import Sheet from "@/components/ui/Sheet";
 import { useInvite } from "@/hooks/useInvite";
 import { useOpenRound } from "@/hooks/useOpenRound";
@@ -50,16 +50,19 @@ function InviteSheet({
   const t = useT();
   const invite = useInvite(group);
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={t.invite.title(group.name)}
-      closeLabel={t.common.done}
-      onSubmit={invite.submit}
-      origin={origin}
-      footer={<SendButton invite={invite} />}
-    >
-      <InviteBody invite={invite} />
-    </Sheet>
+    <>
+      <Sheet
+        open={open}
+        onClose={onClose}
+        title={t.invite.title(group.name)}
+        closeLabel={t.common.done}
+        onSubmit={invite.submit}
+        origin={origin}
+        footer={<SendButton invite={invite} />}
+      >
+        <InviteBody invite={invite} />
+      </Sheet>
+      <InviteAnswer invite={invite} />
+    </>
   );
 }

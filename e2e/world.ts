@@ -629,14 +629,15 @@ export interface World {
   }[];
   groups: Group[];
   invitations: Invitation[];
-  /** People from groups since gone (#222). */
+  /**
+   * Everyone Mia knows, `share` "on" for her friends (#334): all in her groups, unless a test
+   * says otherwise. One in a group who isn't here is no friend: their times come nameless.
+   */
   friends: Friend[];
   /** Calendar accounts in admin mode's overview; none unless a test adds some (#309). */
   adminConnections: AdminOverview["connections"];
   /** What a woken phone or a slow account brings the next time a group is refreshed (#309). */
   comesIn?: { profileId: string; start: string; end: string }[];
-  /** Members who aren't your friends (#334): their times come without saying whose. */
-  strangers?: string[];
   /** Something new in somebody's calendar while the page is open (#288). */
   moreBusy?: { profileId: string; start: string; end: string; priority?: "maybe" }[];
   /** All-day events in Mia's calendars, with what the AI took each for (#310): only the app draws it. */
@@ -658,6 +659,12 @@ export interface World {
   reports: AdminReport[];
 }
 
+/** Everyone in Mia's groups, her friends. */
+export const mates = (): Friend[] =>
+  Object.values(PEOPLE)
+    .map((p) => ({ profileId: p.id, name: p.name, share: "on" as const }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
 export function makeWorld(options: WorldOptions): World {
   const connected = options.calendars === "connected";
   const withGroups = options.groups === "some";
@@ -673,7 +680,7 @@ export function makeWorld(options: WorldOptions): World {
     aiTester: false,
     minAppVersion: null,
     blocked: [],
-    friends: [],
+    friends: withGroups ? mates() : [],
     reports: [],
     aiConsent: true,
     aiConsentOld: false,
@@ -795,12 +802,10 @@ export function groupBusy(
   const notShared: string[] = [];
   const others: NonNullable<GroupBusy["others"]> = [];
   for (const m of group?.members ?? []) {
-    // A plan with friends (#306) tells only of those you share a group or calendars with.
-    const seen =
-      !group?.hidden ||
-      world.groups.some((g) => !g.hidden && g.members.some((o) => o.profileId === m.profileId)) ||
-      world.friends.some((f) => f.profileId === m.profileId && f.share === "on");
-    const stranger = !!world.strangers?.includes(m.profileId);
+    // Only friends are told of (#334); in a group the others count, without their names.
+    const stranger =
+      m.profileId !== ME.id &&
+      !world.friends.some((f) => f.profileId === m.profileId && f.share === "on");
     if (stranger && !group?.hidden && CONNECTED.has(m.profileId)) {
       const more = (world.moreBusy ?? []).filter((b) => b.profileId === m.profileId);
       const theirs = [...busyOf(m.profileId), ...more]
@@ -808,7 +813,7 @@ export function groupBusy(
         .map(({ start, end, category }: Busy) => ({ start, end, category }));
       others.push(theirs);
     }
-    if ((!seen || stranger) && m.profileId !== ME.id) {
+    if (stranger) {
       notShared.push(m.profileId);
       connected[m.profileId] = false;
       busy[m.profileId] = [];

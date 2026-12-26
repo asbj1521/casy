@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor @Observable
 final class ProfileModel {
     static let shared = ProfileModel()
+    static let maxName = 40
 
     private(set) var whoAmI: WhoAmI? {
         // Whether the AI is on for you, for the next start: the plus and the field's ✨ are there at once.
@@ -41,7 +42,7 @@ final class ProfileModel {
         async let who = try? api.whoAmI()
         async let waiting = try? api.invitations()
         async let admin = try? api.isAdmin()
-        // Their questions about sharing calendars (#306) count beside the invitations.
+        // Friend requests (#334) count beside the invitations.
         async let friends: Void = GroupsModel.shared.loadFriends()
         let (answer, invited, adminAnswer) = await (who, waiting, admin)
         if let answer { whoAmI = answer }
@@ -62,15 +63,19 @@ final class ProfileModel {
         Task {
             defer { saving = false }
             do {
-                guard let api = await Native.api() else { return }
-                let saved = try await api.setDisplayName(
-                    name, errorMessage: CasyStrings.profileSetNameFailed)
-                whoAmI?.name = saved
-                whoAmI?.unnamed = false
+                try await setName(name)
             } catch {
                 failure = error.localizedDescription
             }
         }
+    }
+
+    func setName(_ name: String) async throws {
+        guard let api = await Native.api() else { return }
+        let saved = try await api.setDisplayName(name, errorMessage: CasyStrings.profileSetNameFailed)
+        whoAmI?.name = saved
+        whoAmI?.unnamed = false
+        whoAmI?.needsName = false
     }
 }
 
@@ -124,6 +129,8 @@ enum LeavingProfile {
 /// invite for a group you are in, or a notification about a group leads.
 enum ProfileStart: Hashable {
     case friends
+    /// Venner with somebody's friend request open (#334).
+    case friendRequest(String)
     case groups
     case group(String)
     /// An invitation to the group, waiting for your answer.
@@ -131,12 +138,13 @@ enum ProfileStart: Hashable {
     /// Sikkerhed with the new password's form open (the weak password's note, `/profile/password?password=new`).
     case newPassword
 
-    /// As the bridge's state names it: "friends", "groups", "group:<id>", "invitation:<id>".
+    /// As the bridge's state names it: "friends", "friends:<id>", "groups", "group:<id>", "invitation:<id>".
     init?(_ text: String?) {
         guard let text else { return nil }
         let parts = text.split(separator: ":", maxSplits: 1).map(String.init)
         switch (parts.first, parts.count) {
         case ("friends", 1): self = .friends
+        case ("friends", 2): self = .friendRequest(parts[1])
         case ("groups", 1): self = .groups
         case ("group", 2): self = .group(parts[1])
         case ("invitation", 2): self = .invitation(parts[1])
@@ -148,6 +156,7 @@ enum ProfileStart: Hashable {
     var text: String {
         switch self {
         case .friends: "friends"
+        case .friendRequest(let id): "friends:\(id)"
         case .groups: "groups"
         case .group(let id): "group:\(id)"
         case .invitation(let id): "invitation:\(id)"
@@ -173,6 +182,7 @@ private struct StartScreen: View {
             if ready {
                 switch start {
                 case .friends: FriendsScreen(leave: leave)
+                case .friendRequest(let id): FriendsScreen(leave: leave, request: id)
                 default:
                     GroupsScreen(leave: leave)
                         .navigationDestination(item: $inside) { inner in
@@ -222,7 +232,6 @@ struct ProfileScreen: View {
     private static let writeReview = URL(
         string: "itms-apps://apps.apple.com/app/id6830713238?action=write-review")!
     private static let feedbackEmail = "asbjornbay@gmail.com"
-    private static let maxNameLength = 40
 
     @Environment(\.openURL) private var openURL
     @State private var renaming = false
@@ -351,7 +360,7 @@ struct ProfileScreen: View {
                 Button(CasyStrings.save) {
                     let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !trimmed.isEmpty, trimmed != name {
-                        model.rename(to: String(trimmed.prefix(Self.maxNameLength)))
+                        model.rename(to: String(trimmed.prefix(ProfileModel.maxName)))
                     }
                 }
             }

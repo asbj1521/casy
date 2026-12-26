@@ -103,7 +103,7 @@ test("Settings has a switch for each kind once notifications are on, and keeps a
     "Nogen foreslår datoer til dig",
     "Datoen er fundet",
     "Datoen ændres, eller aftalen aflyses",
-    "Du bliver inviteret til en gruppe",
+    "Nogen vil være venner eller føjer dig til en gruppe",
     "Du mangler at svare",
   ];
   for (const kind of kinds) await expect(group.getByRole("switch", { name: kind })).toBeChecked();

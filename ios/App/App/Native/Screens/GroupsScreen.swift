@@ -17,13 +17,16 @@ final class GroupsModel {
     /// The groups being left or deleted right now.
     private(set) var working: Set<String> = []
     var failure: String?
-    /// People from groups since gone (#222), offered in Invitér too.
+    /// Everyone you know, are friends with or have a question with (#222, #334): `share` says which.
     private(set) var friends: [Friend] = []
+    /// They have been read, so who isn't a friend really isn't.
+    private(set) var friendsRead = false
 
     func reset() {
         groups = nil
         invitations = []
         friends = []
+        friendsRead = false
         loadFailed = false
         working = []
         failure = nil
@@ -79,8 +82,6 @@ final class GroupsModel {
         groups = answer.groups ?? groups?.filter { $0.id != group.id }
     }
 
-    /// Everyone you could invite to `groupId`: your groups' members and your
-    /// friends, without who is in it already (`knownPeople`).
     /// Everyone you know, from your groups and your friends; `groupId`'s own
     /// members left out when inviting to it (Venner passes none).
     func people(for groupId: String? = nil) -> [KnownPerson] {
@@ -101,17 +102,26 @@ final class GroupsModel {
         if let answer = try? await api.friends() { FriendSharing.told(answer) }
     }
 
-    /// How many are waiting for your answer about sharing calendars (#306).
+    /// Friends (#334), or a question between you; nil for neither.
+    func share(_ profileId: String) -> CalendarShare? {
+        friends.first { $0.profileId == profileId }?.share
+    }
+
+    /// How many friend requests are waiting for your answer.
     var shareAsks: Int { friends.filter { $0.share == .asks }.count }
 
-    /// Friends now, as a friend link's yes answered them (#226).
-    func friendsAdded(_ now: [Friend]) { friends = now }
+    func friendsNow(_ now: [Friend]) {
+        friends = now
+        friendsRead = true
+    }
 
-    /// Invitations sent: the people show as invited once the picks are cleared.
+    /// Friends put in it, others asked to be friends and come along (#334), emails invited.
     func invite(_ groupId: String, profileIds: [String], emails: [String]) async throws {
         let api = try await signedIn(CasyStrings.inviteSendFailed)
         groups = try await api.inviteMembers(
             groupId, profileIds: profileIds, emails: emails, errorMessage: CasyStrings.inviteSendFailed)
+        // Those asked now say so everywhere.
+        await loadFriends()
     }
 
     /// A fresh link: only a fingerprint is stored, so one can't be shown again.
@@ -126,10 +136,10 @@ final class GroupsModel {
         return try await api.makeFriendLink(errorMessage: CasyStrings.friendLinkFailed)
     }
 
-    /// No longer friends (#222): only someone you share no group with.
+    /// No longer friends, whether or not you have a group together (#334).
     func removeFriend(_ profileId: String) async throws {
         let api = try await signedIn(CasyStrings.friendsFailed)
-        friends = try await api.removeFriend(profileId, errorMessage: CasyStrings.friendsFailed)
+        FriendSharing.told(try await api.removeFriend(profileId, errorMessage: CasyStrings.friendsFailed))
     }
 
     /// A new group with you in it, then its picture, which needs the group to
@@ -209,6 +219,8 @@ final class GroupsModel {
         try await api.report(target, reason: reason, note: note, errorMessage: CasyStrings.reportFailed)
         if let member {
             _ = try await api.blockPerson(member, errorMessage: CasyStrings.invitationsBlockFailed)
+            // Blocking ends a friendship, and any question about one.
+            await loadFriends()
         }
         if let group { try await remove(group, forAll: false) }
     }

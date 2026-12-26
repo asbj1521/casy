@@ -6,6 +6,7 @@ import {
   peopleForSearch,
   type EventSettings,
 } from "@/lib/eventSearch";
+import { unnamedPeople } from "@/lib/unnamed";
 import type { Participant } from "@/types";
 
 const TZ = "UTC";
@@ -271,6 +272,16 @@ describe("who an event is for (#89)", () => {
     expect(searched.map((p) => p.profileId)).toEqual(["a", "c"]);
     // d counts as able, so one more of a and c is enough.
     expect(quorum).toBe(1);
+  });
+
+  it("counts a time without a name only when someone it may belong to is needed (#334)", () => {
+    // a's friend f has no calendar; s isn't a friend.
+    const everyone = [person("a"), ...unnamedPeople([[]], ["s"])];
+    const searched = (members: string[], optional: string[] = []) =>
+      peopleForSearch(everyone, { members, optional }).searched.map((p) => p.profileId);
+    expect(searched(["a", "f"])).toEqual(["a"]);
+    expect(searched(["a", "f", "s"], ["s"])).toEqual(["a"]);
+    expect(searched(["a", "s"])).toEqual(["a", "unnamed:1"]);
   });
 
   it("leaves the search as before without people settings, or when everyone is needed", () => {

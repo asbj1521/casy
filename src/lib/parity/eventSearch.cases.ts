@@ -187,9 +187,10 @@ export function eventSearchCases(): ParityCase[] {
     const named = group();
     const unnamed = unnamedPeople(
       Array.from({ length: int(1, 3) }, () => Array.from({ length: int(0, 12) }, block)),
+      ["s1", "s2", "s3"],
     );
     const participants = [...named, ...unnamed];
-    const members = [...named.map((p) => p.profileId), "s1", "s2", "s3"];
+    const members = [...named.map((p) => p.profileId), "s1", "s2", "s3", "friend with no calendar"];
     const s = settings();
     const people = peopleFromChoice(members, choice(members), !s.multiDay) ?? undefined;
     const search: EventSettings = settingsToSearch(s, people);

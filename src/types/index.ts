@@ -83,6 +83,8 @@ export interface Participant {
   name: string;
   /** Merged busy intervals across all of this participant's calendars. */
   busy: BusyInterval[];
+  /** Without a name (lib/unnamed.ts): whose time it may be, each as likely. */
+  among?: string[];
 }
 
 /**

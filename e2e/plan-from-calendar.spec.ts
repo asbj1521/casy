@@ -68,7 +68,7 @@ test("those who aren't your friends count in the search, and are never named (#3
     return { dates, can: await can.textContent() };
   };
   const asFriends = await plan();
-  backend.world.strangers = others.map((m) => m.profileId);
+  backend.world.friends = [];
   // The same dates for as many people, with nobody's name anywhere on the page.
   expect(await plan()).toEqual(asFriends);
   for (const { name } of others) {
@@ -325,7 +325,7 @@ test.describe("with no groups yet (#210)", () => {
     backend,
   }) => {
     backend.world.invitations = [];
-    backend.world.friends = [{ profileId: "p-freja", name: "Freja" }];
+    backend.world.friends = [{ profileId: "p-freja", name: "Freja", share: "on" }];
     await page.goto("/");
     await page.getByRole("button", { name: "Lav en gruppe med dine venner" }).click();
     const fresh = page.getByRole("dialog", { name: "Ny gruppe" });
@@ -339,7 +339,7 @@ test.describe("with no groups yet (#210)", () => {
 
     // Once someone is invited the pill is gone, also after a reload (#147).
     await invite.getByRole("checkbox", { name: /Freja/ }).check();
-    await invite.getByRole("button", { name: /^Send/ }).click();
+    await invite.getByRole("button", { name: "Tilføj til gruppen" }).click();
     await invite.getByRole("button", { name: "Færdig" }).click();
     await expect(invite).toBeHidden();
     await expect(page.getByRole("button", { name: "Inviter venner til Vennerne" })).toHaveCount(0);

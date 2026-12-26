@@ -109,6 +109,9 @@ export function makeStoreWorld(world: World, lang: "da" | "en", scene: StoreScen
   group.name = words.group;
   group.description = null;
   world.groups = [group];
+  world.friends = world.friends.filter((f) =>
+    group.members.some((m) => m.profileId === f.profileId),
+  );
 
   const vote = world.events.find((e) => e.id === "ev-boardgames")!;
   const party = world.events.find((e) => e.id === "ev-party")!;

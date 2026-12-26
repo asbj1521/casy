@@ -194,6 +194,7 @@ export function paperPileCases(): ParityCase[] {
       })),
       ...unnamedPeople(
         Array.from({ length: int(1, 3) }, () => Array.from({ length: int(4, 30) }, block)),
+        ["s1", "s2", "s3"],
       ),
     ];
     const search: EventSettings = {

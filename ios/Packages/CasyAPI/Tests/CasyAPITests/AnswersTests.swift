@@ -204,7 +204,7 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
 
 @Test func sharingCalendarsReads() throws {
     let after = try readsWithNothingLost("groups-share-answer", as: FriendsAnswer.self)
-    #expect(after.friends?.map(\.share) == [.asked, nil, .on])
+    #expect(after.friends?.prefix(3).map(\.share) == [.asked, nil, .on])
     let busy = try readsWithNothingLost("groups-busy-not-shared", as: GroupBusy.self)
     #expect(busy.notShared == ["p-past"])
     #expect(busy.connected["p-past"] == false)

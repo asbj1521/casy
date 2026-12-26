@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ban, LogOut } from "lucide-react";
 
-import { groupsQueryKey, leaveGroup } from "@/api/groups";
+import { friendsQueryKey, groupsQueryKey, leaveGroup } from "@/api/groups";
 import {
   blockedQueryKey,
   blockPerson,
@@ -40,6 +40,7 @@ export default function ReportDialog({
   onClose,
   choices,
   group,
+  blockFirst,
 }: {
   open: boolean;
   onClose: () => void;
@@ -47,6 +48,8 @@ export default function ReportDialog({
   choices: ReportChoice[];
   /** The group, so it can be left too; none where leaving isn't offered. */
   group?: { id: string; name: string };
+  /** Blocking is on to begin with: somebody you don't know asks to be friends (#334). */
+  blockFirst?: boolean;
 }) {
   // A new round each time it opens: nothing picked, nothing written.
   return (
@@ -56,6 +59,7 @@ export default function ReportDialog({
       onClose={onClose}
       choices={choices}
       group={group}
+      blockFirst={blockFirst}
     />
   );
 }
@@ -64,11 +68,13 @@ function ReportSheet({
   open,
   choices,
   group,
+  blockFirst = false,
   onClose,
 }: {
   open: boolean;
   choices: ReportChoice[];
   group?: { id: string; name: string };
+  blockFirst?: boolean;
   onClose: () => void;
 }) {
   const t = useT();
@@ -80,7 +86,7 @@ function ReportSheet({
   const [picked, setPicked] = useState(0);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
-  const [block, setBlock] = useState(false);
+  const [block, setBlock] = useState(blockFirst);
   const [leave, setLeave] = useState(false);
   const choice = choices[picked];
 
@@ -90,6 +96,8 @@ function ReportSheet({
       if (block && choice.person) {
         const { blocked } = await blockPerson({ profileId: choice.person.id });
         queryClient.setQueryData(blockedQueryKey(userId), blocked);
+        // Friends no longer, and nothing asked between you.
+        await queryClient.invalidateQueries({ queryKey: friendsQueryKey(userId) });
       }
       if (leave && group) {
         const { groups } = await leaveGroup(group.id);

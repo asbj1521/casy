@@ -160,7 +160,7 @@ public func participantsFrom(
         Participant(
             profileId: m.profileId, name: m.isYou ? markYou(m.name) : m.name,
             busy: intervals(data?.busy[m.profileId] ?? []))
-    } + unnamedPeople(others.map(intervals))
+    } + unnamedPeople(others.map(intervals), among: data?.notShared ?? [])
     return GroupPeople(
         participants: withHolidayBlocks(people, timeZone, now: now),
         waitingFor: members.filter { data?.connected[$0.profileId] != true && !notShared.contains($0.profileId) },
@@ -333,6 +333,8 @@ public struct FriendsAnswer: Codable, Sendable, Equatable {
     public var friends: [Friend]?
     /// The group a yes put you in (#334), to open.
     public var joinedId: String?
+    /// Why it didn't: "full", or "invited" when you are in too many yourself and it waits as an invitation.
+    public var missed: String?
 }
 
 /// Who a friend link is from: their name and picture, nil once their account is gone.

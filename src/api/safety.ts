@@ -16,7 +16,8 @@ export const REPORT_REASONS: ReportReason[] = ["spam", "offensive", "harassment"
 export type ReportTarget =
   | { kind: "group"; groupId: string }
   | { kind: "event"; groupId: string; eventId: string }
-  | { kind: "member"; groupId: string; memberId: string };
+  /** No group for somebody who asks to be friends (#334): there may be none between you. */
+  | { kind: "member"; groupId?: string; memberId: string };
 
 export async function sendReport(
   target: ReportTarget,

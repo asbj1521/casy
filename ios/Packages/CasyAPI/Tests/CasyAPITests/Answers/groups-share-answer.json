@@ -13,6 +13,31 @@
       "profileId": "p-bo",
       "name": "Bo",
       "share": "on"
+    },
+    {
+      "profileId": "p-emil",
+      "name": "Emil",
+      "share": "on"
+    },
+    {
+      "profileId": "p-freja",
+      "name": "Freja",
+      "share": "on"
+    },
+    {
+      "profileId": "p-jonas",
+      "name": "Jonas",
+      "share": "on"
+    },
+    {
+      "profileId": "p-oliver",
+      "name": "Oliver",
+      "share": "on"
+    },
+    {
+      "profileId": "p-sara",
+      "name": "Sara",
+      "share": "on"
     }
   ]
 }

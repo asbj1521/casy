@@ -612,7 +612,7 @@ final class HomeModel {
     static var ownData: Bool { AppCoordinator.nativeLabels }
 
     /// The counts on Kalendere (calendars still wanting a look in the tour), Aftaler
-    /// (votes waiting for your answer, and blind dates on without you) and Profil (invitations, and friends asking to share calendars).
+    /// (votes waiting for your answer, and blind dates on without you) and Profil (invitations and friend requests).
     var badges: HomeBadges {
         guard Self.ownData else { return HomeBadges(events: BlindModel.shared.joinable.count) }
         let now = Native.now

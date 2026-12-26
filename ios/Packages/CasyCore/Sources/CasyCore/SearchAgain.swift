@@ -48,20 +48,23 @@ public func planFromVote(
 /// Everyone's busy time with their answers to the vote's dates added: a
 /// "can't" is that person busy then (never), a "rather not" time they could
 /// skip. Those who aren't your friends answer by name while their times have none
-/// (Unnamed.swift), so each such person's answers go to one of the unnamed.
+/// (Unnamed.swift), so each such person's answers go to one of the unnamed. With more of
+/// them than times (one has no calendar), some share: no answer is lost.
 public func withAnswers(_ participants: [Participant], _ dates: [CandidateDate]) -> [Participant] {
-    let known = Set(participants.map(\.profileId))
-    let rest = Set(dates.flatMap(\.answers.keys)).subtracting(known).sorted()
-    let unnamed = participants.map(\.profileId).filter(isUnnamed)
-    let answersAs = Dictionary(uniqueKeysWithValues: zip(unnamed, rest))
+    let unnamed = participants.filter { isUnnamed($0.profileId) }
+    let strangers = Set(unnamed.flatMap { $0.among ?? [] })
+    let answering = Set(dates.flatMap(\.answers.keys)).intersection(strangers).sorted()
+    func answersOf(_ p: Participant) -> [String] {
+        guard let place = unnamed.firstIndex(where: { $0.profileId == p.profileId }) else { return [p.profileId] }
+        return answering.enumerated().filter { $0.offset % unnamed.count == place }.map(\.element)
+    }
     return participants.map { p in
-        let id = answersAs[p.profileId] ?? p.profileId
+        let ids = answersOf(p)
         let answered: [BusyInterval] = dates.compactMap { d in
-            switch d.answers[id] {
-            case .declined: BusyInterval(start: d.start, end: d.end, priority: .never)
-            case .maybe: BusyInterval(start: d.start, end: d.end, priority: .skip)
-            default: nil
-            }
+            let answers = ids.compactMap { d.answers[$0] }
+            if answers.contains(.declined) { return BusyInterval(start: d.start, end: d.end, priority: .never) }
+            if answers.contains(.maybe) { return BusyInterval(start: d.start, end: d.end, priority: .skip) }
+            return nil
         }
         guard !answered.isEmpty else { return p }
         var q = p

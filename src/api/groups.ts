@@ -370,7 +370,7 @@ export async function createInvite(groupId: string): Promise<{ url: string; expi
   });
 }
 
-/** A new link to become your friend, and share calendars with the first to say yes (#226, #306). */
+/** A new link to become your friend: the first to say yes is one at once (#226, #306). */
 export async function createFriendLink(): Promise<{ url: string; expiresAt: string }> {
   return await callFunction("groups", {
     body: { action: "friend-link", app: isNativeApp, share: true },
@@ -381,8 +381,6 @@ export async function createFriendLink(): Promise<{ url: string; expiresAt: stri
 /** Who made a friend link, for its page before anyone signs in. */
 export async function previewFriend(token: string): Promise<{
   friend: { name: string | null; avatarUrl: string | null };
-  /** It asks about calendars too (#306); a link from before makes friends only. */
-  shares?: boolean;
 }> {
   return await callFunction("groups", {
     body: { action: "preview-friend", token },
@@ -390,10 +388,10 @@ export async function previewFriend(token: string): Promise<{
   });
 }
 
-/** Say yes to a friend link: friends both ways, and with `share` your calendars too. */
-export async function addFriend(token: string, share: boolean): Promise<{ friends: Friend[] }> {
+/** Say yes to a friend link: friends, or, where someone used it before you, asked. */
+export async function addFriend(token: string): Promise<{ friends: Friend[] }> {
   return await callFunction("groups", {
-    body: { action: "add-friend", token, share },
+    body: { action: "add-friend", token, share: true },
     errorMessage: currentMessages().api.friendLink,
   });
 }
@@ -488,7 +486,7 @@ export function participantsFromGroup(
           name: m.isYou ? markYou(m.name) : m.name,
           busy: (data?.busy[m.profileId] ?? []) as BusyInterval[],
         })),
-        ...unnamedPeople(others),
+        ...unnamedPeople(others, [...notShared]),
       ],
       APP_TIME_ZONE,
     ),
@@ -545,34 +543,64 @@ export function friendsQuery(userId: string) {
   });
 }
 
-/** How many friends ask to share calendars and wait for your answer. */
+/** How many ask to be friends and wait for your answer. */
 export const shareAsks = (friends: Friend[] | undefined) =>
   (friends ?? []).filter((f) => f.share === "asks").length;
 
-/** An action about a friend, answered with your friends as they are after it. */
-async function aboutFriend(
-  body: { action: string; profileId: string; yes?: boolean },
-  errorMessage: string,
-): Promise<Friend[]> {
-  const { friends } = await callFunction<{ friends: Friend[] }>("groups", { body, errorMessage });
+/** Anyone with an account by that name (#334), at most ten. Never remembered: other people. */
+export function findPeopleQuery(userId: string, name: string) {
+  return queryOptions({
+    queryKey: ["find-people", userId, name] as const,
+    queryFn: async () =>
+      (
+        await callFunction<{ people: FoundPerson[] }>("groups", {
+          body: { action: "find-people", query: name },
+          errorMessage: currentMessages().api.findPeople,
+        })
+      ).people,
+    // There is a limit to how often a day may be looked, so each name is asked for once.
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** Your friends as they are after something about one of them. */
+interface FriendsAnswer {
+  friends: Friend[];
+}
+
+export async function removeFriend(profileId: string): Promise<Friend[]> {
+  const { friends } = await callFunction<FriendsAnswer>("groups", {
+    body: { action: "remove-friend", profileId },
+    errorMessage: currentMessages().api.friends,
+  });
   return friends;
 }
 
-export function removeFriend(profileId: string): Promise<Friend[]> {
-  return aboutFriend({ action: "remove-friend", profileId }, currentMessages().api.friends);
+/**
+ * Asks somebody to be friends (#306, #334), and to come along in a group of yours; a friend is
+ * put in it at once. A yes if they have asked you.
+ */
+export async function askToBeFriends(profileId: string, groupId?: string): Promise<Friend[]> {
+  const { friends } = await callFunction<FriendsAnswer>("groups", {
+    body: { action: "share-ask", profileId, groupId },
+    errorMessage: currentMessages().api.shareAsk,
+  });
+  return friends;
 }
 
-/** Asks a friend to share calendars (#306); a yes if they have asked you. */
-export function askToShare(profileId: string): Promise<Friend[]> {
-  return aboutFriend({ action: "share-ask", profileId }, currentMessages().api.shareAsk);
-}
-
-/** Your answer to a friend who asked. A no is never told. */
-export function answerShare(profileId: string, yes: boolean): Promise<Friend[]> {
-  return aboutFriend({ action: "share-answer", profileId, yes }, currentMessages().api.shareAnswer);
-}
-
-/** Stops sharing calendars, for both of you. */
-export function stopSharing(profileId: string): Promise<Friend[]> {
-  return aboutFriend({ action: "share-stop", profileId }, currentMessages().api.shareStop);
+/**
+ * Your answer to somebody who asked; a no is never told. `groupId` is the group you were shown
+ * that a yes puts you in: `joinedId` when it did, `missed` why it didn't (the group is full,
+ * or you are in too many yourself, and it waits as an invitation).
+ */
+export async function answerFriend(
+  profileId: string,
+  yes: boolean,
+  groupId?: string,
+): Promise<FriendsAnswer & { joinedId?: string; missed?: "full" | "invited" }> {
+  return await callFunction("groups", {
+    body: { action: "share-answer", profileId, yes, groupId },
+    errorMessage: currentMessages().api.shareAnswer,
+  });
 }

@@ -3,65 +3,46 @@ import CasyCore
 import CasyUI
 import SwiftUI
 
-/// Venner (#198, #306), pushed inside the Profil sheet, as the web's FriendsContent:
-/// everyone you share a group with or once did, as faces to tap (FriendSheet). A friend who
-/// asks to share calendars is a capsule over them until you answer; Tilføj en ven sends a
-/// link (#226).
+/// Venner (#198, #306, #334), pushed inside the Profil sheet, as the web's FriendsContent: a
+/// field that finds anyone by name, those waiting for your answer, your friends as faces to tap
+/// (FriendSheet), and the people from your groups you aren't friends with yet. For someone who
+/// isn't here, a link to the app (#226).
 struct FriendsScreen: View {
     let leave: (LeavingProfile) -> Void
+    /// Whose friend request it opens on (a notification's address).
+    var request: String?
 
     private let model = GroupsModel.shared
     @Environment(\.closeSheet) private var closeSheet
-    @State private var adding = false
-    @State private var opened: TogetherPerson?
-    /// Where a friend's sheet led, gone to once it has closed.
-    @State private var next: FriendSheet.Way?
+    @State private var search = PeopleSearch()
+    @State private var linking = false
+    @State private var opened: PersonSheet?
     @State private var group: String?
+    @State private var requested = false
 
     var body: some View {
-        let asking = model.friends.filter { $0.share == .asks }
-        let faces = model.faces()
-        let others = faces.filter { face in !asking.contains { $0.profileId == face.id } }
         ScrollView {
-            VStack(spacing: 28) {
-                if !asking.isEmpty {
-                    VStack(spacing: 8) {
-                        ForEach(asking) { friend in
-                            if let face = faces.first(where: { $0.id == friend.id }) { ask(friend, face) }
-                        }
-                    }
-                }
-                if faces.isEmpty {
-                    Text(CasyStrings.friendsEmpty)
-                        .font(.casy(size: 15))
-                        .foregroundStyle(Theme.mutedForeground.color)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 48)
+            VStack(spacing: 24) {
+                SearchField(search: search)
+                if search.isOn {
+                    PeopleFound(search: search) { person, _ in PersonRow(person: person) { opened = $0 } }
                 } else {
-                    LazyVGrid(
-                        columns: Array(
-                            repeating: GridItem(.flexible(), spacing: 8, alignment: .top),
-                            count: TextSize.isLarge ? 2 : 4),
-                        spacing: 24
-                    ) {
-                        ForEach(others) { friend($0) }
-                    }
+                    everyone
                 }
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 24)
-            .animation(.snappy(duration: 0.3), value: faces.map(\.id))
-            .animation(.snappy(duration: 0.3), value: asking.map(\.id))
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("friends.list")
         .safeAreaInset(edge: .bottom) {
             FlowButton {
-                adding = true
+                linking = true
             } label: {
-                LucideIcon("user-plus", size: 20)
-                Text(CasyStrings.friendLinkAdd)
+                LucideIcon("link-2", size: 20)
+                Text(CasyStrings.friendsSendLink)
             }
             .accessibilityIdentifier("friends.add")
             .padding(.horizontal, 16)
@@ -74,64 +55,109 @@ struct FriendsScreen: View {
             // The next thing you do together, on a friend's sheet.
             async let events: Void = EventsModel.shared.events == nil ? EventsModel.shared.load() : ()
             _ = await (groups, friends, events)
+            openRequest()
         }
         .refreshable { await model.loadFriends() }
         .navigationDestination(item: $group) { GroupScreen(groupId: $0) }
-        .sheet(isPresented: $adding) {
+        .sheet(isPresented: $linking) {
             AddFriendSheet()
                 .nativeSheetLook(NativePreferences.shared)
         }
-        .sheet(item: $opened, onDismiss: follow) { friend in
-            FriendSheet(face: friend) { next = $0 }
-                .nativeSheetLook(NativePreferences.shared)
+        .personSheets($opened) { way in
+            switch way {
+            case .group(let id): group = id
+            case .event(let id): leave(.webScreen("/events/\(id)"))
+            }
         }
     }
 
-    private func follow() {
-        guard let next else { return }
-        self.next = nil
-        switch next {
-        case .group(let id): group = id
-        case .event(let id): leave(.webScreen("/events/\(id)"))
+    /// Once, and only while they still ask.
+    private func openRequest() {
+        guard let request, !requested else { return }
+        requested = true
+        if let friend = model.friends.first(where: { $0.profileId == request && $0.share == .asks }) {
+            opened = .answer(friend)
         }
     }
 
-    /// "Alma vil dele kalender": pressed, what a yes means and the answer.
-    private func ask(_ friend: Friend, _ face: TogetherPerson) -> some View {
-        NavigationLink {
-            ShareAnswerPage(friend: friend)
+    @ViewBuilder private var everyone: some View {
+        let asking = model.friends.filter { $0.share == .asks }
+        let people = model.people()
+        let friends = model.faces().filter { model.share($0.id) == .on }
+        let asked = people.filter { model.share($0.profileId) == .asked }
+        // Only once your friends have been read is anyone known not to be one.
+        let others = model.friendsRead ? people.filter { model.share($0.profileId) == nil } : []
+        VStack(spacing: 24) {
+            if !asking.isEmpty {
+                VStack(spacing: 8) { ForEach(asking) { ask($0) } }
+            }
+            if !friends.isEmpty {
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: 8, alignment: .top),
+                        count: TextSize.isLarge ? 2 : 4),
+                    spacing: 24
+                ) {
+                    ForEach(friends) { face($0) }
+                }
+            } else if model.friendsRead, asking.isEmpty {
+                Text(CasyStrings.friendsEmpty)
+                    .font(.casy(size: 15))
+                    .foregroundStyle(Theme.mutedForeground.color)
+                    .multilineTextAlignment(.center)
+                    .padding(.vertical, 24)
+            }
+            if !asked.isEmpty { list(CasyStrings.shareAsked, asked) }
+            if !others.isEmpty { list(CasyStrings.friendsFromGroups, others) }
+        }
+        .animation(.snappy(duration: 0.3), value: friends.map(\.id))
+        .animation(.snappy(duration: 0.3), value: asking.map(\.id) + asked.map(\.id))
+    }
+
+    private func list(_ title: String, _ people: [KnownPerson]) -> some View {
+        CardList(title, spaced: false) {
+            ForEach(people) { person in PersonRow(person: Someone(person)) { opened = $0 } }
+        }
+    }
+
+    /// "Alma vil være venner", and the group she wants you in: pressed, what a yes means and the
+    /// answer.
+    private func ask(_ friend: Friend) -> some View {
+        let face = model.face(Someone(friend))
+        return Button {
+            opened = .answer(friend)
         } label: {
             HStack(spacing: 12) {
                 TogetherFace(person: face, size: 40, ring: true)
-                Text(bold(face.first, in: CasyStrings.shareWantsTo(face.first)))
-                    .font(.casy(size: 16))
-                    .foregroundStyle(Theme.foreground.color)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(boldName(face.first, in: CasyStrings.friendRequestWants(face.first), size: 16))
+                        .foregroundStyle(Theme.foreground.color)
+                    if let group = friend.group {
+                        Text(CasyStrings.friendRequestBringsYou(group.name))
+                            .font(.casy(size: 13))
+                            .foregroundStyle(Theme.mutedForeground.color)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 LucideIcon("chevron-right", size: 18)
                     .foregroundStyle(Theme.primary.color)
             }
-            .padding(.leading, 8)
-            .padding(.trailing, 18)
-            .padding(.vertical, 8)
-            .frame(minHeight: 56)
-            // A capsule while it is one line; round corners when large text makes it more.
-            .casyGlass(in: RoundedRectangle(cornerRadius: 28))
-            .contentShape(RoundedRectangle(cornerRadius: 28))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: 64)
+            .casyGlass(in: RoundedRectangle(cornerRadius: 20))
+            .contentShape(RoundedRectangle(cornerRadius: 20))
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("friends.asks.\(friend.name)")
     }
 
-    private func bold(_ name: String, in words: String) -> AttributedString {
-        var text = AttributedString(words)
-        if let at = text.range(of: name) { text[at].font = .casy(size: 16, weight: .bold) }
-        return text
-    }
-
-    private func friend(_ face: TogetherPerson) -> some View {
+    private func face(_ face: TogetherPerson) -> some View {
         Button {
-            opened = face
+            opened = .friend(face)
         } label: {
             VStack(spacing: 7) {
                 TogetherFace(person: face, size: 68, ring: true)
@@ -151,25 +177,16 @@ struct FriendsScreen: View {
     }
 }
 
-extension GroupsModel {
-    /// Everyone in Venner as a face, by name. The colours go by place in the list, as on the web, so
-    /// two beside each other never share one; the letter is the first name's, with the name under it.
-    func faces() -> [TogetherPerson] {
-        let people = people()
-        let called = togetherNames(people.map(\.name))
-        return people.enumerated().map { n, person in
-            var called = called[n]
-            called.letter = person.name.prefix(1).uppercased()
-            return TogetherPerson(
-                id: person.profileId, name: person.name, url: person.avatarUrl.flatMap(URL.init(string:)),
-                color: TogetherModel.color(n), called: called)
-        }
-    }
+/// A sentence with the name in it bold.
+func boldName(_ name: String, in words: String, size: CGFloat) -> AttributedString {
+    var text = AttributedString(words)
+    text.font = .casy(size: size)
+    if let at = text.range(of: name) { text[at].font = .casy(size: size, weight: .bold) }
+    return text
 }
 
-/// A friend (#306): who they are, whether you share calendars, the groups you are in together
-/// and the next thing you do. Stopping and removing are asked first. Someone you share a group
-/// with can't be removed: they would be back at the next look.
+/// A friend (#306, #334): who they are, the next thing you do, the groups you are in together and
+/// putting them in one more, and what friends see of each other. Removing is asked first.
 struct FriendSheet: View {
     /// Where one of its rows leads, once it has closed.
     enum Way {
@@ -183,19 +200,16 @@ struct FriendSheet: View {
     private let model = GroupsModel.shared
     @Environment(\.dismiss) private var dismiss
     @State private var height: CGFloat = 380
-    @State private var asking: [Friend] = []
-    @State private var answering: Friend?
-    @State private var stopping = false
+    @State private var adding = false
     @State private var removing = false
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
-    private var friend: Friend? { model.friends.first { $0.profileId == face.id } }
-    private var groups: [CasyAPI.Group] {
-        (model.groups ?? []).filter { $0.members.contains { $0.profileId == face.id } }
-    }
+    private var isFriend: Bool { model.share(face.id) == .on }
 
     var body: some View {
         let together = nextTogether(EventsModel.shared.events ?? [], with: face.id, now: Native.now)
+        let all = model.groups ?? []
+        let groups = all.filter { $0.members.contains { $0.profileId == face.id } }
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
@@ -206,38 +220,45 @@ struct FriendSheet: View {
                         .multilineTextAlignment(.center)
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
-                    CardList {
-                        sharing
-                        ForEach(groups) { group in
-                            Button { leave(.group(group.id)) } label: {
-                                CardRow(group.name, icon: "users", chevron: true)
+                    if together != nil || !all.isEmpty {
+                        CardList {
+                            if let together {
+                                Button { leave(.event(together.id)) } label: {
+                                    CardRow(
+                                        together.title, icon: "calendar-check",
+                                        detail: formatLongDate(together.currentDate?.start ?? "", lang), chevron: true)
+                                }
+                                .buttonStyle(.cardRow)
+                                .accessibilityIdentifier("friend.next")
                             }
-                            .buttonStyle(.cardRow)
-                            .accessibilityIdentifier("friend.group.\(group.name)")
-                        }
-                        if let together {
-                            Button { leave(.event(together.id)) } label: {
-                                CardRow(
-                                    together.title, icon: "calendar-check",
-                                    detail: formatLongDate(together.currentDate?.start ?? "", lang), chevron: true)
+                            ForEach(groups) { group in
+                                Button { leave(.group(group.id)) } label: {
+                                    CardRow(group.name, icon: "users", chevron: true)
+                                }
+                                .buttonStyle(.cardRow)
+                                .accessibilityIdentifier("friend.group.\(group.name)")
                             }
-                            .buttonStyle(.cardRow)
-                            .accessibilityIdentifier("friend.next")
+                            if groups.count < all.count {
+                                Button { adding = true } label: {
+                                    CardRow(CasyStrings.friendsAddToGroup, icon: "plus", tone: .primary)
+                                }
+                                .buttonStyle(.cardRow)
+                                .accessibilityIdentifier("friend.addToGroup")
+                            }
                         }
                     }
-                    if groups.isEmpty {
-                        CardList(spaced: false) {
-                            Button { removing = true } label: {
-                                Text(CasyStrings.friendsRemoveFriend)
-                                    .font(.casy(size: 15, weight: .medium))
-                                    .foregroundStyle(Theme.red600.color)
-                                    .frame(maxWidth: .infinity, minHeight: 52)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.cardRow)
-                            .accessibilityIdentifier("friend.remove")
+                    CardList {
+                        CardRow(
+                            CasyStrings.friendRequestSee, icon: "calendar",
+                            detail: CasyStrings.friendRequestSeeNever, wrap: true
+                        )
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("friend.sharing")
+                        Button { removing = true } label: {
+                            CardRow(CasyStrings.friendsRemoveFriend, icon: "user-x", tone: .danger)
                         }
-                        .padding(.top, 14)
+                        .buttonStyle(.cardRow)
+                        .accessibilityIdentifier("friend.remove")
                     }
                 }
                 // Up beside Færdig, which stands alone up there.
@@ -251,97 +272,26 @@ struct FriendSheet: View {
         }
         .sheetFits(height, chrome: 60)
         .accessibilityIdentifier("friend.sheet")
-        .asksToShare($asking)
         .askFirst(
-            AskWords(message: CasyStrings.shareStopAsk(face.name), confirm: CasyStrings.shareStop),
-            isPresented: $stopping
-        ) { try await FriendSharing.stop(face.id) }
-        .askFirst(
-            AskWords(
-                message: friend?.share == .on
-                    ? CasyStrings.friendsRemoveSharingAsk(face.name) : CasyStrings.friendsRemoveAsk(face.name),
-                confirm: CasyStrings.friendsRemove),
+            AskWords(message: CasyStrings.friendsRemoveAsk(face.name), confirm: CasyStrings.friendsRemove),
             isPresented: $removing
-        ) {
-            try await model.removeFriend(face.id)
-            dismiss()
-        }
-        .sheet(item: $answering) { friend in
-            ShareAnswerSheet(friend: friend)
+        ) { try await model.removeFriend(face.id) }
+        .sheet(isPresented: $adding) {
+            AskFriendSheet(person: Someone(id: face.id, name: face.name, avatarUrl: face.url?.absoluteString))
                 .nativeSheetLook(NativePreferences.shared)
         }
+        // Removed, here or by them: no friend to show.
+        .onChange(of: isFriend || removing) { _, shown in if !shown { dismiss() } }
     }
 
     private func leave(_ way: Way) {
         go(way)
         dismiss()
     }
-
-    /// Whether you see when each other is busy. A switch that stops it, or the way to ask;
-    /// members of a group see each other by it, and there is nothing to switch.
-    @ViewBuilder private var sharing: some View {
-        if !groups.isEmpty {
-            CardRow(
-                CasyStrings.shareSharing, icon: "calendar",
-                detail: groups.count == 1 ? CasyStrings.shareByGroup : CasyStrings.shareByGroups)
-        } else {
-            switch friend?.share {
-            case .on:
-                CardRow(CasyStrings.shareSharing, icon: "calendar", detail: CasyStrings.shareOnlyWhen) {
-                    Toggle(
-                        CasyStrings.shareSharing,
-                        isOn: Binding(get: { friend?.share == .on && !stopping }, set: { if !$0 { stopping = true } })
-                    )
-                    .labelsHidden()
-                    .tint(Theme.primary.color)
-                    .accessibilityIdentifier("friend.sharing")
-                }
-            case .asked:
-                CardRow(CasyStrings.shareNone, icon: "calendar", value: CasyStrings.shareAsked)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("friend.asked")
-            case .asks:
-                CardRow(CasyStrings.shareNone, icon: "calendar") {
-                    word(CasyStrings.shareAnswer) { answering = friend }
-                }
-            case nil:
-                CardRow(CasyStrings.shareNone, icon: "calendar") {
-                    word(CasyStrings.shareAsk) { asking = friend.map { [$0] } ?? [] }
-                        .accessibilityIdentifier("friend.ask")
-                }
-            }
-        }
-    }
-
-    private func word(_ label: String, action: @escaping () -> Void) -> some View {
-        Button(label, action: action)
-            .buttonStyle(.plain)
-            .font(.casy(size: 15, weight: .semibold))
-            .foregroundStyle(Theme.primary.color)
-            .contentShape(Rectangle().inset(by: -12))
-    }
 }
 
-/// The question, pushed inside Profil; back to Venner once answered.
-private struct ShareAnswerPage: View {
-    let friend: Friend
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.closeSheet) private var closeSheet
-
-    var body: some View {
-        GeometryReader { outer in
-            ScrollView {
-                ShareAnswerScreen(friend: friend) { dismiss() }
-                    // Centred in the sheet, as an invitation to a group.
-                    .frame(minHeight: outer.size.height)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .casyPushedBar(CasyStrings.shareTitle, close: CasyStrings.done, action: closeSheet)
-    }
-}
-
-/// Tilføj en ven (#226): the invite sheet's contacts and link, for a friend.
+/// Send et link til appen (#226): the invite sheet's contacts and link, for whoever isn't here
+/// yet. Their yes makes you friends.
 struct AddFriendSheet: View {
     @State private var model = InviteModel.forFriend()
 

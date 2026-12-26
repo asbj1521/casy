@@ -211,13 +211,13 @@ export async function previewFriendLink(db: Db, token: unknown) {
 }
 
 /**
- * The holder's tap is the yes: friends both ways, which only means they may
- * invite each other to groups. Blocked either way reads as a dead link, so the
- * answer never says who blocked whom.
+ * The holder's tap is the yes: you know each other now. Blocked either way reads as a
+ * dead link, so the answer never says who blocked whom.
  *
- * With `share` the page also asked about calendars, and they said yes (#306). The first
- * to do that by a link shares with whoever made it; anyone after them asks, since a link
- * passed on must never show a stranger when you are busy.
+ * With `share` the page said that a yes makes you friends, who see when each other are busy
+ * (#306, #334). The first to do that by a link is a friend of whoever made it; anyone after
+ * them asks, since a link passed on must never show a stranger when you are busy. So does
+ * whoever has a link made by an app that didn't say so (`shares` false).
  */
 export async function addFriendByLink(db: Db, profileId: string, token: unknown, share: boolean) {
   const { id, madeBy, shares } = await findFriendLink(db, token);
@@ -238,22 +238,24 @@ export async function addFriendByLink(db: Db, profileId: string, token: unknown,
     { onConflict: "profile_id,friend_id", ignoreDuplicates: true },
   );
   if (error) throw error;
-  if (!share || !shares) return;
+  if (!share) return;
   // A second tap by someone who shares already never uses the link up.
   if ((await sharesOf(db, profileId)).get(madeBy) === "on") return;
 
-  const { data: first, error: firstErr } = await db
-    .from("friend_links")
-    .update({ share_used: true })
-    .eq("id", id)
-    .eq("share_used", false)
-    .select("id");
-  if (firstErr) throw firstErr;
-  if (first.length > 0) return await shareByLink(db, profileId, madeBy);
+  if (shares) {
+    const { data: first, error: firstErr } = await db
+      .from("friend_links")
+      .update({ share_used: true })
+      .eq("id", id)
+      .eq("share_used", false)
+      .select("id");
+    if (firstErr) throw firstErr;
+    if (first.length > 0) return await shareByLink(db, profileId, madeBy);
+  }
   try {
     await askToShare(db, profileId, madeBy);
   } catch (err) {
-    // Too many questions today: you are friends all the same, and can ask in Venner.
+    // Too many questions today: you know each other all the same, and can ask in Venner.
     if (!(err instanceof HttpError)) throw err;
   }
 }

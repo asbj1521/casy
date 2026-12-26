@@ -166,8 +166,8 @@ export type EventSettings = (
  * the quorum among those. Members with no calendar are not in
  * `participants`; a required one counts as able, so the quorum asked of the
  * others shrinks by one for each. Those who came without a name (unnamed.ts)
- * are searched as long as some required member isn't among the rest: which of
- * them they are isn't known, so none is left out. No quorum (undefined): everyone searched
+ * are searched as long as one of those they may be is required: which of them
+ * they are isn't known, so none is left out. No quorum (undefined): everyone searched
  * must be free, as before.
  */
 export function peopleForSearch(
@@ -178,10 +178,10 @@ export function peopleForSearch(
   const optional = new Set(people.optional);
   const required = people.members.filter((id) => !optional.has(id));
   const requiredSet = new Set(required);
-  const known = new Set(participants.map((p) => p.profileId));
-  const someUnnamed = required.some((id) => !known.has(id));
   const searched = participants.filter((p) =>
-    isUnnamed(p.profileId) ? someUnnamed : requiredSet.has(p.profileId),
+    isUnnamed(p.profileId)
+      ? !!p.among?.some((id) => requiredSet.has(id))
+      : requiredSet.has(p.profileId),
   );
   if (people.atLeast === undefined) return { searched, quorum: undefined };
   const withoutCalendar = Math.max(0, required.length - searched.length);

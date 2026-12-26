@@ -3,7 +3,7 @@ import CasyCore
 import CasyUI
 import SwiftUI
 
-/// Somebody whose calendar can lie on yours: you share a group with them, or calendars (#306).
+/// Somebody whose calendar can lie on yours: a friend (#334).
 struct TogetherPerson: Identifiable, Equatable {
     let id: String
     let name: String
@@ -46,9 +46,8 @@ struct TogetherFlight: Identifiable, Equatable {
 /// Your friends' calendars on top of yours (#288): the paper pile from Planlæg, kept on the
 /// month and always up to date. Whose calendars are on it, when each of them is busy (read
 /// as Planlæg reads it, so only ever when, never what), and from that when everyone is free,
-/// worked out again the moment a sheet lands or is lifted off. Only people you share a group
-/// with, who are told there that members see when each other is busy, and friends who said yes
-/// to sharing calendars with you (#306); looking never makes a group of them. Their times are
+/// worked out again the moment a sheet lands or is lifted off. Only friends (#334), who said yes
+/// to seeing when each other is busy; looking never makes a group of them. Their times are
 /// kept in memory only.
 @MainActor @Observable
 final class TogetherModel {
@@ -62,9 +61,9 @@ final class TogetherModel {
     private(set) var dropped = false
     /// Your groups with somebody else in them.
     private(set) var groups: [CasyAPI.Group] = []
-    /// Everyone in them but you, and your friends who share calendars with you, by name.
+    /// Your friends, by name, whether or not you have a group together.
     private(set) var friends: [TogetherPerson] = []
-    /// Those friends (#306), whether or not you have a group together.
+    /// The same, as the server has them.
     @ObservationIgnored private var sharing: [GroupMember] = []
     /// Your groups are known, so who is missing from the list is really gone.
     @ObservationIgnored private var grouped = false
@@ -167,7 +166,7 @@ final class TogetherModel {
         if offered, !isOpen, Date().timeIntervalSince(readAt) > 600 { await read() }
     }
 
-    /// The groups' members and those who share with you, from the server; as last read meanwhile.
+    /// Your groups and your friends, from the server; as last read meanwhile.
     func loadPeople() async {
         remembered()
         guard let api = await Native.api() else { return }
@@ -185,8 +184,8 @@ final class TogetherModel {
         if let friends { FriendSharing.told(friends) } else { take() }
     }
 
-    /// Your friends as the server has them now: a yes to sharing puts them in the list, and a
-    /// stop takes them out of it, with their calendar.
+    /// Your friends as the server has them now: a yes puts them in the list, and one who is
+    /// no longer a friend is out of it, with their calendar.
     func friendsNow(_ now: [Friend]) {
         sharing = Self.sharing(now)
         take()
@@ -217,7 +216,7 @@ final class TogetherModel {
     private func take() {
         guard grouped else { return }
         var seen = Set<String>()
-        let others = (groups.flatMap(\.members) + sharing).filter { !$0.isYou && seen.insert($0.profileId).inserted }
+        let others = sharing.filter { seen.insert($0.profileId).inserted }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         let had = Dictionary(friends.map { ($0.id, $0.color) }, uniquingKeysWith: { a, _ in a })
         let called = togetherNames(others.map(\.name))
@@ -226,7 +225,7 @@ final class TogetherModel {
                 id: m.profileId, name: m.name, url: m.avatarUrl.flatMap(URL.init(string:)),
                 color: had[m.profileId] ?? Self.color(n), called: called[n])
         }
-        // Somebody who left your groups, or stopped sharing, is off the pile with their calendar.
+        // Somebody who is no longer a friend is off the pile with their calendar.
         let here = Set(friends.map(\.id))
         for id in busy.keys where id != you && !here.contains(id) { busy[id] = nil }
         if pile.contains(where: { !here.contains($0) }) {
@@ -240,7 +239,7 @@ final class TogetherModel {
     }
 
     /// Who the page opens with: whoever was on it last, else the group last planned for, and
-    /// without a group of your own the first who shares with you.
+    /// without a group of your own the first of your friends.
     private func firstRow(_ here: Set<String>) -> [String] {
         let last = (PhoneKept.read(Self.kept, as: [String].self) ?? []).filter(here.contains)
         if !last.isEmpty { return last }
@@ -248,11 +247,13 @@ final class TogetherModel {
         guard let group = groups.first(where: { $0.id == planned }) ?? groups.first else {
             return friends.prefix(1).map(\.id)
         }
-        return others(group)
+        // A group with no friends of yours in it: the first friend you have.
+        let near = others(group)
+        return near.isEmpty ? friends.prefix(1).map(\.id) : near
     }
 
-    /// Only the friend who just said yes to sharing calendars (their notification, #306), for the
-    /// page to open with. False when they don't share after all.
+    /// Only the friend who just said yes (their notification, #306), for the page to open with.
+    /// False when they aren't one after all.
     func meet(_ id: String) async -> Bool {
         await loadPeople()
         guard person(id) != nil else { return false }
@@ -264,9 +265,14 @@ final class TogetherModel {
         return true
     }
 
+    /// A group's members who are your friends: only their calendars can be seen (#334).
     private func others(_ group: CasyAPI.Group?) -> [String] {
-        (group?.members ?? []).filter { !$0.isYou }.map(\.profileId)
+        let friends = Set(sharing.map(\.profileId))
+        return (group?.members ?? []).map(\.profileId).filter(friends.contains)
     }
+
+    /// The groups to pick from: those with a friend of yours in them.
+    var pickable: [CasyAPI.Group] { groups.filter { !others($0).isEmpty } }
 
     /// Two faces on the pile never share a colour while there are colours left.
     private func spreadColors() {
@@ -288,7 +294,7 @@ final class TogetherModel {
     /// Waiting for their calendars before anything can fly.
     var waitingToOpen: Bool { isOpen && !laid && flights.isEmpty }
 
-    /// The group whose members are exactly those who are in it.
+    /// The group whose members, those who are your friends, are exactly those who are in it.
     var group: CasyAPI.Group? {
         let wanted = Set(row)
         return wanted.isEmpty ? nil : groups.first { Set(others($0)) == wanted }
@@ -301,7 +307,8 @@ final class TogetherModel {
         if let failure { return failure }
         let names = shown.compactMap(person).map(\.first)
         if names.isEmpty { return CasyStrings.togetherJustYou }
-        guard let group else {
+        // Nor is it the group's when some in it aren't your friends.
+        guard let group, others(group).count == group.members.count(where: { !$0.isYou }) else {
             // More names than the line has room for: how many, their faces are over it.
             return names.count > 3 ? CasyStrings.togetherAndOthers(names.count) : Self.list([CasyStrings.groupsYou] + names, lang)
         }

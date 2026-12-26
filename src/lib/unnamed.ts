@@ -10,7 +10,18 @@ const PREFIX = "unnamed:";
 
 export const isUnnamed = (profileId: string): boolean => profileId.startsWith(PREFIX);
 
-/** A participant for each list of times that came without a name. */
-export function unnamedPeople(others: readonly BusyInterval[][]): Participant[] {
-  return others.map((busy, i) => ({ profileId: `${PREFIX}${i + 1}`, name: "", busy }));
+/**
+ * A participant for each list of times that came without a name. `among` is everyone in the
+ * group whose time you can't see: one of them is whose it is.
+ */
+export function unnamedPeople(
+  others: readonly BusyInterval[][],
+  among: readonly string[],
+): Participant[] {
+  return others.map((busy, i) => ({
+    profileId: `${PREFIX}${i + 1}`,
+    name: "",
+    busy,
+    among: [...among],
+  }));
 }

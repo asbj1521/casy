@@ -3,32 +3,35 @@ import CasyCore
 import CasyUI
 import SwiftUI
 
-/// Sharing calendars with a friend (#306): one yes, both ways. The asking, and
-/// everyone who shows a friend told what came of it.
+/// Being friends (#306, #334): one yes, both ways. Friends see when each other is busy, never
+/// with what, and can put each other in groups. The asking, and everyone who shows a friend
+/// told what came of it.
 @MainActor
 enum FriendSharing {
-    /// Asks each of them; someone who has asked you already has your yes by it.
-    static func ask(_ profileIds: [String]) async throws {
+    /// Asks them to be friends, and to come along in a group; a friend is put in it at once.
+    /// Someone who has asked you already has your yes by it.
+    static func ask(_ profileId: String, bringTo groupId: String? = nil) async throws {
         let api = try await signedIn(CasyStrings.shareFailed)
-        for id in profileIds {
-            told(try await api.askToShare(id, errorMessage: CasyStrings.shareFailed))
-        }
+        told(try await api.askToShare(profileId, groupId: groupId, errorMessage: CasyStrings.shareFailed))
+        if groupId != nil { await GroupsModel.shared.load() }
     }
 
-    static func answer(_ profileId: String, yes: Bool) async throws {
+    /// Your answer; `groupId` is the group you were shown that a yes puts you in: the one you are
+    /// in now, to open, or why you aren't.
+    static func answer(_ profileId: String, yes: Bool, groupId: String?) async throws -> FriendsAnswer {
         let api = try await signedIn(CasyStrings.shareAnswerFailed)
         do {
-            told(try await api.answerShare(profileId, yes: yes, errorMessage: CasyStrings.shareAnswerFailed).friends ?? [])
+            let answer = try await api.answerShare(
+                profileId, yes: yes, groupId: groupId, errorMessage: CasyStrings.shareAnswerFailed)
+            // The group known before anyone goes to it.
+            if answer.joinedId != nil || answer.missed != nil { await GroupsModel.shared.load() }
+            told(answer.friends ?? [])
+            return answer
         } catch {
             // Gone meanwhile (they removed you, say): the fresh list drops it.
             await read()
             throw error
         }
-    }
-
-    static func stop(_ profileId: String) async throws {
-        let api = try await signedIn(CasyStrings.shareStopFailed)
-        told(try await api.stopSharing(profileId, errorMessage: CasyStrings.shareStopFailed))
     }
 
     static func read() async {
@@ -42,30 +45,14 @@ enum FriendSharing {
 
     /// Your friends as the server has them now.
     static func told(_ friends: [Friend]) {
-        GroupsModel.shared.friendsAdded(friends)
+        GroupsModel.shared.friendsNow(friends)
         PlanModel.shared.friendsNow(friends)
         TogetherModel.shared.friendsNow(friends)
     }
 }
 
-extension View {
-    /// What a yes means for you both, said before anyone is asked.
-    func asksToShare(_ friends: Binding<[Friend]>) -> some View {
-        askFirst(
-            isPresented: Binding(get: { !friends.wrappedValue.isEmpty }, set: { if !$0 { friends.wrappedValue = [] } }),
-            presenting: friends.wrappedValue,
-            words: { asked in
-                AskWords(
-                    title: CasyStrings.shareTitle,
-                    message: asked.count == 1 ? CasyStrings.shareAskOne(asked[0].name) : CasyStrings.shareAskMany,
-                    confirm: CasyStrings.shareAsk, danger: false)
-            }
-        ) { asked in try await FriendSharing.ask(asked.map(\.profileId)) }
-    }
-}
-
-/// Under Planlæg's people: whose time isn't known, as they don't share calendars
-/// with you, and Spørg. The dates can be sent to them all the same.
+/// Under Planlæg's people: whose time isn't known, as they are no longer friends with you, and
+/// Spørg. The dates can be sent to them all the same.
 struct PlanUnknownRow: View {
     private let model = PlanModel.shared
     @State private var asking: [Friend] = []
@@ -113,67 +100,277 @@ struct PlanUnknownRow: View {
             }
             .padding(.horizontal, 4)
             .padding(.top, 8)
-            .asksToShare($asking)
+            // What a yes means for you both, said before anyone is asked.
+            .askFirst(
+                isPresented: Binding(get: { !asking.isEmpty }, set: { if !$0 { asking = [] } }),
+                presenting: asking,
+                words: { asked in
+                    AskWords(
+                        title: CasyStrings.friendLinkAccept,
+                        message: asked.count == 1
+                            ? CasyStrings.friendRequestPromise(asked[0].name) : CasyStrings.shareAskMany,
+                        confirm: CasyStrings.shareAsk, danger: false)
+                }
+            ) { asked in for friend in asked { try await FriendSharing.ask(friend.profileId) } }
             .sheet(item: $answering) { friend in
-                ShareAnswerSheet(friend: friend)
+                FriendAnswerSheet(friend: friend)
                     .nativeSheetLook(NativePreferences.shared)
             }
         }
     }
 }
 
-/// A friend asks to share calendars: what a yes means for you both, and the
-/// answer. Pushed from Venner, or a sheet of its own over Planlæg.
-struct ShareAnswerScreen: View {
-    let friend: Friend
-    let answered: () -> Void
+/// Asking somebody to be friends (#334), with one of your groups along if you like: one yes to
+/// both. For a friend, only which group to put them in, where they are at once.
+struct AskFriendSheet: View {
+    let person: Someone
 
-    @State private var answering: Bool?
+    private let model = GroupsModel.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var group: String?
+    @State private var name = ""
+    @State private var asking = false
     @State private var failure: String?
+    @State private var height: CGFloat = 420
 
-    /// Laid out as an invitation to a group (InvitationScreen).
+    private var isFriend: Bool { model.share(person.id) == .on }
+    private var called: String { model.face(person).first }
+    /// Your groups they aren't in.
+    private var groups: [CasyAPI.Group] {
+        (model.groups ?? []).filter { group in !group.members.contains { $0.profileId == person.id } }
+    }
+    /// A stranger is asked by a name, never by the start of an email address.
+    private var needsName: Bool {
+        ProfileModel.shared.whoAmI?.needsName == true && !model.people().contains { $0.profileId == person.id }
+    }
+    private var ownName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var body: some View {
-        VStack(spacing: 0) {
-            // Their face as in Venner and the shared calendar.
-            if let face = GroupsModel.shared.faces().first(where: { $0.id == friend.profileId }) {
-                TogetherFace(person: face, size: 112, ring: true)
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        TogetherFace(person: model.face(person), size: 96, ring: true)
+                        Text(verbatim: person.name)
+                            .font(.casy(size: 24, weight: .bold))
+                            .foregroundStyle(Theme.foreground.color)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 12)
+                            .accessibilityAddTraits(.isHeader)
+                        if person.mutual > 0 {
+                            Text(CasyStrings.friendsMutual(person.mutual))
+                                .font(.casy(size: 15))
+                                .foregroundStyle(Theme.mutedForeground.color)
+                                .padding(.top, 2)
+                        }
+                        if needsName { yourName }
+                        if groups.isEmpty {
+                            promise.padding(.top, 16)
+                        } else {
+                            CardList(CasyStrings.friendRequestBringAlong) {
+                                ForEach(Array(groups.enumerated()), id: \.element.id) { i, option in
+                                    PickRow(
+                                        label: option.name, detail: CasyStrings.members(option.members.count),
+                                        picked: group == option.id,
+                                        action: { group = group == option.id ? nil : option.id }
+                                    ) {
+                                        Avatar(
+                                            name: option.name, index: i, size: .row,
+                                            url: option.pictureUrl.flatMap(URL.init(string:)))
+                                    }
+                                    .accessibilityIdentifier("ask.group.\(option.name)")
+                                }
+                            }
+                            promise.padding(.top, 6)
+                        }
+                        if let failure { Notice(failure, tone: .error).padding(.top, 12) }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .accessibilityIdentifier("ask.screen")
+                FlowButton(busy: asking, action: ask) {
+                    Text(isFriend ? CasyStrings.friendRequestAdd(called) : CasyStrings.friendRequestAsk(called))
+                }
+                .disabled(isFriend ? group == nil : needsName && ownName.isEmpty)
+                .accessibilityIdentifier("ask.send")
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
             }
-            Text(CasyStrings.shareWants(friend.name))
-                .font(.casy(size: 22, weight: .bold))
-                .foregroundStyle(Theme.foreground.color)
-                .padding(.top, 20)
-            Text(CasyStrings.sharePromise)
-                .font(.casy(size: 15))
-                .foregroundStyle(Theme.foreground.color)
-                .cssLineHeight(22.5, size: 15)
-                .padding(.top, 8)
-            VStack(spacing: 8) {
-                FlowButton(kind: .solid, busy: answering == true) { answer(true) } label: {
-                    Text(CasyStrings.shareTitle)
-                }
-                .accessibilityIdentifier("share.yes")
-                FlowButton(kind: .quiet, busy: answering == false) { answer(false) } label: {
-                    Text(CasyStrings.invitationsNoThanks)
-                }
-                .accessibilityIdentifier("share.no")
-                if let failure {
-                    Notice(failure, tone: .error, bare: true).padding(.top, 4)
-                }
-                Text(CasyStrings.shareNoIsQuiet(friend.name))
-                    .font(.casy(size: 12))
-                    .foregroundStyle(Theme.mutedForeground.color)
-                    .padding(.top, 4)
-            }
-            .disabled(answering != nil)
-            .padding(.top, 32)
+            .casySheetBar(
+                isFriend ? CasyStrings.friendsAddToGroup : CasyStrings.friendRequestAskTitle,
+                close: CasyStrings.cancel, disabled: asking
+            ) { dismiss() }
         }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
+        .sheetFits(height)
+        .interactiveDismissDisabled(asking)
+        .task { if model.groups == nil { await model.load() } }
+    }
+
+    private var promise: some View {
+        Text(isFriend ? CasyStrings.friendRequestAddPromise(called) : CasyStrings.friendRequestPromise(called))
+            .font(.casy(size: 12))
+            .foregroundStyle(Theme.mutedForeground.color)
+            .cssLineHeight(16, size: 12)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+    }
+
+    private var yourName: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            CasyField(CasyStrings.friendRequestYourName, text: $name)
+                .textContentType(.name)
+                .accessibilityIdentifier("ask.name")
+                .onChange(of: name) { _, now in
+                    if now.count > ProfileModel.maxName { name = String(now.prefix(ProfileModel.maxName)) }
+                }
+            Text(CasyStrings.friendRequestYourNameHelp(called))
+                .font(.casy(size: 12))
+                .foregroundStyle(Theme.mutedForeground.color)
+                .padding(.horizontal, 16)
+        }
+        .padding(.top, 24)
+    }
+
+    private func ask() {
+        asking = true
+        failure = nil
+        Task {
+            defer { asking = false }
+            do {
+                if needsName { try await ProfileModel.shared.setName(ownName) }
+                try await FriendSharing.ask(person.id, bringTo: group)
+                dismiss()
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// Somebody wants to be friends (#334): what a yes means, the group it puts you in, and the
+/// answer. Over Venner, a group or Planlæg.
+struct FriendAnswerSheet: View {
+    let friend: Friend
+    /// The group a yes put you in, to open once this has closed.
+    var joined: (String) -> Void = { _ in }
+
+    private let model = GroupsModel.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var answering: Bool?
+    /// Friends now, but not in the group: said instead of closing.
+    @State private var missed: String?
+    @State private var failure: String?
+    @State private var reporting = false
+    @State private var height: CGFloat = 520
+
+    private var asks: Bool { model.share(friend.profileId) == .asks }
+
+    var body: some View {
+        let face = model.face(Someone(friend))
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        TogetherFace(person: face, size: 112, ring: true)
+                        Text(missed == nil ? CasyStrings.friendRequestWants(face.first) : CasyStrings.friendRequestFriendsNow)
+                            .font(.casy(size: 26, weight: .bold))
+                            .foregroundStyle(Theme.foreground.color)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 20)
+                            .accessibilityAddTraits(.isHeader)
+                        if let group = friend.group {
+                            CardList {
+                                CardRow(
+                                    joins(group), detail: missed == nil ? members(of: group) : nil, wrap: true
+                                ) {
+                                    Avatar(
+                                        name: group.name, index: 0, size: .row,
+                                        url: group.pictureUrl.flatMap(URL.init(string:)))
+                                }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("answer.group")
+                            }
+                        }
+                        if missed == nil { terms(face.first) }
+                        if let failure { Notice(failure, tone: .error).padding(.top, 8) }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .accessibilityIdentifier("share.screen")
+                if missed == nil { answers }
+            }
+            .casySheetBar(CasyStrings.friendRequestTitle, close: CasyStrings.close, disabled: answering != nil) {
+                dismiss()
+            }
+        }
+        .sheetFits(height, chrome: missed == nil ? 210 : 90)
+        .interactiveDismissDisabled(answering != nil)
+        .sheet(isPresented: $reporting) {
+            ReportSheet(asker: friend)
+                .nativeSheetLook(NativePreferences.shared)
+        }
+        // Blocked from here, or no longer asking: nothing left to answer.
+        .onChange(of: asks || reporting || answering != nil || missed != nil) { _, open in if !open { dismiss() } }
+    }
+
+    /// What a yes means, and the way out for one you don't know.
+    @ViewBuilder private func terms(_ name: String) -> some View {
+        CardList(footnote: CasyStrings.shareNoIsQuiet(name)) {
+            CardRow(
+                CasyStrings.friendRequestSee, icon: "calendar",
+                detail: CasyStrings.friendRequestSeeNever, wrap: true)
+            CardRow(
+                CasyStrings.friendRequestAddEachOther, icon: "plus",
+                detail: CasyStrings.friendRequestAddEachOtherTold, wrap: true)
+        }
+        Button(CasyStrings.reportOrBlock) { reporting = true }
+            .buttonStyle(.plain)
+            .font(.casy(size: 15, weight: .medium))
+            .foregroundStyle(Theme.red600.color)
+            .frame(minHeight: 44)
+            .padding(.top, 8)
+            .accessibilityIdentifier("answer.report")
+    }
+
+    private var answers: some View {
+        VStack(spacing: 8) {
+            FlowButton(busy: answering == true) { answer(true) } label: {
+                Text(CasyStrings.friendLinkAccept)
+            }
+            .accessibilityIdentifier("share.yes")
+            FlowButton(kind: .quiet, busy: answering == false) { answer(false) } label: {
+                Text(CasyStrings.invitationsNoThanks)
+            }
+            .accessibilityIdentifier("share.no")
+        }
+        .disabled(answering != nil)
         .padding(.horizontal, 16)
-        .padding(.vertical, 24)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("share.screen")
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+    }
+
+    /// The group a yes puts you in, or why it didn't.
+    private func joins(_ group: Friend.OfferedGroup) -> String {
+        switch missed {
+        case nil: CasyStrings.friendRequestJoins(group.name)
+        case "full": CasyStrings.friendRequestGroupFull(group.name)
+        default: CasyStrings.friendRequestGroupWaits(group.name)
+        }
+    }
+
+    /// "6 medlemmer, 2 af dem er dine venner".
+    private func members(of group: Friend.OfferedGroup) -> String {
+        [CasyStrings.members(group.memberCount), group.friends > 0 ? CasyStrings.friendRequestJoinsFriends(group.friends) : nil]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 
     private func answer(_ yes: Bool) {
@@ -182,30 +379,12 @@ struct ShareAnswerScreen: View {
         Task {
             defer { answering = nil }
             do {
-                try await FriendSharing.answer(friend.profileId, yes: yes)
-                answered()
+                let answer = try await FriendSharing.answer(friend.profileId, yes: yes, groupId: friend.group?.id)
+                missed = answer.missed
+                if let group = answer.joinedId { joined(group) }
             } catch {
                 failure = error.localizedDescription
             }
         }
-    }
-}
-
-/// The same over Planlæg, as tall as it needs.
-struct ShareAnswerSheet: View {
-    let friend: Friend
-    @Environment(\.dismiss) private var dismiss
-    @State private var height: CGFloat = 420
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                ShareAnswerScreen(friend: friend) { dismiss() }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .casySheetBar(CasyStrings.shareTitle, close: CasyStrings.cancel) { dismiss() }
-        }
-        .sheetFits(height, chrome: 70)
     }
 }

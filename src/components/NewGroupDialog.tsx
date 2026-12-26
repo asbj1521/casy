@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { createGroup, groupsQueryKey } from "@/api/groups";
 import { setGroupPicture } from "@/api/pictures";
-import InviteBody, { SendButton } from "@/components/groups/InviteBody";
+import InviteBody, { InviteAnswer, SendButton } from "@/components/groups/InviteBody";
 import PictureButton from "@/components/pictures/PictureButton";
 import Avatar from "@/components/ui/Avatar";
 import { FIELD, FIELD_LABEL } from "@/components/ui/field";
@@ -180,39 +180,42 @@ function NewGroupSheet({
   );
 
   return (
-    <Sheet
-      open={open}
-      onClose={close}
-      title={made ? t.invite.title(made.name) : t.newGroup.title}
-      closeLabel={made ? t.common.done : t.common.cancel}
-      onSubmit={made ? invite.submit : handleName}
-      busy={create.isPending}
-      footer={
-        made ? (
-          <SendButton invite={invite} />
-        ) : (
-          <FlowButton type="submit" disabled={!name.trim()} busy={create.isPending}>
-            {t.newGroup.next}
-          </FlowButton>
-        )
-      }
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={made ? "invite" : "name"} {...SWAP}>
-          {made ? (
-            <>
-              {create.data?.pictureLost && (
-                <Notice tone="error" bare className="mb-3">
-                  {t.newGroup.pictureLost}
-                </Notice>
-              )}
-              <InviteBody invite={invite} />
-            </>
+    <>
+      <Sheet
+        open={open}
+        onClose={close}
+        title={made ? t.invite.title(made.name) : t.newGroup.title}
+        closeLabel={made ? t.common.done : t.common.cancel}
+        onSubmit={made ? invite.submit : handleName}
+        busy={create.isPending}
+        footer={
+          made ? (
+            <SendButton invite={invite} />
           ) : (
-            nameStep
-          )}
-        </motion.div>
-      </AnimatePresence>
-    </Sheet>
+            <FlowButton type="submit" disabled={!name.trim()} busy={create.isPending}>
+              {t.newGroup.next}
+            </FlowButton>
+          )
+        }
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={made ? "invite" : "name"} {...SWAP}>
+            {made ? (
+              <>
+                {create.data?.pictureLost && (
+                  <Notice tone="error" bare className="mb-3">
+                    {t.newGroup.pictureLost}
+                  </Notice>
+                )}
+                <InviteBody invite={invite} />
+              </>
+            ) : (
+              nameStep
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </Sheet>
+      <InviteAnswer invite={invite} />
+    </>
   );
 }

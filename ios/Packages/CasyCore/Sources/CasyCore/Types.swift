@@ -41,11 +41,14 @@ public struct Participant: Codable, Sendable, Equatable {
     public var profileId: String
     public var name: String
     public var busy: [BusyInterval]
+    /// Without a name (Unnamed.swift): whose time it may be, each as likely.
+    public var among: [String]?
 
-    public init(profileId: String, name: String, busy: [BusyInterval]) {
+    public init(profileId: String, name: String, busy: [BusyInterval], among: [String]? = nil) {
         self.profileId = profileId
         self.name = name
         self.busy = busy
+        self.among = among
     }
 }
 

@@ -421,7 +421,7 @@ final class PlanWithFriendsUITests: XCTestCase {
         var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
         reset.httpMethod = "POST"
         reset.httpBody = Data(
-            #"{"friends":[{"profileId":"p-sara","name":"Sara"},{"profileId":"p-jonas","name":"Jonas"}]}"#.utf8)
+            #"{"friends":[{"profileId":"p-past","name":"Tilde","share":"on"},{"profileId":"p-viggo","name":"Viggo"}]}"#.utf8)
         _ = try await URLSession.shared.data(for: reset)
     }
 
@@ -446,6 +446,7 @@ final class PlanWithFriendsUITests: XCTestCase {
         let sara = app.buttons["who.friend.Sara"]
         XCTAssertTrue(sara.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["who.picked.Sara"].exists)
+        XCTAssertFalse(app.buttons["who.friend.Viggo"].exists, "you know him, but he isn't your friend (#334)")
         sara.tap()
         app.buttons["who.friend.Jonas"].tap()
         XCTAssertTrue(app.buttons["who.picked.Sara"].waitForExistence(timeout: 5))
@@ -460,7 +461,7 @@ final class PlanWithFriendsUITests: XCTestCase {
         done.tap()
         // Closed at once, the friends said in the row while their plan is made.
         XCTAssertTrue(app.navigationBars["Hvem skal med"].waitForNonExistence(timeout: 3))
-        let named = NSPredicate(format: "label CONTAINS %@", "Sara og Jonas")
+        let named = NSPredicate(format: "label CONTAINS %@", "Jonas og Sara")
         expectation(for: named, evaluatedWith: group)
         waitForExpectations(timeout: 10)
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: app.buttons["plan.find"])
@@ -484,16 +485,12 @@ final class PlanWithFriendsUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Sara"), evaluatedWith: group)
         waitForExpectations(timeout: 10)
         XCTAssertFalse(app.otherElements["plan.howMany"].waitForExistence(timeout: 3))
-        // Sara is in Fredagsbar too, so her time is known.
+        // She is your friend, so her time is known.
         XCTAssertFalse(app.staticTexts["plan.unknown"].exists)
     }
 
-    /// Asked from Planlæg, she says yes while the sheet is still open: her time is known at once.
-    @MainActor func testHerYesShowsWhilePlanlaegIsOpen() async throws {
-        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
-        reset.httpMethod = "POST"
-        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde"}]}"#.utf8)
-        _ = try await URLSession.shared.data(for: reset)
+    /// Planlæg with just Tilde, who then is a friend no longer, or (`asks`) no longer but asking again.
+    @MainActor private func planWithTilde(_ now: String) async throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-casyBackend", testBackend, "-casyOpenScreen", "plan", "-casyLang", "da", "-casyLive", "YES",
@@ -507,43 +504,41 @@ final class PlanWithFriendsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["who.friend.Tilde"].waitForExistence(timeout: 5))
         app.buttons["who.friend.Tilde"].tap()
         app.navigationBars["Hvem skal med"].buttons["Færdig"].tap()
-        XCTAssertTrue(app.buttons["plan.askToShare"].waitForExistence(timeout: 10))
+        let named = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "Tilde"), object: group)
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isEnabled == true"), object: app.buttons["plan.find"])
+        await fulfillment(of: [named, ready], timeout: 10)
+        XCTAssertFalse(app.staticTexts["plan.unknown"].exists, "a friend's time is known")
+        try await Task.sleep(for: .seconds(2))
+        try await tilde(now)
+        XCTAssertTrue(app.staticTexts["plan.unknown"].waitForExistence(timeout: 15))
+        return app
+    }
+
+    private func tilde(_ now: String) async throws {
+        var poke = URLRequest(url: URL(string: "\(testBackend)/someone")!)
+        poke.httpMethod = "POST"
+        poke.httpBody = Data(#"{"tilde":"\#(now)"}"#.utf8)
+        _ = try await URLSession.shared.data(for: poke)
+    }
+
+    /// Asked from Planlæg, she says yes while the sheet is still open: her time is known at once.
+    @MainActor func testHerYesShowsWhilePlanlaegIsOpen() async throws {
+        let app = try await planWithTilde("none")
         app.buttons["plan.askToShare"].tap()
         XCTAssertTrue(app.buttons["confirm.yes"].waitForExistence(timeout: 5))
         app.buttons["confirm.yes"].tap()
         XCTAssertTrue(app.staticTexts["plan.asked"].waitForExistence(timeout: 10))
-        try await Task.sleep(for: .seconds(2))
-        var poke = URLRequest(url: URL(string: "\(testBackend)/someone")!)
-        poke.httpMethod = "POST"
-        poke.httpBody = Data(#"{"tilde":"on"}"#.utf8)
-        _ = try await URLSession.shared.data(for: poke)
+        try await tilde("on")
         XCTAssertTrue(app.staticTexts["plan.unknown"].waitForNonExistence(timeout: 15), "her yes never came")
         shot("plan-her-yes")
     }
 
     /// Tilde has asked already, so Planlæg offers the answer; the yes makes her time known.
-    func testAFriendWhoHasAskedIsAnsweredInPlanlaeg() async throws {
-        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
-        reset.httpMethod = "POST"
-        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde","share":"asks"}]}"#.utf8)
-        _ = try await URLSession.shared.data(for: reset)
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-casyBackend", testBackend,
-            "-casyOpenScreen", "plan",
-            "-casyLang", "da",
-            "-casyNow", "2026-10-07T08:00:00.000Z",
-        ]
-        app.launch()
-        let group = app.buttons["plan.group"]
-        XCTAssertTrue(group.waitForExistence(timeout: 20))
-        group.tap()
-        app.buttons["who.tab.friends"].tap()
-        XCTAssertTrue(app.buttons["who.friend.Tilde"].waitForExistence(timeout: 5))
-        app.buttons["who.friend.Tilde"].tap()
-        app.navigationBars["Hvem skal med"].buttons["Færdig"].tap()
+    @MainActor func testOneWhoHasAskedIsAnsweredInPlanlaeg() async throws {
+        let app = try await planWithTilde("asks")
         let answer = app.buttons["plan.askToShare"]
-        XCTAssertTrue(answer.waitForExistence(timeout: 10))
         XCTAssertEqual(answer.label, "Svar")
         answer.tap()
         XCTAssertTrue(app.buttons["share.yes"].waitForExistence(timeout: 5))
@@ -552,32 +547,31 @@ final class PlanWithFriendsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["plan.unknown"].waitForNonExistence(timeout: 10))
     }
 
-    /// Tilde is in no group of Mia's and hasn't said yes to sharing calendars (#306).
-    func testAFriendWhoDoesNotShareIsUnknownAndCanBeAsked() async throws {
-        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
-        reset.httpMethod = "POST"
-        reset.httpBody = Data(#"{"friends":[{"profileId":"p-past","name":"Tilde"}]}"#.utf8)
-        _ = try await URLSession.shared.data(for: reset)
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-casyBackend", testBackend,
-            "-casyOpenScreen", "plan",
-            "-casyLang", "da",
-            "-casyNow", "2026-10-07T08:00:00.000Z",
-        ]
-        app.launch()
+    /// Someone in the plan isn't your friend any more: another plan is made without them, not refused.
+    @MainActor func testAPlanWithOneWhoIsNoLongerAFriendCanBeChanged() async throws {
+        let app = try await planWithTilde("none")
         let group = app.buttons["plan.group"]
-        XCTAssertTrue(group.waitForExistence(timeout: 20))
         group.tap()
-        app.buttons["who.tab.friends"].tap()
-        let tilde = app.buttons["who.friend.Tilde"]
-        XCTAssertTrue(tilde.waitForExistence(timeout: 5))
-        XCTAssertTrue(tilde.label.contains("Deler ikke kalender"))
-        tilde.tap()
-        shot("plan-who-unknown")
+        XCTAssertTrue(app.buttons["who.friend.Sara"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["who.friend.Tilde"].exists, "not a friend to pick")
+        XCTAssertFalse(app.buttons["who.picked.Tilde"].exists)
+        // Closed as it was opened: she is still in the plan.
         app.navigationBars["Hvem skal med"].buttons["Færdig"].tap()
+        XCTAssertTrue(app.staticTexts["plan.unknown"].waitForExistence(timeout: 10))
+        group.tap()
+        app.buttons["who.friend.Sara"].tap()
+        app.navigationBars["Hvem skal med"].buttons["Færdig"].tap()
+        let named = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS %@", "Sara", "Tilde"),
+            object: group)
+        await fulfillment(of: [named], timeout: 10)
+        XCTAssertTrue(app.staticTexts["plan.unknown"].waitForNonExistence(timeout: 10))
+    }
+
+    /// Someone in the plan who isn't your friend any more: unknown, and can be asked again.
+    @MainActor func testOneWhoIsNoLongerAFriendIsUnknownAndCanBeAsked() async throws {
+        let app = try await planWithTilde("none")
         let unknown = app.staticTexts["plan.unknown"]
-        XCTAssertTrue(unknown.waitForExistence(timeout: 10))
         XCTAssertEqual(unknown.label, "Vi ved ikke, hvornår Tilde kan")
         shot("plan-unknown")
         // What a yes means is said first; then it says Spurgt.

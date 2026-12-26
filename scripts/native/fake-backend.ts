@@ -5,7 +5,9 @@
  * separated) answer after a pause, to show what a screen does while it waits.
  * POST /reset starts the world again, for a test that changes it (leaving a
  * group, answering an invitation) so the next one finds it as it was; a body
- * of `{ friends: [...] }` starts it with those friends from groups since gone,
+ * of `{ friends: [...] }` starts it with those people beside Mia's friends in her groups, or in
+ * place of one of them (`share` left out: she knows them, but they aren't friends),
+ * `{ addedBy: true }` with Freja having put her in Løbeklubben (#334),
  * `{ busy: [...] }` with more in the others' calendars (#308),
  * `{ comesIn: [...] }` with that coming in when the group is refreshed (#309),
  * `{ admin: true }` with Mia an admin, `{ phones: true }` with phones for her to wake (#309), and `{ reviews: true }` with reports
@@ -49,7 +51,7 @@ import process from "node:process";
 import { addReviews } from "../../e2e/adminReviews";
 import { FakeBackend } from "../../e2e/backend";
 import { CORS, session, user } from "../../e2e/session";
-import { addBlindDate, DEFAULT_WORLD, makeWorld, PEOPLE, drawBusy } from "../../e2e/world";
+import { addBlindDate, DEFAULT_WORLD, makeWorld, mates, PEOPLE, drawBusy } from "../../e2e/world";
 import { makeStoreWorld, type StoreScene } from "./store-world";
 
 const PORT = Number(process.env.PORT ?? 4318);
@@ -99,7 +101,7 @@ createServer((request, response) => {
         weekly?: boolean;
         /** A new plan in Jonas's calendar (#288), and everyone told that something changed. */
         jonasBusy?: { start: string; end: string };
-        /** Tilde asks to share calendars, says yes ("on") or stops ("none") (#306). */
+        /** Tilde asks to be friends, says yes ("on") or is no longer one ("none") (#306). */
         tilde?: "asks" | "on" | "none";
       };
       const tilde = backend.world.friends.find((f) => f.profileId === "p-past");
@@ -185,6 +187,10 @@ createServer((request, response) => {
       offline = false;
       const seed = (text ? JSON.parse(text) : {}) as {
         friends?: typeof backend.world.friends;
+        /** Freja put Mia in Løbeklubben this morning (#334). */
+        addedBy?: boolean;
+        /** Mia has given no name, only the email address she signed in with. */
+        unnamed?: boolean;
         /** More in the others' calendars than the world has (#308). */
         busy?: typeof backend.world.moreBusy;
         /** All-day events in Mia's own calendars, with the AI's guess (#310). */
@@ -215,7 +221,19 @@ createServer((request, response) => {
       );
       drawBusy(null);
       if (seed.store) makeStoreWorld(backend.world, seed.store, seed.scene ?? "find");
-      if (seed.friends) backend.world.friends = seed.friends;
+      // Beside Mia's friends from her groups (#334), or in place of one of them.
+      if (seed.friends) {
+        const said = new Set(seed.friends.map((f) => f.profileId));
+        backend.world.friends = [...mates().filter((f) => !said.has(f.profileId)), ...seed.friends];
+      }
+      if (seed.unnamed) backend.world.unnamed = true;
+      if (seed.addedBy) {
+        backend.world.groups[1].addedBy = {
+          profileId: "p-freja",
+          name: "Freja",
+          at: "2026-10-07T07:10:00.000Z",
+        };
+      }
       if (seed.busy) backend.world.moreBusy = seed.busy;
       if (seed.blind === "off") for (const g of backend.world.groups) g.blindDates = false;
       else if (seed.blind) addBlindDate(backend.world, seed.blind);

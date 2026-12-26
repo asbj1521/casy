@@ -1226,12 +1226,7 @@ export class FakeBackend {
       // Planlæg with friends picked one by one (#285): their hidden group, made once.
       case "plan-with": {
         const ids = (body.profileIds as string[]) ?? [];
-        // Friends, and anyone in a group with you, as the real one.
-        const near = [...w.friends, ...w.groups.flatMap((g) => g.members)];
-        const picked = near.filter(
-          (f, i) =>
-            ids.includes(f.profileId) && near.findIndex((o) => o.profileId === f.profileId) === i,
-        );
+        const picked = w.friends.filter((f) => f.share === "on" && ids.includes(f.profileId));
         if (picked.length === 0 || picked.length !== ids.length) {
           return fail(400, "You can only plan with your friends.");
         }
@@ -1377,9 +1372,13 @@ export class FakeBackend {
         if (body.token === "own-token") return fail(400, "This is your own friend link.");
         // The first to use a link shares at once; anyone after them asks.
         const share =
-          body.share !== true || body.token === "older-token"
+          body.share !== true
             ? {}
-            : { share: body.token === "used-token" ? ("asked" as const) : ("on" as const) };
+            : {
+                share: ["used-token", "older-token"].includes(String(body.token))
+                  ? ("asked" as const)
+                  : ("on" as const),
+              };
         w.friends = [...w.friends, { profileId: "p-sara-new", name: "Sara Ny", ...share }];
         return ok({ friends: w.friends });
       }
@@ -1482,6 +1481,11 @@ export class FakeBackend {
           friend.share = body.yes === true ? "on" : undefined;
           const offered = friend.group;
           friend.group = undefined;
+          // Full, as the database says it: friends all the same.
+          if (body.yes === true && offered && offered.memberCount >= 20) {
+            this.changed();
+            return ok({ friends: w.friends, missed: "full" });
+          }
           if (body.yes === true && offered && offered.id === body.groupId) {
             w.groups.push({
               id: offered.id,
