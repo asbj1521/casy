@@ -22,6 +22,10 @@ final class ProfileModel {
     fileprivate(set) var failure: String?
     private(set) var saving = false
     private(set) var pictureBusy = false
+    private(set) var searchableFailure: String?
+    /// The switch's newest choice, not yet sent, and whether one is on its way.
+    private var searchableNext: Bool?
+    private var searchableSending = false
 
     /// Tells the web view that your name or picture changed, so its own
     /// copies (the groups and events lists) are fetched again.
@@ -32,6 +36,8 @@ final class ProfileModel {
         invitations = 0
         isAdmin = false
         failure = nil
+        searchableFailure = nil
+        searchableNext = nil
     }
 
     func load() async {
@@ -45,7 +51,12 @@ final class ProfileModel {
         // Friend requests (#334) count beside the invitations.
         async let friends: Void = GroupsModel.shared.loadFriends()
         let (answer, invited, adminAnswer) = await (who, waiting, admin)
-        if let answer { whoAmI = answer }
+        if let answer {
+            // A switch moved meanwhile is newer than this answer.
+            let moved = searchableSending ? whoAmI?.searchable : nil
+            whoAmI = answer
+            if let moved { whoAmI?.searchable = moved }
+        }
         if let invited { invitations = invited.count }
         if let adminAnswer { isAdmin = adminAnswer }
         await friends
@@ -76,6 +87,35 @@ final class ProfileModel {
             throw APIError.failed(status: 401, message: CasyStrings.friendsNewsFailed)
         }
         whoAmI = try await api.beFound(errorMessage: CasyStrings.friendsNewsFailed)
+    }
+
+    /// "Kan findes på navn" (#334): the switch moves at once and the save follows, one at a time.
+    /// A failed one goes back to what was last saved, and says so.
+    func setSearchable(_ on: Bool) {
+        var saved = !on
+        whoAmI?.searchable = on
+        searchableFailure = nil
+        searchableNext = on
+        guard !searchableSending else { return }
+        searchableSending = true
+        let person = userId
+        Task {
+            defer { searchableSending = false }
+            while let next = searchableNext, person == userId {
+                searchableNext = nil
+                do {
+                    guard let api = await Native.api() else {
+                        throw APIError.failed(status: 401, message: CasyStrings.friendsNewsFailed)
+                    }
+                    saved =
+                        try await api.setSearchable(next, errorMessage: CasyStrings.friendsNewsFailed)
+                        .searchable ?? next
+                } catch {
+                    if person == userId { searchableFailure = error.localizedDescription }
+                }
+                if searchableNext == nil, person == userId { whoAmI?.searchable = saved }
+            }
+        }
     }
 
     func setName(_ name: String) async throws {

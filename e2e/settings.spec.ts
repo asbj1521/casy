@@ -55,6 +55,38 @@ test.describe("signed in", () => {
     await expect(html).not.toHaveClass(/theme-(light|dark)/);
   });
 
+  test("being found by name can be turned off, and stays off without telling the news again", async ({
+    page,
+    backend,
+  }) => {
+    await page.goto("/profile/settings");
+    const found = page.getByRole("switch", { name: "Kan findes på navn" });
+    await expect(found).toBeChecked();
+    await found.click();
+    await expect(found).not.toBeChecked();
+    await expect.poll(() => backend.world.searchable).toBe(false);
+    await page.goto("/profile/data");
+    await expect(page.getByRole("listitem").filter({ hasText: "Kan findes på navn" })).toHaveText(
+      /Fra$/,
+    );
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: /Planlæg/ }).first()).toBeVisible();
+    await expect(page.getByText("Så dine venner kan finde dig")).toHaveCount(0);
+  });
+
+  test("a save that fails puts the switch back, and says so", async ({ page }) => {
+    await page.route(/\/functions\/v1\/groups/, (route) =>
+      route.request().postData()?.includes("set-searchable")
+        ? route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, json: {} })
+        : route.fallback(),
+    );
+    await page.goto("/profile/settings");
+    const found = page.getByRole("switch", { name: "Kan findes på navn" });
+    await found.click();
+    await expect(page.getByText("Vi kunne ikke gemme det. Prøv igen.")).toBeVisible();
+    await expect(found).toBeChecked();
+  });
+
   test("the iPhone app has the choice too", async ({ page }) => {
     // The bridge the app injects before the page runs (src/lib/nativeApp.ts).
     await page.addInitScript(() => {

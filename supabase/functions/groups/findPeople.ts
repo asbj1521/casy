@@ -74,3 +74,9 @@ export async function beFound(db: Db, me: string): Promise<void> {
     .is("findable_since", null);
   if (error) throw error;
 }
+
+/** Their switch in Settings: off, only people they know find them by name or can ask them. */
+export async function setSearchable(db: Db, me: string, on: boolean): Promise<void> {
+  const { error } = await db.from("profiles").update({ searchable: on }).eq("id", me);
+  if (error) throw error;
+}

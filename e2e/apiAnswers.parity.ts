@@ -116,6 +116,7 @@ const ASKED: [
     },
   ],
   ["groups-be-found", DEFAULT_WORLD, "groups", { action: "be-found" }],
+  ["groups-set-searchable", DEFAULT_WORLD, "groups", { action: "set-searchable", on: false }],
   [
     "groups-share-answer",
     DEFAULT_WORLD,

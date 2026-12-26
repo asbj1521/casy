@@ -203,10 +203,10 @@ Deno.test(
     const { db, tables } = memory({
       friends: friendsWith(IDA, BO),
       blocked_people: [],
-      profiles: [{ id: EVA, findable_since: null }],
+      profiles: [{ id: EVA, can_be_found: false }],
     });
     await assertRejects(() => askToShare(db, ME, EVA), Error, "can't be asked");
-    tables.profiles[0].findable_since = ago(0);
+    tables.profiles[0].can_be_found = true;
     await assertRejects(() => askToShare(db, ME, EVA, { named: false }), Error, "yourself a name");
     await askToShare(db, ME, EVA);
     assertEquals((await sharesOf(db, EVA)).get(ME), "asks");
@@ -260,7 +260,7 @@ Deno.test("a friend is put in the group, and asking back settles both groups", a
       row(BO, ME, { group_id: "theirs" }),
       row(ME, EVA),
     ],
-    profiles: [{ id: EVA, findable_since: ago(0) }],
+    profiles: [{ id: EVA, can_be_found: true }],
   });
   await askToShare(db, ME, IDA, { groupId: "g" });
   await askToShare(db, ME, BO, { groupId: "g" });
@@ -337,7 +337,7 @@ Deno.test(
     const { db, adds, tables } = memory({
       friends: friendsWith(IDA, BO),
       calendar_shares: [row(ME, IDA, { agreed_at: ago(0) })],
-      profiles: [{ id: EVA, findable_since: null }],
+      profiles: [{ id: EVA, can_be_found: false }],
     });
     const pick = { profileIds: [IDA, BO, EVA], emails: [] };
     await sendInvites(db, "g", ME, await resolveInvitees(db, ME, pick, true, "g"));

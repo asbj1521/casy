@@ -146,11 +146,7 @@ export async function resolveInvitees(
   const [known, shares, findable, blocked, members] = await Promise.all([
     knownPeople(db, profileId),
     sharesOf(db, profileId),
-    db
-      .from("profiles")
-      .select("id")
-      .in("id", invitees.profileIds)
-      .not("findable_since", "is", null),
+    db.from("profiles").select("id").in("id", invitees.profileIds).eq("can_be_found", true),
     db
       .from("blocked_people")
       .select("blocked_id")

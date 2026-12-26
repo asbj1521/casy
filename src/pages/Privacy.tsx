@@ -35,14 +35,14 @@ const da: LegalCopy = {
           aftaler. I iPhone-appen kan du selv se dem i din kalender, men de bliver på telefonen. Vi
           skriver kun i din kalender, når du beder om det: så lægger den aftaler, din gruppe er
           blevet enige om, i den kalender, du har valgt som primær. Alle med en konto kan søge efter
-          dit navn og se dit navn og billede, men kun dine venner kan se, hvornår du er optaget. I
-          en gruppe tæller din kalender med for alle, også dem, der ikke er dine venner, men uden
-          dit navn (se Det kan dine grupper og venner se). Dine data bliver ikke solgt, ikke brugt
-          til reklamer og ikke delt med nogen uden for tjenesten. Med dit ja kan AI'en læse navnene
-          på dine kalendere og, i iPhone-appen, titlerne på dine aftaler: de sendes til Anthropic,
-          men gemmes ikke hos os (se AI). Vi gemmer kun, hvornår dine vigtige aftaler starter, og
-          hvor vigtige de er, så datoer kan rangeres for din gruppe, og vores gæt på, hvor meget
-          dine heldagsaftaler fylder, begge dele uden titel.
+          dit navn og se dit navn og billede, medmindre du slår det fra, men kun dine venner kan se,
+          hvornår du er optaget. I en gruppe tæller din kalender med for alle, også dem, der ikke er
+          dine venner, men uden dit navn (se Det kan dine grupper og venner se). Dine data bliver
+          ikke solgt, ikke brugt til reklamer og ikke delt med nogen uden for tjenesten. Med dit ja
+          kan AI'en læse navnene på dine kalendere og, i iPhone-appen, titlerne på dine aftaler: de
+          sendes til Anthropic, men gemmes ikke hos os (se AI). Vi gemmer kun, hvornår dine vigtige
+          aftaler starter, og hvor vigtige de er, så datoer kan rangeres for din gruppe, og vores
+          gæt på, hvor meget dine heldagsaftaler fylder, begge dele uden titel.
         </p>
       ),
     },
@@ -58,7 +58,8 @@ const da: LegalCopy = {
               videresender fra. Logger du ind med din e-mail og ikke har valgt et navn, bruger vi
               delen af din e-mailadresse før @. Og det sprog, du bruger appen på, så e-mails fra os
               kommer på det sprog. Vi gemmer også, hvornår vi fortalte dig, at andre kan finde dig
-              på dit navn: først fra da af kan folk, du ikke kender, det.
+              på dit navn: først fra da af kan folk, du ikke kender, det. Og om du har slået det
+              fra.
             </li>
             <li>
               <Term>Dit profilbillede:</Term> hvis du vælger et. Det gøres til et lille kvadrat på
@@ -505,13 +506,15 @@ const da: LegalCopy = {
         <>
           <p>
             Alle med en konto kan søge efter dit navn og se dit navn, dit billede og hvor mange
-            venner I har til fælles, så folk, der kender hinanden, kan finde hinanden. Det kan ikke
-            slås fra, men du vælger selv dit navn og billede. En søgning skal være på mindst tre
-            bogstaver eller et helt navn på to og viser højst ti personer. Den viser aldrig, hvem
-            dine venner er, eller hvornår du er optaget. Har du ikke valgt et navn, og fulgte der
-            ikke et med dit login, kan ingen finde dig ved at søge. Har en af jer blokeret den
-            anden, finder I ikke hinanden. Havde du en konto, før det kom til, kan folk, du ikke
-            kender, først finde dig, når vi har fortalt dig om det i appen eller på hjemmesiden.
+            venner I har til fælles, så folk, der kender hinanden, kan finde hinanden. Du kan slå
+            det fra under Indstillinger. Så kan kun folk, du kender, finde dig og spørge, om I skal
+            være venner: dine venner og dem, du er eller har været i en gruppe med. En søgning skal
+            være på mindst tre bogstaver eller et helt navn på to og viser højst ti personer. Den
+            viser aldrig, hvem dine venner er, eller hvornår du er optaget. Har du ikke valgt et
+            navn, og fulgte der ikke et med dit login, kan ingen finde dig ved at søge. Har en af
+            jer blokeret den anden, finder I ikke hinanden. Havde du en konto, før det kom til, kan
+            folk, du ikke kender, først finde dig, når vi har fortalt dig om det i appen eller på
+            hjemmesiden.
           </p>
           <p>
             Kun dine venner kan se, hvornår du er optaget. I er venner, når den ene har spurgt, og
@@ -782,14 +785,15 @@ const en: LegalCopy = {
           app you can see them yourself in your calendar, but they stay on the phone. We only write
           to your calendar when you ask us to: we then add events your group has agreed on to the
           calendar you chose as your primary calendar. Anyone with an account can search for your
-          name and see your name and picture, but only your friends can see when you are busy. In a
-          group your calendar counts for everyone, also those who aren&apos;t your friends, but
-          without your name (see What your groups and friends can see). Your data is not sold, not
-          used for advertising, and not shared with anyone outside the service. With your yes, the
-          AI can read the names of your calendars and, in the iPhone app, the titles of your events:
-          they are sent to Anthropic, but not stored by us (see AI). We store only when your
-          important events start and how important they are, so dates can be ranked for your group,
-          and our guess at how much of the day your all-day events take, both without titles.
+          name and see your name and picture, unless you turn it off, but only your friends can see
+          when you are busy. In a group your calendar counts for everyone, also those who
+          aren&apos;t your friends, but without your name (see What your groups and friends can
+          see). Your data is not sold, not used for advertising, and not shared with anyone outside
+          the service. With your yes, the AI can read the names of your calendars and, in the iPhone
+          app, the titles of your events: they are sent to Anthropic, but not stored by us (see AI).
+          We store only when your important events start and how important they are, so dates can be
+          ranked for your group, and our guess at how much of the day your all-day events take, both
+          without titles.
         </p>
       ),
     },
@@ -805,7 +809,7 @@ const en: LegalCopy = {
               you sign in with your email and have not chosen a name, we use the part of your email
               address before the @. And the language you use the app in, so emails from us come in
               that language. We also keep when we told you that others can find you by your name:
-              only from then on can people you don&apos;t know do so.
+              only from then on can people you don&apos;t know do so. And whether you turned it off.
             </li>
             <li>
               <Term>Your profile picture:</Term> if you choose one. It is made into a small square
@@ -1253,8 +1257,9 @@ const en: LegalCopy = {
         <>
           <p>
             Anyone with an account can search for your name and see your name, your picture and how
-            many friends you have in common, so people who know each other can find each other. This
-            can&apos;t be turned off, but you choose your name and picture yourself. A search needs
+            many friends you have in common, so people who know each other can find each other. You
+            can turn it off under Settings. Then only people you know can find you and ask to be
+            friends: your friends, and those you share or have shared a group with. A search needs
             at least three letters, or a whole name of two, and shows at most ten people. It never
             shows who your friends are or when you are busy. If you haven&apos;t chosen a name, and
             none came with your sign-in, nobody can find you by searching. If one of you has blocked

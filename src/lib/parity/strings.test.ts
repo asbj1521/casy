@@ -269,6 +269,8 @@ const WEB: Record<string, (t: Messages) => string> = {
   "friends.sharingInData": (t) => t.friends.sharingInData,
   "friends.asksInData": (t) => t.friends.asksInData,
   "friends.findableInData": (t) => t.friends.findableInData,
+  "friends.searchable": (t) => t.friends.searchable,
+  "friends.searchableNote": (t) => t.friends.searchableNote,
   "friends.searchesInData": (t) => t.friends.searchesInData,
   "friends.leftInData": (t) => t.friends.leftInData,
   "admin.title": (t) => t.admin.title,

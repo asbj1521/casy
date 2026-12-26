@@ -31,7 +31,8 @@
  * person's invitations, `blocked` lists who you blocked.
  *
  * `find-people` finds anyone by name (#334), a few at a time and never by an email
- * address; `be-found` is the caller's having been told that others can find them.
+ * address; `be-found` is the caller's having been told that others can find them,
+ * and `set-searchable` their switch for it.
  *
  * Being friends (#306, #334): `share-ask`, `share-answer`, `share-withdraw` (your own
  * question taken back) and `share-stop`, one yes
@@ -55,7 +56,7 @@ import {
   previewFriendLink,
   removeFriend,
 } from "./friends.ts";
-import { beFound, findPeople } from "./findPeople.ts";
+import { beFound, findPeople, setSearchable } from "./findPeople.ts";
 import {
   answerShare,
   askToShare,
@@ -352,6 +353,13 @@ serve("groups", async (req, body) => {
       // A new account's row may not be there yet.
       await rememberName(db, caller);
       await beFound(db, profileId);
+      return await whoAmI(db, caller, lang);
+
+    // The switch in Settings: whether people they don't know can find them.
+    case "set-searchable":
+      if (typeof body.on !== "boolean") throw new HttpError(400, "Say on or off.");
+      await rememberName(db, caller);
+      await setSearchable(db, profileId, body.on);
       return await whoAmI(db, caller, lang);
 
     case "remove-friend":

@@ -93,8 +93,8 @@ const da: LegalCopy = {
           Du skriver selv navne på grupper og aftaler og dit eget navn. Hold dem venlige og lovlige,
           og skriv ikke andres private oplysninger i dem. Det, du skriver, kan ses af dem, det er
           til, som de andre i gruppen. Dit navn og billede kan ses af alle med en konto, der søger
-          efter dig. Du ejer stadig det, du skriver. Du giver os lov til at gemme og vise det til
-          dem, det er til, og kun for at drive tjenesten.
+          efter dig, medmindre du slår det fra. Du ejer stadig det, du skriver. Du giver os lov til
+          at gemme og vise det til dem, det er til, og kun for at drive tjenesten.
         </p>
       ),
     },
@@ -364,8 +364,9 @@ const en: LegalCopy = {
           You write the names of groups and events, and your own name. Keep them friendly and
           lawful, and do not put other people&apos;s private information in them. What you write can
           be seen by the people it is for, such as the others in the group. Your name and picture
-          can be seen by anyone with an account who searches for you. You still own what you write.
-          You allow us to store it and show it to the people it is for, only to run the service.
+          can be seen by anyone with an account who searches for you, unless you turn it off. You
+          still own what you write. You allow us to store it and show it to the people it is for,
+          only to run the service.
         </p>
       ),
     },

@@ -148,6 +148,7 @@ struct SettingsList: View {
                         pick(theme: "dark")
                     }
                 }
+                FindableSection(model: ProfileModel.shared)
                 NotificationsSection(model: notifications, enablePush: enablePush)
             }
             // px-4; the first group's mt-6 is its own; pb-4 at the end.
@@ -159,6 +160,7 @@ struct SettingsList: View {
         // this id would throw a pushed Indstillinger back to Profil.
         .id(preferences.lang)
         .task { await notifications.readPermission() }
+        .task { if ProfileModel.shared.whoAmI == nil { await ProfileModel.shared.load() } }
         .task { if GroupsModel.shared.groups == nil { await GroupsModel.shared.load() } }
         .task(id: notifications.permission == .granted) {
             if notifications.permission == .granted { await notifications.loadKinds() }
@@ -185,6 +187,31 @@ struct SettingsList: View {
         if let lang { preferences.lang = lang }
         if let theme { preferences.theme = theme }
         onChoose(preferences.lang, preferences.theme)
+    }
+}
+
+/// "Kan findes på navn" (#334; the web's FindableGroup): off, only people you know find you by
+/// name or can ask you to be friends. Not there until the server has said which it is.
+private struct FindableSection: View {
+    let model: ProfileModel
+
+    var body: some View {
+        if let on = model.whoAmI?.searchable {
+            CardList(CasyStrings.profileFriends, footnote: CasyStrings.friendsSearchableNote) {
+                CardRow(CasyStrings.friendsSearchable, icon: "search") {
+                    Toggle(
+                        CasyStrings.friendsSearchable,
+                        isOn: Binding(get: { on }, set: { model.setSearchable($0) })
+                    )
+                    .labelsHidden()
+                    .tint(Theme.primary.color)
+                }
+                .accessibilityElement(children: .contain)
+                if let failure = model.searchableFailure {
+                    CardRow(failure, icon: "search", tone: .danger, wrap: true)
+                }
+            }
+        }
     }
 }
 

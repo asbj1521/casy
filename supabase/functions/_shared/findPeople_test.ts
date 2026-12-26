@@ -92,4 +92,8 @@ Deno.test("who you are says whether you can be found, and lack a name to be foun
   assertEquals(await about(google, null), ["Ida Holm", false, false, false]);
   // From before friends: told what is new, until they have been.
   assertEquals(await about(google, { before_friends: true }), ["Ida Holm", false, false, true]);
+  // The switch is its own: off, they have still been told, and aren't told again.
+  const { db } = database({}, { profiles: { ...chosen, searchable: false } });
+  const off = await whoAmI(db, { id: ME, ...byEmail } as Caller, "da");
+  assertEquals([off.findable, off.searchable], [true, false]);
 });

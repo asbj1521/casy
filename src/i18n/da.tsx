@@ -210,6 +210,8 @@ export const da = {
     sharingInData: "Venner",
     asksInData: "Venneanmodninger",
     findableInData: "Kan findes på navn siden",
+    searchable: "Kan findes på navn",
+    searchableNote: "Slået fra kan kun folk, du kender, finde dig.",
     searchesInData: "Søgninger på navn i dag",
     leftInData: "Grupper, du har forladt",
   },

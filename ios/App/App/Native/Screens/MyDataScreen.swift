@@ -261,7 +261,11 @@ struct MyDataScreen: View {
                 detail: a.name == nil
                     ? nil : (a.nameIsCustom ? CasyStrings.myDataNameCustom : CasyStrings.myDataNameFromLogin))
             if let since = a.findableSince {
-                fact(CasyStrings.friendsFindableInData, formatDayMonthYear(since, lang))
+                if a.searchable == false {
+                    fact(CasyStrings.friendsSearchable, CasyStrings.myDataOff)
+                } else {
+                    fact(CasyStrings.friendsFindableInData, formatDayMonthYear(since, lang))
+                }
             }
             fact(
                 CasyStrings.myDataPicture,

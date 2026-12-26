@@ -102,6 +102,24 @@ final class SettingsUITests: XCTestCase {
         // The next test starts from a fresh world (setUp), so nothing is put back.
     }
 
+    /// "Kan findes på navn" (#334): saved, and nobody is told the news of friends again for it.
+    func testBeingFoundByNameIsASwitchThatSticks() {
+        let label = "Kan findes på navn"
+        var app = launch()
+        var row = toggle(app, label)
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(isOn(row))
+        flip(row)
+        XCTAssertTrue(waitUntil(row, isOn: false, within: 2), "it waited for the server")
+        sleep(4)
+
+        app.terminate()
+        app = launch()
+        row = toggle(app, label)
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil(row, isOn: false, within: 5), "the save didn't stick")
+    }
+
     func testNotAskedYetOffersToTurnThemOn() {
         let app = launch(push: "prompt")
         XCTAssertTrue(app.staticTexts["Slå notifikationer til"].waitForExistence(timeout: 10))

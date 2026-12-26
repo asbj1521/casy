@@ -29,6 +29,17 @@ alter table profiles add column if not exists findable_since timestamptz;
 alter table profiles add column if not exists before_friends boolean not null default false;
 update profiles set before_friends = true where findable_since is null;
 
+-- The switch in Settings, on until somebody turns it off: then only people they know find them.
+alter table profiles add column if not exists searchable boolean not null default true;
+-- What everything asks of a stranger: told, and not switched off.
+alter table profiles add column if not exists can_be_found boolean not null
+  generated always as (findable_since is not null and searchable) stored;
+
+comment on column profiles.searchable is
+  'Whether people they don''t know may find them by name and ask to be friends (#334): their own switch.';
+comment on column profiles.can_be_found is
+  'Whether anyone at all can find them by name and ask them (#334): told so, and the switch is on.';
+
 comment on column profiles.before_friends is
   'Had an account before anyone could be found by name (#334) and hasn''t been told yet; false once they have.';
 
@@ -125,7 +136,7 @@ begin
           where case when v_letters < 3 then n.word = w.word else starts_with(n.word, w.word) end
         )
       )
-      and (p.findable_since is not null or exists (
+      and (p.can_be_found or exists (
         select 1 from public.friends f where f.profile_id = p_me and f.friend_id = p.id
       ))
   )

@@ -77,12 +77,12 @@ const da: LegalCopy = {
       title: "Hvad kan de andre se?",
       body: (
         <p>
-          Alle kan søge efter dit navn og se dit navn og billede. Kun dine venner kan se, hvornår du
-          er optaget. I en gruppe tæller din kalender med, når nogen finder en dag, men dem, der
-          ikke er dine venner, ser ikke hvornår du er optaget. Ingen kan se, hvad dine aftaler
-          hedder, eller din e-mailadresse. Alt om, hvad vi gemmer, står i{" "}
-          {link("/privacy", "privatlivspolitikken")}, og under Profil, Dine data kan du se det og
-          hente en kopi.
+          Alle kan søge efter dit navn og se dit navn og billede, medmindre du slår det fra under
+          Profil, Indstillinger. Kun dine venner kan se, hvornår du er optaget. I en gruppe tæller
+          din kalender med, når nogen finder en dag, men dem, der ikke er dine venner, ser ikke
+          hvornår du er optaget. Ingen kan se, hvad dine aftaler hedder, eller din e-mailadresse.
+          Alt om, hvad vi gemmer, står i {link("/privacy", "privatlivspolitikken")}, og under
+          Profil, Dine data kan du se det og hente en kopi.
         </p>
       ),
     },
@@ -176,10 +176,11 @@ const en: LegalCopy = {
       title: "What can the others see?",
       body: (
         <p>
-          Anyone can search for your name and see your name and picture. Only your friends can see
-          when you are busy. In a group your calendar counts when someone looks for a day, but those
-          who aren&apos;t your friends don&apos;t see when you are busy. Nobody can see what your
-          events are called, or your email address. Everything about what we store is in the{" "}
+          Anyone can search for your name and see your name and picture, unless you turn it off
+          under Profile, Settings. Only your friends can see when you are busy. In a group your
+          calendar counts when someone looks for a day, but those who aren&apos;t your friends
+          don&apos;t see when you are busy. Nobody can see what your events are called, or your
+          email address. Everything about what we store is in the{" "}
           {link("/privacy", "privacy policy")}, and under Profile, Your data you can see it and
           download a copy.
         </p>

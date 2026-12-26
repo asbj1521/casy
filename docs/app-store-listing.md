@@ -228,7 +228,7 @@ stores": change all three together.
 
 | App Store Connect type | What it is in Casy |
 |---|---|
-| Contact Info > Name | The display name (or the name Sign in with Apple sends the first time), which anyone with an account can search for (#334) |
+| Contact Info > Name | The display name (or the name Sign in with Apple sends the first time), which anyone with an account can search for (#334) unless it is turned off in Settings |
 | Contact Info > Email Address | The sign-in address |
 | Identifiers > User ID | The account id |
 | Identifiers > Device ID | The phone's random id for its calendar connection, and the push token |

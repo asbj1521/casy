@@ -2,6 +2,7 @@
   "name": "Mia Jensen",
   "unnamed": false,
   "findable": true,
+  "searchable": true,
   "needsName": false,
   "beforeFriends": false,
   "aiAllowed": true,

@@ -1210,6 +1210,7 @@ export class FakeBackend {
       name: w.name,
       unnamed: w.unnamed,
       findable: w.findable,
+      searchable: w.searchable,
       needsName: w.unnamed,
       beforeFriends: w.beforeFriends,
       aiAllowed: true,
@@ -1465,6 +1466,9 @@ export class FakeBackend {
       case "be-found":
         w.findable = true;
         w.beforeFriends = false;
+        return ok(whoami());
+      case "set-searchable":
+        w.searchable = body.on === true;
         return ok(whoami());
       // Sharing calendars with a friend (#306): asking back is a yes, a no only ends it.
       case "share-ask":

@@ -200,6 +200,8 @@ export const en: Messages = {
     sharingInData: "Friends",
     asksInData: "Friend requests",
     findableInData: "Can be found by name since",
+    searchable: "Can be found by name",
+    searchableNote: "Off, only people you know can find you.",
     searchesInData: "Name searches today",
     leftInData: "Groups you left",
   },

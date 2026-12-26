@@ -189,9 +189,12 @@ function AccountPart({ data }: { data: MyData }) {
         value={account.name ?? w.nameNotYet}
         detail={account.name ? (account.nameIsCustom ? w.nameCustom : w.nameFromLogin) : undefined}
       />
-      {account.findableSince && (
-        <Fact label={t.friends.findableInData} value={day(account.findableSince, lang)} />
-      )}
+      {account.findableSince &&
+        (account.searchable === false ? (
+          <Fact label={t.friends.searchable} value={w.off} />
+        ) : (
+          <Fact label={t.friends.findableInData} value={day(account.findableSince, lang)} />
+        ))}
       <Fact label={w.picture} value={account.picture ? w.pictureKept : w.pictureNone} />
       <Fact
         label={w.signIn}

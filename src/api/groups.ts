@@ -276,6 +276,8 @@ export interface WhoAmI {
   unnamed?: boolean;
   /** Told that anyone can find them by name (#334), and findable since, once they have one. */
   findable?: boolean;
+  /** Their switch in Settings: off, only people they know find them. Missing until the server has said. */
+  searchable?: boolean;
   /** Has no name to be found by: none at all, or only the part of their email address. */
   needsName?: boolean;
   /** Had an account before friends, and hasn't been told what is new (#334). */
@@ -611,6 +613,14 @@ export async function answerFriend(
 export async function beFound(): Promise<WhoAmI> {
   return await callFunction<WhoAmI>("groups", {
     body: { action: "be-found" },
+    errorMessage: currentMessages().api.beFound,
+  });
+}
+
+/** Whether people you don't know can find you by name (#334): the switch in Settings. */
+export async function setSearchable(on: boolean): Promise<WhoAmI> {
+  return await callFunction<WhoAmI>("groups", {
+    body: { action: "set-searchable", on },
     errorMessage: currentMessages().api.beFound,
   });
 }

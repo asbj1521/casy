@@ -568,6 +568,8 @@ export interface World {
   unnamed: boolean;
   /** Whether Mia has been told that anyone can find her by name (#334). */
   findable: boolean;
+  /** Her switch for it in Settings. */
+  searchable: boolean;
   /** Whether her account is from before friends, and she hasn't been told. */
   beforeFriends: boolean;
   /** Who can be found by name, besides those she knows. */
@@ -674,6 +676,7 @@ export function makeWorld(options: WorldOptions): World {
     name: ME.name,
     unnamed: false,
     findable: true,
+    searchable: true,
     beforeFriends: false,
     people: [
       { profileId: "p-frederik", name: "Frederik Bak", avatarUrl: null, mutual: 2 },
@@ -859,6 +862,7 @@ export function myData(world: World): MyData {
       name: world.name,
       nameIsCustom: false,
       findableSince: !world.findable ? null : "2026-10-01T09:00:00.000Z",
+      searchable: world.searchable,
       picture: !!world.avatarUrl,
       signIn: ["email"],
       appleToken: false,

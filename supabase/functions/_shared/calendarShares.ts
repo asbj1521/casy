@@ -187,12 +187,12 @@ export const tooManyAsks = () =>
 async function mayAsk(db: Db, me: string, other: string, named: boolean): Promise<void> {
   const [friend, profile] = await Promise.all([
     db.from("friends").select("friend_id").eq("profile_id", me).eq("friend_id", other),
-    db.from("profiles").select("findable_since").eq("id", other).maybeSingle(),
+    db.from("profiles").select("can_be_found").eq("id", other).maybeSingle(),
   ]);
   if (friend.error) throw friend.error;
   if (profile.error) throw profile.error;
   if (friend.data.length > 0 || (await shareAGroup(db, me, other))) return;
-  if (!profile.data?.findable_since) throw new HttpError(400, "That person can't be asked.");
+  if (!profile.data?.can_be_found) throw new HttpError(400, "That person can't be asked.");
   if (!named) throw new HttpError(400, "Give yourself a name.");
 }
 

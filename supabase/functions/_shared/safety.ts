@@ -127,11 +127,11 @@ async function hasAsked(db: Db, me: string, them: string): Promise<boolean> {
 async function isFindable(db: Db, personId: string): Promise<boolean> {
   const { data, error } = await db
     .from("profiles")
-    .select("findable_since")
+    .select("can_be_found")
     .eq("id", personId)
     .maybeSingle();
   if (error) throw error;
-  return !!data?.findable_since;
+  return !!data?.can_be_found;
 }
 
 /** Files a report from a member of the group, or about someone who asked them, within the day's limit. */

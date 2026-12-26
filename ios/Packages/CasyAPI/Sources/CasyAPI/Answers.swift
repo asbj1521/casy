@@ -12,6 +12,8 @@ public struct WhoAmI: Codable, Sendable, Equatable {
     public var unnamed: Bool?
     /// Told that anyone can find them by name (#334), and findable since, once they have one.
     public var findable: Bool?
+    /// Their switch in Indstillinger: off, only people they know find them. Missing from an older function.
+    public var searchable: Bool?
     /// Has no name to be found by: none at all, or only the part of their email address.
     public var needsName: Bool?
     /// Had an account before friends, and hasn't been told what is new (#334).
@@ -556,6 +558,8 @@ public struct MyData: Codable, Sendable, Equatable {
         public var nameIsCustom: Bool
         /// When you were told that people find each other by name (#334); missing from an older function.
         public var findableSince: String?
+        /// Your switch for it in Indstillinger.
+        public var searchable: Bool?
         public var picture: Bool?
         public var signIn: [String]
         public var push: Push

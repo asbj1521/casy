@@ -234,6 +234,8 @@ public enum CasyStrings {
     public static var friendsSharingInData: String { text("friends.sharingInData") }
     public static var friendsAsksInData: String { text("friends.asksInData") }
     public static var friendsFindableInData: String { text("friends.findableInData") }
+    public static var friendsSearchable: String { text("friends.searchable") }
+    public static var friendsSearchableNote: String { text("friends.searchableNote") }
     public static var friendsSearchesInData: String { text("friends.searchesInData") }
     public static var friendsLeftInData: String { text("friends.leftInData") }
     public static var friendsEmpty: String { text("friends.empty") }

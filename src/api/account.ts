@@ -93,6 +93,8 @@ export interface MyData {
     nameIsCustom: boolean;
     /** When you were told that people find each other by name (#334); missing from an older function. */
     findableSince?: string | null;
+    /** Your switch for it in Settings; missing from an older function. */
+    searchable?: boolean;
     /** Whether a profile picture is kept (#187). */
     picture?: boolean;
     signIn: string[];

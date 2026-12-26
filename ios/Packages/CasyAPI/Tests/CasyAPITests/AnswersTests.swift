@@ -191,6 +191,7 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     #expect(found.people.map(\.mutual) == [2, 0])
     #expect(found.people.map(\.share) == [.asked, nil])
     #expect(try readsWithNothingLost("groups-be-found", as: WhoAmI.self).findable == true)
+    #expect(try readsWithNothingLost("groups-set-searchable", as: WhoAmI.self).searchable == false)
 }
 
 @Test func beingAskedIntoAGroupReads() throws {

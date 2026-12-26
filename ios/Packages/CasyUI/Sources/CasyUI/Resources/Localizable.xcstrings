@@ -30329,6 +30329,40 @@
         }
       }
     },
+    "friends.searchable": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan findes på navn"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can be found by name"
+          }
+        }
+      }
+    },
+    "friends.searchableNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slået fra kan kun folk, du kender, finde dig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off, only people you know can find you."
+          }
+        }
+      }
+    },
     "friends.searchesInData": {
       "extractionState": "manual",
       "localizations": {

@@ -200,6 +200,11 @@ private struct SetGroupTimeZone: Encodable, Sendable {
     let timeZone: String
 }
 
+private struct SetSearchable: Encodable, Sendable {
+    let action = "set-searchable"
+    let on: Bool
+}
+
 private struct SetPrimeDates: Encodable, Sendable {
     let action = "set-prime-dates"
     let groupId: String
@@ -1190,6 +1195,11 @@ extension EdgeFunctions {
     /// They have read that anyone can find them by name: from now on they can be.
     public func beFound(errorMessage: String? = nil) async throws -> WhoAmI {
         try await call("groups", body: Action(action: "be-found"), errorMessage: errorMessage)
+    }
+
+    /// Whether people you don't know can find you by name (#334): the switch in Indstillinger.
+    public func setSearchable(_ on: Bool, errorMessage: String? = nil) async throws -> WhoAmI {
+        try await call("groups", body: SetSearchable(on: on), errorMessage: errorMessage)
     }
 
     /// A link anyone can open to become your friend (#226).

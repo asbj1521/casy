@@ -42,6 +42,8 @@ export interface MyData {
     nameIsCustom: boolean;
     /** When you were told that anyone can find you by your name (#334), and could be; null until then. */
     findableSince: string | null;
+    /** Your switch for it in Settings: off, only people you know find you. */
+    searchable: boolean;
     /** Whether a profile picture is kept (#187). */
     picture: boolean;
     /** How you sign in: "email", "google", "apple". */
@@ -380,7 +382,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
   const [profile, connections, primary, memberships] = await Promise.all([
     db
       .from("profiles")
-      .select("display_name, name_is_custom, avatar_path, findable_since")
+      .select("display_name, name_is_custom, avatar_path, findable_since, searchable")
       .eq("id", me)
       .maybeSingle(),
     db
@@ -565,6 +567,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     name_is_custom: boolean;
     avatar_path: string | null;
     findable_since: string | null;
+    searchable: boolean;
   } | null;
   const blocks = (next?.data ?? []) as { start_at: string; end_at: string }[];
 
@@ -578,6 +581,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       name: profileRow?.display_name ?? null,
       nameIsCustom: profileRow?.name_is_custom ?? false,
       findableSince: profileRow?.findable_since ?? null,
+      searchable: profileRow?.searchable !== false,
       picture: !!profileRow?.avatar_path,
       signIn: signInMethods(caller),
       appleToken: appleTokens > 0,

@@ -4,6 +4,7 @@
     "name": "Mia Jensen",
     "nameIsCustom": false,
     "findableSince": "2026-10-01T09:00:00.000Z",
+    "searchable": true,
     "picture": false,
     "signIn": [
       "email"
