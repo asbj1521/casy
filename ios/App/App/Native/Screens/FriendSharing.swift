@@ -18,7 +18,7 @@ enum FriendSharing {
     static func answer(_ profileId: String, yes: Bool) async throws {
         let api = try await signedIn(CasyStrings.shareAnswerFailed)
         do {
-            told(try await api.answerShare(profileId, yes: yes, errorMessage: CasyStrings.shareAnswerFailed))
+            told(try await api.answerShare(profileId, yes: yes, errorMessage: CasyStrings.shareAnswerFailed).friends ?? [])
         } catch {
             // Gone meanwhile (they removed you, say): the fresh list drops it.
             await read()

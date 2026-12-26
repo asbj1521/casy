@@ -46,6 +46,18 @@ const withShares = (w: World) => {
   });
 };
 
+/** Someone who asks to be friends and have Mia in a group of theirs (#334). */
+const withOffer = (w: World) => {
+  w.friends = [
+    {
+      profileId: "p-ida",
+      name: "Ida",
+      share: "asks",
+      group: { id: "g-choir", name: "Koret", pictureUrl: null, memberCount: 6, friends: 2 },
+    },
+  ];
+};
+
 /** A blind date (#311) asked about, on without Mia, or with her. */
 const withBlind = (state: "asking" | "on" | "in") => (w: World) => addBlindDate(w, state);
 
@@ -109,6 +121,24 @@ const ASKED: [
     "groups",
     { action: "share-answer", profileId: "p-ida", yes: false },
     withShares,
+  ],
+  // A yes that puts Mia in a group too (#334).
+  [
+    "groups-share-answer-group",
+    DEFAULT_WORLD,
+    "groups",
+    { action: "share-answer", profileId: "p-ida", yes: true, groupId: "g-choir" },
+    withOffer,
+  ],
+  ["groups-friends-offer", DEFAULT_WORLD, "groups", { action: "friends" }, withOffer],
+  [
+    "groups-list-added",
+    DEFAULT_WORLD,
+    "groups",
+    { action: "list" },
+    (w) => {
+      w.groups[0].addedBy = { profileId: "p-jonas", name: "Jonas", at: "2026-10-07T07:10:00.000Z" };
+    },
   ],
   [
     "groups-busy-not-shared",

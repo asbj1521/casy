@@ -38,6 +38,7 @@ export type PushTopic =
   | "rule_nudge"
   | "share_ask"
   | "share_yes"
+  | "group_added"
   | "calendar_open"
   | "calendar_reconnect"
   | "blind_ask"
@@ -55,7 +56,7 @@ export interface PushFacts {
   groupName: string | null;
   /** The group an invitation is to, for opening it (#224). */
   groupId?: string | null;
-  /** The friend who said yes to sharing calendars (#306), for opening yours together. */
+  /** The friend who said yes (#306), for opening yours together, or who is asking (#334). */
   friendId?: string | null;
   /** The date a vote chose (a decided or moved event), as a time. */
   chosenAt: number | null;
@@ -330,21 +331,32 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
         body: da ? `${who} inviterede dig til ${group}.` : `${who} invited you to ${group}.`,
         url: facts.groupId ? `/invited/${facts.groupId}` : "/groups",
       };
-    // A friend asks to share calendars (#306): answered in Venner.
+    // Somebody wants to be friends (#334), and maybe have you in a group: answered in Venner.
     case "share_ask":
       return {
-        title: da ? "Del kalender" : "Share calendars",
-        body: da
-          ? `${who} vil dele kalender med dig.`
-          : `${who} wants to share calendars with you.`,
-        url: "/profile/friends",
+        title: da ? "Venneanmodning" : "Friend request",
+        body: facts.groupName
+          ? da
+            ? `${who} vil være venner og have dig med i ${facts.groupName}.`
+            : `${who} wants to be friends and have you in ${facts.groupName}.`
+          : da
+            ? `${who} vil være venner.`
+            : `${who} wants to be friends.`,
+        url: facts.friendId ? `/profile/friends?from=${facts.friendId}` : "/profile/friends",
+      };
+    // A friend put you in a group (#334): it opens on the group, where the way out is.
+    case "group_added":
+      return {
+        title: group,
+        body: da ? `${who} har føjet dig til gruppen.` : `${who} added you to the group.`,
+        url: facts.groupId ? `/groups/${facts.groupId}` : "/groups",
       };
     // They said yes: the app opens the shared calendar with just the two of you, and the
     // website, or an older app, Venner.
     case "share_yes":
       return {
-        title: da ? "Del kalender" : "Share calendars",
-        body: da ? `${who} deler nu kalender med dig.` : `${who} now shares calendars with you.`,
+        title: da ? "Nye venner" : "New friends",
+        body: da ? `${who} har sagt ja til at være venner.` : `${who} said yes to being friends.`,
         url: facts.friendId ? `/profile/friends?with=${facts.friendId}` : "/profile/friends",
       };
     // A calendar somebody planned with is old and never came (#309): never who, or that

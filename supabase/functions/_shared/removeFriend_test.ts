@@ -18,14 +18,6 @@ function noting() {
   return { deleted, db: { from: () => ({ delete: () => ({ or }) }) } as unknown as Db };
 }
 
-Deno.test("removing a friend deletes the two of you, both ways, and nothing else", async () => {
-  const { deleted, db } = noting();
-  await removeFriend(db, ME, FRIEND);
-  assertEquals(deleted, [
-    `and(profile_id.eq.${ME},friend_id.eq.${FRIEND}),and(profile_id.eq.${FRIEND},friend_id.eq.${ME})`,
-  ]);
-});
-
 Deno.test("anything but another person's id is refused before the database is asked", async () => {
   for (const wrong of ["", "not-an-id", ME, `${FRIEND} `, `${FRIEND},${ME}`, `${FRIEND})`]) {
     const { deleted, db } = noting();

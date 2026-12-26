@@ -4,11 +4,16 @@
  * together shows nobody's time: it only counts, without a name, when a date is
  * looked for (`countedFor`).
  *
+ * A question can carry a group: the yes makes them friends and puts whoever was asked
+ * in it. A friend is added to a group without a question (`addToGroup`; the rules are
+ * the database's `add_friend_to_group`, the friend_requests migration).
+ *
  * A no is never told: whoever asked keeps seeing that they have, and can ask
  * again after 30 days. Nor is a stop: they are simply not sharing any more.
  * Blocking wins over all of it, quietly.
  */
 import { HttpError } from "./http.ts";
+import { shareAGroup } from "./safety.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
 /** How long a question stands, answered no or not at all; the cleanup job deletes it then. */
@@ -24,12 +29,14 @@ export interface ShareRow {
   asked_at: string;
   agreed_at: string | null;
   declined_at: string | null;
+  /** The group whoever asked wants the other in. */
+  group_id?: string | null;
 }
 
 /** As one of the two sees it: sharing, you have asked, they are asking you, or nothing. */
 export type Share = "on" | "asked" | "asks";
 
-const COLUMNS = "a, b, asked_by, asked_at, agreed_at, declined_at";
+const COLUMNS = "a, b, asked_by, asked_at, agreed_at, declined_at, group_id";
 
 export const pairOf = (one: string, other: string) =>
   one < other ? { a: one, b: other } : { a: other, b: one };
@@ -93,10 +100,93 @@ const agree = async (db: Db, me: string, other: string) => {
   return data.length > 0;
 };
 
-/** Asks a friend to share calendars, or says yes when they have asked already. */
-export async function askToShare(db: Db, me: string, other: string): Promise<void> {
-  const [friend, blocks] = await Promise.all([
+/** What became of adding someone: in the group already, put in it, asked, or nothing. */
+export type Added = "member" | "added" | "invited" | "no";
+
+/**
+ * Puts a friend in a group, or asks them, if they have left it, said no to it or don't
+ * know yet that friends can. `yes`: they have just said yes to that group themself.
+ */
+export async function addToGroup(
+  db: Db,
+  groupId: string,
+  by: string,
+  friend: string,
+  yes = false,
+): Promise<Added> {
+  const { data, error } = await db.rpc("add_friend_to_group", {
+    p_group_id: groupId,
+    p_by: by,
+    p_friend: friend,
+    p_yes: yes,
+  });
+  // The group is full, said as it is.
+  if (error?.code === "23514") throw new HttpError(400, error.message);
+  if (error) throw error;
+  return data as Added;
+}
+
+/** The group a question was about, once there is a yes to it. A full one stops no friendship. */
+async function joinAsked(
+  db: Db,
+  me: string,
+  row: ShareRow | null,
+  yes: boolean,
+): Promise<string | null> {
+  if (!row?.group_id || row.asked_by === me) return null;
+  try {
+    const added = await addToGroup(db, row.group_id, row.asked_by, me, yes);
+    return added === "added" || added === "member" ? row.group_id : null;
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    return null;
+  }
+}
+
+/** How many more `me` may ask today. */
+export async function asksLeft(db: Db, me: string): Promise<number> {
+  const { count, error } = await db
+    .from("calendar_shares")
+    .select("a", { count: "exact", head: true })
+    .eq("asked_by", me)
+    .gt("asked_at", new Date(Date.now() - 24 * 3600_000).toISOString());
+  if (error) throw error;
+  return Math.max(0, MAX_ASKS_PER_DAY - (count ?? 0));
+}
+
+export const tooManyAsks = () =>
+  new HttpError(429, "You have asked a lot of friends today. Try again tomorrow.");
+
+/**
+ * Whether `me` can ask them: they know each other, or anyone can find them by name.
+ * A stranger is asked by a name, never by the part of an email address that stands in
+ * for one (`named`, false for someone who has none).
+ */
+async function mayAsk(db: Db, me: string, other: string, named: boolean): Promise<void> {
+  const [friend, profile] = await Promise.all([
     db.from("friends").select("friend_id").eq("profile_id", me).eq("friend_id", other),
+    db.from("profiles").select("findable_since").eq("id", other).maybeSingle(),
+  ]);
+  if (friend.error) throw friend.error;
+  if (profile.error) throw profile.error;
+  if (friend.data.length > 0 || (await shareAGroup(db, me, other))) return;
+  if (!profile.data?.findable_since) throw new HttpError(400, "That person can't be asked.");
+  if (!named) throw new HttpError(400, "Give yourself a name.");
+}
+
+/**
+ * Asks someone to be friends, or says yes when they have asked already. With `groupId`
+ * (one `me` is in, which the caller checks) a yes puts them in it too; to a friend it is
+ * only that.
+ */
+export async function askToShare(
+  db: Db,
+  me: string,
+  other: string,
+  { groupId = null, named = true }: { groupId?: string | null; named?: boolean } = {},
+): Promise<void> {
+  const [, blocks] = await Promise.all([
+    mayAsk(db, me, other, named),
     db
       .from("blocked_people")
       .select("blocker_id")
@@ -104,10 +194,9 @@ export async function askToShare(db: Db, me: string, other: string): Promise<voi
         `and(blocker_id.eq.${me},blocked_id.eq.${other}),and(blocked_id.eq.${me},blocker_id.eq.${other})`,
       ),
   ]);
-  if (friend.error) throw friend.error;
   if (blocks.error) throw blocks.error;
-  if (friend.data.length === 0 || blocks.data.some((b) => b.blocker_id === me)) {
-    throw new HttpError(400, "You can only share calendars with your friends.");
+  if (blocks.data.some((b) => b.blocker_id === me)) {
+    throw new HttpError(400, "That person can't be asked.");
   }
   // Blocked by them: kept as a question they never see, so nothing gives it away.
   const unseen = blocks.data.length > 0;
@@ -116,20 +205,29 @@ export async function askToShare(db: Db, me: string, other: string): Promise<voi
   for (let tries = 0; tries < 2; tries++) {
     const row = await shareRow(db, me, other);
     const what = onAsk(row, me, Date.now());
-    if (what === "nothing") return;
+    if (what === "nothing") {
+      if (!groupId) return;
+      if (row?.agreed_at) {
+        await addToGroup(db, groupId, me, other);
+        return;
+      }
+      // Asked already: the question is about the group now, and they aren't told again.
+      const { error } = await db
+        .from("calendar_shares")
+        .update({ group_id: groupId })
+        .match(pairOf(me, other))
+        .is("agreed_at", null);
+      if (error) throw error;
+      return;
+    }
     if (what === "agree") {
-      if (await agree(db, me, other)) return;
-      continue;
+      if (!(await agree(db, me, other))) continue;
+      // Friends now, who add each other: to their group, if they had one, and to this one.
+      await joinAsked(db, me, row, false);
+      if (groupId) await addToGroup(db, groupId, me, other);
+      return;
     }
-    const { count, error: countErr } = await db
-      .from("calendar_shares")
-      .select("a", { count: "exact", head: true })
-      .eq("asked_by", me)
-      .gt("asked_at", new Date(Date.now() - 24 * 3600_000).toISOString());
-    if (countErr) throw countErr;
-    if ((count ?? 0) >= MAX_ASKS_PER_DAY) {
-      throw new HttpError(429, "You have asked a lot of friends today. Try again tomorrow.");
-    }
+    if ((await asksLeft(db, me)) === 0) throw tooManyAsks();
     if (row) {
       // One that has run out, which the nightly cleanup hasn't taken yet.
       const { error } = await db
@@ -143,6 +241,7 @@ export async function askToShare(db: Db, me: string, other: string): Promise<voi
     const { error } = await db.from("calendar_shares").insert({
       ...pairOf(me, other),
       asked_by: me,
+      group_id: groupId,
       ...(unseen ? { declined_at: new Date().toISOString() } : {}),
     });
     if (!error) return;
@@ -150,14 +249,25 @@ export async function askToShare(db: Db, me: string, other: string): Promise<voi
   }
 }
 
-/** Your answer to a friend who asked. */
-export async function answerShare(db: Db, me: string, other: string, yes: boolean): Promise<void> {
-  if (shareFor(await shareRow(db, me, other), me, Date.now()) !== "asks") {
+/**
+ * Your answer to someone who asked. A yes also puts you in the group the question was
+ * about, and answers its id. `sawGroup`: your app showed which; an older one doesn't, and
+ * then you are added as by any friend.
+ */
+export async function answerShare(
+  db: Db,
+  me: string,
+  other: string,
+  yes: boolean,
+  sawGroup: string | null = null,
+): Promise<string | null> {
+  const row = await shareRow(db, me, other);
+  if (shareFor(row, me, Date.now()) !== "asks") {
     throw new HttpError(404, "That question is no longer open.");
   }
   if (yes) {
     if (!(await agree(db, me, other))) throw new HttpError(404, "That question is no longer open.");
-    return;
+    return await joinAsked(db, me, row, !!row?.group_id && row.group_id === sawGroup);
   }
   const { error } = await db
     .from("calendar_shares")
@@ -166,6 +276,22 @@ export async function answerShare(db: Db, me: string, other: string, yes: boolea
     .eq("asked_by", other)
     .is("agreed_at", null);
   if (error) throw error;
+  return null;
+}
+
+/** The groups those asking you want you in, by who asks: what a yes also says yes to. */
+export async function groupsOffered(db: Db, me: string): Promise<Map<string, string>> {
+  const { data, error } = await db
+    .from("calendar_shares")
+    .select(COLUMNS)
+    .or(`a.eq.${me},b.eq.${me}`)
+    .not("group_id", "is", null);
+  if (error) throw error;
+  return new Map(
+    (data as ShareRow[])
+      .filter((row) => shareFor(row, me, Date.now()) === "asks")
+      .map((row) => [row.asked_by, row.group_id!]),
+  );
 }
 
 /**
@@ -174,6 +300,7 @@ export async function answerShare(db: Db, me: string, other: string, yes: boolea
  */
 export async function shareByLink(db: Db, me: string, madeBy: string): Promise<void> {
   const now = new Date().toISOString();
+  const asked = await shareRow(db, me, madeBy);
   const { data, error } = await db
     .from("calendar_shares")
     .update({ asked_by: madeBy, agreed_at: now, declined_at: null })
@@ -181,8 +308,12 @@ export async function shareByLink(db: Db, me: string, madeBy: string): Promise<v
     .is("agreed_at", null)
     .select("a");
   if (error) throw error;
-  // A question between you, whichever of you asked, is answered by it.
-  if (data.length > 0) return;
+  // A question between you, whichever of you asked, is answered by it, its group too.
+  if (data.length > 0) {
+    await joinAsked(db, me, asked, false);
+    await joinAsked(db, madeBy, asked, false);
+    return;
+  }
   const { error: insertErr } = await db
     .from("calendar_shares")
     .insert({ ...pairOf(me, madeBy), asked_by: madeBy, agreed_at: now });

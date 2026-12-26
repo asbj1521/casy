@@ -34,6 +34,9 @@ export async function rememberName(db: Db, caller: Caller): Promise<void> {
   if (error) throw error;
 }
 
+/** How long a group says who added you. */
+const ADDED_SAID_MS = 7 * 24 * 3600_000;
+
 /**
  * Everyone in a group, for a caller who must be in it. Only a member may read
  * or refresh a group's availability, and the membership check is what decides
@@ -83,13 +86,13 @@ export async function listGroups(
       picture_path: string | null;
       hidden: boolean;
       time_zone: string | null;
-      group_members: { profile_id: string; joined_at: string }[];
+      group_members: { profile_id: string; joined_at: string; added_by: string | null }[];
     } | null;
   };
   const { data: mine, error: mineErr } = await db
     .from("group_members")
     .select(
-      "prime_dates, friend_groups(id, name, description, created_at, created_by, picture_path, hidden, time_zone, group_members(profile_id, joined_at))",
+      "prime_dates, friend_groups(id, name, description, created_at, created_by, picture_path, hidden, time_zone, group_members(profile_id, joined_at, added_by))",
     )
     .eq("profile_id", profileId);
   if (mineErr) throw mineErr;
@@ -123,6 +126,8 @@ export async function listGroups(
     db
       .from("group_invitations")
       .select("group_id, profile_id")
+      // Whoever left has a row too (#334), which is nobody's to see.
+      .neq("status", "left")
       .in(
         "group_id",
         groups.map((g) => g.id),
@@ -164,6 +169,17 @@ export async function listGroups(
     invitedTo.set(i.group_id, [...(invitedTo.get(i.group_id) ?? []), i.profile_id]);
   }
 
+  // The friend who put you in the group (#334), said for the first days.
+  const addedBy = (g: (typeof groups)[number]) => {
+    const you = g.group_members.find((m) => m.profile_id === profileId);
+    if (!you?.added_by || Date.parse(you.joined_at) < Date.now() - ADDED_SAID_MS) return null;
+    const name = profileOf.get(you.added_by)?.display_name as string | undefined;
+    // They have left it since.
+    return name
+      ? { profileId: you.added_by, name: shownName(name, lang), at: you.joined_at }
+      : null;
+  };
+
   const blind = blindGroups();
   return groups.map((g) => ({
     id: g.id,
@@ -201,8 +217,13 @@ export async function listGroups(
         avatarUrl: avatarOf(m.profile_id),
       })),
     invited: invitedTo.get(g.id) ?? [],
+    ...(addedBy(g) ? { addedBy: addedBy(g) } : {}),
   }));
 }
+
+/** Whether they have a name to ask a stranger by (#334): never the part of an email address. */
+export const hasName = async (db: Db, caller: Caller): Promise<boolean> =>
+  !(await resolveOwnName(db, caller)).needsName;
 
 /**
  * What this person is called: their chosen name if they set one, else their login-derived name.

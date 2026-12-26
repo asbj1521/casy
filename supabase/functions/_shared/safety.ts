@@ -8,8 +8,10 @@
  *
  * A block stops one person's invitations reaching another, quietly (the
  * send_group_invitations function skips them as it skips members), and
- * deletes the pending ones at once. Someone can only block a person they know:
- * a member of a group they share, or whoever sent them an invitation.
+ * deletes the pending ones at once. It ends a friendship and any question about one,
+ * and hides both from each other's search (#334). Someone can only block a person they
+ * can come across: a member of a group they share, whoever sent them an invitation or
+ * asked to be friends, or anyone who can be found by name.
  */
 import { parseAdminIds } from "./admin.ts";
 import { requireEnv } from "./env.ts";
@@ -31,7 +33,8 @@ export const MAX_REPORT_NOTE_LENGTH = 500;
 
 export interface ReportRequest {
   kind: ReportKind;
-  groupId: string;
+  /** Null for a person who asks to be friends (#334), with no group between you. */
+  groupId: string | null;
   eventId: string | null;
   memberId: string | null;
   reason: ReportReason;
@@ -49,7 +52,7 @@ export function readReport(body: Record<string, unknown>): ReportRequest {
   if (!isOneOf(REPORT_REASONS, reason)) throw new HttpError(400, "Pick a reason.");
   return {
     kind,
-    groupId: requireString(body, "groupId"),
+    groupId: kind === "member" && !body.groupId ? null : requireString(body, "groupId"),
     eventId: kind === "event" ? requireString(body, "eventId") : null,
     memberId: kind === "member" ? requireString(body, "memberId") : null,
     reason,
@@ -59,6 +62,7 @@ export function readReport(body: Record<string, unknown>): ReportRequest {
 
 /** What the report is about, as the database holds it now. */
 async function reportedContent(db: Db, r: ReportRequest): Promise<Record<string, unknown>> {
+  if (r.groupId === null) return await reportedPerson(db, r.memberId!);
   const { data: group, error } = await db
     .from("friend_groups")
     .select("name, description, picture_path")
@@ -90,24 +94,52 @@ async function reportedContent(db: Db, r: ReportRequest): Promise<Record<string,
   if (!(await isMember(db, r.groupId, r.memberId!))) {
     throw new HttpError(403, "They are not in that group.");
   }
-  const { data: profile, error: profileErr } = await db
+  return { groupName: group.name, ...(await reportedPerson(db, r.memberId!)) };
+}
+
+async function reportedPerson(db: Db, personId: string) {
+  const { data: profile, error } = await db
     .from("profiles")
     .select("display_name, avatar_path")
-    .eq("id", r.memberId)
+    .eq("id", personId)
     .maybeSingle();
-  if (profileErr) throw profileErr;
+  if (error) throw error;
   // Their picture as it was (#187): admin mode shows it and can remove it.
   return {
-    groupName: group.name,
     memberName: profile?.display_name ?? null,
-    memberId: r.memberId,
+    memberId: personId,
     avatarPath: profile?.avatar_path ?? null,
   };
 }
 
-/** Files a report from a member of the group, within the day's limit. */
+/** Whether they asked `me` to be friends (#334), answered or not: enough to block or report them. */
+async function hasAsked(db: Db, me: string, them: string): Promise<boolean> {
+  const { data, error } = await db
+    .from("calendar_shares")
+    .select("asked_by")
+    .match(me < them ? { a: me, b: them } : { a: them, b: me })
+    .eq("asked_by", them);
+  if (error) throw error;
+  return data.length > 0;
+}
+
+/** Whether anyone can find them by name (#334). */
+async function isFindable(db: Db, personId: string): Promise<boolean> {
+  const { data, error } = await db
+    .from("profiles")
+    .select("findable_since")
+    .eq("id", personId)
+    .maybeSingle();
+  if (error) throw error;
+  return !!data?.findable_since;
+}
+
+/** Files a report from a member of the group, or about someone who asked them, within the day's limit. */
 export async function fileReport(db: Db, reporterId: string, r: ReportRequest): Promise<void> {
-  await requireMember(db, r.groupId, reporterId);
+  if (r.groupId !== null) await requireMember(db, r.groupId, reporterId);
+  else if (!(await hasAsked(db, reporterId, r.memberId!))) {
+    throw new HttpError(403, "That question is no longer open.");
+  }
   const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
   const { count, error: countErr } = await db
     .from("content_reports")
@@ -167,7 +199,7 @@ export async function alertAboutReport(db: Db, r: ReportRequest): Promise<void> 
 }
 
 /** Whether two people are in a group together. */
-async function shareAGroup(db: Db, a: string, b: string): Promise<boolean> {
+export async function shareAGroup(db: Db, a: string, b: string): Promise<boolean> {
   const { data, error } = await db.from("group_members").select("group_id").eq("profile_id", a);
   if (error) throw error;
   const groups = (data ?? []).map((row) => row.group_id as string);
@@ -182,8 +214,8 @@ async function shareAGroup(db: Db, a: string, b: string): Promise<boolean> {
 }
 
 /**
- * Blocks a person: `profileId`, someone the blocker shares a group with, or
- * whoever sent the blocker's open invitation to `invitationGroupId` (which is
+ * Blocks a person: `profileId`, someone the blocker shares a group with, was asked by or
+ * can find, or whoever sent the blocker's open invitation to `invitationGroupId` (which is
  * declined with it). Their pending invitations to the blocker are deleted.
  */
 export async function blockPerson(
@@ -214,7 +246,11 @@ export async function blockPerson(
   } else {
     blockedId = requireString(body, "profileId");
     if (blockedId === blockerId) throw new HttpError(400, "You can't block yourself.");
-    if (!(await shareAGroup(db, blockerId, blockedId))) {
+    if (
+      !(await shareAGroup(db, blockerId, blockedId)) &&
+      !(await hasAsked(db, blockerId, blockedId)) &&
+      !(await isFindable(db, blockedId))
+    ) {
       throw new HttpError(403, "You can only block someone you share a group with.");
     }
   }

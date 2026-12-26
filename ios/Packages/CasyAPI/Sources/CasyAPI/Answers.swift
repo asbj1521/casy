@@ -67,6 +67,14 @@ public struct Group: Codable, Sendable, Equatable, Identifiable {
     public var invited: [String]
     /// A plan with friends (#285): never shown in Grupper or as a group to pick.
     public var hidden: Bool?
+    /// The friend who put you in it (#334), said for its first week.
+    public var addedBy: AddedBy?
+
+    public struct AddedBy: Codable, Sendable, Equatable {
+        public var profileId: String
+        public var name: String
+        public var at: String
+    }
 
     public var isHidden: Bool { hidden == true }
 }
@@ -279,19 +287,30 @@ public struct ReportAnswer: Codable, Sendable, Equatable {
     public var reported: Bool
 }
 
-/// Sharing calendars with a friend (#306): you do, you have asked, or they are asking you.
+/// Being friends, who see when each other are busy (#306, #334): you are, you have asked, or they are asking you.
 public enum CalendarShare: String, Codable, Sendable {
     case on, asked, asks
 }
 
-/// Someone you know from a group since gone (#222).
+/// Someone you know (#222), are friends with (#334), or have a question about it with: `share`.
 public struct Friend: Codable, Sendable, Equatable, Identifiable {
     public var profileId: String
     public var name: String
     public var avatarUrl: String?
     public var share: CalendarShare?
+    /// They ask, and a yes also puts you in this group of theirs.
+    public var group: OfferedGroup?
 
     public var id: String { profileId }
+
+    public struct OfferedGroup: Codable, Sendable, Equatable {
+        public var id: String
+        public var name: String
+        public var pictureUrl: String?
+        public var memberCount: Int
+        /// How many of its members are your friends.
+        public var friends: Int
+    }
 }
 
 /// Someone found by name (#334), who can be asked to be friends.
@@ -312,6 +331,8 @@ public struct FoundPeople: Codable, Sendable, Equatable {
 
 public struct FriendsAnswer: Codable, Sendable, Equatable {
     public var friends: [Friend]?
+    /// The group a yes put you in (#334), to open.
+    public var joinedId: String?
 }
 
 /// Who a friend link is from: their name and picture, nil once their account is gone.

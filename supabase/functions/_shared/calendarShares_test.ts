@@ -5,6 +5,7 @@ import {
   ASK_STANDS_MS,
   askToShare,
   countedFor,
+  groupsOffered,
   MAX_ASKS_PER_DAY,
   onAsk,
   pairOf,
@@ -17,7 +18,14 @@ import {
 import type { Db } from "./supabaseAdmin.ts";
 import { cantNames } from "../events/list.ts";
 import { groupBusy } from "../groups/busy.ts";
-import { addFriendByLink, makeFriendLink, previewFriendLink } from "../groups/friends.ts";
+import {
+  addFriendByLink,
+  listFriends,
+  makeFriendLink,
+  previewFriendLink,
+  removeFriend,
+} from "../groups/friends.ts";
+import { resolveInvitees, sendInvites } from "../groups/invitations.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [ME, IDA, BO, EVA] = [id(1), id(2), id(3), id(4)];
@@ -108,7 +116,16 @@ function memory(tables: Record<string, Row[]>) {
     };
     return query;
   };
-  return { db: { from } as unknown as Db, tables, asked };
+  // add_friend_to_group, as the database would answer; tried for real in no test here.
+  const adds: string[] = [];
+  const rpc = (
+    _: string,
+    a: { p_group_id: string; p_by: string; p_friend: string; p_yes: boolean },
+  ) => {
+    adds.push(`${a.p_by} puts ${a.p_friend} in ${a.p_group_id}${a.p_yes ? ", who said yes" : ""}`);
+    return Promise.resolve({ data: "added", error: null });
+  };
+  return { db: { from, rpc } as unknown as Db, tables, asked, adds };
 }
 
 const friendsWith = (...others: string[]) =>
@@ -175,25 +192,146 @@ Deno.test("a no can't be asked around, but asking back undoes it", async () => {
   assertEquals(tables.calendar_shares.length, 1);
 });
 
-Deno.test("only friends, and a block is never given away", async () => {
-  const { db, tables } = memory({ friends: friendsWith(IDA, BO), blocked_people: [] });
-  await assertRejects(
-    () => askToShare(db, ME, EVA),
-    Error,
-    "only share calendars with your friends",
-  );
-  tables.blocked_people.push({ blocker_id: IDA, blocked_id: ME });
-  await askToShare(db, ME, IDA);
-  // To me it looks like any question; she never sees it.
-  assertEquals((await sharesOf(db, ME)).get(IDA), "asked");
-  assertEquals((await sharesOf(db, IDA)).size, 0);
-  tables.blocked_people.push({ blocker_id: ME, blocked_id: BO });
-  await assertRejects(
-    () => askToShare(db, ME, BO),
-    Error,
-    "only share calendars with your friends",
-  );
+Deno.test(
+  "a stranger is asked once they can be found, by a name; a block is never given away",
+  async () => {
+    const { db, tables } = memory({
+      friends: friendsWith(IDA, BO),
+      blocked_people: [],
+      profiles: [{ id: EVA, findable_since: null }],
+    });
+    await assertRejects(() => askToShare(db, ME, EVA), Error, "can't be asked");
+    tables.profiles[0].findable_since = ago(0);
+    await assertRejects(() => askToShare(db, ME, EVA, { named: false }), Error, "yourself a name");
+    await askToShare(db, ME, EVA);
+    assertEquals((await sharesOf(db, EVA)).get(ME), "asks");
+    tables.blocked_people.push({ blocker_id: IDA, blocked_id: ME });
+    await askToShare(db, ME, IDA);
+    // To me it looks like any question; she never sees it.
+    assertEquals((await sharesOf(db, ME)).get(IDA), "asked");
+    assertEquals((await sharesOf(db, IDA)).size, 0);
+    tables.blocked_people.push({ blocker_id: ME, blocked_id: BO });
+    await assertRejects(() => askToShare(db, ME, BO), Error, "can't be asked");
+  },
+);
+
+Deno.test("a question about a group: one yes is friends and in it (#334)", async () => {
+  const { db, adds } = memory({ friends: friendsWith(IDA, BO, EVA) });
+  await askToShare(db, ME, IDA, { groupId: "g" });
+  assertEquals(await groupsOffered(db, IDA), new Map([[ME, "g"]]));
+  assertEquals(await groupsOffered(db, ME), new Map());
+  assertEquals(await answerShare(db, IDA, ME, true, "g"), "g");
+  assertEquals(adds, [`${ME} puts ${IDA} in g, who said yes`]);
+  // An app that didn't show the group says yes to being friends only.
+  await askToShare(db, ME, BO, { groupId: "g" });
+  await answerShare(db, BO, ME, true);
+  assertEquals(adds.pop(), `${ME} puts ${BO} in g`);
+  // A no puts nobody in anything.
+  await askToShare(db, ME, EVA, { groupId: "g" });
+  assertEquals(await answerShare(db, EVA, ME, false, "g"), null);
+  assertEquals([adds.length, (await groupsOffered(db, EVA)).size], [1, 0]);
 });
+
+Deno.test("a friend is put in the group, and asking back settles both groups", async () => {
+  const { db, adds, tables } = memory({
+    friends: friendsWith(IDA, BO),
+    calendar_shares: [
+      row(ME, IDA, { agreed_at: ago(0) }),
+      row(BO, ME, { group_id: "theirs" }),
+      row(ME, EVA),
+    ],
+    profiles: [{ id: EVA, findable_since: ago(0) }],
+  });
+  await askToShare(db, ME, IDA, { groupId: "g" });
+  await askToShare(db, ME, BO, { groupId: "g" });
+  assertEquals(adds, [
+    `${ME} puts ${IDA} in g`,
+    `${BO} puts ${ME} in theirs`,
+    `${ME} puts ${BO} in g`,
+  ]);
+  // Asked before without one: the same question, about the group now.
+  await askToShare(db, ME, EVA, { groupId: "g" });
+  assertEquals([tables.calendar_shares[2].group_id, tables.calendar_shares.length], ["g", 3]);
+});
+
+Deno.test("removing someone ends it for both, and is a quiet no to what they ask", async () => {
+  const { db, tables } = memory({
+    friends: friendsWith(IDA, BO),
+    calendar_shares: [row(ME, IDA, { agreed_at: ago(0) }), row(BO, ME)],
+  });
+  await removeFriend(db, ME, IDA);
+  await removeFriend(db, ME, BO);
+  assertEquals(tables.friends, []);
+  assertEquals([...(await sharesOf(db, ME))], []);
+  assertEquals([...(await sharesOf(db, BO))], [[ME, "asked"]]);
+});
+
+Deno.test("Venner: who asks, a stranger too, and the group a yes puts you in", async () => {
+  const members = (...ids: string[]) => ids.map((profile_id) => ({ profile_id }));
+  const { db } = memory({
+    friends: friendsWith(IDA),
+    calendar_shares: [
+      row(ME, IDA, { agreed_at: ago(0) }),
+      row(EVA, ME, { group_id: "g" }),
+      row(BO, ME, { group_id: "left" }),
+    ],
+    profiles: [
+      { id: IDA, display_name: "Ida", avatar_path: null },
+      { id: BO, display_name: "Bo", avatar_path: null },
+      { id: EVA, display_name: "Eva", avatar_path: null },
+    ],
+    friend_groups: [
+      {
+        id: "g",
+        name: "Fredagsbar",
+        picture_path: null,
+        hidden: false,
+        group_members: members(EVA, IDA),
+      },
+      {
+        id: "left",
+        name: "Bowling",
+        picture_path: null,
+        hidden: false,
+        group_members: members(IDA),
+      },
+    ],
+  });
+  const person = { avatarUrl: null };
+  assertEquals(await listFriends(db, ME, "da"), [
+    { ...person, profileId: BO, name: "Bo", share: "asks" },
+    {
+      ...person,
+      profileId: EVA,
+      name: "Eva",
+      share: "asks",
+      group: { id: "g", name: "Fredagsbar", pictureUrl: null, memberCount: 2, friends: 1 },
+    },
+    { ...person, profileId: IDA, name: "Ida", share: "on" },
+  ]);
+});
+
+Deno.test(
+  "inviting: a friend is added, others asked to be friends, a stranger's id nothing",
+  async () => {
+    const { db, adds, tables } = memory({
+      friends: friendsWith(IDA, BO),
+      calendar_shares: [row(ME, IDA, { agreed_at: ago(0) })],
+      profiles: [{ id: EVA, findable_since: null }],
+    });
+    const pick = { profileIds: [IDA, BO, EVA], emails: [] };
+    await sendInvites(db, "g", ME, await resolveInvitees(db, ME, pick, true));
+    assertEquals(adds, [`${ME} puts ${IDA} in g`]);
+    assertEquals(
+      [...(await sharesOf(db, ME))],
+      [
+        [IDA, "on"],
+        [BO, "asked"],
+      ],
+    );
+    assertEquals(tables.calendar_shares.at(-1)?.group_id, "g");
+  },
+);
 
 Deno.test("a day's questions have an end", async () => {
   const others = Array.from({ length: MAX_ASKS_PER_DAY + 1 }, (_, i) => id(100 + i));

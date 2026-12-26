@@ -700,16 +700,13 @@ export async function exportMyData(
     .select("friend_id, created_at")
     .eq("profile_id", caller.id);
   if (friendsError) throw friendsError;
+  const shares = await sharesOf(db, caller.id);
   const { data: friendNames, error: friendNamesError } = await db
     .from("profiles")
     .select("id, display_name")
-    .in(
-      "id",
-      friendRows.map((f) => f.friend_id),
-    );
+    .in("id", [...new Set([...friendRows.map((f) => f.friend_id as string), ...shares.keys()])]);
   if (friendNamesError) throw friendNamesError;
   const friendNameOf = new Map(friendNames.map((p) => [p.id as string, p.display_name as string]));
-  const shares = await sharesOf(db, caller.id);
   const { data: reports, error: reportsError } = await db
     .from("content_reports")
     .select("kind, reason, note, created_at")
@@ -787,7 +784,6 @@ export async function exportMyData(
       name: friendNameOf.get(f.friend_id as string) ?? null,
       since: f.created_at as string,
     })),
-    // Only friends share or ask, so their names are read already.
     calendarSharesSaved: [...shares].map(([id, share]) => ({
       name: friendNameOf.get(id) ?? null,
       share,

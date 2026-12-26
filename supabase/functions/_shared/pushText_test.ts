@@ -32,26 +32,40 @@ Deno.test("an invitation to vote names who asked and opens the dates", () => {
   assertEquals(composePush(facts("invited"), "en").body, "Sara suggested dates. Tap to answer.");
 });
 
-Deno.test("a friend asking to share calendars opens Venner (#306)", () => {
-  const asked = facts("share_ask", { proposalId: null, eventTitle: null, groupName: null });
-  assertEquals(composePush(asked, "da"), {
-    title: "Del kalender",
-    body: "Sara vil dele kalender med dig.",
-    url: "/profile/friends",
+Deno.test("a friend request says which group comes with it, and opens on who asks (#334)", () => {
+  const none = { proposalId: null, eventTitle: null, groupName: null, friendId: "p-1" };
+  assertEquals(composePush(facts("share_ask", none), "da"), {
+    title: "Venneanmodning",
+    body: "Sara vil være venner.",
+    url: "/profile/friends?from=p-1",
   });
-  assertEquals(composePush(asked, "en").body, "Sara wants to share calendars with you.");
+  const along = facts("share_ask", { ...none, groupName: "Fredagsbar" });
+  assertEquals(composePush(along, "da").body, "Sara vil være venner og have dig med i Fredagsbar.");
+  assertEquals(
+    composePush(along, "en").body,
+    "Sara wants to be friends and have you in Fredagsbar.",
+  );
 });
 
-Deno.test("a friend's yes to sharing calendars opens yours together (#306)", () => {
+Deno.test("added to a group by a friend, it opens the group (#334)", () => {
+  const added = { proposalId: null, eventTitle: null, groupName: "Fredagsbar", groupId: "g-1" };
+  assertEquals(composePush(facts("group_added", added), "da"), {
+    title: "Fredagsbar",
+    body: "Sara har føjet dig til gruppen.",
+    url: "/groups/g-1",
+  });
+});
+
+Deno.test("a yes to being friends opens your calendars together (#306, #334)", () => {
   const none = { proposalId: null, eventTitle: null, groupName: null };
   assertEquals(composePush(facts("share_yes", { ...none, friendId: "p-1" }), "da"), {
-    title: "Del kalender",
-    body: "Sara deler nu kalender med dig.",
+    title: "Nye venner",
+    body: "Sara har sagt ja til at være venner.",
     url: "/profile/friends?with=p-1",
   });
   assertEquals(composePush(facts("share_yes", none), "en"), {
-    title: "Share calendars",
-    body: "Sara now shares calendars with you.",
+    title: "New friends",
+    body: "Sara said yes to being friends.",
     url: "/profile/friends",
   });
 });
@@ -113,6 +127,7 @@ Deno.test("every notification, in both languages, has no emoji and no long dash"
     "rule_nudge",
     "share_ask",
     "share_yes",
+    "group_added",
   ];
   for (const topic of topics) {
     for (const lang of ["da", "en"] as const) {

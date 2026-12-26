@@ -192,6 +192,16 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     #expect(try readsWithNothingLost("groups-be-found", as: WhoAmI.self).findable == true)
 }
 
+@Test func beingAskedIntoAGroupReads() throws {
+    let asks = try readsWithNothingLost("groups-friends-offer", as: FriendsAnswer.self)
+    #expect(asks.friends?.first?.group?.name == "Koret")
+    #expect(asks.friends?.first?.group?.friends == 2)
+    let yes = try readsWithNothingLost("groups-share-answer-group", as: FriendsAnswer.self)
+    #expect(yes.joinedId == "g-choir")
+    let added = try readsWithNothingLost("groups-list-added", as: GroupsAnswer.self)
+    #expect(added.groups?.first?.addedBy?.name == "Jonas")
+}
+
 @Test func sharingCalendarsReads() throws {
     let after = try readsWithNothingLost("groups-share-answer", as: FriendsAnswer.self)
     #expect(after.friends?.map(\.share) == [.asked, nil, .on])

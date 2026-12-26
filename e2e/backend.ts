@@ -1182,6 +1182,27 @@ export class FakeBackend {
     return ok(answer);
   }
 
+  /**
+   * Somebody asked to be friends, and to come along in a group (#334): asking back is a yes,
+   * and a friend is in the group at once. False for someone who can't be asked.
+   */
+  private bringIn(profileId: string, group?: World["groups"][number]): boolean {
+    const w = this.world;
+    let friend = w.friends.find((f) => f.profileId === profileId);
+    if (!friend) {
+      const known = [...w.people, ...w.groups.flatMap((g) => g.members)].find(
+        (p) => p.profileId === profileId && p.profileId !== ME.id,
+      );
+      if (!known) return false;
+      friend = { profileId, name: known.name, avatarUrl: known.avatarUrl ?? null };
+      w.friends.push(friend);
+    }
+    if (friend.share !== "on") friend.share = friend.share === "asks" ? "on" : "asked";
+    if (friend.share === "on" && group && !group.members.some((m) => m.profileId === profileId))
+      group.members.push({ profileId, name: friend.name, isYou: false, joinedAt: NOW });
+    return true;
+  }
+
   private groups(action: string, body: Record<string, unknown>): Answer | undefined {
     const w = this.world;
     const group = w.groups.find((g) => g.id === body.groupId);
@@ -1362,7 +1383,10 @@ export class FakeBackend {
         w.friends = [...w.friends, { profileId: "p-sara-new", name: "Sara Ny", ...share }];
         return ok({ friends: w.friends });
       }
+      // A friend is in at once, anyone else is asked to be one and come along (#334).
       case "invite-members":
+        for (const id of (body.profileIds ?? []) as string[]) this.bringIn(id, group);
+        this.changed();
         return ok({ groups: w.groups });
       case "accept-invitation":
         w.invitations = w.invitations.filter((i) => i.groupId !== body.groupId);
@@ -1375,9 +1399,11 @@ export class FakeBackend {
       case "report": {
         if (!["spam", "offensive", "harassment", "other"].includes(String(body.reason)))
           return fail(400, "Vælg en grund.");
+        const asking = w.friends.find((f) => f.profileId === body.memberId && f.share === "asks");
         const group = w.groups.find((g) => g.id === body.groupId);
-        if (!group) return fail(403, "Du er ikke med i den gruppe.");
-        const member = group.members.find((m) => m.profileId === body.memberId);
+        // Somebody who asks to be friends (#334) needs no group between you.
+        if (!group && !(asking && !body.groupId)) return fail(403, "Du er ikke med i den gruppe.");
+        const member = (group?.members ?? [asking!]).find((m) => m.profileId === body.memberId);
         const event = w.events.find((e) => e.id === body.eventId);
         w.reports.push({
           id: `r-${w.reports.length + 1}`,
@@ -1385,11 +1411,11 @@ export class FakeBackend {
           reason: String(body.reason),
           note: typeof body.note === "string" && body.note.trim() ? body.note.trim() : null,
           content: {
-            groupName: group.name,
+            groupName: group?.name,
             ...(member ? { memberName: member.name } : {}),
             ...(event ? { title: event.title ?? undefined } : {}),
           },
-          groupId: group.id,
+          groupId: group?.id ?? null,
           createdAt: NOW,
         });
         return ok({ reported: true });
@@ -1405,8 +1431,13 @@ export class FakeBackend {
           name = invitation.invitedBy;
         } else {
           id = String(body.profileId);
-          name = w.groups.flatMap((g) => g.members).find((m) => m.profileId === id)?.name ?? null;
+          name =
+            [...w.groups.flatMap((g) => g.members), ...w.friends, ...w.people].find(
+              (m) => m.profileId === id,
+            )?.name ?? null;
         }
+        // It ends a friendship, and any question about one.
+        w.friends = w.friends.filter((f) => f.profileId !== id);
         if (!w.blocked.some((b) => b.profileId === id))
           w.blocked.unshift({ profileId: id, name, blockedAt: NOW });
         this.changed();
@@ -1438,13 +1469,35 @@ export class FakeBackend {
       case "share-ask":
       case "share-answer":
       case "share-stop": {
+        if (action === "share-ask") {
+          if (!this.bringIn(String(body.profileId), group))
+            return fail(400, "That person can't be asked.");
+          this.changed();
+          return ok({ friends: w.friends });
+        }
         const friend = w.friends.find((f) => f.profileId === body.profileId);
         if (!friend) return fail(400, "You can only share calendars with your friends.");
-        if (action === "share-ask") {
-          if (friend.share !== "on") friend.share = friend.share === "asks" ? "on" : "asked";
-        } else if (action === "share-answer") {
+        if (action === "share-answer") {
           if (friend.share !== "asks") return fail(404, "That question is no longer open.");
           friend.share = body.yes === true ? "on" : undefined;
+          const offered = friend.group;
+          friend.group = undefined;
+          if (body.yes === true && offered && offered.id === body.groupId) {
+            w.groups.push({
+              id: offered.id,
+              name: offered.name,
+              description: null,
+              createdAt: NOW,
+              createdBy: friend.profileId,
+              members: [
+                { profileId: friend.profileId, name: friend.name, isYou: false, joinedAt: NOW },
+                { profileId: ME.id, name: ME.name, isYou: true, joinedAt: NOW },
+              ],
+              invited: [],
+            });
+            this.changed();
+            return ok({ friends: w.friends, joinedId: offered.id });
+          }
         } else if (friend.share === "on") {
           friend.share = undefined;
         }

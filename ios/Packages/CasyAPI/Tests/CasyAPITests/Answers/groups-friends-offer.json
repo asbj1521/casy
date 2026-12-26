@@ -1,0 +1,16 @@
+{
+  "friends": [
+    {
+      "profileId": "p-ida",
+      "name": "Ida",
+      "share": "asks",
+      "group": {
+        "id": "g-choir",
+        "name": "Koret",
+        "pictureUrl": null,
+        "memberCount": 6,
+        "friends": 2
+      }
+    }
+  ]
+}

@@ -221,13 +221,15 @@ private struct BlockMember: Encodable, Sendable {
 public enum ReportTarget: Sendable, Equatable {
     case group(groupId: String)
     case member(groupId: String, memberId: String)
+    /// Someone who asks to be friends (#334), with no group between you.
+    case person(id: String)
     case event(groupId: String, eventId: String)
 }
 
 private struct Report: Encodable, Sendable {
     let action = "report"
     let kind: String
-    let groupId: String
+    let groupId: String?
     let memberId: String?
     let eventId: String?
     let reason: String
@@ -235,6 +237,11 @@ private struct Report: Encodable, Sendable {
 
     init(_ target: ReportTarget, reason: String, note: String) {
         switch target {
+        case .person(let id):
+            kind = "member"
+            groupId = nil
+            memberId = id
+            eventId = nil
         case .group(let groupId):
             kind = "group"
             self.groupId = groupId
@@ -292,12 +299,14 @@ private struct FindPeople: Encodable, Sendable {
 private struct ShareAsk: Encodable, Sendable {
     let action = "share-ask"
     let profileId: String
+    let groupId: String?
 }
 
 private struct ShareAnswer: Encodable, Sendable {
     let action = "share-answer"
     let profileId: String
     let yes: Bool
+    let groupId: String?
 }
 
 private struct ShareStop: Encodable, Sendable {
@@ -1201,18 +1210,21 @@ extension EdgeFunctions {
         return answer.friends ?? []
     }
 
-    /// Asks a friend to share calendars (#306), a yes if they have asked you; answers your friends.
-    public func askToShare(_ profileId: String, errorMessage: String? = nil) async throws -> [Friend] {
+    /// Asks someone to be friends (#306, #334), a yes if they have asked you; answers your friends. With a
+    /// group of yours, a yes puts them in it, and a friend is in it at once.
+    public func askToShare(_ profileId: String, groupId: String? = nil, errorMessage: String? = nil) async throws -> [Friend] {
         let answer: FriendsAnswer = try await call(
-            "groups", body: ShareAsk(profileId: profileId), errorMessage: errorMessage)
+            "groups", body: ShareAsk(profileId: profileId, groupId: groupId), errorMessage: errorMessage)
         return answer.friends ?? []
     }
 
-    /// Your answer to a friend who asked to share calendars; a no is never told.
-    public func answerShare(_ profileId: String, yes: Bool, errorMessage: String? = nil) async throws -> [Friend] {
-        let answer: FriendsAnswer = try await call(
-            "groups", body: ShareAnswer(profileId: profileId, yes: yes), errorMessage: errorMessage)
-        return answer.friends ?? []
+    /// Your answer to someone who asked to be friends; a no is never told. `groupId`: the group you
+    /// were shown that a yes puts you in too, which comes back as `joinedId`.
+    public func answerShare(
+        _ profileId: String, yes: Bool, groupId: String? = nil, errorMessage: String? = nil
+    ) async throws -> FriendsAnswer {
+        try await call(
+            "groups", body: ShareAnswer(profileId: profileId, yes: yes, groupId: groupId), errorMessage: errorMessage)
     }
 
     /// Stops sharing calendars with a friend, for both of you.

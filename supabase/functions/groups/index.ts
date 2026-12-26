@@ -33,8 +33,9 @@
  * `find-people` finds anyone by name (#334), a few at a time and never by an email
  * address; `be-found` is the caller's having been told that others can find them.
  *
- * Sharing calendars (#306): `share-ask`, `share-answer` and `share-stop`, one
- * yes between two friends. `busy` in a plan with friends answers only for those
+ * Being friends (#306, #334): `share-ask`, `share-answer` and `share-stop`, one yes
+ * between two people, which a group can come along with. Friends are put in a group at
+ * once (`invite-members`), and told. `busy` in a plan with friends answers only for those
  * who share with the caller.
  *
  * `refresh` syncs the members' calendars that are more than a few minutes
@@ -85,13 +86,14 @@ import { encryptionKeyFromEnv, lookupHash } from "../_shared/secretBox.ts";
 import { deletePictures, groupPicturePath, pictureLinks } from "../_shared/pictures.ts";
 import { type Db, supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { syncConnection } from "../_shared/sync.ts";
-import { rememberName, membersAsMember, listGroups, whoAmI } from "./members.ts";
+import { hasName, rememberName, membersAsMember, listGroups, whoAmI } from "./members.ts";
 import {
   resolveInvitees,
   sendInvites,
   listInvitations,
   findInvite,
   namedInviter,
+  rememberLeft,
 } from "./invitations.ts";
 import { readPlan } from "../_shared/eventReads.ts";
 import { groupBusy } from "./busy.ts";
@@ -211,7 +213,12 @@ serve("groups", async (req, body) => {
       const name = cleanGroupName(body.name);
       if (!name) throw new HttpError(400, "Give the group a name.");
       // Limits and lookups first: a refused invitation makes no group.
-      const invitees = await resolveInvitees(db, profileId, readInvitees(body));
+      const invitees = await resolveInvitees(
+        db,
+        profileId,
+        readInvitees(body),
+        await hasName(db, caller),
+      );
       const description = cleanGroupDescription(body.description);
       refuseBlockedWords(name, description);
       const { data: group, error: groupErr } = await db
@@ -255,7 +262,7 @@ serve("groups", async (req, body) => {
         db,
         groupId,
         profileId,
-        await resolveInvitees(db, profileId, readInvitees(body)),
+        await resolveInvitees(db, profileId, readInvitees(body), await hasName(db, caller)),
       );
       return await list();
     }
@@ -337,15 +344,36 @@ serve("groups", async (req, body) => {
       await removeFriend(db, profileId, requireString(body, "profileId"));
       return { friends: await listFriends(db, profileId, lang) };
 
-    // Sharing calendars with a friend (#306, _shared/calendarShares.ts).
-    case "share-ask":
-      await askToShare(db, profileId, friendIn(body, profileId));
+    // Asking someone to be friends (#306, #334, _shared/calendarShares.ts), and to come
+    // along in a group you are in.
+    case "share-ask": {
+      const groupId = body.groupId == null ? null : requireString(body, "groupId");
+      if (groupId) {
+        await requireMember(db, groupId, profileId);
+        await refuseHidden(db, groupId);
+      }
+      await askToShare(db, profileId, friendIn(body, profileId), {
+        groupId,
+        named: await hasName(db, caller),
+      });
       return { friends: await listFriends(db, profileId, lang) };
+    }
 
-    case "share-answer":
+    case "share-answer": {
       if (typeof body.yes !== "boolean") throw new HttpError(400, "Say yes or no.");
-      await answerShare(db, profileId, friendIn(body, profileId), body.yes);
-      return { friends: await listFriends(db, profileId, lang) };
+      const joinedId = await answerShare(
+        db,
+        profileId,
+        friendIn(body, profileId),
+        body.yes,
+        typeof body.groupId === "string" ? body.groupId : null,
+      );
+      return {
+        friends: await listFriends(db, profileId, lang),
+        // The group they are in now, to open.
+        ...(joinedId ? { joinedId } : {}),
+      };
+    }
 
     case "share-stop":
       await stopSharing(db, profileId, friendIn(body, profileId));
@@ -489,6 +517,9 @@ serve("groups", async (req, body) => {
       // The database decides whether that was the last member, and deletes
       // the group with them if so (leave_friend_group, one transaction).
       const picture = await groupPicturePath(db, groupId);
+      // Before leaving, so nobody can add them back in between.
+      await requireMember(db, groupId, profileId);
+      await rememberLeft(db, groupId, profileId);
       const { data: outcome, error } = await db.rpc("leave_friend_group", {
         p_group_id: groupId,
         p_profile_id: profileId,

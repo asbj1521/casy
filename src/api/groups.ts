@@ -73,6 +73,8 @@ export interface Group {
    * thanks" still reads as invited here: declining is never reported back.
    */
   invited: string[];
+  /** The friend who put you in it (#334), said for its first week. */
+  addedBy?: { profileId: string; name: string; at: string };
 }
 
 /** Who to invite: people picked from your groups, and email addresses. */
@@ -503,13 +505,22 @@ export function participantsFromGroup(
   };
 }
 
-/** Someone you have shared a group with (#222), who can be invited again. */
+/** Someone you know (#222), are friends with (#334), or have a question about it with: `share`. */
 export interface Friend {
   profileId: string;
   name: string;
   avatarUrl?: string | null;
-  /** Sharing calendars (#306), you have asked, or they are asking you. */
+  /** Friends, who see when each other are busy (#306); you have asked, or they are asking you. */
   share?: "on" | "asked" | "asks";
+  /** They ask, and a yes also puts you in this group of theirs. */
+  group?: {
+    id: string;
+    name: string;
+    pictureUrl: string | null;
+    memberCount: number;
+    /** How many of its members are your friends. */
+    friends: number;
+  };
 }
 
 /** Someone found by name (#334), who can be asked to be friends. */

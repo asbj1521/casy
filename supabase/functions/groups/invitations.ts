@@ -1,5 +1,12 @@
 /** The groups function's invitations and invite links (#160, split out of index.ts). */
 import {
+  addToGroup,
+  askToShare,
+  asksLeft,
+  sharesOf,
+  tooManyAsks,
+} from "../_shared/calendarShares.ts";
+import {
   type Invitees,
   looksLikeInviteToken,
   MAX_EMAIL_LOOKUPS_PER_DAY,
@@ -42,9 +49,10 @@ export async function knownPeople(db: Db, profileId: string): Promise<Set<string
   return new Set([...known, ...others.map((o) => o.profile_id as string)]);
 }
 
-/** Who is about to be invited: picked people, and the accounts behind the emails. */
+/** Who is about to be brought in: friends, other people picked, and the accounts behind the emails. */
 export interface ResolvedInvitees {
-  picked: string[];
+  friends: string[];
+  others: string[];
   byEmail: string[];
 }
 
@@ -52,8 +60,10 @@ export interface ResolvedInvitees {
  * Check the daily limits and work out who the invitees are, before anything
  * is changed (so a refused request makes no group and sends nothing).
  *
- * Picked people must be known to the caller (knownPeople); anyone else is dropped
- * without a word, since only a doctored request could name them.
+ * Picked people must be known to the caller (knownPeople) or be found by name (#334);
+ * anyone else is dropped without a word, since only a doctored request could name them.
+ * Those who aren't friends are asked to be, and `named` says whether the caller has a
+ * name to ask by.
  *
  * Email addresses are where care is needed: nothing the caller gets back may
  * say whether an address has an account. So their limit counts every lookup
@@ -64,6 +74,7 @@ export async function resolveInvitees(
   db: Db,
   profileId: string,
   invitees: Invitees,
+  named: boolean,
 ): Promise<ResolvedInvitees> {
   const since = new Date(Date.now() - DAY_MS).toISOString();
 
@@ -116,30 +127,78 @@ export async function resolveInvitees(
     byEmail = found.filter((id): id is string => !!id && id !== profileId);
   }
 
-  const known = invitees.profileIds.length > 0 ? await knownPeople(db, profileId) : new Set();
-  return { picked: invitees.profileIds.filter((id) => known.has(id)), byEmail };
+  if (invitees.profileIds.length === 0) return { friends: [], others: [], byEmail };
+  const [known, shares, findable] = await Promise.all([
+    knownPeople(db, profileId),
+    sharesOf(db, profileId),
+    db
+      .from("profiles")
+      .select("id")
+      .in("id", invitees.profileIds)
+      .not("findable_since", "is", null),
+  ]);
+  if (findable.error) throw findable.error;
+  const found = new Set(findable.data.map((p) => p.id as string));
+  const picked = invitees.profileIds.filter(
+    (id) => id !== profileId && (known.has(id) || found.has(id)),
+  );
+  const friends = picked.filter((id) => shares.get(id) === "on");
+  const others = picked.filter((id) => shares.get(id) !== "on");
+  if (!named && others.some((id) => !known.has(id))) {
+    throw new HttpError(400, "Give yourself a name.");
+  }
+  const asks = others.filter((id) => !shares.has(id)).length;
+  if (asks > 0 && asks > (await asksLeft(db, profileId))) throw tooManyAsks();
+  return { friends, others, byEmail };
 }
 
-/** Send the invitations; who was skipped (already in, already invited) is never said. */
+/**
+ * Brings them in: a friend at once, anyone else by asking them to be friends and come
+ * along (#334), and an email's by an invitation. Who was skipped (already in, already
+ * asked) is never said.
+ */
 export async function sendInvites(
   db: Db,
   groupId: string,
   profileId: string,
-  { picked, byEmail }: ResolvedInvitees,
+  { friends, others, byEmail }: ResolvedInvitees,
 ): Promise<void> {
-  for (const [ids, viaEmail] of [
-    [picked, false],
-    [byEmail, true],
-  ] as const) {
-    if (ids.length === 0) continue;
-    const { error } = await db.rpc("send_group_invitations", {
-      p_group_id: groupId,
-      p_inviter: profileId,
-      p_profile_ids: ids,
-      p_via_email: viaEmail,
-    });
-    if (error) throw error;
-  }
+  // One at a time, so the group's limit counts each.
+  for (const id of friends) await addToGroup(db, groupId, profileId, id);
+  for (const id of others) await askToShare(db, profileId, id, { groupId });
+  if (byEmail.length === 0) return;
+  const { error } = await db.rpc("send_group_invitations", {
+    p_group_id: groupId,
+    p_inviter: profileId,
+    p_profile_ids: byEmail,
+    p_via_email: true,
+  });
+  if (error) throw error;
+}
+
+/**
+ * Notes that someone leaves a group (#334): a friend can't just add them again, only ask.
+ * It is gone once they are in it again, or the group is.
+ */
+export async function rememberLeft(db: Db, groupId: string, profileId: string): Promise<void> {
+  const { data: group, error } = await db
+    .from("friend_groups")
+    .select("hidden")
+    .eq("id", groupId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!group || group.hidden) return;
+  const { error: leftErr } = await db.from("group_invitations").upsert(
+    {
+      group_id: groupId,
+      profile_id: profileId,
+      invited_by: null,
+      via_email: false,
+      status: "left",
+    },
+    { onConflict: "group_id,profile_id" },
+  );
+  if (leftErr) throw leftErr;
 }
 
 /** The caller's open invitations: which group, who asked, how many are in it already. */
