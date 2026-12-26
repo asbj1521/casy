@@ -71,7 +71,9 @@ final class TogetherModel {
     private(set) var me: TogetherPerson?
     /// Who is in it, in the order they came: the faces in the corner. Those with no calendar
     /// too, whose sheet never comes.
-    private(set) var row: [String] = []
+    private(set) var row: [String] = [] {
+        didSet { if row != oldValue { markAgreed() } }
+    }
     /// Whose calendars lie on yours, the lowest first.
     private(set) var pile: [String] = []
     /// The same, in the order of their faces, however they were laid.
@@ -90,6 +92,8 @@ final class TogetherModel {
     private(set) var outdated: [String: String] = [:]
     /// When everyone on the pile is free, for the days that have it.
     private(set) var days: [Int64: [TogetherStretch]] = [:]
+    /// The events you have agreed on with them (#337), by day.
+    private(set) var agreed: [Int64: [TogetherEvent]] = [:]
     /// The day spread out side by side.
     private(set) var day: Int64?
     /// The one a swipe is gliding to, before it is there: the title is on it already.
@@ -236,6 +240,7 @@ final class TogetherModel {
         // Everyone may be tapped off while it is open: then it is only you.
         if row.isEmpty, !isOpen { row = firstRow(here) }
         spreadColors()
+        markAgreed()
     }
 
     /// Who the page opens with: whoever was on it last, else the group last planned for, and
@@ -635,6 +640,25 @@ final class TogetherModel {
 
     func blocks(_ id: String, _ day: Int64) -> [TogetherBlock] { busy[id]?[day] ?? [] }
 
+    /// The agreed events of the group shown, and those everyone shown is going to: worked out
+    /// again when the people or the events change, and what is free with them.
+    func markAgreed() {
+        let wanted = Set(row)
+        let now = togetherEvents(
+            EventsModel.shared.events ?? [], groups: Set(groups.filter { Set(others($0)) == wanted }.map(\.id)),
+            people: wanted, now: Native.now, appTimeZone, titleOf: { CasyStrings.eventTitle($0.title) })
+        guard now != agreed else { return }
+        withAnimation(Self.settle) {
+            agreed = now
+            work()
+        }
+    }
+
+    /// An agreed event opened, in Aftaler; beside the open list, a tap only closes that.
+    func open(_ event: TogetherEvent) {
+        if dropped { drop(false) } else { HomeModel.shared.openEvent?(event.event) }
+    }
+
     /// When everyone on the pile is free, day by day, each stretch kept as itself where it
     /// can be; then the first time with each number missing.
     private func work(firsts again: Bool = true) {
@@ -669,8 +693,10 @@ final class TogetherModel {
 
     /// A day as the rule has it, with this many missing at the most.
     private func free(_ day: Int64, without: Int, near: Bool = true) -> [TogetherFree] {
+        // An agreed event takes its hours, also from someone who hasn't put it in their calendar.
+        let agreedOn = (agreed[day] ?? []).map(\.block)
         // Without a calendar of your own it is the others' time that is shown, and said so.
-        let own = you.flatMap { busy[$0] != nil ? [(id: $0, blocks: mine(day))] : nil } ?? []
+        let own = you.flatMap { busy[$0] != nil ? [(id: $0, blocks: mine(day) + agreedOn)] : nil } ?? []
         return togetherDay(
             own + pile.map { (id: $0, blocks: blocks($0, day)) }, you: you,
             rule: TogetherRule(without: without, must: rule.must),

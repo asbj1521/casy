@@ -205,6 +205,54 @@ public func togetherDay(
     } ?? []
 }
 
+/// An event already agreed on, on one of the days it touches (#337).
+public struct TogetherEvent: Sendable, Equatable, Identifiable {
+    public var event: String
+    public var title: String
+    public var start: Int64
+    public var end: Int64
+    /// Its hours of this day, cut to the ones shown.
+    public var from: Double
+    public var to: Double
+    /// Everyone going.
+    public var who: Set<String>
+
+    public var id: String { "\(event)/\(start)" }
+    public var block: TogetherBlock { TogetherBlock(from: from, to: to) }
+}
+
+/// The agreed events still to come of the people looked at, by day: those of a group that is
+/// exactly them (`groups`), and those all of them are going to. Not one you said no to.
+public func togetherEvents(
+    _ events: [SuggestedEvent], groups: Set<String>, people: Set<String>, now: Int64, _ timeZone: String,
+    titleOf: (SuggestedEvent) -> String
+) -> [Int64: [TogetherEvent]] {
+    guard !people.isEmpty else { return [:] }
+    var out: [Int64: [TogetherEvent]] = [:]
+    for e in sectionEvents(expandSeries(events, now: now, timeZone), now: now).scheduled {
+        guard let date = e.currentDate, let start = parseInstant(date.start), let end = parseInstant(date.end), end > start,
+            e.invitees.allSatisfy({ !$0.isYou || isGoing($0, to: e) })
+        else { continue }
+        let who = Set(e.invitees.filter { isGoing($0, to: e) }.map(\.profileId))
+        guard groups.contains(e.group.id) || people.isSubset(of: who) else { continue }
+        let first = startOfDay(start, timeZone)
+        var day = first
+        while day < end {
+            let opens = atHour(day, togetherFrom, timeZone)
+            let hour = { (ms: Int64) in min(togetherTo, max(togetherFrom, togetherFrom + Double(ms - opens) / 3_600_000)) }
+            var (from, to) = (hour(start), hour(end))
+            // All of it before or after the hours shown: at their edge, on the day it begins.
+            if to <= from, day == first { (from, to) = from >= togetherTo ? (togetherTo - 0.5, togetherTo) : (from, from + 0.5) }
+            if to > from {
+                out[day, default: []].append(
+                    TogetherEvent(event: e.id, title: titleOf(e), start: start, end: end, from: from, to: to, who: who))
+            }
+            day = addDays(day, 1, timeZone)
+        }
+    }
+    return out
+}
+
 /// The hour it is now on a day: nothing before it can be planned. The day's end for a day gone.
 public func togetherEarliest(_ day: Int64, now: Int64, _ timeZone: String) -> Double {
     let opens = atHour(day, togetherFrom, timeZone)

@@ -29,6 +29,53 @@ private func free(_ from: Double, _ to: Double, _ missing: String..., near: Bool
     #expect(days == [wednesday: [block(8, 17), block(21, 23)]])
 }
 
+private func agreed(
+    _ id: String, _ start: String, _ end: String, group: String = "bar", who: [String] = ["you", "jonas", "sara"],
+    no: [String] = []
+) -> SuggestedEvent {
+    SuggestedEvent(
+        id: id, group: EventGroupRef(id: group, name: group), title: id,
+        settings: EventSettings(kind: .single, durationMinutes: 120, startHour: 19), status: .scheduled, mode: .vote,
+        createdBy: EventCreator(id: "you", name: "Mia", isYou: true), createdAt: start, updatedAt: start,
+        currentDate: EventDate(id: "d", start: start, end: end), candidates: [],
+        invitees: who.map {
+            EventInvitee(profileId: $0, name: $0, isYou: $0 == "you", response: no.contains($0) ? .declined : .accepted)
+        })
+}
+
+private func marked(_ events: [SuggestedEvent], groups: Set<String> = ["bar"], _ people: String...) -> [Int64: [TogetherEvent]] {
+    togetherEvents(events, groups: groups, people: Set(people), now: wednesday, zone) { $0.title }
+}
+
+@Test func theAgreedEventsOfWhoIsLookedAt() {
+    let evening = ("2026-10-15T17:00:00.000Z", "2026-10-15T20:00:00.000Z")
+    let theirs = agreed("theirs", evening.0, evening.1, no: ["sara"])
+    let elsewhere = agreed("elsewhere", evening.0, evening.1, group: "run", who: ["you", "jonas", "freja"])
+    let all = [theirs, elsewhere]
+    let thursday = addDays(wednesday, 1, zone)
+    // The group's own, though one of them said no; another group's only when all of them are in it.
+    let group = marked(all, "jonas", "sara")
+    #expect(group[thursday]?.map(\.event) == ["theirs"])
+    #expect(group[thursday]?.first?.block == block(19, 22))
+    #expect(group[thursday]?.first?.who == ["you", "jonas"])
+    #expect(marked(all, groups: [], "jonas")[thursday]?.map(\.event) == ["theirs", "elsewhere"])
+    #expect(marked(all, groups: [], "jonas", "sara").isEmpty)
+    #expect(marked(all, groups: []).isEmpty, "nobody looked at")
+    #expect(marked([agreed("no", evening.0, evening.1, no: ["you"])], "jonas", "sara").isEmpty, "not one you said no to")
+    #expect(marked([agreed("over", "2026-10-12T17:00:00.000Z", "2026-10-12T20:00:00.000Z")], "jonas", "sara").isEmpty)
+}
+
+@Test func anAgreedEventIsCutToTheHoursShown() {
+    let days = marked(
+        [
+            agreed("trip", "2026-10-16T15:00:00.000Z", "2026-10-18T10:00:00.000Z"),
+            agreed("late", "2026-10-20T19:00:00.000Z", "2026-10-20T23:00:00.000Z"),
+            agreed("early", "2026-10-21T04:00:00.000Z", "2026-10-21T05:00:00.000Z"),
+        ], "jonas", "sara")
+    let hours = (0..<9).map { days[addDays(wednesday, $0, zone)]?.map(\.block) ?? [] }
+    #expect(hours == [[], [], [block(17, 23)], [block(8, 23)], [block(8, 12)], [], [block(21, 23)], [block(8, 8.5)], []])
+}
+
 @Test func aTripTakesEveryDayItReaches() {
     let days = togetherBlocks(
         [(ms("2026-10-14T16:00:00.000Z"), ms("2026-10-17T10:00:00.000Z"))], from: wednesday, days: 5, zone)

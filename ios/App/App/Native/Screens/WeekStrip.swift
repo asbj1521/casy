@@ -13,8 +13,8 @@ struct WeekLook {
     var paper = Theme.background.color
     /// Your votes' dates in orange.
     var votes = true
-    var dot: Color?
-    var dotted: (Int64) -> Bool = { _ in false }
+    /// A dot under a day, in its colour.
+    var dot: (Int64) -> Color? = { _ in nil }
     var said: (Int64) -> String? = { _ in nil }
     var reach: (Int64) -> Bool = { _ in true }
 }
@@ -386,8 +386,8 @@ private struct WeekNumbers: View, Equatable {
             )
             .frame(width: 36, height: 36)
             .overlay(alignment: .bottom) {
-                if let dot = look.dot, !solid {
-                    Circle().fill(dot).frame(width: 5, height: 5).offset(y: 7).opacity(look.dotted(d) ? 1 : 0)
+                if let dot = look.dot(d), !solid {
+                    Circle().fill(dot).frame(width: 5, height: 5).offset(y: 7)
                 }
             }
             .opacity(look.reach(d) ? 1 : 0.35)

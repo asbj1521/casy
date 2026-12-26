@@ -50,10 +50,10 @@ final class TogetherUITests: XCTestCase {
     }
 
     /// A time of an open day: "16-19, Alle kan".
-    private func free(_ app: XCUIApplication, _ words: String) -> Bool {
+    private func free(_ app: XCUIApplication, _ words: String, within: TimeInterval = 10) -> Bool {
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'together.free' AND label == %@", words))
-            .firstMatch.waitForExistence(timeout: 10)
+            .firstMatch.waitForExistence(timeout: within)
     }
 
     private func poke(_ body: String) async throws {
@@ -484,6 +484,67 @@ final class TogetherUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.6)
         app.descendants(matching: .any)["together.column.Jonas"].swipeLeft()
         XCTAssertTrue(app.staticTexts["Torsdag 15. oktober"].waitForExistence(timeout: 3))
+    }
+
+    /// What the group has agreed on is orange on the month and on its day (#337), and opens when pressed.
+    /// Løbeklubben runs on Sunday 11 October from 9 to 10:30; Fredagsbar has nothing in October.
+    func testAnAgreedEventIsSeenAndOpens() {
+        let app = open()
+        let run = app.buttons["together.event.Løbetur"]
+        XCTAssertFalse(run.exists, "another group's")
+        drop(app)
+        app.buttons["together.group.Løbeklubben"].tap()
+        XCTAssertTrue(says(app, "2026-10-11", "Løbetur 9-10:30"))
+        app.buttons["together.fold"].tap()
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        XCTAssertEqual(run.label, "Løbetur, 9-10:30")
+        Thread.sleep(forTimeInterval: 1.2)
+        shot("agreed-month")
+        run.tap()
+        XCTAssertTrue(app.navigationBars.buttons["Færdig"].waitForExistence(timeout: 10), "its page in Aftaler")
+        XCTAssertTrue(app.staticTexts["Løbetur"].waitForExistence(timeout: 5))
+        shot("agreed-opened")
+        app.navigationBars.buttons["Færdig"].tap()
+        // The rest of the day still opens the day.
+        let day = app.buttons["day.2026-10-11"]
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.8)
+        day.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(app.staticTexts["Søndag 11. oktober"].waitForExistence(timeout: 5))
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        XCTAssertFalse(free(app, "Hele dagen, Alle kan", within: 1), "its hours aren't free")
+        Thread.sleep(forTimeInterval: 0.8)
+        shot("agreed-day")
+        run.tap()
+        XCTAssertTrue(app.navigationBars.buttons["Færdig"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons["Færdig"].tap()
+        XCTAssertTrue(app.staticTexts["Søndag 11. oktober"].waitForExistence(timeout: 5), "back on the day")
+    }
+
+    func testAnAgreedEventInEnglishDarkAndLarge() {
+        for (n, extra) in [
+            ["-casyLang", "en", "-casyTheme", "dark"],
+            ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+        ].enumerated() {
+            let app = launch(extra)
+            let faces = app.buttons["home.together"]
+            XCTAssertTrue(faces.waitForExistence(timeout: 15))
+            faces.tap()
+            XCTAssertTrue(app.buttons["together.who"].waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1.5)
+            drop(app)
+            app.buttons["together.group.Løbeklubben"].tap()
+            app.buttons["together.fold"].tap()
+            let run = app.buttons["together.event.Løbetur"]
+            XCTAssertTrue(run.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1.2)
+            shot("agreed-month-\(n)")
+            app.buttons["day.2026-10-11"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            XCTAssertTrue(app.descendants(matching: .any)["together.column.Freja"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 1)
+            shot("agreed-day-\(n)")
+            app.terminate()
+        }
     }
 
     /// A friend gets a new plan while you look: the day changes by itself.

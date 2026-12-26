@@ -204,6 +204,7 @@ struct HomeScreen: View {
         }
         .onChange(of: EventsModel.shared.events) { _, _ in
             model.votesChanged()
+            together.markAgreed()
             sayAgreed()
         }
         .onChange(of: idle) { _, _ in sayAgreed() }
@@ -1334,6 +1335,7 @@ private struct WeekRow: View {
                         }
                     }
                 }
+                TogetherAgreedTaps(days: week.days, column: column)
             }
         }
         // Where it is, for the day view to zoom out of and back into (not observed: no redraw).

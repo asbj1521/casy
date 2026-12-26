@@ -31,6 +31,15 @@ enum TogetherLook {
     static let words = Theme.emerald800.color
     /// The stretch offered: solid, its white text checked (5.1 to 1), the same in the dark.
     static let picked = Color(red: 11 / 255, green: 127 / 255, blue: 88 / 255)
+    /// An event you have agreed on (#337): the app's own orange, over everything else.
+    static let agreed = Theme.cta.color
+    /// Where one lies in a day of the month, from the timeline's top: tall enough to be read,
+    /// however short it is.
+    static func agreedSpan(_ event: TogetherEvent, in height: CGFloat = 71) -> (top: CGFloat, height: CGFloat) {
+        let top = togetherMonthScale(event.from) * height
+        let tall = max(17, togetherMonthScale(event.to) * height - top)
+        return (min(top, height - tall), tall)
+    }
     /// The table the calendar lies on.
     static func table(_ dark: Bool) -> Color {
         dark ? Color(red: 4 / 255, green: 4 / 255, blue: 5 / 255) : Color(red: 237 / 255, green: 233 / 255, blue: 225 / 255)
@@ -52,6 +61,14 @@ enum TogetherLook {
     case .until: return CasyStrings.togetherUntilHour(to)
     case .between: return "\(from)-\(to)"
     }
+}
+
+/// "18-23", as its clock has it; a day of a longer one as that day is taken: "fra 17".
+@MainActor func togetherWords(_ event: TogetherEvent) -> String {
+    let day = startOfDay(event.start, appTimeZone)
+    guard startOfDay(event.end - 1, appTimeZone) == day else { return togetherWords(TogetherFree(from: event.from, to: event.to)) }
+    let hour = { (ms: Int64) in 12 + Double(ms - atHour(day, 12, appTimeZone)) / 3_600_000 }
+    return "\(togetherHour(hour(event.start)))-\(togetherHour(hour(event.end)))"
 }
 
 // MARK: - The month
@@ -114,8 +131,54 @@ struct TogetherWeek<Chips: View>: View {
                     }
                 }
             }
+            ForEach(Array(days.enumerated()), id: \.offset) { c, day in
+                if day.inMonth {
+                    ForEach(model.agreed[day.date] ?? []) { event in
+                        let span = TogetherLook.agreedSpan(event)
+                        Text(verbatim: event.title)
+                            .font(.casy(size: 11, weight: .semibold))
+                            .tracking(-0.2)
+                            .lineLimit(span.height >= 32 ? 2 : 1)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 3)
+                            .frame(width: column - 2 * Self.inset, height: span.height)
+                            .background(TogetherLook.agreed, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .offset(x: column * CGFloat(c) + Self.inset, y: span.top)
+                            .transition(.opacity)
+                    }
+                }
+            }
         }
         .frame(height: Self.height, alignment: .topLeading)
+    }
+}
+
+/// The agreed events of a week, to press over the days (#337): each opens itself, the rest of
+/// its day the day.
+struct TogetherAgreedTaps: View {
+    let days: [MonthDay]
+    let column: CGFloat
+    private let model = TogetherModel.shared
+
+    var body: some View {
+        if model.laid {
+            ForEach(Array(days.enumerated()), id: \.offset) { c, day in
+                if day.inMonth {
+                    ForEach(model.agreed[day.date] ?? []) { event in
+                        let span = TogetherLook.agreedSpan(event)
+                        // A little more than is seen, for the finger.
+                        let tall = max(30, span.height)
+                        Button { model.open(event) } label: { Color.clear.contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                            .frame(width: column, height: tall)
+                            .offset(x: column * CGFloat(c), y: 40 + min(71 - tall, max(0, span.top - (tall - span.height) / 2)))
+                            .accessibilityLabel("\(event.title), \(togetherWords(event))")
+                            .accessibilityIdentifier("together.event.\(event.title)")
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -219,13 +282,15 @@ private struct MonthFree: View {
 /// What a day says aloud while the pile is on it.
 @MainActor func togetherDayWords(_ day: Int64) -> String? {
     let model = TogetherModel.shared
-    guard model.laid, let list = model.days[day], !list.isEmpty else { return nil }
-    return list.map { s in
+    guard model.laid else { return nil }
+    let events = (model.agreed[day] ?? []).map { "\($0.title) \(togetherWords($0).lowercased())" }
+    let free = (model.days[day] ?? []).map { s in
         if !s.free.missing.isEmpty {
             return "\(CasyStrings.togetherAllBut(model.names(s.free))) \(togetherWords(s.free).lowercased())"
         }
         return "\(model.pile.isEmpty ? CasyStrings.togetherYouCan : CasyStrings.togetherEveryone) \(togetherWords(s.free).lowercased())"
-    }.joined(separator: ", ")
+    }
+    return events.isEmpty && free.isEmpty ? nil : (events + free).joined(separator: ", ")
 }
 
 // MARK: - Faces
@@ -955,7 +1020,8 @@ struct TogetherDayView: View {
         .accessibilityIdentifier("together.day")
     }
 
-    /// The home page's week, a green dot under each day everyone has time together.
+    /// The home page's week, a dot under each day: orange with an event you have agreed on, green
+    /// when everyone has time together.
     private var week: some View {
         VStack(spacing: 0) {
             WeekStrip(
@@ -968,8 +1034,11 @@ struct TogetherDayView: View {
                     }),
                 span: 1, pager: pager,
                 look: WeekLook(
-                    letters: false, inset: 0, name: "together.week", paper: Theme.card.color, votes: false, dot: TogetherLook.picked,
-                    dotted: { d in model.days[d]?.contains { !$0.free.near } ?? false },
+                    letters: false, inset: 0, name: "together.week", paper: Theme.card.color, votes: false,
+                    dot: { d in
+                        if model.agreed[d] != nil { return TogetherLook.agreed }
+                        return model.days[d]?.contains { !$0.free.near } == true ? TogetherLook.picked : nil
+                    },
                     said: togetherDayWords, reach: model.reaches))
             Rectangle().fill(Theme.border.color.opacity(0.7)).frame(height: 1)
         }
@@ -1203,6 +1272,7 @@ private struct TogetherDayPage: View, Equatable {
                 nearWords($0.free, columns).opacity(spread ? 1 : 0).transition(.opacity)
             }
             ForEach(free.filter(\.free.missing.isEmpty)) { band($0) }
+            ForEach(model.agreed[day] ?? []) { agreed($0, people.map(\.id)) }
             if free.isEmpty, !past, spread, !model.busy.isEmpty {
                 Text(CasyStrings.togetherNobody)
                     .font(.casy(size: 13, weight: .medium))
@@ -1379,6 +1449,57 @@ private struct TogetherDayPage: View, Equatable {
             .offset(x: hours.minX + run.x * wide, y: at.minY)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+
+    /// An event you have agreed on (#337): orange across the columns of those going, over their
+    /// hours, its name where most of them stand side by side. A tap opens it.
+    private func agreed(_ event: TogetherEvent, _ people: [String]) -> some View {
+        let wide = hours.width / CGFloat(max(1, people.count))
+        var runs: [(from: Int, count: Int)] = []
+        for (k, id) in people.enumerated() where id == model.me?.id || event.who.contains(id) {
+            if let last = runs.last, last.from + last.count == k { runs[runs.count - 1].count += 1 } else { runs.append((k, 1)) }
+        }
+        let named = runs.enumerated().max { ($0.element.count, $1.offset) < ($1.element.count, $0.offset) }?.offset
+        let there = frame(event.from, event.to, hours, gap: 2)
+        let tall = max(24, there.height)
+        let top = min(there.minY, hours.maxY - tall)
+        let span = TogetherLook.agreedSpan(event)
+        let shape = RoundedRectangle(cornerRadius: spread ? 10 : 6, style: .continuous)
+        return ForEach(Array(runs.enumerated()), id: \.element.from) { n, run in
+            let open = CGRect(x: hours.minX + wide * CGFloat(run.from) + 2, y: top, width: wide * CGFloat(run.count) - 4, height: tall)
+            let at = spread ? open : pile.map { CGRect(x: $0.minX, y: $0.minY + span.top, width: $0.width, height: span.height) } ?? open
+            pressed { model.open(event) } label: {
+                shape.fill(TogetherLook.agreed)
+                    .overlay { if n == named { agreedWords(event).opacity(spread ? 1 : 0) } }
+                    .contentShape(shape)
+            }
+            .buttonStyle(.plain)
+            .frame(width: max(1, at.width), height: at.height)
+            .offset(x: at.minX, y: at.minY)
+            .opacity(cell == nil && !spread ? 0 : 1)
+            .transition(.opacity)
+            .accessibilityHidden(n != named)
+            .accessibilityLabel("\(event.title), \(togetherWords(event))")
+            .accessibilityIdentifier("together.event.\(event.title)")
+        }
+    }
+
+    /// Its name and when; one line where two won't fit, the name alone in a narrow column.
+    private func agreedWords(_ event: TogetherEvent) -> some View {
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 1) {
+                Text(verbatim: event.title).font(.casy(size: 17, weight: .bold))
+                Text(verbatim: togetherWords(event)).font(.casy(size: 13, weight: .medium))
+            }
+            .padding(.vertical, 4)
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: "\(event.title) \(togetherWords(event).lowercased())").font(.casy(size: 13, weight: .semibold))
+                Text(verbatim: event.title).font(.casy(size: 13, weight: .semibold))
+            }
+        }
+        .lineLimit(1)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
     }
 
     /// Free for everyone, across all the columns; or for those the rule asks for, under the hours
