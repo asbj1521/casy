@@ -30,6 +30,9 @@
  * group, an event in it or a member, `block`/`unblock` stop or allow one
  * person's invitations, `blocked` lists who you blocked.
  *
+ * `find-people` finds anyone by name (#334), a few at a time and never by an email
+ * address; `be-found` is the caller's having been told that others can find them.
+ *
  * Sharing calendars (#306): `share-ask`, `share-answer` and `share-stop`, one
  * yes between two friends. `busy` in a plan with friends answers only for those
  * who share with the caller.
@@ -50,6 +53,7 @@ import {
   previewFriendLink,
   removeFriend,
 } from "./friends.ts";
+import { beFound, findPeople } from "./findPeople.ts";
 import { answerShare, askToShare, countedFor, stopSharing } from "../_shared/calendarShares.ts";
 import { allowedFrontends, inviteFrontend } from "../_shared/frontend.ts";
 import { claimStaleConnections, freshForMs, refreshTargets } from "../_shared/groupRefresh.ts";
@@ -167,14 +171,14 @@ serve("groups", async (req, body) => {
       return await list();
 
     case "whoami":
-      return await whoAmI(db, profileId, callerName, lang);
+      return await whoAmI(db, caller, lang);
 
     // Everything a page asks for as it opens, in one call (#158): who you are,
     // your groups, your invitations, your calendar accounts and the live pulse, worked out side by
     // side. Each is also its own action, for asking again later.
     case "start": {
       const [whoami, groups, invitations, connections, pulse] = await Promise.all([
-        whoAmI(db, profileId, callerName, lang),
+        whoAmI(db, caller, lang),
         listGroups(db, profileId, callerName, lang, withHidden),
         listInvitations(db, profileId),
         calendarStatus(db, profileId),
@@ -317,6 +321,17 @@ serve("groups", async (req, body) => {
     // People you have shared a group with (#222), to invite again.
     case "friends":
       return { friends: await listFriends(db, profileId, lang) };
+
+    // Anyone, by their name (#334), to ask them to be friends.
+    case "find-people":
+      return { people: await findPeople(db, profileId, body.query) };
+
+    // They have read that others can find them by name; before this nobody new could.
+    case "be-found":
+      // A new account's row may not be there yet.
+      await rememberName(db, caller);
+      await beFound(db, profileId);
+      return await whoAmI(db, caller, lang);
 
     case "remove-friend":
       await removeFriend(db, profileId, requireString(body, "profileId"));

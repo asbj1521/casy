@@ -1,0 +1,17 @@
+{
+  "people": [
+    {
+      "profileId": "p-frederik",
+      "name": "Frederik Bak",
+      "avatarUrl": null,
+      "mutual": 2,
+      "share": "asked"
+    },
+    {
+      "profileId": "p-freddie",
+      "name": "Freddie Juul",
+      "avatarUrl": null,
+      "mutual": 0
+    }
+  ]
+}

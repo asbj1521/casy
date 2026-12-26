@@ -1188,6 +1188,8 @@ export class FakeBackend {
     const whoami = () => ({
       name: w.name,
       unnamed: w.unnamed,
+      findable: w.findable,
+      needsName: w.unnamed,
       aiAllowed: true,
       aiTester: w.aiTester || w.admin !== false,
       aiConsent: w.aiConsent,
@@ -1417,6 +1419,21 @@ export class FakeBackend {
         return ok({ blocked: w.blocked });
       case "friends":
         return ok({ friends: w.friends });
+      // Anyone by name (#334). The real rules are the database's (find_people); here a name
+      // begins with what is written, from three letters on.
+      case "find-people": {
+        const query = String(body.query ?? "")
+          .trim()
+          .toLowerCase();
+        const people = w.people
+          .filter((p) => query.length >= 3 && p.name.toLowerCase().startsWith(query))
+          .filter((p) => !w.blocked.some((b) => b.profileId === p.profileId))
+          .map((p) => ({ ...p, share: w.friends.find((f) => f.profileId === p.profileId)?.share }));
+        return ok({ people });
+      }
+      case "be-found":
+        w.findable = true;
+        return ok(whoami());
       // Sharing calendars with a friend (#306): asking back is a yes, a no only ends it.
       case "share-ask":
       case "share-answer":

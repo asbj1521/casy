@@ -81,14 +81,21 @@ export interface NameableUser {
  * anyone chose, so it never stands in; they can pick a name on their profile.
  */
 export function displayNameFor(user: NameableUser | null | undefined): string {
+  const given = loginName(user);
+  if (given) return given;
+  const [local, domain] = user?.email?.split("@") ?? [];
+  if (domain?.toLowerCase() === APPLE_RELAY_DOMAIN) return NO_NAME;
+  return local?.trim() || NO_NAME;
+}
+
+/** The name a login came with (Google's, Apple's), or null: `find_people` in the database reads the same. */
+export function loginName(user: NameableUser | null | undefined): string | null {
   const meta = user?.user_metadata ?? {};
   for (const key of ["full_name", "name"]) {
     const value = meta[key];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
-  const [local, domain] = user?.email?.split("@") ?? [];
-  if (domain?.toLowerCase() === APPLE_RELAY_DOMAIN) return NO_NAME;
-  return local?.trim() || NO_NAME;
+  return null;
 }
 
 /** Where Apple's Hide My Email addresses live. */

@@ -8,7 +8,7 @@ import {
 } from "../_shared/aiAccess.ts";
 import { type Caller } from "../_shared/auth.ts";
 import { blindGroups, hasBlindDates } from "../_shared/blindDates.ts";
-import { comingPerGroup, displayNameFor } from "../_shared/groups.ts";
+import { comingPerGroup, displayNameFor, loginName } from "../_shared/groups.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
 import { HttpError } from "../_shared/http.ts";
 import { pictureLinks } from "../_shared/pictures.ts";
@@ -204,19 +204,25 @@ export async function listGroups(
   }));
 }
 
-/** What this person is called: their chosen name if they set one, else their login-derived name. */
-export async function resolveOwnName(
-  db: Db,
-  profileId: string,
-  callerName: string,
-): Promise<string> {
+/**
+ * What this person is called: their chosen name if they set one, else their login-derived name.
+ * And whether others can find them by it (#334): not before they have been told so, nor by a name
+ * that is only the part of an email address (`find_people` holds to the same).
+ */
+async function resolveOwnName(db: Db, caller: Caller) {
   const { data, error } = await db
     .from("profiles")
-    .select("display_name, name_is_custom")
-    .eq("id", profileId)
+    .select("display_name, name_is_custom, findable_since")
+    .eq("id", caller.id)
     .maybeSingle();
   if (error) throw error;
-  return data?.name_is_custom && data.display_name ? data.display_name : callerName;
+  const chosen = data?.name_is_custom ? (data.display_name as string | null) : null;
+  const own = chosen || loginName(caller);
+  return {
+    name: chosen || displayNameFor(caller),
+    findable: !!data?.findable_since,
+    needsName: !own || own.includes("@"),
+  };
 }
 
 /**
@@ -225,13 +231,14 @@ export async function resolveOwnName(
  * run side by side (#158). Any of them failing (a migration not yet applied)
  * is "not yet", never a broken page.
  */
-export async function whoAmI(db: Db, profileId: string, callerName: string, lang: Lang) {
+export async function whoAmI(db: Db, caller: Caller, lang: Lang) {
+  const profileId = caller.id;
   const orNo = (what: string) => (err: unknown) => {
     console.error(`whoami: couldn't check ${what}`, err);
     return false;
   };
-  const [name, consent, tester, avatarUrl] = await Promise.all([
-    resolveOwnName(db, profileId, callerName),
+  const [{ name, findable, needsName }, consent, tester, avatarUrl] = await Promise.all([
+    resolveOwnName(db, caller),
     // Which wording they said yes to the AI under (#120).
     aiConsentVersion(db, profileId).catch(orNo("AI consent")),
     // Whether this person is an admin or AI tester. Also as eventLabels, the name app builds from
@@ -247,6 +254,9 @@ export async function whoAmI(db: Db, profileId: string, callerName: string, lang
     name: shownName(name, lang),
     // No name of their own yet: the home page offers to choose one (#170).
     unnamed: name === NO_NAME,
+    // Told that anyone can find them by name (#334), and whether they still need one to be found by.
+    findable,
+    needsName,
     // The AI is there for everyone (#147); builds from before that read this.
     aiAllowed: true,
     aiConsent: Number(consent) >= CONSENT_STILL_GOOD,

@@ -7,6 +7,7 @@ import {
   cleanGroupName,
   displayNameFor,
   inviteUrl,
+  loginName,
   looksLikeInviteToken,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_EMAILS_PER_REQUEST,
@@ -98,6 +99,9 @@ Deno.test("members are named, and never by their email address", () => {
     }),
     "Sara Holm",
   );
+  // Only what the login came with, or they chose, is a name to be found by (#334).
+  assertEquals(loginName({ email: "kristoffer@somebank.dk" }), null);
+  assertEquals(loginName({ user_metadata: { full_name: " ", name: "Thue " } }), "Thue");
   // A blank name in the metadata must not win over the email.
   assertEquals(
     displayNameFor({ email: "jonas@example.com", user_metadata: { full_name: "  " } }),

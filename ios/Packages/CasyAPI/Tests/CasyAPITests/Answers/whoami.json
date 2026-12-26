@@ -1,6 +1,8 @@
 {
   "name": "Mia Jensen",
   "unnamed": false,
+  "findable": true,
+  "needsName": false,
   "aiAllowed": true,
   "aiTester": false,
   "aiConsent": true,

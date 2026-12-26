@@ -94,6 +94,16 @@ const ASKED: [
   ["groups-leave", DEFAULT_WORLD, "groups", { action: "leave", groupId: "g-running" }],
   ["groups-friends", DEFAULT_WORLD, "groups", { action: "friends" }],
   [
+    "groups-find-people",
+    DEFAULT_WORLD,
+    "groups",
+    { action: "find-people", query: "fre" },
+    (w) => {
+      w.friends = [{ profileId: "p-frederik", name: "Frederik Bak", share: "asked" }];
+    },
+  ],
+  ["groups-be-found", DEFAULT_WORLD, "groups", { action: "be-found" }],
+  [
     "groups-share-answer",
     DEFAULT_WORLD,
     "groups",

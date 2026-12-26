@@ -85,6 +85,8 @@ export const DANISH: Record<string, string> = {
   "Say yes or no.": "Svar ja eller nej.",
   "You have asked a lot of friends today. Try again tomorrow.":
     "Du har spurgt mange venner i dag. Prøv igen i morgen.",
+  "You have searched for a lot of people today. Try again tomorrow.":
+    "Du har søgt efter mange personer i dag. Prøv igen i morgen.",
   "You can only plan with your friends.": "Du kan kun planlægge med dine venner.",
   "Pick the friends to plan with.": "Vælg de venner, I skal planlægge med.",
   "That is a plan with friends, not a group.": "Det er en plan med venner, ikke en gruppe.",

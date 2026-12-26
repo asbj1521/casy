@@ -184,6 +184,14 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     _ = try readsWithNothingLost("groups-remove-friend", as: FriendsAnswer.self)
 }
 
+@Test func findingPeopleReads() throws {
+    let found = try readsWithNothingLost("groups-find-people", as: FoundPeople.self)
+    #expect(found.people.map(\.name) == ["Frederik Bak", "Freddie Juul"])
+    #expect(found.people.map(\.mutual) == [2, 0])
+    #expect(found.people.map(\.share) == [.asked, nil])
+    #expect(try readsWithNothingLost("groups-be-found", as: WhoAmI.self).findable == true)
+}
+
 @Test func sharingCalendarsReads() throws {
     let after = try readsWithNothingLost("groups-share-answer", as: FriendsAnswer.self)
     #expect(after.friends?.map(\.share) == [.asked, nil, .on])

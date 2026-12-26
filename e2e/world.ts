@@ -13,7 +13,7 @@ import type { AdminOverview, AdminReport } from "@/api/admin";
 import type { BlindDate } from "@/api/blindDates";
 import type { CalendarConnectionStatus } from "@/api/calendars";
 import type { EventResponse, SuggestedEvent } from "@/api/events";
-import type { Friend, Group, GroupBusy, Invitation } from "@/api/groups";
+import type { FoundPerson, Friend, Group, GroupBusy, Invitation } from "@/api/groups";
 import type { BlockedPerson } from "@/api/safety";
 import type { OverviewBlock, OverviewCalendar } from "@/lib/calendarOverview";
 import type { StoredEntry } from "@/lib/casyEntries";
@@ -566,6 +566,10 @@ export const DEFAULT_WORLD: WorldOptions = { calendars: "connected", groups: "so
 export interface World {
   name: string;
   unnamed: boolean;
+  /** Whether Mia has been told that anyone can find her by name (#334). */
+  findable: boolean;
+  /** Who can be found by name, besides those she knows. */
+  people: FoundPerson[];
   /** The AI features are on for Mia (#111); a test switches them off. */
   /** Mia gets the admin-only AI features as an AI tester; off unless a test turns it on. */
   aiTester: boolean;
@@ -660,6 +664,12 @@ export function makeWorld(options: WorldOptions): World {
   return {
     name: ME.name,
     unnamed: false,
+    findable: true,
+    people: [
+      { profileId: "p-frederik", name: "Frederik Bak", avatarUrl: null, mutual: 2 },
+      { profileId: "p-freddie", name: "Freddie Juul", avatarUrl: null, mutual: 0 },
+      { profileId: "p-soren", name: "Søren Ågaard", avatarUrl: null, mutual: 1 },
+    ],
     aiTester: false,
     minAppVersion: null,
     blocked: [],

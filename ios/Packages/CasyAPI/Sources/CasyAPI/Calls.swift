@@ -284,6 +284,11 @@ private struct FriendLink: Encodable, Sendable {
     let share = true
 }
 
+private struct FindPeople: Encodable, Sendable {
+    let action = "find-people"
+    let query: String
+}
+
 private struct ShareAsk: Encodable, Sendable {
     let action = "share-ask"
     let profileId: String
@@ -1158,6 +1163,19 @@ extension EdgeFunctions {
         let answer: FriendsAnswer = try await call(
             "groups", body: Action(action: "friends"), errorMessage: errorMessage)
         return answer.friends ?? []
+    }
+
+    /// Anyone by name (#334), a few at a time: nobody until three letters are written, or a whole
+    /// name of two. A lot in one day is refused.
+    public func findPeople(_ query: String, errorMessage: String? = nil) async throws -> [FoundPerson] {
+        let answer: FoundPeople = try await call(
+            "groups", body: FindPeople(query: query), errorMessage: errorMessage)
+        return answer.people
+    }
+
+    /// They have read that anyone can find them by name: from now on they can be.
+    public func beFound(errorMessage: String? = nil) async throws -> WhoAmI {
+        try await call("groups", body: Action(action: "be-found"), errorMessage: errorMessage)
     }
 
     /// A link anyone can open to become your friend (#226).

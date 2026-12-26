@@ -272,6 +272,10 @@ export interface WhoAmI {
   name: string;
   /** No name of their own yet (#170): the home page offers to choose one. Missing reads as named. */
   unnamed?: boolean;
+  /** Told that anyone can find them by name (#334), and findable since, once they have one. */
+  findable?: boolean;
+  /** Has no name to be found by: none at all, or only the part of their email address. */
+  needsName?: boolean;
   /** A link to your profile picture (#187); null or missing for none. */
   avatarUrl?: string | null;
   /** Missing in answers from before #111 (a remembered copy): read as off. */
@@ -506,6 +510,12 @@ export interface Friend {
   avatarUrl?: string | null;
   /** Sharing calendars (#306), you have asked, or they are asking you. */
   share?: "on" | "asked" | "asks";
+}
+
+/** Someone found by name (#334), who can be asked to be friends. */
+export interface FoundPerson extends Friend {
+  /** How many friends you have in common. */
+  mutual: number;
 }
 
 export const friendsQueryKey = (userId: string) => ["friends", userId] as const;

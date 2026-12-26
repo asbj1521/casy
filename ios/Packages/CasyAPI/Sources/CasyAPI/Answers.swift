@@ -10,6 +10,10 @@ import Foundation
 public struct WhoAmI: Codable, Sendable, Equatable {
     public var name: String
     public var unnamed: Bool?
+    /// Told that anyone can find them by name (#334), and findable since, once they have one.
+    public var findable: Bool?
+    /// Has no name to be found by: none at all, or only the part of their email address.
+    public var needsName: Bool?
     public var avatarUrl: String?
     public var aiAllowed: Bool?
     public var aiTester: Bool?
@@ -288,6 +292,22 @@ public struct Friend: Codable, Sendable, Equatable, Identifiable {
     public var share: CalendarShare?
 
     public var id: String { profileId }
+}
+
+/// Someone found by name (#334), who can be asked to be friends.
+public struct FoundPerson: Codable, Sendable, Equatable, Identifiable {
+    public var profileId: String
+    public var name: String
+    public var avatarUrl: String?
+    /// How many friends you have in common.
+    public var mutual: Int
+    public var share: CalendarShare?
+
+    public var id: String { profileId }
+}
+
+public struct FoundPeople: Codable, Sendable, Equatable {
+    public var people: [FoundPerson]
 }
 
 public struct FriendsAnswer: Codable, Sendable, Equatable {
