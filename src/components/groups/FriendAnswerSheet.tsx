@@ -6,7 +6,7 @@ import { answerFriend, friendsQueryKey, groupsQueryKey, invitationsQueryKey } fr
 import ReportDialog from "@/components/safety/ReportDialog";
 import Avatar from "@/components/ui/Avatar";
 import FlowButton from "@/components/ui/FlowButton";
-import { ListGroup, ListRow } from "@/components/ui/ListGroup";
+import { ListGroup, ListRow, Wraps } from "@/components/ui/ListGroup";
 import Notice from "@/components/ui/Notice";
 import Sheet from "@/components/ui/Sheet";
 import { type Someone, usePeople } from "@/hooks/usePeople";
@@ -180,9 +180,4 @@ function FriendAnswer({ person, open, onClose, onJoined }: Props) {
       />
     </>
   );
-}
-
-/** Words of a list row that run over as many lines as they need, rather than being cut. */
-function Wraps({ children }: { children: string }) {
-  return <span className="whitespace-normal">{children}</span>;
 }

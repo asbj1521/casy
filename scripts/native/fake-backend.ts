@@ -189,6 +189,8 @@ createServer((request, response) => {
         friends?: typeof backend.world.friends;
         /** Freja put Mia in Løbeklubben this morning (#334). */
         addedBy?: boolean;
+        /** Mia hasn't been told about friends (#334): a new account, or one from before them. */
+        untold?: "new" | "before";
         /** Mia has given no name, only the email address she signed in with. */
         unnamed?: boolean;
         /** More in the others' calendars than the world has (#308). */
@@ -227,6 +229,10 @@ createServer((request, response) => {
         backend.world.friends = [...mates().filter((f) => !said.has(f.profileId)), ...seed.friends];
       }
       if (seed.unnamed) backend.world.unnamed = true;
+      if (seed.untold) {
+        backend.world.findable = false;
+        backend.world.beforeFriends = seed.untold === "before";
+      }
       if (seed.addedBy) {
         backend.world.groups[1].addedBy = {
           profileId: "p-freja",

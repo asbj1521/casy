@@ -119,3 +119,104 @@ final class AsksUITests: XCTestCase {
         shot("update")
     }
 }
+
+/// Being told that people find each other by name (#334): what is new for an account from
+/// before friends, the name to be found by for a new one, before anything else is asked.
+final class FriendsNewsUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    private func seed(_ json: String) async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(json.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    private func home(_ more: [String] = [], lang: String = "da") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments =
+            [
+                "-casyBackend", testBackend, "-casyNativeHome", "YES", "-casyAsks", "YES",
+                "-casyLang", lang, "-casyNow", "2026-10-07T08:00:00.000Z",
+            ] + more
+        app.launch()
+        return app
+    }
+
+    /// Told once, with one way on; the AI's question waits for the next launch.
+    @MainActor func testAnAccountFromBeforeIsToldWhatIsNew() async throws {
+        try await seed(#"{"untold":"before","aiConsent":false}"#)
+        let app = home()
+        let next = app.buttons["friendsNews.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Nyt: venner"].exists)
+        XCTAssertTrue(app.staticTexts["Emil, Freja og 3 andre er nu dine venner"].exists)
+        XCTAssertTrue(app.staticTexts["Søg efter dine venner"].exists)
+        XCTAssertFalse(app.buttons["Ikke nu"].exists)
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("news-before")
+        app.staticTexts["Nyt: venner"].swipeDown(velocity: .fast)
+        XCTAssertFalse(next.waitForNonExistence(timeout: 2), "no swipe puts it away")
+        next.tap()
+        XCTAssertTrue(next.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars["Slå AI til?"].waitForExistence(timeout: 4), "one question at a time")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Slå AI til?"].waitForExistence(timeout: 20))
+        XCTAssertFalse(next.exists)
+    }
+
+    /// A new account sees the name it is found by, and nothing about what was before.
+    @MainActor func testANewAccountGivesItsName() async throws {
+        try await seed(#"{"untold":"new"}"#)
+        let app = home()
+        let name = app.textFields["friendsNews.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        XCTAssertEqual(name.value as? String, "Mia Jensen")
+        XCTAssertFalse(app.staticTexts["Søg efter dine venner"].exists)
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("news-new")
+        name.tap()
+        name.typeText(" Holm")
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("news-typing")
+        app.buttons["friendsNews.next"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 10))
+        app.buttons["home.profile"].tap()
+        XCTAssertTrue(app.staticTexts["Mia Jensen Holm"].waitForExistence(timeout: 10))
+    }
+
+    /// Nobody is found by no name: it is asked for, and there is no going on without it.
+    @MainActor func testAMissingNameIsAskedFor() async throws {
+        try await seed(#"{"untold":"before","unnamed":true}"#)
+        let app = home()
+        let name = app.textFields["friendsNews.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        let next = app.buttons["friendsNews.next"]
+        XCTAssertFalse(next.isEnabled)
+        shot("news-unnamed")
+        name.tap()
+        name.typeText("Mia")
+        XCTAssertTrue(next.isEnabled)
+        next.tap()
+        XCTAssertTrue(next.waitForNonExistence(timeout: 10))
+    }
+
+    /// Dark, English and the largest text: everything there, the button in reach.
+    @MainActor func testInTheDarkAndLarge() async throws {
+        for (kind, what) in [("before", "news-before"), ("new", "news-new")] {
+            try await seed(#"{"untold":"\#(kind)"}"#)
+            for (look, more, lang) in [
+                ("dark", ["-casyTheme", "dark", "-casy.appearance", "dark"], "en"),
+                ("large", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "da"),
+            ] {
+                let app = home(more, lang: lang)
+                XCTAssertTrue(app.buttons["friendsNews.next"].waitForExistence(timeout: 20))
+                Thread.sleep(forTimeInterval: 0.6)
+                XCTAssertTrue(app.buttons["friendsNews.next"].isHittable)
+                shot("\(what)-\(look)")
+                app.terminate()
+            }
+        }
+    }
+}

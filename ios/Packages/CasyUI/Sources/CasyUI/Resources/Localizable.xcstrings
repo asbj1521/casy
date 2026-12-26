@@ -30312,6 +30312,57 @@
         }
       }
     },
+    "friends.findableInData": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan findes på navn siden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can be found by name since"
+          }
+        }
+      }
+    },
+    "friends.searchesInData": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søgninger på navn i dag"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name searches today"
+          }
+        }
+      }
+    },
+    "friends.leftInData": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grupper, du har forladt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groups you left"
+          }
+        }
+      }
+    },
     "friends.search": {
       "extractionState": "manual",
       "localizations": {
@@ -31090,6 +31141,278 @@
           "stringUnit": {
             "state": "translated",
             "value": "We couldn't take the request back. Try again."
+          }
+        }
+      }
+    },
+    "friendsNews.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nyt: venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New: friends"
+          }
+        }
+      }
+    },
+    "friendsNews.nowOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ er nu din ven"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is now your friend"
+          }
+        }
+      }
+    },
+    "friendsNews.nowTwo": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ og %2$@ er nu dine venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@ are now your friends"
+          }
+        }
+      }
+    },
+    "friendsNews.nowThree": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ og %3$@ er nu dine venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ and %3$@ are now your friends"
+          }
+        }
+      }
+    },
+    "friendsNews.nowMany": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ og %3$lld andre er nu dine venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ and %3$lld others are now your friends"
+          }
+        }
+      }
+    },
+    "friendsNews.together": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I er i gruppe sammen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're in a group together"
+          }
+        }
+      }
+    },
+    "friendsNews.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søg efter dine venner"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for your friends"
+          }
+        }
+      }
+    },
+    "friendsNews.searchHow": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I finder hinanden på navn og billede"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You find each other by name and picture"
+          }
+        }
+      }
+    },
+    "friendsNews.groups": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venner kan føje dig til grupper"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends can add you to groups"
+          }
+        }
+      }
+    },
+    "friendsNews.busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun venner ser, hvornår du er optaget"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only friends see when you're busy"
+          }
+        }
+      }
+    },
+    "friendsNews.busyCounts": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din kalender tæller med i alle dine grupper"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your calendar counts in all your groups"
+          }
+        }
+      }
+    },
+    "friendsNews.blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dem, du har blokeret, kan ikke finde dig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you've blocked can't find you."
+          }
+        }
+      }
+    },
+    "friendsNews.newTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Så dine venner kan finde dig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So your friends can find you"
+          }
+        }
+      }
+    },
+    "friendsNews.newPromise": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I finder hinanden på navn og billede. Kun venner ser, hvornår du er optaget, og de kan føje dig til grupper."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You find each other by name and picture. Only friends see when you're busy, and they can add you to groups."
+          }
+        }
+      }
+    },
+    "friendsNews.next": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fortsæt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        }
+      }
+    },
+    "friendsNews.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi kunne ikke gemme det. Prøv igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't save that. Try again."
           }
         }
       }

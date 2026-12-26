@@ -14,6 +14,8 @@ public struct WhoAmI: Codable, Sendable, Equatable {
     public var findable: Bool?
     /// Has no name to be found by: none at all, or only the part of their email address.
     public var needsName: Bool?
+    /// Had an account before friends, and hasn't been told what is new (#334).
+    public var beforeFriends: Bool?
     public var avatarUrl: String?
     public var aiAllowed: Bool?
     public var aiTester: Bool?
@@ -552,6 +554,8 @@ public struct MyData: Codable, Sendable, Equatable {
         public var email: String?
         public var name: String?
         public var nameIsCustom: Bool
+        /// When you were told that people find each other by name (#334); missing from an older function.
+        public var findableSince: String?
         public var picture: Bool?
         public var signIn: [String]
         public var push: Push
@@ -705,6 +709,9 @@ public struct MyData: Codable, Sendable, Equatable {
     public var friends: Count?
     /// Friends you share calendars with (#306), and the questions about it still open.
     public var calendarShares: CalendarShares?
+    /// Searches for someone by name today (#334), and groups you left; missing from an older function.
+    public var peopleSearches: Int?
+    public var groupsLeft: Count?
     public var ai: AI
 }
 

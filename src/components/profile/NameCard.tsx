@@ -2,19 +2,12 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 
-import { eventsQueryKey } from "@/api/events";
-import {
-  groupsQueryKey,
-  setDisplayName,
-  whoAmIQuery,
-  whoAmIQueryKey,
-  type WhoAmI,
-} from "@/api/groups";
-import { removeAvatar, setAvatar } from "@/api/pictures";
+import { setDisplayName, whoAmIQuery, whoAmIQueryKey, type WhoAmI } from "@/api/groups";
 import InlineTextEdit from "@/components/InlineTextEdit";
 import PictureButton from "@/components/pictures/PictureButton";
 import Avatar from "@/components/ui/Avatar";
 import { displayName, useSignedInUser } from "@/context/auth";
+import { useOwnPicture } from "@/hooks/useOwnPicture";
 import { useT } from "@/i18n/lang";
 import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/groups";
 import { cn } from "@/lib/utils";
@@ -33,18 +26,7 @@ export default function NameCard({ className }: { className?: string }) {
   const { data: whoAmI } = useQuery(whoAmIQuery(user.id));
   const name = whoAmI?.name ?? displayName(user);
   const [editing, setEditing] = useState(false);
-  // Your picture is in the groups and events lists too: they are fetched again.
-  const pictureChanged = (avatarUrl: string | null) => {
-    queryClient.setQueryData<WhoAmI>(whoAmIQueryKey(user.id), (w) => w && { ...w, avatarUrl });
-    void queryClient.invalidateQueries({ queryKey: groupsQueryKey(user.id) });
-    void queryClient.invalidateQueries({ queryKey: eventsQueryKey(user.id) });
-  };
-  const [unreadable, setUnreadable] = useState<string | null>(null);
-  const picture = useMutation({ mutationFn: setAvatar, onSuccess: pictureChanged });
-  const unpicture = useMutation({
-    mutationFn: removeAvatar,
-    onSuccess: () => pictureChanged(null),
-  });
+  const picture = useOwnPicture(user.id);
   const hasPicture = !!whoAmI?.avatarUrl;
   const setName = useMutation({
     mutationFn: setDisplayName,
@@ -61,12 +43,9 @@ export default function NameCard({ className }: { className?: string }) {
     <div className={cn("flex items-center gap-4 rounded-2xl border bg-card p-4", className)}>
       <PictureButton
         label={hasPicture ? t.pictures.change : t.pictures.add}
-        busy={picture.isPending}
-        onPicked={(image) => {
-          setUnreadable(null);
-          picture.mutate(image);
-        }}
-        onError={setUnreadable}
+        busy={picture.saving}
+        onPicked={picture.pick}
+        onError={picture.unreadable}
       >
         <Avatar name={name} index={0} size="lg" src={whoAmI?.avatarUrl} />
       </PictureButton>
@@ -107,18 +86,14 @@ export default function NameCard({ className }: { className?: string }) {
         {hasPicture && !editing && (
           <button
             type="button"
-            onClick={() => unpicture.mutate()}
-            disabled={unpicture.isPending}
+            onClick={picture.remove}
+            disabled={picture.removing}
             className="mt-1 text-[0.8125rem] font-medium text-primary disabled:opacity-50"
           >
             {t.pictures.remove}
           </button>
         )}
-        {(unreadable ?? picture.error ?? unpicture.error) && (
-          <p className="mt-1 text-[0.8125rem] text-red-600">
-            {unreadable ?? (picture.error ?? unpicture.error)?.message}
-          </p>
-        )}
+        {picture.error && <p className="mt-1 text-[0.8125rem] text-red-600">{picture.error}</p>}
       </div>
     </div>
   );

@@ -80,14 +80,16 @@ Deno.test("nothing written asks nothing, and a day's searches have an end", asyn
 Deno.test("who you are says whether you can be found, and lack a name to be found by", async () => {
   const about = async (login: Partial<Caller>, profile: Record<string, unknown> | null) => {
     const { db } = database({}, { profiles: profile });
-    const { name, findable, needsName } = await whoAmI(db, { id: ME, ...login } as Caller, "da");
-    return [name, findable, needsName];
+    const who = await whoAmI(db, { id: ME, ...login } as Caller, "da");
+    return [who.name, who.findable, who.needsName, who.beforeFriends];
   };
   const byEmail = { email: "ida.h@example.com", user_metadata: {} };
   // The part of an address stands in for a name in a group, never in the search.
-  assertEquals(await about(byEmail, null), ["ida.h", false, true]);
+  assertEquals(await about(byEmail, null), ["ida.h", false, true, false]);
   const chosen = { display_name: "Ida", name_is_custom: true, findable_since: "2026-12-26" };
-  assertEquals(await about(byEmail, chosen), ["Ida", true, false]);
+  assertEquals(await about(byEmail, chosen), ["Ida", true, false, false]);
   const google = { email: "ida.h@example.com", user_metadata: { full_name: "Ida Holm" } };
-  assertEquals(await about(google, null), ["Ida Holm", false, false]);
+  assertEquals(await about(google, null), ["Ida Holm", false, false, false]);
+  // From before friends: told what is new, until they have been.
+  assertEquals(await about(google, { before_friends: true }), ["Ida Holm", false, false, true]);
 });

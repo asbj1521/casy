@@ -233,6 +233,9 @@ public enum CasyStrings {
     public static var friendsInData: String { text("friends.inData") }
     public static var friendsSharingInData: String { text("friends.sharingInData") }
     public static var friendsAsksInData: String { text("friends.asksInData") }
+    public static var friendsFindableInData: String { text("friends.findableInData") }
+    public static var friendsSearchesInData: String { text("friends.searchesInData") }
+    public static var friendsLeftInData: String { text("friends.leftInData") }
     public static var friendsEmpty: String { text("friends.empty") }
     public static var friendsRemove: String { text("friends.remove") }
     public static func friendsRemoveAsk(_ value: String) -> String { String(format: text("friends.removeAsk"), value) }
@@ -1100,6 +1103,25 @@ public enum CasyStrings {
     public static var friendRequestSeeNever: String { text("friendRequest.seeNever") }
     public static var friendRequestAddEachOther: String { text("friendRequest.addEachOther") }
     public static var friendRequestAddEachOtherTold: String { text("friendRequest.addEachOtherTold") }
+    // Told that people find each other by name (#334).
+    public static var friendsNewsTitle: String { text("friendsNews.title") }
+    public static func friendsNewsNowOne(_ a: String) -> String { String(format: text("friendsNews.nowOne"), a) }
+    public static func friendsNewsNowTwo(_ a: String, _ b: String) -> String { String(format: text("friendsNews.nowTwo"), a, b) }
+    public static func friendsNewsNowThree(_ a: String, _ b: String, _ c: String) -> String { String(format: text("friendsNews.nowThree"), a, b, c) }
+    public static func friendsNewsNowMany(_ a: String, _ b: String, _ more: Int) -> String {
+        String(format: text("friendsNews.nowMany"), a, b, more)
+    }
+    public static var friendsNewsTogether: String { text("friendsNews.together") }
+    public static var friendsNewsSearch: String { text("friendsNews.search") }
+    public static var friendsNewsSearchHow: String { text("friendsNews.searchHow") }
+    public static var friendsNewsGroups: String { text("friendsNews.groups") }
+    public static var friendsNewsBusy: String { text("friendsNews.busy") }
+    public static var friendsNewsBusyCounts: String { text("friendsNews.busyCounts") }
+    public static var friendsNewsBlocked: String { text("friendsNews.blocked") }
+    public static var friendsNewsNewTitle: String { text("friendsNews.newTitle") }
+    public static var friendsNewsNewPromise: String { text("friendsNews.newPromise") }
+    public static var friendsNewsNext: String { text("friendsNews.next") }
+    public static var friendsNewsFailed: String { text("friendsNews.failed") }
     public static var friendRequestFriendsNow: String { text("friendRequest.friendsNow") }
     public static func friendRequestGroupFull(_ value: String) -> String { String(format: text("friendRequest.groupFull"), value) }
     public static func friendRequestTakeBackAsk(_ value: String) -> String { String(format: text("friendRequest.takeBackAsk"), value) }

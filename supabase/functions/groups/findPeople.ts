@@ -69,7 +69,7 @@ export async function findPeople(db: Db, me: string, raw: unknown): Promise<Foun
 export async function beFound(db: Db, me: string): Promise<void> {
   const { error } = await db
     .from("profiles")
-    .update({ findable_since: new Date().toISOString() })
+    .update({ findable_since: new Date().toISOString(), before_friends: false })
     .eq("id", me)
     .is("findable_since", null);
   if (error) throw error;

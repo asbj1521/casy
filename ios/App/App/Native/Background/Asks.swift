@@ -8,6 +8,8 @@ import UserNotifications
 /// (#256), decided by the app itself (#202; the web's aiConsent.ts, pushAsk.ts and
 /// appReview.ts):
 ///
+/// - that people find each other by name (#334): before all of these, until it is read
+///   (`FriendsNewsSheet`); the AI's question waits for another launch then;
 /// - the AI: once per wording, when nothing lies over the month and a calendar is
 ///   connected. A yes to an older wording goes on for what it named (#310), and only
 ///   what is new is asked about (`AiConsentSheet`);
@@ -34,11 +36,19 @@ final class Asks {
     /// Every count forgotten: a UI test starts from a phone that was never asked.
     func forget() {
         let ai = store.dictionaryRepresentation().keys.filter { $0.hasPrefix(Self.aiKey) }
+        toldTo = nil
         for key in [Self.askedKey, Self.lastKey, Self.reviewKey] + ai { store.removeObject(forKey: key) }
     }
 
     /// The bridge's: the notifications' sheet for this reason, if nothing is open; true when shown.
     var showPushAsk: (_ reason: String) -> Bool = { _ in false }
+
+    /// The bridge's: that people find each other by name, over the home page, if nothing is open.
+    var showFriendsNews: () -> Void = {}
+    /// Who it was said to since the app was opened, or who put it off after a failure.
+    private var toldTo: String?
+    private var toldFriends: Bool { toldTo != nil && toldTo == ProfileModel.shared.userId }
+    private var telling = false
 
     /// The bridge's: the AI's question over the home page, if nothing is open; true when shown.
     var showAiQuestion: () -> Bool = { false }
@@ -76,11 +86,31 @@ final class Asks {
         }
     }
 
+    // MARK: Friends
+
+    /// The month is free, and they haven't been told that people find each other by name.
+    func friends() {
+        guard Self.on, !toldFriends, !telling else { return }
+        telling = true
+        Task {
+            defer { telling = false }
+            // Who became friends is said by name: without them, only what is new.
+            if ProfileModel.shared.whoAmI?.beforeFriends == true {
+                if GroupsModel.shared.groups == nil { await GroupsModel.shared.load() }
+                if !GroupsModel.shared.friendsRead { await GroupsModel.shared.loadFriends() }
+            }
+            showFriendsNews()
+        }
+    }
+
+    /// Its sheet has closed, read or put off.
+    func friendsTold() { toldTo = ProfileModel.shared.userId }
+
     // MARK: The AI
 
     /// The month is free: the AI's question, if this person hasn't answered this wording.
     func ai() {
-        guard Self.on, !askingAi, Self.unanswered(ProfileModel.shared.whoAmI) else { return }
+        guard Self.on, !askingAi, !toldFriends, Self.unanswered(ProfileModel.shared.whoAmI) else { return }
         askingAi = true
         Task {
             defer { askingAi = false }

@@ -278,3 +278,8 @@ export function ListSwitchRow({
     </li>
   );
 }
+
+/** Words of a list row that run over as many lines as they need, rather than being cut. */
+export function Wraps({ children }: { children: string }) {
+  return <span className="whitespace-normal">{children}</span>;
+}

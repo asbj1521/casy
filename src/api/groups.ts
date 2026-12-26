@@ -278,6 +278,8 @@ export interface WhoAmI {
   findable?: boolean;
   /** Has no name to be found by: none at all, or only the part of their email address. */
   needsName?: boolean;
+  /** Had an account before friends, and hasn't been told what is new (#334). */
+  beforeFriends?: boolean;
   /** A link to your profile picture (#187); null or missing for none. */
   avatarUrl?: string | null;
   /** Missing in answers from before #111 (a remembered copy): read as off. */
@@ -602,6 +604,14 @@ export async function answerFriend(
   return await callFunction("groups", {
     body: { action: "share-answer", profileId, yes, groupId },
     errorMessage: currentMessages().api.shareAnswer,
+  });
+}
+
+/** You have read that people find each other by name (#334): from now on you can be found. */
+export async function beFound(): Promise<WhoAmI> {
+  return await callFunction<WhoAmI>("groups", {
+    body: { action: "be-found" },
+    errorMessage: currentMessages().api.beFound,
   });
 }
 

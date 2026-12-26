@@ -3,6 +3,7 @@
   "unnamed": false,
   "findable": true,
   "needsName": false,
+  "beforeFriends": false,
   "aiAllowed": true,
   "aiTester": false,
   "aiConsent": true,

@@ -199,8 +199,30 @@ export const en: Messages = {
     inData: "People you know",
     sharingInData: "Friends",
     asksInData: "Friend requests",
+    findableInData: "Can be found by name since",
+    searchesInData: "Name searches today",
+    leftInData: "Groups you left",
   },
   /** Asking someone to be friends, with a group along, and answering it (#334). */
+  friendsNews: {
+    title: "New: friends",
+    nowOne: (name: string) => `${name} is now your friend`,
+    nowTwo: (a: string, b: string) => `${a} and ${b} are now your friends`,
+    nowThree: (a: string, b: string, c: string) => `${a}, ${b} and ${c} are now your friends`,
+    nowMany: (a: string, b: string, more: number) =>
+      `${a}, ${b} and ${more} others are now your friends`,
+    together: "You're in a group together",
+    search: "Search for your friends",
+    searchHow: "You find each other by name and picture",
+    groups: "Friends can add you to groups",
+    busy: "Only friends see when you're busy",
+    busyCounts: "Your calendar counts in all your groups",
+    blocked: "People you've blocked can't find you.",
+    newTitle: "So your friends can find you",
+    newPromise:
+      "You find each other by name and picture. Only friends see when you're busy, and they can add you to groups.",
+    next: "Continue",
+  },
   friendRequest: {
     askTitle: "Add friend",
     bringAlong: "Bring them into a group",
@@ -1845,6 +1867,7 @@ export const en: Messages = {
     findPeople: "We couldn't search. Try again.",
     shareAsk: "We couldn't ask. Try again.",
     shareAnswer: "We couldn't save your answer. Try again.",
+    beFound: "We couldn't save that. Try again.",
     shareWithdraw: "We couldn't take the request back. Try again.",
     describeGroup: "Couldn't save the description",
     setPrimeDates: "Couldn't save that",

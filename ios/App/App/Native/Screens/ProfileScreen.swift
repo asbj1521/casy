@@ -70,6 +70,14 @@ final class ProfileModel {
         }
     }
 
+    /// They have been told that people find each other by name (#334), and are found from now on.
+    func beFound() async throws {
+        guard let api = await Native.api() else {
+            throw APIError.failed(status: 401, message: CasyStrings.friendsNewsFailed)
+        }
+        whoAmI = try await api.beFound(errorMessage: CasyStrings.friendsNewsFailed)
+    }
+
     func setName(_ name: String) async throws {
         guard let api = await Native.api() else { return }
         let saved = try await api.setDisplayName(name, errorMessage: CasyStrings.profileSetNameFailed)

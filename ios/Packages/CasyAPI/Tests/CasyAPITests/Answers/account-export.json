@@ -3,6 +3,7 @@
     "email": "mia@example.com",
     "name": "Mia Jensen",
     "nameIsCustom": false,
+    "findableSince": "2026-10-01T09:00:00.000Z",
     "picture": false,
     "signIn": [
       "email"
@@ -196,6 +197,10 @@
     "sharing": 5,
     "asked": 0,
     "asking": 0
+  },
+  "peopleSearches": 0,
+  "groupsLeft": {
+    "count": 0
   },
   "ai": {
     "calls": 2,

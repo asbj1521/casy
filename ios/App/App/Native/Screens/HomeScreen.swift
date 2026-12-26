@@ -220,10 +220,9 @@ struct HomeScreen: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .onChange(of: mayAsk) { _, may in
-            model.free = may
-            if may { Asks.shared.ai() }
-        }
+        .onChange(of: idle && !model.sheetOver) { _, free in model.free = free }
+        .onChange(of: mayAsk) { _, may in if may { Asks.shared.ai() } }
+        .onChange(of: mayTell) { _, may in if may { Asks.shared.friends() } }
         .onChange(of: deck?.view) { _, view in showVote(view) }
         .onChange(of: voteClear) { _, clear in model.voting?.clear = clear }
         .onChange(of: together.isOpen) { _, open in
@@ -773,10 +772,16 @@ struct HomeScreen: View {
         idle && !model.sheetOver && inFront && !reduceMotion && BlindModel.shared.unanswered != nil
     }
 
+    /// They have yet to be told that people find each other by name (#334): before anything is asked.
+    private var untold: Bool { ProfileModel.shared.whoAmI?.findable == false }
+
+    /// Nothing over the month: the time to tell them.
+    private var mayTell: Bool { idle && !model.sheetOver && untold }
+
     /// A calendar connected and nothing over the month, no sheet either: the AI's question may
     /// come (#120), once it is known whether they have answered it.
     private var mayAsk: Bool {
-        idle && !model.sheetOver && ProfileModel.shared.whoAmI != nil
+        idle && !model.sheetOver && ProfileModel.shared.whoAmI != nil && !untold
             && model.calendars.contains { $0.provider != "builtin" }
     }
 

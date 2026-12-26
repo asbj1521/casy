@@ -91,6 +91,8 @@ export interface MyData {
     email: string | null;
     name: string | null;
     nameIsCustom: boolean;
+    /** When you were told that people find each other by name (#334); missing from an older function. */
+    findableSince?: string | null;
     /** Whether a profile picture is kept (#187). */
     picture?: boolean;
     signIn: string[];
@@ -184,6 +186,9 @@ export interface MyData {
   friends?: { count: number };
   /** Friends you share calendars with (#306), and the open questions; missing from an older function. */
   calendarShares?: { sharing: number; asked: number; asking: number };
+  /** Searches for someone by name today (#334), and groups you left; missing from an older function. */
+  peopleSearches?: number;
+  groupsLeft?: { count: number };
   /**
    * Whether the AI features are on for you (#111), your AI calls recorded (30
    * days), and your yes to the AI using content from your calendar (#120):

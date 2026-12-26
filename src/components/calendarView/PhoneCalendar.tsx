@@ -59,6 +59,7 @@ import { askForReview } from "@/lib/appReview";
 import { useLabelledEvents } from "@/hooks/useEventLabels";
 import { usePhoneImport } from "@/hooks/usePhoneImport";
 import { useBlindDates } from "@/hooks/useBlindDates";
+import { useFriendsNews } from "@/hooks/useFriendsNews";
 import { tripReveal, useGuessStep, useTrips } from "@/hooks/useTrips";
 import { eventTitle } from "@/i18n/eventTitle";
 import type { VoteEvent } from "@/lib/vote";
@@ -88,6 +89,7 @@ import { useOnceTrue } from "@/hooks/useOnceTrue";
 // Sheets fetched the first time they open (#157).
 const TellCasySheet = lazy(() => import("@/components/tellCasy/TellCasySheet"));
 const TripSheet = lazy(() => import("@/components/trips/TripSheet"));
+const FriendsNews = lazy(() => import("@/components/groups/FriendsNews"));
 const BlindSheet = lazy(() => import("@/components/blind/BlindSheet"));
 // The home page's sheets (#169). Each is put on the page, closed, ahead of
 // its first press (see below): a lazy component waits for its code on its
@@ -166,6 +168,8 @@ export default function PhoneCalendar() {
   const importShown = phoneImport.on && !importLater;
   const importPending = isNativeApp && calendar.loading;
   const [aiAsking, setAiAsking] = useState(false);
+  // Before all of those: that people find each other by name (#334), told once.
+  const friendsNews = useFriendsNews();
   // An invite copied on the way through the App Store comes first of all (#277).
   const [inviteAsking, setInviteAsking] = useState(isNativeApp);
   // Trips Casy found (#115, the app only): bars on the month, asking until answered.
@@ -440,7 +444,7 @@ export default function PhoneCalendar() {
   const homeVotes = useHomeVotes({
     calendar,
     months,
-    idle: bare && !importShown && !aiAsking && !nativeHome,
+    idle: bare && !importShown && !aiAsking && !friendsNews.due && !nativeHome,
   });
   // A blind date you haven't answered knocks three times once the month is
   // in sight, its day and the pill together, then rests until you come back.
@@ -772,7 +776,15 @@ export default function PhoneCalendar() {
       {/* No name yet (#170), or nobody else in (#210): the same spot, when nothing needs it. */}
       {homeVotes.waiting.length === 0 && !unanswered && (
         <HomeNextStep
-          hidden={!bare || importShown || importPending || aiAsking || flight || !!homeVotes.agreed}
+          hidden={
+            !bare ||
+            importShown ||
+            importPending ||
+            aiAsking ||
+            friendsNews.due ||
+            flight ||
+            !!homeVotes.agreed
+          }
         />
       )}
       {voteEvent && (
@@ -850,16 +862,33 @@ export default function PhoneCalendar() {
 
       {/* Asked once, before Casy's AI reads anything from a calendar (#120). */}
       <AiConsentPrompt
-        held={!bare || importShown || importPending || inviteAsking}
+        held={
+          !bare ||
+          importShown ||
+          importPending ||
+          inviteAsking ||
+          friendsNews.due ||
+          // One question a visit.
+          friendsNews.done
+        }
         onOpenChange={setAiAsking}
       />
       <CopiedInvite onAsking={setInviteAsking} />
+      {friendsNews.due && friendsNews.whoAmI && (
+        <Suspense fallback={null}>
+          <FriendsNews
+            whoAmI={friendsNews.whoAmI}
+            held={!bare || inviteAsking}
+            onDone={friendsNews.finish}
+          />
+        </Suspense>
+      )}
 
       {phoneImport.on && (
         <PhoneCalendarAccess
           phone={phoneImport}
           // Never over another sheet or a day: it waits for the bare month.
-          open={importAskDue && !importLater && monthClear && !inviteAsking}
+          open={importAskDue && !importLater && monthClear && !inviteAsking && !friendsNews.due}
           onNotNow={() => {
             phoneImportPutAway.done = true;
             setImportLater(true);

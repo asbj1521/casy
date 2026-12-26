@@ -208,7 +208,7 @@ struct AiConsentSheet: View {
 
     /// The words with their link as the web draws it here: the same muted
     /// colour, underlined (`underline underline-offset-2`).
-    private static func linked(_ markdown: String) -> AttributedString {
+    static func linked(_ markdown: String) -> AttributedString {
         var text = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
         for run in text.runs where run.link != nil {
             text[run.range].underlineStyle = .single

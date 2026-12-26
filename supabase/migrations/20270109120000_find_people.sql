@@ -1,7 +1,7 @@
 -- Finding people by name (#334): anyone can look for a person, to ask them to be
 -- friends. Everybody can be found from the moment they have been told so
--- (`findable_since`): a new account as it is made, one from before when it has
--- seen the screen about it. Until then only the people they know find them, who
+-- (`findable_since`): both a new account and one from before see a screen about it,
+-- and one from before (`before_friends`) is told what changes too. Until then only the people they know find them, who
 -- see their name already.
 --
 -- What keeps it from being a list of everyone: a least number of letters, few
@@ -24,6 +24,13 @@ begin
 end $$;
 
 alter table profiles add column if not exists findable_since timestamptz;
+
+-- Everyone with an account today: told what is new, where a new account only gives its name.
+alter table profiles add column if not exists before_friends boolean not null default false;
+update profiles set before_friends = true where findable_since is null;
+
+comment on column profiles.before_friends is
+  'Had an account before anyone could be found by name (#334) and hasn''t been told yet; false once they have.';
 
 comment on column profiles.findable_since is
   'When they were told that anyone can find them by name (#334); null until then, and only people they know find them.';

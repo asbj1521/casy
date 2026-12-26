@@ -568,6 +568,8 @@ export interface World {
   unnamed: boolean;
   /** Whether Mia has been told that anyone can find her by name (#334). */
   findable: boolean;
+  /** Whether her account is from before friends, and she hasn't been told. */
+  beforeFriends: boolean;
   /** Who can be found by name, besides those she knows. */
   people: FoundPerson[];
   /** The AI features are on for Mia (#111); a test switches them off. */
@@ -672,6 +674,7 @@ export function makeWorld(options: WorldOptions): World {
     name: ME.name,
     unnamed: false,
     findable: true,
+    beforeFriends: false,
     people: [
       { profileId: "p-frederik", name: "Frederik Bak", avatarUrl: null, mutual: 2 },
       { profileId: "p-freddie", name: "Freddie Juul", avatarUrl: null, mutual: 0 },
@@ -855,6 +858,7 @@ export function myData(world: World): MyData {
       email: ME.email,
       name: world.name,
       nameIsCustom: false,
+      findableSince: !world.findable ? null : "2026-10-01T09:00:00.000Z",
       picture: !!world.avatarUrl,
       signIn: ["email"],
       appleToken: false,
@@ -930,6 +934,8 @@ export function myData(world: World): MyData {
       asked: world.friends.filter((f) => f.share === "asked").length,
       asking: world.friends.filter((f) => f.share === "asks").length,
     },
+    peopleSearches: 0,
+    groupsLeft: { count: 0 },
     ai: {
       calls: 2,
       consent: world.aiConsent ? { givenAt: "2026-10-01T09:00:00.000Z", current: true } : null,

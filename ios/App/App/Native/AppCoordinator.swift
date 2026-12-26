@@ -20,7 +20,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
     /// The screens this app draws.
     private static let nativeScreens: [String] = {
         [
-            "settings", "profile", "events", "calendars", "tell", "trip", "blind", "aiConsent", "push", "update",
+            "settings", "profile", "events", "calendars", "tell", "trip", "blind", "aiConsent", "friendsNews", "push", "update",
             "home", "plan", "signIn", "welcome", "invitePaste", "join", "friend",
         ] + (nativeLabels ? ["labels", "dayFacts", "categorize", "tripLegs", "phoneSync", "votes", "trips", "asks", "notifications"] : [])
     }()
@@ -112,6 +112,13 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             HomeModel.shared.openEvent = { [weak self] id in
                 guard let self, let presenter = self.root, self.openScreen == nil else { return }
                 self.present("events", on: presenter, state: ["vote": id])
+            }
+            // That people find each other by name (#334), over the month and nothing else.
+            Asks.shared.showFriendsNews = { [weak self] in
+                guard let self, let presenter = self.root, HomeModel.shared.free,
+                    presenter.presentedViewController == nil
+                else { return }
+                self.present("friendsNews", on: presenter)
             }
             // The AI's question, over the month and nothing else (#120).
             Asks.shared.showAiQuestion = { [weak self] in
@@ -339,6 +346,11 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
                 AiConsentSheet(leave: leave, yes: onDone, close: onDone)
                     .nativeSheetLook(NativePreferences.shared)
                     .environment(\.fitSheet) { [weak self] height in self?.fitOpenSheet(height, fit) })
+            : screen == "friendsNews"
+            ? AnyView(
+                FriendsNewsSheet(leave: leave, onDone: onDone)
+                    .nativeSheetLook(NativePreferences.shared)
+                    .environment(\.fitSheet) { [weak self] height in self?.fitOpenSheet(height, fit) })
             : screen == "push"
             ? AnyView(
                 PushAskSheet(
@@ -463,8 +475,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             host.modalPresentationStyle = .pageSheet
             host.sheetPresentationController?.prefersGrabberVisible = true
         }
-        // The push ask leads only to iOS's question: no swipe puts it away.
-        if screen == "push" { host.isModalInPresentation = true }
+        // The push ask leads only to iOS's question, and being told about friends only on: no
+        // swipe puts them away.
+        if screen == "push" || screen == "friendsNews" { host.isModalInPresentation = true }
         // The small asks, as the web's: half the screen, larger if the text needs it.
         // The plus, too, as the web's small box: whole once Casy has answered.
         // Profil, as the web's stacked BottomSheet (h-[85dvh], #169): 85 % of the
@@ -491,7 +504,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         }
         // A trip's sheet, as the web's BottomSheet: as tall as what is in it,
         // in iOS's glass, never whole (where iOS would draw it solid).
-        if ["trip", "blind", "aiConsent", "push", "invitePaste"].contains(screen) {
+        if ["trip", "blind", "aiConsent", "friendsNews", "push", "invitePaste"].contains(screen) {
             host.view.backgroundColor = .clear
             host.sheetPresentationController?.detents = [
                 .custom(identifier: .init("casy.fit")) { context in
@@ -741,6 +754,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         openScreen = nil
         // Ikke nu, or swiped away; not when it closed for a page it links to.
         if screen == "aiConsent", then.isEmpty { Asks.shared.aiAnswered() }
+        if screen == "friendsNews" { Asks.shared.friendsTold() }
         if openProfileOn(then) { return }
         closedHere(then)
         // Signed out: whatever closed, the welcome is what is left.

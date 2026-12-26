@@ -233,7 +233,7 @@ export const hasName = async (db: Db, caller: Caller): Promise<boolean> =>
 async function resolveOwnName(db: Db, caller: Caller) {
   const { data, error } = await db
     .from("profiles")
-    .select("display_name, name_is_custom, findable_since")
+    .select("display_name, name_is_custom, findable_since, before_friends")
     .eq("id", caller.id)
     .maybeSingle();
   if (error) throw error;
@@ -242,6 +242,7 @@ async function resolveOwnName(db: Db, caller: Caller) {
   return {
     name: chosen || displayNameFor(caller),
     findable: !!data?.findable_since,
+    beforeFriends: !!data?.before_friends,
     needsName: !own || own.includes("@"),
   };
 }
@@ -258,19 +259,20 @@ export async function whoAmI(db: Db, caller: Caller, lang: Lang) {
     console.error(`whoami: couldn't check ${what}`, err);
     return false;
   };
-  const [{ name, findable, needsName }, consent, tester, avatarUrl] = await Promise.all([
-    resolveOwnName(db, caller),
-    // Which wording they said yes to the AI under (#120).
-    aiConsentVersion(db, profileId).catch(orNo("AI consent")),
-    // Whether this person is an admin or AI tester. Also as eventLabels, the name app builds from
-    // before testers read it by.
-    aiTesterAllowed(db, profileId).catch(orNo("AI testers")),
-    // Your own profile picture (#187), for the profile.
-    ownAvatar(db, profileId).catch((err) => {
-      console.error("whoami: couldn't link the profile picture", err);
-      return null;
-    }),
-  ]);
+  const [{ name, findable, beforeFriends, needsName }, consent, tester, avatarUrl] =
+    await Promise.all([
+      resolveOwnName(db, caller),
+      // Which wording they said yes to the AI under (#120).
+      aiConsentVersion(db, profileId).catch(orNo("AI consent")),
+      // Whether this person is an admin or AI tester. Also as eventLabels, the name app builds from
+      // before testers read it by.
+      aiTesterAllowed(db, profileId).catch(orNo("AI testers")),
+      // Your own profile picture (#187), for the profile.
+      ownAvatar(db, profileId).catch((err) => {
+        console.error("whoami: couldn't link the profile picture", err);
+        return null;
+      }),
+    ]);
   return {
     name: shownName(name, lang),
     // No name of their own yet: the home page offers to choose one (#170).
@@ -278,6 +280,8 @@ export async function whoAmI(db: Db, caller: Caller, lang: Lang) {
     // Told that anyone can find them by name (#334), and whether they still need one to be found by.
     findable,
     needsName,
+    // From before friends, and not told yet: told what is new, not only asked for a name.
+    beforeFriends,
     // The AI is there for everyone (#147); builds from before that read this.
     aiAllowed: true,
     aiConsent: Number(consent) >= CONSENT_STILL_GOOD,

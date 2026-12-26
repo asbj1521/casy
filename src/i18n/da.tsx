@@ -209,8 +209,32 @@ export const da = {
     inData: "Folk, du kender",
     sharingInData: "Venner",
     asksInData: "Venneanmodninger",
+    findableInData: "Kan findes på navn siden",
+    searchesInData: "Søgninger på navn i dag",
+    leftInData: "Grupper, du har forladt",
   },
   /** Asking someone to be friends, with a group along, and answering it (#334). */
+  // Told once that people find each other by name (#334): what is new for an account from
+  // before it, and the name to be found by for a new one.
+  friendsNews: {
+    title: "Nyt: venner",
+    nowOne: (name: string) => `${name} er nu din ven`,
+    nowTwo: (a: string, b: string) => `${a} og ${b} er nu dine venner`,
+    nowThree: (a: string, b: string, c: string) => `${a}, ${b} og ${c} er nu dine venner`,
+    nowMany: (a: string, b: string, more: number) =>
+      `${a}, ${b} og ${more} andre er nu dine venner`,
+    together: "I er i gruppe sammen",
+    search: "Søg efter dine venner",
+    searchHow: "I finder hinanden på navn og billede",
+    groups: "Venner kan føje dig til grupper",
+    busy: "Kun venner ser, hvornår du er optaget",
+    busyCounts: "Din kalender tæller med i alle dine grupper",
+    blocked: "Dem, du har blokeret, kan ikke finde dig.",
+    newTitle: "Så dine venner kan finde dig",
+    newPromise:
+      "I finder hinanden på navn og billede. Kun venner ser, hvornår du er optaget, og de kan føje dig til grupper.",
+    next: "Fortsæt",
+  },
   friendRequest: {
     askTitle: "Tilføj ven",
     bringAlong: "Tag med i en gruppe",
@@ -1921,6 +1945,7 @@ export const da = {
     findPeople: "Vi kunne ikke søge. Prøv igen.",
     shareAsk: "Vi kunne ikke spørge. Prøv igen.",
     shareAnswer: "Vi kunne ikke gemme dit svar. Prøv igen.",
+    beFound: "Vi kunne ikke gemme det. Prøv igen.",
     shareWithdraw: "Vi kunne ikke trække anmodningen tilbage. Prøv igen.",
     describeGroup: "Kunne ikke gemme beskrivelsen",
     setPrimeDates: "Kunne ikke gemme valget",
