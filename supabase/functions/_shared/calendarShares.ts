@@ -1,8 +1,8 @@
 /**
- * Sharing calendars with a friend (#306): one yes, both ways, for people who
- * share no group. Members of a group see when each other are busy, as they are
- * told when they join; a friend is seen only once both have said yes, one by
- * asking and one by answering.
+ * Friends (#306, #334): one yes, both ways, one by asking and one by answering.
+ * Friends see when each other are busy, never with what. Being in a group
+ * together shows nobody's time: it only counts, without a name, when a date is
+ * looked for (`countedFor`).
  *
  * A no is never told: whoever asked keeps seeing that they have, and can ask
  * again after 30 days. Nor is a stop: they are simply not sharing any more.
@@ -200,13 +200,19 @@ export async function stopSharing(db: Db, me: string, other: string): Promise<vo
   if (error) throw error;
 }
 
+/** Those of `memberIds` whose time `me` may see: their own, and their friends' (#334), in every group alike. */
+export async function visibleTo(db: Db, me: string, memberIds: string[]): Promise<string[]> {
+  const shares = await sharesOf(db, me);
+  return memberIds.filter((id) => id === me || shares.get(id) === "on");
+}
+
 /**
- * Those of a group's members whose time `me` may see: all of a group people
- * chose to be in, but in a plan with friends (#285's hidden groups, which
- * nobody was asked about) only those `me` shares a real group or calendars with.
- * Without a group, for friends picked in the shared calendar, it is the same.
+ * Those whose time counts when `me` looks for a date: everyone in a group, friends or
+ * not, as whoever isn't is counted without a name. In a plan with friends (#285's
+ * hidden groups, which nobody was asked about), and for people picked one by one with
+ * no group, a time without a name would still be a known person's, so only friends'.
  */
-export async function visibleTo(
+export async function countedFor(
   db: Db,
   me: string,
   groupId: string | null,
@@ -221,23 +227,5 @@ export async function visibleTo(
     if (error) throw error;
     if (group?.hidden === false) return memberIds;
   }
-
-  const [near, shares] = await Promise.all([
-    db
-      .from("group_members")
-      .select("friend_groups!inner(hidden, group_members(profile_id))")
-      .eq("profile_id", me)
-      .eq("friend_groups.hidden", false),
-    sharesOf(db, me),
-  ]);
-  if (near.error) throw near.error;
-  type Row = { friend_groups: { group_members: { profile_id: string }[] } };
-  const seen = new Set([
-    me,
-    ...(near.data as unknown as Row[]).flatMap((r) =>
-      r.friend_groups.group_members.map((m) => m.profile_id),
-    ),
-    ...[...shares].filter(([, share]) => share === "on").map(([id]) => id),
-  ]);
-  return memberIds.filter((id) => seen.has(id));
+  return await visibleTo(db, me, memberIds);
 }

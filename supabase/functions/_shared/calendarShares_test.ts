@@ -4,6 +4,7 @@ import {
   answerShare,
   ASK_STANDS_MS,
   askToShare,
+  countedFor,
   MAX_ASKS_PER_DAY,
   onAsk,
   pairOf,
@@ -14,6 +15,7 @@ import {
   visibleTo,
 } from "./calendarShares.ts";
 import type { Db } from "./supabaseAdmin.ts";
+import { cantNames } from "../events/list.ts";
 import { groupBusy } from "../groups/busy.ts";
 import { addFriendByLink, makeFriendLink, previewFriendLink } from "../groups/friends.ts";
 
@@ -240,41 +242,87 @@ const plan = (hidden = true) => {
   });
 };
 
-Deno.test("in a plan with friends you see those you share a group or calendars with", async () => {
+Deno.test("only friends see each other's time, whatever groups they are in (#334)", async () => {
   const everyone = [ME, IDA, BO, EVA];
-  assertEquals(await visibleTo(plan().db, ME, "g", everyone), [ME, IDA, BO]);
-  // Bo shares with me, and with nobody else in it.
-  assertEquals(await visibleTo(plan().db, BO, "g", everyone), [ME, BO]);
-  assertEquals(await visibleTo(plan().db, EVA, "g", everyone), [EVA]);
-  // A group people chose to be in is as it was, and one that is gone shows nobody.
-  assertEquals(await visibleTo(plan(false).db, EVA, "g", everyone), everyone);
-  assertEquals(await visibleTo(plan().db, EVA, "gone", everyone), [EVA]);
-  // Friends picked in the shared calendar, with no group at all, as a plan with them.
-  assertEquals(await visibleTo(plan(false).db, ME, null, everyone), [ME, IDA, BO]);
+  // Ida is in a group with me, Eva has only asked.
+  assertEquals(await visibleTo(plan().db, ME, everyone), [ME, BO]);
+  assertEquals(await visibleTo(plan().db, BO, everyone), [ME, BO]);
+  assertEquals(await visibleTo(plan().db, EVA, everyone), [EVA]);
 });
 
-Deno.test(
-  "the time of a friend who doesn't share is never read, and nothing is said of it",
-  async () => {
-    const { db, asked } = plan();
-    const everyone = [ME, IDA, BO, EVA];
-    const range = [new Date(now), new Date(now + 7 * DAY)] as const;
-    const answer = await groupBusy(db, "g", everyone, ...range, { by: ME, seenBy: ME });
+Deno.test("everyone in a group counts; in a plan with friends only friends do", async () => {
+  const everyone = [ME, IDA, BO, EVA];
+  assertEquals(await countedFor(plan(false).db, EVA, "g", everyone), everyone);
+  assertEquals(await countedFor(plan().db, ME, "g", everyone), [ME, BO]);
+  // A group that is gone, and people picked in the shared calendar with no group at all.
+  assertEquals(await countedFor(plan().db, ME, "gone", everyone), [ME, BO]);
+  assertEquals(await countedFor(plan(false).db, ME, null, everyone), [ME, BO]);
+});
+
+Deno.test("in a group the others' time is sent without saying whose (#334)", async () => {
+  const everyone = [ME, IDA, BO, EVA];
+  const range = [new Date(now), new Date(now + 7 * DAY)] as const;
+  const { db, tables } = plan(false);
+  // Eva's is the earlier, and her calendar is days old.
+  const at = new Date(now + DAY / 2).toISOString();
+  tables.calendar_busy_cache[3].start_at = at;
+  const evas = tables.calendar_sources[3].calendar_connections as Row;
+  evas.last_synced_at = ago(5 * DAY);
+  const answer = await groupBusy(db, "g", everyone, ...range, { by: ME, seenBy: ME });
+  assertEquals([answer.busy[IDA], answer.busy[EVA]], [[], []]);
+  assertEquals(answer.connected, { [ME]: true, [IDA]: false, [BO]: true, [EVA]: false });
+  assertEquals(answer.notShared, [IDA, EVA]);
+  assertEquals(
+    answer.others!.map((blocks) => blocks.length),
+    [1, 1],
+  );
+  assertEquals(answer.others![0][0].start, at);
+  assertEquals(answer.outdated, {});
+  // Not one of their ids goes with the times, and turned round it is the same answer.
+  const said = JSON.stringify(answer.others);
+  assertEquals(
+    [IDA, EVA].some((p) => said.includes(p)),
+    false,
+  );
+  const turned = await groupBusy(db, "g", [...everyone].reverse(), ...range, { seenBy: ME });
+  assertEquals(turned.others, answer.others);
+  // Someone with no calendar is not among them, or it would look as if they were free.
+  tables.calendar_sources.pop();
+  const fewer = await groupBusy(db, "g", everyone, ...range, { seenBy: ME });
+  assertEquals(fewer.others!.length, 1);
+  // What we work out ourselves has everyone by id.
+  const own = await groupBusy(db, "g", everyone, ...range, { seenBy: ME, inside: true });
+  assertEquals([own.busy[IDA].length, own.notShared, own.others], [1, undefined, undefined]);
+});
+
+Deno.test("in a plan with friends the time of anyone else is never read", async () => {
+  const { db, asked } = plan();
+  const everyone = [ME, IDA, BO, EVA];
+  const range = [new Date(now), new Date(now + 7 * DAY)] as const;
+  for (const inside of [false, true]) {
+    const answer = await groupBusy(db, "g", everyone, ...range, { by: ME, seenBy: ME, inside });
     assertEquals(
       everyone.map((p) => answer.busy[p].length),
-      [1, 1, 1, 0],
+      [1, 0, 1, 0],
     );
-    assertEquals(answer.connected, { [ME]: true, [IDA]: true, [BO]: true, [EVA]: false });
-    assertEquals(answer.notShared, [EVA]);
-    assertEquals([asked.has(BO), asked.has(EVA)], [true, false]);
-    // A group they chose to be in answers as before.
-    const group = await groupBusy(plan(false).db, "g", everyone, ...range, { by: ME, seenBy: ME });
-    assertEquals(
-      [group.busy[EVA].length, group.connected[EVA], group.notShared],
-      [1, true, undefined],
+    assertEquals([answer.notShared, answer.others], [[IDA, EVA], undefined]);
+  }
+  assertEquals([asked.has(BO), asked.has(IDA), asked.has(EVA)], [true, false, false]);
+});
+
+Deno.test("who can't make a week is named to their friends only (#334)", () => {
+  const names = (cant: string[]) =>
+    cantNames(
+      cant,
+      (id) => id === BO,
+      (id) => (id === BO ? "Bo" : "Ida"),
+      "da",
     );
-  },
-);
+  assertEquals(names([BO]), ["Bo"]);
+  assertEquals(names([IDA, BO, EVA]), ["Bo", "Nogen"]);
+  assertEquals(names([IDA]), ["Nogen"]);
+  assertEquals(names([]), []);
+});
 
 Deno.test(
   "friends picked one by one are read without a group, and only those you see",
@@ -284,6 +332,7 @@ Deno.test(
     const answer = await groupBusy(db, null, [ME, BO, EVA], ...range, { by: ME, seenBy: ME });
     assertEquals([answer.busy[BO].length, answer.busy[EVA].length], [1, 0]);
     assertEquals([answer.notShared, asked.has(EVA)], [[EVA], false]);
+    assertEquals(answer.others, undefined);
   },
 );
 

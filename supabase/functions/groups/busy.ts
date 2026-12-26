@@ -2,7 +2,7 @@
 import { agreedBusy, type AgreedEvent } from "../_shared/agreedBusy.ts";
 import { freeByWindows, storedWindows } from "../_shared/availableWindows.ts";
 import { type SentBlock, withoutRepeats } from "../_shared/busyBlocks.ts";
-import { visibleTo } from "../_shared/calendarShares.ts";
+import { countedFor, visibleTo } from "../_shared/calendarShares.ts";
 import {
   daytimeOf,
   duplicates,
@@ -130,10 +130,13 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  * says whose or what. `ownOf` asks for one member's own time as their rules see
  * it (#296, events/ruleNotes.ts); only for that member, never sent on.
  *
- * `seenBy` is whoever the answer is for: in a plan with friends (#306) the time of those
- * who don't share with them is never read, and the answer says nothing is known, as for
- * someone without a calendar, with their ids in `notShared`. `groupId` is null for people
- * picked one by one in the shared calendar, who are read the same way.
+ * `seenBy` is whoever the answer is for: only their friends' time (#334) is in `busy`.
+ * Everyone else's id is in `notShared`, and the answer says nothing of them, as for
+ * someone without a calendar. In a group their time still counts: it is in `others`, a
+ * list for each with nothing that says whose. In a plan with friends, and for people
+ * picked one by one in the shared calendar (`groupId` null), it is never read at all.
+ * `inside`: for what we work out ourselves and never send on, everyone who counts is
+ * in `busy` by id.
  *
  * A blind date the one asking isn't in (#311) is left out of the others' time, whether we know
  * of it ourselves or read it back from the calendar we put it in.
@@ -153,6 +156,7 @@ export async function groupBusy(
     plan: made,
     ownOf,
     seenBy,
+    inside = false,
     maybe = false,
   }: {
     rules?: boolean;
@@ -160,11 +164,13 @@ export async function groupBusy(
     plan?: Plan | null;
     ownOf?: string;
     seenBy?: string;
+    inside?: boolean;
     maybe?: boolean;
   } = {},
 ) {
-  const memberIds = seenBy ? await visibleTo(db, seenBy, groupId, everyone) : everyone;
-  const notShared = everyone.filter((id) => !memberIds.includes(id));
+  const memberIds = seenBy ? await countedFor(db, seenBy, groupId, everyone) : everyone;
+  const shown = new Set(seenBy && !inside ? await visibleTo(db, seenBy, memberIds) : memberIds);
+  const notShared = everyone.filter((id) => !shown.has(id));
   const wide = rules || ownOf !== undefined;
   const horizon = wide ? new Date(to.getTime() + 26 * 3600_000) : to;
   const since = wide ? new Date(from.getTime() - OWN_MARGIN_MS) : from;
@@ -521,18 +527,24 @@ export async function groupBusy(
   const outdatedBefore = Date.now() - OUTDATED_AFTER_MS;
   const outdated = Object.fromEntries(
     [...oldest]
-      .filter(([, at]) => at > 0 && at < outdatedBefore)
+      .filter(([id, at]) => shown.has(id) && at > 0 && at < outdatedBefore)
       .map(([id, at]) => [id, new Date(at).toISOString()]),
   );
+  // An event in two of a member's calendars is sent once (#158).
+  const timeOf = (id: string) => withoutRepeats(busyByMember.get(id) ?? []);
+  // In an order of their own, or their place in the group would say whose is whose.
+  // The same every time, as the app looks again only when something has changed.
+  const others = memberIds
+    .filter((id) => !shown.has(id) && hasCalendar.has(id))
+    .map((id) => timeOf(id).sort((a, b) => Date.parse(a.start) - Date.parse(b.start)))
+    .map((blocks) => ({ blocks, key: JSON.stringify(blocks) }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map(({ blocks }) => blocks);
   return {
-    // An event in two of a member's calendars is sent once (#158).
-    busy: Object.fromEntries(
-      everyone.map((id) => [id, withoutRepeats(busyByMember.get(id) ?? [])]),
-    ),
-    connected: Object.fromEntries(
-      everyone.map((id) => [id, hasCalendar.has(id) && !notShared.includes(id)]),
-    ),
+    busy: Object.fromEntries(everyone.map((id) => [id, shown.has(id) ? timeOf(id) : []])),
+    connected: Object.fromEntries(everyone.map((id) => [id, shown.has(id) && hasCalendar.has(id)])),
     ...(notShared.length > 0 ? { notShared } : {}),
+    ...(others.length > 0 ? { others } : {}),
     outdated,
     truncated,
     ...(aboutPlan ? { aboutPlan } : {}),

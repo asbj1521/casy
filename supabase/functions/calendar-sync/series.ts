@@ -6,6 +6,7 @@
  * decides; this reads and writes). Each series at most about hourly.
  */
 import { groupBusy } from "../groups/busy.ts";
+import { sharesOf } from "../_shared/calendarShares.ts";
 import { currentDate } from "../_shared/events.ts";
 import {
   cantMake,
@@ -148,16 +149,22 @@ async function watchOne(db: Db, series: SeriesRow, now: number): Promise<void> {
     if (weekErr) throw weekErr;
     if (news === "cancelled") rewrite = true;
     if (!news) continue;
-    // Everyone invited hears of it; a week with a clash names who can't.
-    const names = cant.map((id) => nameOf.get(id) || "").filter((n) => n);
+    // Everyone invited hears of it; a week with a clash names who can't, but only to
+    // their friends (#334). To anyone else it is someone.
+    const named = async (to: string) => {
+      const shares = await sharesOf(db, to);
+      const seen = cant.filter((id) => id === to || shares.get(id) === "on");
+      return joinNames(seen.map((id) => nameOf.get(id) || "").filter((n) => n));
+    };
+    const names = await Promise.all(invited.map((id) => (news === "clash" ? named(id) : null)));
     const { error: pushErr } = await db.from("push_queue").insert(
-      invited.map((profileId) => ({
+      invited.map((profileId, i) => ({
         profile_id: profileId,
         kind: "event_changed",
         topic: news === "cancelled" ? "week_cancelled" : "week_clash",
         proposal_id: series.id,
         group_id: series.group_id,
-        actor_name: news === "clash" ? joinNames(names) : null,
+        actor_name: names[i],
         week_at: startsAt,
       })),
     );

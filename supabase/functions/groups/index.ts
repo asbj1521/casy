@@ -50,7 +50,7 @@ import {
   previewFriendLink,
   removeFriend,
 } from "./friends.ts";
-import { answerShare, askToShare, stopSharing, visibleTo } from "../_shared/calendarShares.ts";
+import { answerShare, askToShare, countedFor, stopSharing } from "../_shared/calendarShares.ts";
 import { allowedFrontends, inviteFrontend } from "../_shared/frontend.ts";
 import { claimStaleConnections, freshForMs, refreshTargets } from "../_shared/groupRefresh.ts";
 import { wakePhones } from "../_shared/phoneWakes.ts";
@@ -537,7 +537,7 @@ serve("groups", async (req, body) => {
     // deadline; slower syncs finish after it. Says nothing about whose.
     case "refresh": {
       const asked = await whoseTime(db, body, profileId);
-      const memberIds = await visibleTo(db, profileId, asked.groupId, asked.memberIds);
+      const memberIds = await countedFor(db, profileId, asked.groupId, asked.memberIds);
       const key = encryptionKeyFromEnv();
       const due = await claimStaleConnections(db, memberIds, freshForMs(body.freshForSeconds));
       const [{ complete, synced, rest }, woken] = await Promise.all([
@@ -558,7 +558,7 @@ serve("groups", async (req, body) => {
 /**
  * Whose time `busy` and `refresh` are about: a group's members, or you and the people
  * picked in the shared calendar (#306, `profileIds`), who needn't share a group. Being
- * asked about says nothing: visibleTo decides whose is read.
+ * asked about says nothing: countedFor and visibleTo decide whose is read.
  */
 async function whoseTime(
   db: Db,

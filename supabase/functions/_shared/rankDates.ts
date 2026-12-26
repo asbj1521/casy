@@ -25,7 +25,7 @@ import { winterWeekOf } from "./schoolHolidays.ts";
 import { storedTimes } from "./namedTime.ts";
 import { statesById, storedStates } from "./ruleStates.ts";
 import type { Db } from "./supabaseAdmin.ts";
-import { visibleTo } from "./calendarShares.ts";
+import { countedFor } from "./calendarShares.ts";
 
 /** Every member of a group, for an event that doesn't name who it is for. */
 export async function groupMemberIds(db: Db, groupId: string): Promise<string[]> {
@@ -167,6 +167,7 @@ async function freeOn(
   const { busy, connected } = await groupBusy(db, groupId, memberIds, from, to, {
     ...made,
     seenBy: made?.by,
+    inside: true,
   });
   return dates.map(({ start, end }) => {
     const all: [number, number][] = [[start - 86_400_000, end + 86_400_000]];
@@ -204,9 +205,9 @@ export async function scoreDates(
     made?: { by: string; plan: Plan | null };
   },
 ): Promise<{ scores: number[]; counted: number }> {
-  // In a plan with friends (#306), only of those who share with whoever plans.
+  // In a plan with friends (#306), only of whoever plans and their friends.
   const members = args.made
-    ? await visibleTo(db, args.made.by, args.groupId, args.members)
+    ? await countedFor(db, args.made.by, args.groupId, args.members)
     : args.members;
   const [facts, wishes] = await Promise.all([
     factsOfMembers(db, members),

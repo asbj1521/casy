@@ -226,8 +226,10 @@ Deno.test("someone who isn't in it can't see that those who are on are busy then
     ],
     event_proposal_dates: [evening],
   };
-  const { db } = fakeDb({
+  const yes = { asked_at: evening.starts_at, agreed_at: evening.starts_at, declined_at: null };
+  const tables = (friends: boolean) => ({
     friend_groups: [{ hidden: false }],
+    calendar_shares: friends ? [{ a: ana, b: bo, asked_by: ana, ...yes }] : [],
     group_members: [ana, bo].map((profile_id) => ({ profile_id, group_id: G })),
     blind_dates: [{ id: B }],
     event_proposals: [event],
@@ -260,17 +262,18 @@ Deno.test("someone who isn't in it can't see that those who are on are busy then
       },
     ],
   });
-  const anasTime = async (seenBy?: string) =>
-    (
-      await groupBusy(db, G, [ana, bo], new Date(sunday), new Date(sunday + 14 * 24 * HOUR), {
-        seenBy,
-      })
-    ).busy[ana].map((b) => Date.parse(b.start));
+  const range = [new Date(sunday), new Date(sunday + 14 * 24 * HOUR)] as const;
+  const starts = (blocks: { start: string }[]) => blocks.map((b) => Date.parse(b.start));
+  const answer = (friends: boolean, seenBy?: string) =>
+    groupBusy(fakeDb(tables(friends)).db, G, [ana, bo], ...range, { seenBy });
   const [dentist, date] = [Date.parse("2027-01-07T08:00:00Z"), Date.parse("2027-01-08T16:00:00Z")];
-  assertEquals(await anasTime(bo), [dentist]);
+  // As a friend, and among those whose time counts without a name (#334).
+  assertEquals(starts((await answer(true, bo)).busy[ana]), [dentist]);
+  const stranger = await answer(false, bo);
+  assertEquals([stranger.busy[ana], stranger.others!.map(starts)], [[], [[dentist]]]);
   // Ana herself, and our own search for the group, know.
-  assert((await anasTime(ana)).includes(date));
-  assert((await anasTime()).includes(date));
+  assert(starts((await answer(false, ana)).busy[ana]).includes(date));
+  assert(starts((await answer(false)).busy[ana]).includes(date));
 });
 
 Deno.test("two who are on make it an event; one alone never does", async () => {

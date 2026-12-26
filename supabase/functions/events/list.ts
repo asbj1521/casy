@@ -6,6 +6,7 @@ import { cleanProfile } from "../_shared/profileAi.ts";
 import { type Db } from "../_shared/supabaseAdmin.ts";
 import { type Ready, readyYes } from "./readyYes.ts";
 import { ruleNotes, RULES, type RulesRow } from "./ruleNotes.ts";
+import { sharesOf } from "../_shared/calendarShares.ts";
 import { NO_NAME, shownName, type Lang } from "../_shared/i18n.ts";
 
 /** How many events the list returns, newest first. Plenty for a person's groups. */
@@ -111,7 +112,7 @@ export async function listEvents(
   // Whether Casy put each event into the caller's own calendar, and what else
   // is only theirs: none needs another, so all are asked at once. Every accept
   // and decline waits on this list.
-  const [writes, reasons, own] = await Promise.all([
+  const [writes, reasons, own, shares] = await Promise.all([
     db
       .from("calendar_event_writes")
       .select("proposal_id, wanted, added, last_error, gone_at, on_phone")
@@ -125,6 +126,10 @@ export async function listEvents(
     ),
     // Your own rules, for the notes and the yes that is ready below.
     db.from("personal_rules").select(RULES).eq("profile_id", profileId).maybeSingle(),
+    // Who can't make a week comes from their calendar, so only friends are named (#334).
+    proposals.some((p) => p.event_series_weeks.some((w) => w.cant.length > 0))
+      ? sharesOf(db, profileId)
+      : null,
   ]);
   if (own.error) throw own.error;
   const mine = own.data as unknown as RulesRow | null;
@@ -260,13 +265,29 @@ export async function listEvents(
               .map((w) => ({
                 start: w.starts_at,
                 end: w.ends_at,
-                cant: w.cant.map((id) => nameOf(id)),
+                cant: cantNames(
+                  w.cant,
+                  (id) => id === profileId || shares?.get(id) === "on",
+                  nameOf,
+                  lang,
+                ),
                 cancelled: w.cancelled,
               })),
           }
         : {}),
     };
   });
+}
+
+/** Who can't make a week: friends by name, and one "someone" for however many others there are. */
+export function cantNames(
+  cant: string[],
+  isShown: (id: string) => boolean,
+  nameOf: (id: string) => string,
+  lang: Lang,
+): string[] {
+  const named = cant.filter(isShown).map(nameOf);
+  return named.length === cant.length ? named : [...named, shownName(NO_NAME, lang)];
 }
 
 /**
