@@ -22,7 +22,7 @@ const link = (to: string, label: string) => (
 
 const da: LegalCopy = {
   title: "Hjælp og kontakt",
-  updated: "Senest opdateret 23. oktober 2026",
+  updated: "Senest opdateret 26. december 2026",
   sections: [
     {
       title: "Skriv til os",
@@ -61,14 +61,15 @@ const da: LegalCopy = {
       ),
     },
     {
-      title: "Invitationer og grupper",
+      title: "Venner og grupper",
       body: (
         <p>
-          Du kan invitere fra dine kontakter, med et link eller med en QR-kode, som du finder under
+          Søg efter et navn under Profil, Venner, og tryk Tilføj. Siger de ja, er I venner, og så
+          kan du føje dem til dine grupper med det samme. Er nogen ikke i appen endnu, kan du
+          invitere dem fra dine kontakter, med et link eller med en QR-kode, som du finder under
           Invitér folk i gruppen. Et link virker i 7 dage. Åbner et link i Safari i stedet for i
           appen, kan du blive medlem på siden, og gruppen er i appen, når du er logget ind med den
-          samme konto. Forlader du en gruppe, holder de andre op med at se noget om dig med det
-          samme.
+          samme konto. Du kan forlade en gruppe når som helst.
         </p>
       ),
     },
@@ -76,8 +77,10 @@ const da: LegalCopy = {
       title: "Hvad kan de andre se?",
       body: (
         <p>
-          Dem i dine grupper kan se dit navn og hvornår du er optaget, aldrig hvad dine aftaler
-          hedder, og aldrig din e-mailadresse. Alt om, hvad vi gemmer, står i{" "}
+          Alle kan søge efter dit navn og se dit navn og billede. Kun dine venner kan se, hvornår du
+          er optaget. I en gruppe tæller din kalender med, når nogen finder en dag, men dem, der
+          ikke er dine venner, ser ikke hvornår du er optaget. Ingen kan se, hvad dine aftaler
+          hedder, eller din e-mailadresse. Alt om, hvad vi gemmer, står i{" "}
           {link("/privacy", "privatlivspolitikken")}, og under Profil, Dine data kan du se det og
           hente en kopi.
         </p>
@@ -87,10 +90,11 @@ const da: LegalCopy = {
       title: "Rapportér og bloker",
       body: (
         <p>
-          Er der noget i en gruppe eller en aftale, som ikke er i orden, så brug Rapportér eller
-          bloker i gruppen eller Rapportér på aftalen. Den, du rapporterer, får ikke at vide, at det
-          var dig. Du kan blokere en person, så de ikke kan invitere dig til flere grupper, og
-          fjerne blokeringen igen under Dine data.
+          Er der noget i en gruppe, en aftale eller en venneanmodning, som ikke er i orden, så brug
+          Rapportér eller bloker der, eller Rapportér på aftalen. Den, du rapporterer, får ikke at
+          vide, at det var dig. Du kan blokere en person, så de ikke kan finde dig, spørge om I skal
+          være venner eller invitere dig til flere grupper, og fjerne blokeringen igen under Dine
+          data.
         </p>
       ),
     },
@@ -118,7 +122,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Help and contact",
-  updated: "Last updated 23 October 2026",
+  updated: "Last updated 26 December 2026",
   sections: [
     {
       title: "Write to us",
@@ -156,14 +160,15 @@ const en: LegalCopy = {
       ),
     },
     {
-      title: "Invitations and groups",
+      title: "Friends and groups",
       body: (
         <p>
-          You can invite from your contacts, with a link or with a QR code, which you find under
-          Invite people in the group. A link works for 7 days. If a link opens in Safari instead of
-          the app, you can join on the page, and the group is in the app when you are signed in with
-          the same account. If you leave a group, the others stop seeing anything about you straight
-          away.
+          Search for a name under Profile, Friends, and tap Add. If they say yes, you are friends,
+          and then you can add them to your groups right away. If someone isn&apos;t in the app yet,
+          you can invite them from your contacts, with a link or with a QR code, which you find
+          under Invite people in the group. A link works for 7 days. If a link opens in Safari
+          instead of the app, you can join on the page, and the group is in the app when you are
+          signed in with the same account. You can leave a group at any time.
         </p>
       ),
     },
@@ -171,8 +176,10 @@ const en: LegalCopy = {
       title: "What can the others see?",
       body: (
         <p>
-          People in your groups can see your name and when you are busy, never what your events are
-          called, and never your email address. Everything about what we store is in the{" "}
+          Anyone can search for your name and see your name and picture. Only your friends can see
+          when you are busy. In a group your calendar counts when someone looks for a day, but those
+          who aren&apos;t your friends don&apos;t see when you are busy. Nobody can see what your
+          events are called, or your email address. Everything about what we store is in the{" "}
           {link("/privacy", "privacy policy")}, and under Profile, Your data you can see it and
           download a copy.
         </p>
@@ -182,9 +189,10 @@ const en: LegalCopy = {
       title: "Report and block",
       body: (
         <p>
-          If something in a group or an event isn&apos;t right, use Report or block in the group, or
-          Report on the event. Whoever you report is not told it was you. You can block a person so
-          they can&apos;t invite you to more groups, and remove the block again under Your data.
+          If something in a group, an event or a friend request isn&apos;t right, use Report or
+          block there, or Report on the event. Whoever you report is not told it was you. You can
+          block a person so they can&apos;t find you, ask to be friends or invite you to more
+          groups, and remove the block again under Your data.
         </p>
       ),
     },

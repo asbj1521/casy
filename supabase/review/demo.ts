@@ -1,6 +1,6 @@
 /**
  * Rebuild the App Review demo world (#142) on the live project: three
- * made-up accounts (plan.ts), each with a sample calendar link, one group,
+ * made-up accounts (plan.ts), friends with each other, each with a sample calendar link, one group,
  * one vote waiting for the reviewer and one event already agreed. Run by the
  * owner before each submission, since reviewers delete accounts, vote and
  * leave groups, and every update is reviewed again:
@@ -240,7 +240,16 @@ async function main() {
   const token = invite.url.split("/join/")[1];
   if (!token) throw new DemoError(`The invite link looks wrong: ${invite.url}`);
   for (const p of [sara, jonas]) await fn(env, p, "groups", { action: "join", token });
-  console.log(`Made the group "${GROUP.name}" with all three`);
+  // Friends, or nobody sees when the others are busy (#334): both ask, and the second is the yes.
+  for (const [a, b] of [
+    [alex, sara],
+    [alex, jonas],
+    [sara, jonas],
+  ]) {
+    await fn(env, a, "groups", { action: "share-ask", profileId: b.id });
+    await fn(env, b, "groups", { action: "share-ask", profileId: a.id });
+  }
+  console.log(`Made the group "${GROUP.name}" with all three, who are friends`);
 
   const now = Date.now();
 

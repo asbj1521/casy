@@ -28,7 +28,7 @@ const link = (to: string, label: string) => (
 
 const da: LegalCopy = {
   title: "Vilkår for brug",
-  updated: "Senest opdateret 13. november 2026",
+  updated: "Senest opdateret 26. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -92,8 +92,9 @@ const da: LegalCopy = {
         <p>
           Du skriver selv navne på grupper og aftaler og dit eget navn. Hold dem venlige og lovlige,
           og skriv ikke andres private oplysninger i dem. Det, du skriver, kan ses af dem, det er
-          til, som de andre i gruppen. Du ejer stadig det, du skriver. Du giver os lov til at gemme
-          og vise det til dem, det er til, og kun for at drive tjenesten.
+          til, som de andre i gruppen. Dit navn og billede kan ses af alle med en konto, der søger
+          efter dig. Du ejer stadig det, du skriver. Du giver os lov til at gemme og vise det til
+          dem, det er til, og kun for at drive tjenesten.
         </p>
       ),
     },
@@ -108,16 +109,17 @@ const da: LegalCopy = {
               en anden, der ikke vil være med;
             </li>
             <li>
-              sende invitationer eller aftaler til folk, der ikke vil have dem, eller bruge
-              tjenesten til at chikanere, true eller narre nogen;
+              sende venneanmodninger, invitationer eller aftaler til folk, der ikke vil have dem,
+              eller bruge tjenesten til at chikanere, true eller narre nogen;
             </li>
             <li>
-              slå e-mailadresser op for at finde ud af, hvem der bruger tjenesten, eller invitere
-              folk i stor stil;
+              slå e-mailadresser op eller søge på navne for at finde ud af, hvem der bruger
+              tjenesten, eller invitere folk i stor stil;
             </li>
             <li>
               prøve at komme til data, der ikke er dine, ødelægge eller overbelaste tjenesten eller
-              komme uden om dens grænser, som hvor mange du kan invitere om dagen;
+              komme uden om dens grænser, som hvor mange du kan invitere, spørge eller søge efter om
+              dagen;
             </li>
             <li>
               bruge automatiske værktøjer til at bruge tjenesten eller kopiere indhold fra den;
@@ -126,9 +128,10 @@ const da: LegalCopy = {
           </ul>
           <p>
             Vi har nultolerance over for stødende indhold og krænkende brugere. Ser du noget i
-            tjenesten, der ikke er i orden, kan du rapportere det fra gruppen eller aftalen og
-            blokere den, der står bag. Vi kigger på hver rapport inden for 24 timer og kan fjerne
-            indhold, grupper eller konti, der bryder disse vilkår (se Når en konto slutter).
+            tjenesten, der ikke er i orden, kan du rapportere det fra gruppen, aftalen eller
+            venneanmodningen og blokere den, der står bag. Vi kigger på hver rapport inden for 24
+            timer og kan fjerne indhold, grupper eller konti, der bryder disse vilkår (se Når en
+            konto slutter).
           </p>
         </>
       ),
@@ -297,7 +300,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Terms of service",
-  updated: "Last updated 13 November 2026",
+  updated: "Last updated 26 December 2026",
   sections: [
     {
       title: "In short",
@@ -360,9 +363,9 @@ const en: LegalCopy = {
         <p>
           You write the names of groups and events, and your own name. Keep them friendly and
           lawful, and do not put other people&apos;s private information in them. What you write can
-          be seen by the people it is for, such as the others in the group. You still own what you
-          write. You allow us to store it and show it to the people it is for, only to run the
-          service.
+          be seen by the people it is for, such as the others in the group. Your name and picture
+          can be seen by anyone with an account who searches for you. You still own what you write.
+          You allow us to store it and show it to the people it is for, only to run the service.
         </p>
       ),
     },
@@ -377,24 +380,26 @@ const en: LegalCopy = {
               someone else who does not want to be in it;
             </li>
             <li>
-              send invitations or events to people who do not want them, or use the service to
-              harass, threaten or deceive anyone;
+              send friend requests, invitations or events to people who do not want them, or use the
+              service to harass, threaten or deceive anyone;
             </li>
             <li>
-              look up email addresses to find out who uses the service, or invite people in bulk;
+              look up email addresses or search for names to find out who uses the service, or
+              invite people in bulk;
             </li>
             <li>
               try to get at data that is not yours, break or overload the service, or get around its
-              limits, such as how many people you can invite in a day;
+              limits, such as how many people you can invite, ask or search for in a day;
             </li>
             <li>use automated tools to use the service or copy content from it;</li>
             <li>break the law with the service.</li>
           </ul>
           <p>
             We have zero tolerance for objectionable content and abusive users. If you see something
-            in the service that isn&apos;t right, you can report it from the group or the event and
-            block whoever is behind it. We look at every report within 24 hours and can remove
-            content, groups or accounts that break these terms (see When an account ends).
+            in the service that isn&apos;t right, you can report it from the group, the event or the
+            friend request and block whoever is behind it. We look at every report within 24 hours
+            and can remove content, groups or accounts that break these terms (see When an account
+            ends).
           </p>
         </>
       ),

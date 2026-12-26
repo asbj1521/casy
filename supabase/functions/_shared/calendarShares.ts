@@ -83,15 +83,20 @@ async function shareRow(db: Db, me: string, other: string): Promise<ShareRow | n
   return data as ShareRow | null;
 }
 
-/** Everyone you share with, have asked or are asked by, by their id. */
-export async function sharesOf(db: Db, me: string, now = Date.now()): Promise<Map<string, Share>> {
+/** Every pair `me` is in, also those they aren't shown: only for `sharesOf` and their own copy (myData). */
+export async function shareRowsOf(db: Db, me: string): Promise<ShareRow[]> {
   const { data, error } = await db
     .from("calendar_shares")
     .select(COLUMNS)
     .or(`a.eq.${me},b.eq.${me}`);
   if (error) throw error;
+  return data as ShareRow[];
+}
+
+/** Everyone you share with, have asked or are asked by, by their id. */
+export async function sharesOf(db: Db, me: string, now = Date.now()): Promise<Map<string, Share>> {
   const out = new Map<string, Share>();
-  for (const row of data as ShareRow[]) {
+  for (const row of await shareRowsOf(db, me)) {
     const share = shareFor(row, me, now);
     if (share) out.set(row.a === me ? row.b : row.a, share);
   }

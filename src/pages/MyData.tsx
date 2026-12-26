@@ -189,6 +189,9 @@ function AccountPart({ data }: { data: MyData }) {
         value={account.name ?? w.nameNotYet}
         detail={account.name ? (account.nameIsCustom ? w.nameCustom : w.nameFromLogin) : undefined}
       />
+      {account.findableSince && (
+        <Fact label={t.friends.findableInData} value={day(account.findableSince, lang)} />
+      )}
       <Fact label={w.picture} value={account.picture ? w.pictureKept : w.pictureNone} />
       <Fact
         label={w.signIn}
@@ -374,6 +377,12 @@ function GroupsPart({ data }: { data: MyData }) {
           label={t.friends.asksInData}
           value={data.calendarShares!.asked + data.calendarShares!.asking}
         />
+      )}
+      {(data.peopleSearches ?? 0) > 0 && (
+        <Fact label={t.friends.searchesInData} value={data.peopleSearches} />
+      )}
+      {(data.groupsLeft?.count ?? 0) > 0 && (
+        <Fact label={t.friends.leftInData} value={data.groupsLeft!.count} />
       )}
       {(data.blindDates?.count ?? 0) > 0 && (
         <Fact label={t.blind.inData} value={data.blindDates!.count} />

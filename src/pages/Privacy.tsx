@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 25. december 2026",
+  updated: "Senest opdateret 26. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -34,12 +34,15 @@ const da: LegalCopy = {
           gemmer vi kun, hvornår du er optaget: aldrig titler, steder, noter eller gæster i dine
           aftaler. I iPhone-appen kan du selv se dem i din kalender, men de bliver på telefonen. Vi
           skriver kun i din kalender, når du beder om det: så lægger den aftaler, din gruppe er
-          blevet enige om, i den kalender, du har valgt som primær. Dine data bliver ikke solgt,
-          ikke brugt til reklamer og ikke delt med nogen uden for tjenesten. Med dit ja kan AI'en
-          læse navnene på dine kalendere og, i iPhone-appen, titlerne på dine aftaler: de sendes til
-          Anthropic, men gemmes ikke hos os (se AI). Vi gemmer kun, hvornår dine vigtige aftaler
-          starter, og hvor vigtige de er, så datoer kan rangeres for din gruppe, og vores gæt på,
-          hvor meget dine heldagsaftaler fylder, begge dele uden titel.
+          blevet enige om, i den kalender, du har valgt som primær. Alle med en konto kan søge efter
+          dit navn og se dit navn og billede, men kun dine venner kan se, hvornår du er optaget. I
+          en gruppe tæller din kalender med for alle, også dem, der ikke er dine venner, men uden
+          dit navn (se Det kan dine grupper og venner se). Dine data bliver ikke solgt, ikke brugt
+          til reklamer og ikke delt med nogen uden for tjenesten. Med dit ja kan AI'en læse navnene
+          på dine kalendere og, i iPhone-appen, titlerne på dine aftaler: de sendes til Anthropic,
+          men gemmes ikke hos os (se AI). Vi gemmer kun, hvornår dine vigtige aftaler starter, og
+          hvor vigtige de er, så datoer kan rangeres for din gruppe, og vores gæt på, hvor meget
+          dine heldagsaftaler fylder, begge dele uden titel.
         </p>
       ),
     },
@@ -54,13 +57,15 @@ const da: LegalCopy = {
               Skjuler du din e-mail, når du logger ind med Apple, får vi kun den adresse, Apple
               videresender fra. Logger du ind med din e-mail og ikke har valgt et navn, bruger vi
               delen af din e-mailadresse før @. Og det sprog, du bruger appen på, så e-mails fra os
-              kommer på det sprog.
+              kommer på det sprog. Vi gemmer også, hvornår vi fortalte dig, at andre kan finde dig
+              på dit navn: først fra da af kan folk, du ikke kender, det.
             </li>
             <li>
               <Term>Dit profilbillede:</Term> hvis du vælger et. Det gøres til et lille kvadrat på
               din telefon, før det sendes, og det, et kamera gemmer i et billede, som hvor det er
-              taget, kommer ikke med. Dine grupper kan se det. Det gemmes, til du skifter det eller
-              fjerner det, og slettes med din konto.
+              taget, kommer ikke med. Dine grupper, dine venner og alle, der søger efter dit navn,
+              kan se det. Det gemmes, til du skifter det eller fjerner det, og slettes med din
+              konto.
             </li>
             <li>
               <Term>Gruppebilleder:</Term> et billede, et medlem har valgt til en gruppe, lavet på
@@ -89,19 +94,27 @@ const da: LegalCopy = {
             <li>
               <Term>Grupper:</Term> navnet på hver gruppe, du er med i, den korte beskrivelse af,
               hvad gruppen er til, hvis nogen har skrevet en, hvem der ellers er med, hvem der
-              lavede den, og de invitationslinks, der er lavet til den. Hvem du har været i en
-              gruppe med, eller er blevet venner med gennem et link, så I kan invitere hinanden,
-              også når gruppen er væk, indtil en af jer fjerner den anden. Hvilke venner du deler
-              kalender med, og hvem der har spurgt hvem om det, hvornår, og om der er svaret. For et
-              venskabslink også, om det gælder jeres kalendere, og om nogen har brugt det til det.
-              Invitationslinks gemmes som et fingeraftryk, der ikke kan laves om til et link, der
-              virker. Invitationer til grupper: hvem der inviterede hvem, og om invitationen stadig
-              er åben eller blev afslået. Slår du en e-mailadresse op for at invitere nogen, noterer
-              vi kun, at du gjorde det, så der kan sættes en grænse for, hvor mange du kan slå op om
-              dagen. Adressen gemmes ikke. Den, der har et invitationslink, kan uden at logge ind se
-              gruppens navn og beskrivelse, hvor mange der er med, navnet på den, der lavede linket,
-              og gruppens billede eller, uden et, billedet af den, der lavede linket. Den, der har
-              et venskabslink, kan uden at logge ind se navnet og billedet på den, der lavede det.
+              lavede den, og de invitationslinks, der er lavet til den. Har en ven føjet dig til
+              gruppen, gemmer vi hvem. Forlader du en gruppe, husker vi det, så dine venner ikke kan
+              føje dig til den igen uden at spørge. Invitationslinks gemmes som et fingeraftryk, der
+              ikke kan laves om til et link, der virker. Invitationer til grupper: hvem der
+              inviterede hvem, og om invitationen stadig er åben eller blev afslået. Slår du en
+              e-mailadresse op for at invitere nogen, noterer vi kun, at du gjorde det, så der kan
+              sættes en grænse for, hvor mange du kan slå op om dagen. Adressen gemmes ikke. Den,
+              der har et invitationslink, kan uden at logge ind se gruppens navn og beskrivelse,
+              hvor mange der er med, navnet på den, der lavede linket, og gruppens billede eller,
+              uden et, billedet af den, der lavede linket.
+            </li>
+            <li>
+              <Term>Venner:</Term> hvem dine venner er, og siden hvornår. Venneanmodninger: hvem der
+              har spurgt hvem, hvornår, om der er svaret, om den er trukket tilbage, og den gruppe,
+              den gælder, hvis der er en. Hvem du har været i en gruppe med eller været venner med
+              gennem et link, så I kan finde hinanden igen, også når gruppen er væk, indtil en af
+              jer fjerner den anden. For et venskabslink, om et ja til det gør jer til venner med
+              det samme, og om nogen har brugt det til det. Den, der har et venskabslink, kan uden
+              at logge ind se navnet og billedet på den, der lavede det. Når du søger efter nogen,
+              gemmer vi kun, hvor mange gange du har søgt den dag, så der kan sættes en grænse. Hvad
+              du søgte efter, gemmer vi ikke.
             </li>
             <li>
               <Term>Foreslåede aftaler:</Term> aftaler foreslået i dine grupper: hvilken slags
@@ -129,7 +142,7 @@ const da: LegalCopy = {
               hvornår det starter og slutter, om du er væk eller optaget, og den kategori og
               prioritet, du har givet det. Den sætning, du skrev eller sagde, gemmes ikke (se AI).
               Lægger du det i en kalender på telefonen i stedet, gemmer vi intet: det står kun der.
-              Dine grupper kan se, at du ikke kan i de tidsrum, men aldrig overskriften.
+              Dine venner kan se, at du ikke kan i de tidsrum, men aldrig overskriften.
             </li>
             <li>
               <Term>Genveje:</Term> planer, du har gemt for at planlægge dem igen med et tryk:
@@ -141,7 +154,7 @@ const da: LegalCopy = {
               <Term>Dine regler:</Term> de regler, du har sat for din tid i appen, som &quot;ikke
               før kl. 10 i weekenden&quot; eller &quot;højst to aftaler om ugen&quot;, og om hver er
               &quot;aldrig&quot;, &quot;helst ikke&quot; eller &quot;helst&quot;. En regel kan
-              handle om en af dine grupper eller en person i dem; det ser kun du. Dine grupper kan
+              handle om en af dine grupper eller en person i dem; det ser kun du. Dine venner kan
               se, at du ikke kan i de tidsrum, reglerne giver, men aldrig selve reglerne, og siger
               du &quot;helst&quot;, tæller det med i rækkefølgen af datoerne, uden at nogen kan se,
               hvis ønske det er. Det samme gælder de tider, du har sagt, du kan trods din kalender,
@@ -157,7 +170,7 @@ const da: LegalCopy = {
               regler kan spørge til, som &quot;jeg har børnene&quot; i lige uger eller
               &quot;eksamen&quot; fra den 10. til den 20. januar: navnet, du giver den, og dagene.
               Den kan handle om din familie eller dit helbred, hvis du skriver det. Det bestemmer
-              du, og at du gemmer den, er dit ja til, at vi har den. Kun du kan se den; dine grupper
+              du, og at du gemmer den, er dit ja til, at vi har den. Kun du kan se den; dine venner
               ser højst, at du ikke kan. Vi sletter dage, der er gået, og hele perioden, når dens
               dage er gået, og ingen af dine regler bruger den. Du kan slette den når som helst i
               Dine regler.
@@ -243,7 +256,8 @@ const da: LegalCopy = {
               drejer sig om (en gruppe, en aftale eller et medlem), grunden, din note og en kopi af
               den tekst, du rapporterede, som den stod hos os. Den, du rapporterer, får ikke at
               vide, at det var dig. Blokerer du nogen, gemmer vi hvem og hvornår, så deres
-              invitationer ikke når dig.
+              invitationer og venneanmodninger ikke når dig, og ingen af jer finder den anden, når I
+              søger.
             </li>
             <li>
               <Term>Adgangsoplysninger:</Term> det, der skal til for at holde dine kalendere
@@ -256,11 +270,11 @@ const da: LegalCopy = {
               <Term>Notifikationer:</Term> slår du notifikationer til i iPhone-appen, gemmer vi
               telefonens nøgle fra Apple, som beskederne sendes til, det sprog de skrives på, og de
               slags beskeder, du har slået fra. Beskeden selv gemmes ikke, når den er sendt. Den kan
-              nævne navnene på en aftale, en gruppe og den, der foreslog noget, og den sendes gennem
-              Apples notifikationstjeneste. Har du forbundet telefonens kalendere, gemmer vi også
-              telefonens nøgle sammen med dem, selv om du ikke har slået notifikationer til. Med den
-              kan vi kun vække appen, så den sender dine optagede tidsrum: det vises ikke på
-              telefonen.
+              nævne navnene på en aftale, en gruppe og den, der foreslog noget, vil være venner
+              eller føjede dig til en gruppe, og den sendes gennem Apples notifikationstjeneste. Har
+              du forbundet telefonens kalendere, gemmer vi også telefonens nøgle sammen med dem,
+              selv om du ikke har slået notifikationer til. Med den kan vi kun vække appen, så den
+              sender dine optagede tidsrum: det vises ikke på telefonen.
             </li>
           </ul>
           <p className="mt-3">
@@ -283,15 +297,15 @@ const da: LegalCopy = {
       body: (
         <>
           <p>
-            Optagede tidsrum bruges kun til at vise, hvornår du, dine grupper og de venner, du deler
-            kalender med, er ledige, og til at foreslå tidspunkter. Vi opdaterer dem cirka en gang i
-            timen, og igen, når nogen, der må se dem, planlægger en aftale med dig eller ser jeres
-            kalendere sammen, så de passer. Telefonens kalendere sender iPhone-appen selv, når du
-            åbner den, når kalenderne ændrer sig, mens den er åben, og ind imellem i baggrunden, når
-            iPhonen tillader det. Er de ikke friske, når nogen planlægger med dig, vækker vi appen,
-            så den sender dem igen, og er de mere end to dage gamle, beder vi dig åbne den, hvis du
-            har slået notifikationer til. Til det får telefonen sin egen nøgle, som kun kan opdatere
-            telefonens optagede tidsrum.
+            Optagede tidsrum bruges kun til at vise dig og dine venner, hvornår I er ledige, og til
+            at finde tidspunkter, der passer dig og dem, du er i gruppe med. Vi opdaterer dem cirka
+            en gang i timen, og igen, når nogen i en af dine grupper eller en ven planlægger med dig
+            eller ser jeres kalendere sammen, så de passer. Telefonens kalendere sender iPhone-appen
+            selv, når du åbner den, når kalenderne ændrer sig, mens den er åben, og ind imellem i
+            baggrunden, når iPhonen tillader det. Er de ikke friske, når nogen planlægger med dig,
+            vækker vi appen, så den sender dem igen, og er de mere end to dage gamle, beder vi dig
+            åbne den, hvis du har slået notifikationer til. Til det får telefonen sin egen nøgle,
+            som kun kan opdatere telefonens optagede tidsrum.
           </p>
           <p>
             Har du valgt en primær kalender, bruger vi din adgang til den til at lægge aftaler, I er
@@ -490,38 +504,72 @@ const da: LegalCopy = {
       body: (
         <>
           <p>
-            Når du er med i en gruppe, kan de andre medlemmer se dit navn, og hvornår du er optaget.
-            Det er hele pointen med en gruppe: vi kan ikke finde et tidspunkt, der passer alle, uden
-            det. Optagede tidsrum vises som tidsintervaller og om et tidsrum kom fra en kalender, du
-            har markeret som arbejde eller skole, eller som en, du kan springe over eller aldrig
-            springer over. Det er det, der lader os skelne mellem "kunne tage fri" og "ikke muligt".
-            Er vi i tvivl om en heldagsaftale, kan den, der planlægger, se, at du måske kan, aldrig
+            Alle med en konto kan søge efter dit navn og se dit navn, dit billede og hvor mange
+            venner I har til fælles, så folk, der kender hinanden, kan finde hinanden. Det kan ikke
+            slås fra, men du vælger selv dit navn og billede. En søgning skal være på mindst tre
+            bogstaver eller et helt navn på to og viser højst ti personer. Den viser aldrig, hvem
+            dine venner er, eller hvornår du er optaget. Har du ikke valgt et navn, og fulgte der
+            ikke et med dit login, kan ingen finde dig ved at søge. Har en af jer blokeret den
+            anden, finder I ikke hinanden. Havde du en konto, før det kom til, kan folk, du ikke
+            kender, først finde dig, når vi har fortalt dig om det i appen eller på hjemmesiden.
+          </p>
+          <p>
+            Kun dine venner kan se, hvornår du er optaget. I er venner, når den ene har spurgt, og
+            den anden har sagt ja, eller når den ene har sendt et venskabslink, og den anden har
+            sagt ja på linkets side. Kun den første, der siger ja sådan, bliver ven med det samme.
+            Andre, der får linket, skal spørge. Det gælder altid begge veje: I ser det samme om
+            hinanden. Siger du nej, får den, der spurgte, det ikke at vide, men kan spørge igen
+            efter 30 dage. En anmodning, du selv har sendt, kan du trække tilbage, indtil der er
+            sagt ja. I kan begge stoppe når som helst under Venner, og så ser ingen af jer, hvornår
+            den anden er optaget, fra da af. Det samme sker, når en af jer blokerer den anden.
+          </p>
+          <p>
+            Man bliver ikke venner af at være i en gruppe sammen. Den ene undtagelse er dem, der
+            allerede var i en gruppe sammen, da venner kom til i appen: de kunne se, hvornår
+            hinanden var optaget, i forvejen, og blev venner dengang. Du kan fjerne dem under Venner
+            som alle andre.
+          </p>
+          <p>
+            Dine venner ser optagede tidsrum som tidsintervaller og om et tidsrum kom fra en
+            kalender, du har markeret som arbejde eller skole, eller som en, du kan springe over
+            eller aldrig springer over. Det er det, der lader os skelne mellem "kunne tage fri" og
+            "ikke muligt". Er vi i tvivl om en heldagsaftale, kan de se, at du måske kan, aldrig
             hvad aftalen er. Aftaler, I er blevet enige om i appen, tæller også som optaget for dem,
             der skal med, også i dine andre grupper, men kun som tidsrum, aldrig hvad aftalen er. Er
-            din kalender ikke blevet opdateret i to dage eller mere, kan de også se, hvornår den
-            sidst blev det, så de ved, at noget kan have ændret sig. De samme tidsrum bruger vi til
-            at finde dage til en blind date. En aftale, der kom af en blind date, viser vi ikke for
-            resten af gruppen, heller ikke som optaget tid. Du kan slå Blind date fra for hver
-            gruppe på gruppens side; det valg gemmes på dit medlemskab og slettes med det.
+            din kalender ikke blevet opdateret i to dage eller mere, kan dine venner også se,
+            hvornår den sidst blev det, så de ved, at noget kan have ændret sig.
           </p>
           <p>
-            Medlemmer kan ikke se din e-mailadresse, navnene på dine kalendere (heller ikke dem, du
-            selv har givet dem), hvilke konti du har forbundet eller hvad dine aftaler hedder. Vi
-            gemmer slet ikke titler på aftaler i dine kalendere, så der er intet at afsløre. Én
-            undtagelse: har du logget ind med din e-mail og ikke valgt et navn på din profil, er det
-            navn, medlemmer ser, delen af din e-mailadresse før @ (for eksempel "anna.jensen" for
-            anna.jensen@example.com). Resten af adressen vises aldrig.
+            I en gruppe kan alle se dit navn og dit billede, og alles kalendere tæller med, når en
+            af jer finder en dag, også deres, der ikke er venner. Ellers kan vi ikke finde et
+            tidspunkt, der passer alle. De medlemmer, der ikke er dine venner, viser vi ikke,
+            hvornår du er optaget. De ser kun de dage, vi finder, og hvor mange der kan eller ikke
+            kan, uden dit navn.
           </p>
           <p>
-            En ven, du ikke er i en gruppe med, kan kun se, hvornår du er optaget, hvis I har sagt
-            ja til at dele kalender. Den ene spørger, og den anden svarer, eller den ene sender et
-            venskabslink, og den anden siger ja til det på linkets side. Kun den første, der siger
-            ja sådan, deler kalender med det samme. Andre, der får linket, må spørge. Det gælder
-            altid begge veje: I ser det samme om hinanden, som medlemmer af en gruppe gør. Siger du
-            nej, får den, der spurgte, det ikke at vide. I kan begge stoppe når som helst under
-            Venner, og så ser ingen af jer noget fra da af. Det stopper også, når en af jer fjerner
-            eller blokerer den anden.
+            For at finde dagene sender vi de tidsrum, dine venner ville se, til telefonen eller
+            browseren hos den, der planlægger, uden navn og uden noget, der siger, hvis de er. Er
+            der flere i gruppen, som den, der planlægger, ikke er venner med, kan man ikke se, hvem
+            af dem et tidsrum hører til. Er du den eneste, kan det kun være dit. Appen viser det
+            ikke, men den, der planlægger, kan regne ud, at det var dig, der ikke kunne en dag, og
+            med teknisk viden læse dine optagede tidsrum, som deres telefon får dem. Vil du ikke
+            have det, så forlad gruppen, eller lad være med at forbinde en kalender.
           </p>
+          <p>
+            Vi bruger også alles tidsrum i en gruppe til at finde dage til en blind date. En aftale,
+            der kom af en blind date, viser vi ikke for resten af gruppen, heller ikke som optaget
+            tid. Du kan slå Blind date fra for hver gruppe på gruppens side; det valg gemmes på dit
+            medlemskab og slettes med det.
+          </p>
+          <p>
+            Hverken venner eller medlemmer kan se din e-mailadresse, navnene på dine kalendere
+            (heller ikke dem, du selv har givet dem), hvilke konti du har forbundet eller hvad dine
+            aftaler hedder. Vi gemmer slet ikke titler på aftaler i dine kalendere, så der er intet
+            at afsløre. Én undtagelse: har du logget ind med din e-mail og ikke valgt et navn på din
+            profil, er det navn, medlemmer ser, delen af din e-mailadresse før @ (for eksempel
+            "anna.jensen" for anna.jensen@example.com). Resten af adressen vises aldrig.
+          </p>
+
           <p>
             Har du sagt ja til AI'en, tæller dine vigtige aftaler med, når datoerne i en afstemning
             får en score. De andre i gruppen ser kun scoren for hver dato, aldrig dine aftaler eller
@@ -533,24 +581,37 @@ const da: LegalCopy = {
             (eller, uden et, billedet af den, der lavede linket), og hvor mange medlemmer den har,
             og kan blive medlem, i de syv dage linket virker. Behandl et invitationslink som en
             adresse, du kun sender til dem, du vil have med i gruppen. Når du forlader en gruppe,
-            holder de andre medlemmer op med at se noget om dig fra da af. Den, der lavede en
-            gruppe, kan slette den, hvilket fjerner den for alle medlemmer på én gang.
+            holder de andre medlemmer op med at se noget om dig i den fra da af, og din kalender
+            tæller ikke længere med. Dine venner kan stadig se, hvornår du er optaget, til du
+            fjerner dem. Den, der lavede en gruppe, kan slette den, hvilket fjerner den for alle
+            medlemmer på én gang.
           </p>
           <p>
-            Andre kan også invitere dig til en gruppe inde i appen: folk, du er eller har været i en
-            gruppe med, og alle, der kender den e-mailadresse, du bruger hos os. Du bliver kun
-            medlem, hvis du selv siger ja under Mine grupper. Den, der inviterer dig med e-mail, får
-            ikke at vide, om adressen har en konto hos os, og ser ikke dit navn, før du har sagt ja.
-            Medlemmer af gruppen, der allerede er i en anden gruppe med dig, kan se, at du er
-            inviteret. Siger du nej tak, får ingen besked, og gruppen kan ikke invitere dig igen de
-            næste seks måneder, men du kan stadig blive medlem med et link.
+            En ven kan føje dig til en gruppe uden at spørge først. Slår du notifikationer til, får
+            du besked, vi skriver i gruppen i en uge, hvem der gjorde det, og du kan forlade den når
+            som helst. Har du forladt gruppen før eller sagt nej til den inden for de sidste seks
+            måneder, bliver du spurgt i stedet, og det samme gælder, til vi har fortalt dig, at
+            venner kan det. De andre i gruppen kan se dit navn og billede, så snart du er med.
+          </p>
+          <p>
+            Den, der ikke er din ven, kan kun spørge. Du får en venneanmodning, der viser, hvilken
+            gruppe den gælder, og først når du siger ja, bliver I venner, og du kommer med i
+            gruppen. Alle, der kender den e-mailadresse, du bruger hos os, kan også invitere dig til
+            en gruppe med den, og også her kommer du kun med, hvis du siger ja. Den, der inviterer
+            dig med e-mail, får ikke at vide, om adressen har en konto hos os, og ser ikke dit navn,
+            før du har sagt ja. Medlemmer af gruppen, der kender dig fra en anden gruppe eller er
+            dine venner, kan se, at du er inviteret. Siger du nej tak til en invitation, får ingen
+            besked, og du kan ikke få en ny til den gruppe de næste seks måneder, men du kan stadig
+            blive medlem med et link.
           </p>
           <p>
             Når nogen foreslår en aftale, kan alle i gruppen se den, de datoer, der er tilbudt, dens
             sted og note, og hvad hver enkelt har svaret på hver dato. Siger du nej til en dato, kan
-            de andre se, at du ikke kunne den. Siger du hvorfor, ser kun den, der foreslog aftalen,
-            det. Mens du svarer, viser vi din egen kalender omkring hver dato, men kun for dig, og
-            kun hvornår du er optaget og i hvilken af dine kalendere.
+            de andre se, at du ikke kunne den. Kan du ifølge din kalender ikke en uge af en aftale,
+            der gentages, ser dine venner dit navn, og de andre kun, at nogen ikke kan. Siger du
+            hvorfor, ser kun den, der foreslog aftalen, det. Mens du svarer, viser vi din egen
+            kalender omkring hver dato, men kun for dig, og kun hvornår du er optaget og i hvilken
+            af dine kalendere.
           </p>
         </>
       ),
@@ -619,9 +680,10 @@ const da: LegalCopy = {
             </li>
             <li>invitations- og venskabslinks 30 dage efter, at de er holdt op med at virke;</li>
             <li>
-              spørgsmål om at dele kalender, der ikke blev sagt ja til, 30 dage efter, at de blev
-              stillet;
+              venneanmodninger, der ikke blev sagt ja til, 30 dage efter, at de blev sendt, også
+              dem, der blev afvist eller trukket tilbage;
             </li>
+            <li>hvor mange gange du har søgt efter nogen, natten efter;</li>
             <li>notatet om, at du har slået en e-mailadresse op, efter et døgn;</li>
             <li>koden for en adresse, vi har sendt en login-e-mail til, efter et døgn;</li>
             <li>notatet om dine AI-svar efter 30 dage;</li>
@@ -640,15 +702,17 @@ const da: LegalCopy = {
             <li>oplysningerne om dine vigtige aftaler 30 dage efter, at de sidst blev sendt;</li>
             <li>forsøg på at forbinde en kalender, der aldrig blev færdige, efter 7 dage;</li>
             <li>
-              afslåede invitationer til en gruppe 6 måneder efter, at de blev sendt. Derefter kan
-              gruppen invitere dig igen.
+              afslåede invitationer til en gruppe 6 måneder efter, at de blev sendt. Derefter kan du
+              blive inviteret igen.
             </li>
           </ul>
           <p>
             Optagede tidsrum bliver erstattet, hver gang vi opdaterer dine kalendere, og dækker kun
             fra en uge tilbage til tolv måneder frem. Alt andet, altså din konto, dine
-            kalenderforbindelser, dine grupper, hvem du deler kalender med, og de personer, du har
-            blokeret, gemmes, indtil du selv sletter det eller sletter din konto.
+            kalenderforbindelser, dine grupper, dine venner, hvem du har været i en gruppe med, og
+            de personer, du har blokeret, gemmes, indtil du selv sletter det eller sletter din
+            konto. At du har forladt en gruppe, gemmes, til gruppen slettes, du kommer med i den
+            igen, eller du sletter din konto.
           </p>
           <p>
             Telefonens nøgle til notifikationer gemmes, til du logger ud, Apple melder, at appen er
@@ -678,15 +742,17 @@ const da: LegalCopy = {
           </p>
           <p>
             Forlader du en gruppe, bliver du fjernet med det samme, og de andre medlemmer holder op
-            med at se noget om dig. Var du det sidste medlem, bliver gruppen slettet sammen med dig.
+            med at se noget om dig i den. Det gælder også dine venner, men de er stadig dine venner,
+            til du fjerner dem under Venner. Var du det sidste medlem, bliver gruppen slettet sammen
+            med dig.
           </p>
           <p>
             Vil du slette din konto helt, så gør det under Slet konto på din profil, eller skriv til{" "}
             {mail}. Alt, der hører til den, bliver slettet med det samme: dine kalendere, optagede
-            tidsrum, adgangsoplysninger og gruppemedlemskaber. Grupper, hvor du var det eneste
-            medlem, bliver også slettet. Grupper med andre medlemmer fortsætter uden dig. Loggede du
-            ind med Apple, afbryder vi først dit Apple-login hos Apple, så vi ikke længere står
-            under Log ind med Apple i din Apple-konto.
+            tidsrum, adgangsoplysninger, venner, venneanmodninger og gruppemedlemskaber. Grupper,
+            hvor du var det eneste medlem, bliver også slettet. Grupper med andre medlemmer
+            fortsætter uden dig. Loggede du ind med Apple, afbryder vi først dit Apple-login hos
+            Apple, så vi ikke længere står under Log ind med Apple i din Apple-konto.
           </p>
         </>
       ),
@@ -705,7 +771,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 25 December 2026",
+  updated: "Last updated 26 December 2026",
   sections: [
     {
       title: "In short",
@@ -715,12 +781,15 @@ const en: LegalCopy = {
           when you are busy: never the titles, places, notes or guests of your events. In the iPhone
           app you can see them yourself in your calendar, but they stay on the phone. We only write
           to your calendar when you ask us to: we then add events your group has agreed on to the
-          calendar you chose as your primary calendar. Your data is not sold, not used for
-          advertising, and not shared with anyone outside the service. With your yes, the AI can
-          read the names of your calendars and, in the iPhone app, the titles of your events: they
-          are sent to Anthropic, but not stored by us (see AI). We store only when your important
-          events start and how important they are, so dates can be ranked for your group, and our
-          guess at how much of the day your all-day events take, both without titles.
+          calendar you chose as your primary calendar. Anyone with an account can search for your
+          name and see your name and picture, but only your friends can see when you are busy. In a
+          group your calendar counts for everyone, also those who aren&apos;t your friends, but
+          without your name (see What your groups and friends can see). Your data is not sold, not
+          used for advertising, and not shared with anyone outside the service. With your yes, the
+          AI can read the names of your calendars and, in the iPhone app, the titles of your events:
+          they are sent to Anthropic, but not stored by us (see AI). We store only when your
+          important events start and how important they are, so dates can be ranked for your group,
+          and our guess at how much of the day your all-day events take, both without titles.
         </p>
       ),
     },
@@ -735,13 +804,15 @@ const en: LegalCopy = {
               your email when signing in with Apple, we only get the address Apple forwards from. If
               you sign in with your email and have not chosen a name, we use the part of your email
               address before the @. And the language you use the app in, so emails from us come in
-              that language.
+              that language. We also keep when we told you that others can find you by your name:
+              only from then on can people you don&apos;t know do so.
             </li>
             <li>
               <Term>Your profile picture:</Term> if you choose one. It is made into a small square
               on your phone before it is sent, and what a camera stores in a photo, such as where it
-              was taken, is left out. Your groups can see it. It is kept until you change or remove
-              it, and deleted with your account.
+              was taken, is left out. Your groups, your friends and anyone who searches for your
+              name can see it. It is kept until you change or remove it, and deleted with your
+              account.
             </li>
             <li>
               <Term>Group pictures:</Term> a picture a member chose for a group, made the same way,
@@ -769,19 +840,26 @@ const en: LegalCopy = {
             <li>
               <Term>Groups:</Term> the name of each group you are in, the short description of what
               the group is for if anyone wrote one, who else is in it, who made it, and the invite
-              links made for it. Who you have shared a group with, or become friends with through a
-              link, so you can invite each other, even once the group is gone, until one of you
-              removes the other. Which friends you share calendars with, and who asked whom about
-              it, when, and whether it was answered. For a friend link also whether it is about your
-              calendars, and whether anyone has used it for that. Invite links are stored as a
-              fingerprint that cannot be turned back into a working link. Invitations to groups: who
-              invited whom, and whether the invitation is still open or was declined. When you look
-              up an email address to invite someone, we only note that you did, so we can limit how
-              many you can look up in a day. The address is not stored. Anyone holding an invite
-              link can see, without signing in, the group's name and description, how many are in
-              it, the name of whoever made the link, and the group's picture or, without one, the
-              picture of whoever made the link. Anyone holding a friend link can see, without
-              signing in, the name and picture of whoever made it.
+              links made for it. If a friend added you to the group, we keep who. If you leave a
+              group, we remember it, so your friends can&apos;t add you to it again without asking.
+              Invite links are stored as a fingerprint that cannot be turned back into a working
+              link. Invitations to groups: who invited whom, and whether the invitation is still
+              open or was declined. When you look up an email address to invite someone, we only
+              note that you did, so we can limit how many you can look up in a day. The address is
+              not stored. Anyone holding an invite link can see, without signing in, the group's
+              name and description, how many are in it, the name of whoever made the link, and the
+              group's picture or, without one, the picture of whoever made the link.
+            </li>
+            <li>
+              <Term>Friends:</Term> who your friends are, and since when. Friend requests: who asked
+              whom, when, whether it was answered, whether it was taken back, and the group it is
+              about, if there is one. Who you have shared a group with or become friends with
+              through a link, so you can find each other again, even once the group is gone, until
+              one of you removes the other. For a friend link, whether a yes to it makes you friends
+              at once, and whether anyone has used it for that. Anyone holding a friend link can
+              see, without signing in, the name and picture of whoever made it. When you search for
+              someone, we only keep how many times you searched that day, so there can be a limit.
+              What you searched for is not kept.
             </li>
             <li>
               <Term>Suggested events:</Term> events suggested in your groups: what kind of event it
@@ -808,7 +886,7 @@ const en: LegalCopy = {
               not in a calendar, which you wrote or said to us: a short heading, when it starts and
               ends, whether you are away or busy, and the category and priority you gave it. The
               sentence you wrote or said is not kept (see AI). If you put it in a calendar on your
-              phone instead, we keep nothing: it is only there. Your groups can see that you
+              phone instead, we keep nothing: it is only there. Your friends can see that you
               can&apos;t make those times, but never the heading.
             </li>
             <li>
@@ -821,7 +899,7 @@ const en: LegalCopy = {
               <Term>Your rules:</Term> the rules you set for your time in the app, like &quot;not
               before 10:00 at weekends&quot; or &quot;at most two plans a week&quot;, and whether
               each is &quot;never&quot;, &quot;rather not&quot; or &quot;prefer&quot;. A rule can be
-              about one of your groups or a person in them; only you see that. Your groups can see
+              about one of your groups or a person in them; only you see that. Your friends can see
               that you can&apos;t make the times the rules give, but never the rules themselves, and
               a &quot;prefer&quot; counts in the order of the dates without anyone seeing whose wish
               it is. The same goes for the times you said you can do despite your calendar, like
@@ -837,7 +915,7 @@ const en: LegalCopy = {
               about, like &quot;I have the children&quot; in even weeks or &quot;exams&quot; from 10
               to 20 January: the name you give it, and the days. It can be about your family or your
               health if you write that. That is up to you, and saving it is your yes to us having
-              it. Only you can see it; your groups see at most that you can&apos;t make it. We
+              it. Only you can see it; your friends see at most that you can&apos;t make it. We
               delete days that have passed, and the whole period once its days have passed and none
               of your rules use it. You can delete it at any time in Your rules.
             </li>
@@ -924,7 +1002,8 @@ const en: LegalCopy = {
               <Term>Reports and blocks:</Term> if you report something, we keep what it is about (a
               group, an event or a member), the reason, your note and a copy of the text you
               reported, as it stood in the app. Whoever you report is not told it was you. If you
-              block someone, we keep who and when, so their invitations don&apos;t reach you.
+              block someone, we keep who and when, so their invitations and friend requests
+              don&apos;t reach you, and neither of you finds the other when searching.
             </li>
             <li>
               <Term>Access credentials:</Term> what is needed to keep your calendars up to date:
@@ -937,11 +1016,11 @@ const en: LegalCopy = {
               <Term>Notifications:</Term> if you turn on notifications in the iPhone app, we keep
               the phone&apos;s key from Apple that the messages are sent to, the language they are
               written in, and the kinds you switched off. The message itself is not kept once it is
-              sent. It can name an event, a group and whoever suggested something, and it is sent
-              through Apple&apos;s notification service. If you connected the phone&apos;s
-              calendars, we also keep the phone&apos;s key with them, even with notifications off.
-              With it we can only wake the app so it sends your busy times: nothing shows on the
-              phone.
+              sent. It can name an event, a group and whoever suggested something, wants to be
+              friends or added you to a group, and it is sent through Apple&apos;s notification
+              service. If you connected the phone&apos;s calendars, we also keep the phone&apos;s
+              key with them, even with notifications off. With it we can only wake the app so it
+              sends your busy times: nothing shows on the phone.
             </li>
           </ul>
           <p className="mt-3">
@@ -964,15 +1043,15 @@ const en: LegalCopy = {
       body: (
         <>
           <p>
-            Busy times are used only to show when you, your groups and the friends you share
-            calendars with are free, and to suggest times. We refresh them about once an hour, and
-            again when someone who may see them plans an event with you or looks at your calendars
-            together, so they stay current. The iPhone app sends the phone&apos;s calendars itself,
-            when you open it, when they change while it is open, and now and then in the background,
-            when the iPhone allows it. If they aren&apos;t fresh when someone plans with you, we
-            wake the app so it sends them again, and if they are more than two days old, we ask you
-            to open it, if you turned on notifications. For that the phone gets a key of its own,
-            which can only update the phone&apos;s busy times.
+            Busy times are used only to show you and your friends when you are free, and to find
+            times that suit you and the people you share a group with. We refresh them about once an
+            hour, and again when someone in one of your groups or a friend plans with you or looks
+            at your calendars together, so they stay current. The iPhone app sends the phone&apos;s
+            calendars itself, when you open it, when they change while it is open, and now and then
+            in the background, when the iPhone allows it. If they aren&apos;t fresh when someone
+            plans with you, we wake the app so it sends them again, and if they are more than two
+            days old, we ask you to open it, if you turned on notifications. For that the phone gets
+            a key of its own, which can only update the phone&apos;s busy times.
           </p>
           <p>
             If you chose a primary calendar, we use your access to it to add the events you agree
@@ -1173,39 +1252,75 @@ const en: LegalCopy = {
       body: (
         <>
           <p>
-            Joining a group means the other members can see your name and when you are busy. That is
-            the whole point of a group: we cannot find a time that works for everyone without it.
-            Busy periods are shown as time ranges, plus whether a range came from a calendar you
-            marked as work or school, or as one you can skip or never skip, which is what lets us
-            tell "could take time off" apart from "not possible". If we can't tell about an all-day
-            event, whoever is planning can see that you might make it, never what the event is.
-            Plans agreed in the app also count as busy for those going, in your other groups too,
-            but only as time ranges, never what the plan is. If your calendar hasn&apos;t been
-            updated for two days or more, they also see when it last was, so they know something may
-            have changed. We also use those same times to find days for a blind date. An event that
-            came from a blind date isn&apos;t shown to the rest of the group, not even as busy time.
-            You can turn Blind date off for each group on the group&apos;s page; that choice is kept
-            on your membership and deleted with it.
+            Anyone with an account can search for your name and see your name, your picture and how
+            many friends you have in common, so people who know each other can find each other. This
+            can&apos;t be turned off, but you choose your name and picture yourself. A search needs
+            at least three letters, or a whole name of two, and shows at most ten people. It never
+            shows who your friends are or when you are busy. If you haven&apos;t chosen a name, and
+            none came with your sign-in, nobody can find you by searching. If one of you has blocked
+            the other, you don&apos;t find each other. If you had an account before this was added,
+            people you don&apos;t know can only find you once we have told you about it in the app
+            or on the website.
           </p>
           <p>
-            Members do not see your email address, the names of your calendars (including names you
-            gave them), which accounts you connected, or what any of your events are called. We
-            never store the titles of events in your calendars at all, so there is nothing there to
-            reveal. One exception to keep in mind: if you signed in with your email and have not
-            chosen a name on your profile, the name members see is the part of your email address
-            before the @ (for example "anna.jensen" for anna.jensen@example.com). The rest of the
-            address is never shown.
+            Only your friends can see when you are busy. You are friends when one of you has asked
+            and the other has said yes, or when one of you has sent a friend link and the other has
+            said yes on the link&apos;s page. Only the first to say yes that way becomes a friend at
+            once. Anyone else who gets the link has to ask. It always goes both ways: you see the
+            same about each other. If you say no, whoever asked is not told, but can ask again after
+            30 days. You can take back a request you sent yourself until it gets a yes. Either of
+            you can stop at any time under Friends, and from then on neither of you sees when the
+            other is busy. The same happens when one of you blocks the other.
           </p>
           <p>
-            A friend you share no group with can only see when you are busy if you have both said
-            yes to sharing calendars. One of you asks and the other answers, or one of you sends a
-            friend link and the other says yes to it on the link&apos;s page. Only the first to say
-            yes that way shares calendars at once. Anyone else who gets the link has to ask. It
-            always goes both ways: you see the same about each other as members of a group do. If
-            you say no, whoever asked is not told. Either of you can stop at any time under Friends,
-            and from then on neither of you sees anything. It also stops when one of you removes or
-            blocks the other.
+            Being in a group together doesn&apos;t make you friends. The one exception is people who
+            were already in a group together when friends were added to the app: they could see when
+            each other were busy before that, and became friends then. You can remove them under
+            Friends like anyone else.
           </p>
+          <p>
+            Your friends see busy periods as time ranges, plus whether a range came from a calendar
+            you marked as work or school, or as one you can skip or never skip, which is what lets
+            us tell "could take time off" apart from "not possible". If we can't tell about an
+            all-day event, they can see that you might make it, never what the event is. Plans
+            agreed in the app also count as busy for those going, in your other groups too, but only
+            as time ranges, never what the plan is. If your calendar hasn&apos;t been updated for
+            two days or more, your friends also see when it last was, so they know something may
+            have changed.
+          </p>
+          <p>
+            In a group, everyone can see your name and your picture, and everyone&apos;s calendar
+            counts when one of you looks for a day, also those of members who aren&apos;t friends.
+            Otherwise we can&apos;t find a time that works for everyone. We don&apos;t show the
+            members who aren&apos;t your friends when you are busy. They only see the days we find,
+            and how many can or can&apos;t make them, without your name.
+          </p>
+          <p>
+            To find the days, we send the times your friends would see to the phone or browser of
+            whoever is planning, without a name and without anything that says whose they are. If
+            there are several people in the group that the person planning isn&apos;t friends with,
+            nobody can tell which of them a time belongs to. If you are the only one, it can only be
+            yours. The app doesn&apos;t show it, but the person planning can work out that it was
+            you who couldn&apos;t make a day, and with technical knowledge read your busy times as
+            their phone receives them. If you don&apos;t want that, leave the group, or don&apos;t
+            connect a calendar.
+          </p>
+          <p>
+            We also use everyone&apos;s times in a group to find days for a blind date. An event
+            that came from a blind date isn&apos;t shown to the rest of the group, not even as busy
+            time. You can turn Blind date off for each group on the group&apos;s page; that choice
+            is kept on your membership and deleted with it.
+          </p>
+          <p>
+            Neither friends nor members see your email address, the names of your calendars
+            (including names you gave them), which accounts you connected, or what any of your
+            events are called. We never store the titles of events in your calendars at all, so
+            there is nothing there to reveal. One exception to keep in mind: if you signed in with
+            your email and have not chosen a name on your profile, the name members see is the part
+            of your email address before the @ (for example "anna.jensen" for
+            anna.jensen@example.com). The rest of the address is never shown.
+          </p>
+
           <p>
             If you said yes to the AI, your important events count when the dates of a vote get a
             score. The others in the group see only the score for each date, never your events or
@@ -1216,24 +1331,36 @@ const en: LegalCopy = {
             picture (or, without one, the picture of whoever made the link) and how many members it
             has, and can join it, for the seven days the link works. Treat an invite link like an
             address you would only send to people you want in the group. Leaving a group stops the
-            other members seeing anything about you from then on. The person who made a group can
-            delete it, which removes it for every member at once.
+            other members seeing anything about you in it from then on, and your calendar no longer
+            counts there. Your friends can still see when you are busy, until you remove them. The
+            person who made a group can delete it, which removes it for every member at once.
           </p>
           <p>
-            People can also invite you to a group from inside the app: anyone you share or have
-            shared a group with, and anyone who knows the email address you use with us. You only
-            join if you say yes yourself, on My groups. Someone inviting you by email is not told
-            whether the address has an account, and doesn&apos;t see your name until you say yes.
-            Members of that group who already share another group with you can see that you were
-            invited. If you say no thanks, nobody is told, and that group can&apos;t invite you
-            again for six months, though you can still join with a link.
+            A friend can add you to a group without asking first. If you turned on notifications,
+            you are told, the group says for a week who did it, and you can leave at any time. If
+            you left the group before, or said no to it within the last six months, you are asked
+            instead, and the same goes until we have told you that friends can do this. The others
+            in the group can see your name and picture as soon as you are in it.
+          </p>
+          <p>
+            Anyone who isn&apos;t your friend can only ask. You get a friend request that shows
+            which group it is about, and only when you say yes do you become friends and join the
+            group. Anyone who knows the email address you use with us can also invite you to a group
+            with it, and there too you only join if you say yes. Someone inviting you by email is
+            not told whether the address has an account, and doesn&apos;t see your name until you
+            say yes. Members of the group who know you from another group or are your friends can
+            see that you were invited. If you say no thanks to an invitation, nobody is told, and
+            you can&apos;t get a new one to that group for six months, though you can still join
+            with a link.
           </p>
           <p>
             When someone suggests an event, everyone in the group sees it, the dates on offer, its
             place and note, and how each person answered each date. If you say you can't make a
-            date, the others see that. If you say why, only whoever suggested the event sees it.
-            While you answer, we show your own calendar around each date, to you only, and only when
-            you are busy and in which of your calendars.
+            date, the others see that. If your calendar says you can&apos;t make a week of a
+            repeating event, your friends see your name, and the others only that someone
+            can&apos;t. If you say why, only whoever suggested the event sees it. While you answer,
+            we show your own calendar around each date, to you only, and only when you are busy and
+            in which of your calendars.
           </p>
         </>
       ),
@@ -1303,9 +1430,10 @@ const en: LegalCopy = {
             </li>
             <li>invite and friend links 30 days after they stopped working;</li>
             <li>
-              questions about sharing calendars that nobody said yes to, 30 days after they were
-              asked;
+              friend requests that didn&apos;t get a yes, 30 days after they were sent, also those
+              that were declined or taken back;
             </li>
+            <li>how many times you searched for someone, the night after;</li>
             <li>the note that you looked up an email address, after a day;</li>
             <li>the code for an address we sent a sign-in email to, after a day;</li>
             <li>the note about your AI answers after 30 days;</li>
@@ -1324,15 +1452,16 @@ const en: LegalCopy = {
             <li>the information about your important events 30 days after it was last sent;</li>
             <li>attempts to connect a calendar that never finished, after 7 days;</li>
             <li>
-              declined group invitations 6 months after they were sent. The group can then invite
-              you again.
+              declined group invitations 6 months after they were sent. You can then be invited
+              again.
             </li>
           </ul>
           <p>
             Busy times are replaced every time we update your calendars, and only ever cover a week
             back to twelve months ahead. Everything else, meaning your account, your calendar
-            connections, your groups, who you share calendars with and the people you blocked, is
-            kept until you remove it or delete your account.
+            connections, your groups, your friends, who you have shared a group with and the people
+            you blocked, is kept until you remove it or delete your account. That you left a group
+            is kept until the group is deleted, you join it again, or you delete your account.
           </p>
           <p>
             The phone&apos;s key for notifications is kept until you sign out, Apple reports that
@@ -1363,15 +1492,17 @@ const en: LegalCopy = {
           </p>
           <p>
             Leaving a group removes you from it straight away, and the other members stop seeing
-            anything about you. If you were the last member, the group is deleted with you.
+            anything about you in it. That goes for your friends too, but they are still your
+            friends until you remove them under Friends. If you were the last member, the group is
+            deleted with you.
           </p>
           <p>
             To delete your account entirely, use Delete account on your profile, or email
             {mail}. Everything connected to it is deleted straight away: your calendars, busy times,
-            credentials and group memberships. Groups where you were the only member are deleted
-            too; groups with other members carry on without you. If you signed in with Apple, we
-            first end your Apple sign-in at Apple, so {APP_NAME} no longer appears under Sign in
-            with Apple in your Apple account.
+            credentials, friends, friend requests and group memberships. Groups where you were the
+            only member are deleted too; groups with other members carry on without you. If you
+            signed in with Apple, we first end your Apple sign-in at Apple, so {APP_NAME} no longer
+            appears under Sign in with Apple in your Apple account.
           </p>
         </>
       ),

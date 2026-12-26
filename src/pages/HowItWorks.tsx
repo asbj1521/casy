@@ -64,7 +64,7 @@ const da: Copy = {
     },
     {
       title: "Lav en gruppe",
-      body: "Giv gruppen et navn, og invitér folk fra dine kontakter, med et link eller med en QR-kode. Ét link er nok: det fører til appen, og efter log ind er man med i gruppen. Linket virker i syv dage, og en gruppe kan have op til 20 medlemmer. I gruppen ser man kun hinandens navne, og hvornår man er optaget.",
+      body: "Søg efter dine venner på navn, og føj dem til gruppen. Er de ikke i appen endnu, så send et link eller vis en QR-kode: linket fører til appen, og efter log ind er man med i gruppen. Linket virker i syv dage, og en gruppe kan have op til 20 medlemmer. Alles kalendere tæller med, men kun venner ser, hvornår hinanden er optaget.",
     },
     {
       title: "Tryk på Planlæg",
@@ -103,7 +103,7 @@ const en: Copy = {
     },
     {
       title: "Make a group",
-      body: "Give the group a name and invite people from your contacts, with a link or with a QR code. One link is enough: it leads to the app, and after signing in you are in the group. The link works for seven days, and a group can have up to 20 members. In a group you only see each other's names, and when each of you is busy.",
+      body: "Search for your friends by name and add them to the group. If they aren't in the app yet, send a link or show a QR code: the link leads to the app, and after signing in you are in the group. The link works for seven days, and a group can have up to 20 members. Everyone's calendar counts, but only friends see when each other are busy.",
     },
     {
       title: "Tap Plan",

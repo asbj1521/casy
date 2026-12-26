@@ -260,6 +260,9 @@ struct MyDataScreen: View {
                 CasyStrings.myDataName, a.name ?? CasyStrings.myDataNameNotYet,
                 detail: a.name == nil
                     ? nil : (a.nameIsCustom ? CasyStrings.myDataNameCustom : CasyStrings.myDataNameFromLogin))
+            if let since = a.findableSince {
+                fact(CasyStrings.friendsFindableInData, formatDayMonthYear(since, lang))
+            }
             fact(
                 CasyStrings.myDataPicture,
                 a.picture == true ? CasyStrings.myDataPictureKept : CasyStrings.myDataPictureNone)
@@ -416,6 +419,12 @@ struct MyDataScreen: View {
                 if shares.asked + shares.asking > 0 {
                     fact(CasyStrings.friendsAsksInData, "\(shares.asked + shares.asking)")
                 }
+            }
+            if let searches = data.peopleSearches, searches > 0 {
+                fact(CasyStrings.friendsSearchesInData, "\(searches)")
+            }
+            if let left = data.groupsLeft, left.count > 0 {
+                fact(CasyStrings.friendsLeftInData, "\(left.count)")
             }
             if data.safety.reportsSent > 0 {
                 fact(CasyStrings.myDataReportsSent, "\(data.safety.reportsSent)")

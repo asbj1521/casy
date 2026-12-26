@@ -4,10 +4,12 @@ import {
   credentialKind,
   savedLanguage,
   shapeCalendars,
+  savedShare,
   shapeGroups,
   signInMethods,
   type ConnectionRow,
 } from "./myData.ts";
+import type { ShareRow } from "./calendarShares.ts";
 
 Deno.test("a credential is named by kind, and only when one is stored", () => {
   assertEquals(credentialKind("google", true), "oauth");
@@ -136,4 +138,29 @@ Deno.test("the email language is shown only when it is one Casy writes in", () =
   assertEquals(savedLanguage({ id: "u", user_metadata: { lang: "da" } }), "da");
   assertEquals(savedLanguage({ id: "u", user_metadata: { lang: "fr" } }), null);
   assertEquals(savedLanguage({ id: "u" }), null);
+});
+
+Deno.test("your copy has your friend requests, and never what the other isn't told", () => {
+  const now = Date.parse("2026-12-26T12:00:00Z");
+  const asked = (by: string, more: Partial<ShareRow> = {}): ShareRow => ({
+    a: "ida",
+    b: "me",
+    asked_by: by,
+    asked_at: "2026-12-20T12:00:00Z",
+    agreed_at: null,
+    declined_at: null,
+    withdrawn_at: null,
+    ...more,
+  });
+  const at = "2026-12-21T12:00:00Z";
+  const nobody = new Set<string>();
+  const mine = (row: ShareRow, blocked = nobody) => savedShare(row, "me", blocked, now);
+  assertEquals(mine(asked("me", { agreed_at: at })), "on");
+  assertEquals(mine(asked("ida")), "asks");
+  assertEquals(mine(asked("ida", { declined_at: at })), "declined");
+  assertEquals(mine(asked("me", { withdrawn_at: at })), "withdrawn");
+  // Ida's no looks unanswered; one Ida took back, or that a block kept away, was never shown.
+  assertEquals(mine(asked("me", { declined_at: at })), "asked");
+  assertEquals(mine(asked("ida", { withdrawn_at: at })), null);
+  assertEquals(mine(asked("ida", { declined_at: at }), new Set(["ida"])), null);
 });

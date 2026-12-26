@@ -12,7 +12,8 @@ import { CONSENT_STILL_GOOD } from "./aiAccess.ts";
 import type { Caller } from "./auth.ts";
 import { saysYes } from "./blindDates.ts";
 import { readPages } from "./pages.ts";
-import { type Share, sharesOf } from "./calendarShares.ts";
+import { type Share, shareFor, type ShareRow, shareRowsOf, sharesOf } from "./calendarShares.ts";
+import { danishDay } from "./planAi.ts";
 import { readPushSettings } from "./push.ts";
 import { listBlocked } from "./safety.ts";
 import { encryptionKeyFromEnv } from "./secretBox.ts";
@@ -39,6 +40,8 @@ export interface MyData {
     /** The name group members see; null until the groups function saved one. */
     name: string | null;
     nameIsCustom: boolean;
+    /** When you were told that anyone can find you by your name (#334), and could be; null until then. */
+    findableSince: string | null;
     /** Whether a profile picture is kept (#187). */
     picture: boolean;
     /** How you sign in: "email", "google", "apple". */
@@ -139,6 +142,10 @@ export interface MyData {
   safety: { blocked: number; reportsSent: number };
   /** People you have shared a group with (#222), who can invite you again. */
   friends: { count: number };
+  /** How many times you searched for someone by name today (#334); what for is never kept. */
+  peopleSearches: number;
+  /** Groups you left that are still there (#334), so nobody adds you again without asking. */
+  groupsLeft: { count: number };
   /** Friends you share calendars with (#306), and the questions about it still open, as you are shown them. */
   calendarShares: { sharing: number; asked: number; asking: number };
   /**
@@ -184,6 +191,35 @@ interface QuietRow {
   group_members: { friend_groups: { name: string } };
 }
 
+/** A friend, or a friend request (#334). */
+export interface SavedShare {
+  name: string | null;
+  /** Also "declined", by you, and "withdrawn", by you: nobody is told of the other's. */
+  share: Share | "declined" | "withdrawn";
+  askedAt: string;
+  friendsSince: string | null;
+  /** The group it is about. */
+  group: string | null;
+}
+
+/**
+ * A pair as `me` may read it in their own copy. A no to a question of theirs looks
+ * unanswered, as everywhere; one the other took back, or that a block kept from them, was
+ * never theirs to see, so it is left out.
+ */
+export function savedShare(
+  row: ShareRow,
+  me: string,
+  blocked: ReadonlySet<string>,
+  now: number,
+): SavedShare["share"] | null {
+  const share = shareFor(row, me, now);
+  if (share) return share;
+  if (row.asked_by === me) return row.withdrawn_at ? "withdrawn" : null;
+  const other = row.a === me ? row.b : row.a;
+  return row.declined_at && !row.withdrawn_at && !blocked.has(other) ? "declined" : null;
+}
+
 /** The full copy: everything above, and every stored busy time. */
 export interface MyDataExport extends MyData {
   exportedAt: string;
@@ -217,8 +253,12 @@ export interface MyDataExport extends MyData {
   blockedPeople: { name: string | null; since: string }[];
   /** People you have shared a group with (#222), by the name they go by, and since when. */
   friendsFromGroups: { name: string | null; since: string }[];
-  /** Who you share calendars with (#306), have asked ("asked") or are asked by ("asks"). */
-  calendarSharesSaved: { name: string | null; share: Share }[];
+  /** Your friends and every friend request kept (#306, #334), as you know of them. */
+  calendarSharesSaved: SavedShare[];
+  /** Groups a friend put you in (#334), and who. */
+  addedToGroups: { group: string; by: string | null; at: string }[];
+  /** Groups you left (#334), kept with the group. */
+  groupsLeftSaved: string[];
   /** Your reports Casy keeps (#142): what about, why, your note, when. */
   reportsSent: { kind: string; reason: string; note: string | null; sentAt: string }[];
 }
@@ -340,7 +380,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
   const [profile, connections, primary, memberships] = await Promise.all([
     db
       .from("profiles")
-      .select("display_name, name_is_custom, avatar_path")
+      .select("display_name, name_is_custom, avatar_path, findable_since")
       .eq("id", me)
       .maybeSingle(),
     db
@@ -415,6 +455,8 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     appleTokens,
     push,
     shares,
+    searched,
+    groupsLeft,
   ] = await Promise.all([
     sourceIds.length
       ? count(db.from("calendar_busy_cache").select("id", head).in("source_id", sourceIds))
@@ -497,9 +539,17 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     count(db.from("apple_sign_ins").select("profile_id", head).eq("profile_id", me)),
     readPushSettings(db, me),
     sharesOf(db, me),
+    db.from("people_searches").select("day, searches").eq("profile_id", me).maybeSingle(),
+    count(
+      db
+        .from("group_invitations")
+        .select("group_id", head)
+        .eq("profile_id", me)
+        .eq("status", "left"),
+    ),
   ]);
   const sharesThat = (are: Share) => [...shares.values()].filter((s) => s === are).length;
-  for (const r of [first, last, next, consent, rulesRow]) if (r?.error) throw r.error;
+  for (const r of [first, last, next, consent, rulesRow, searched]) if (r?.error) throw r.error;
   const consentRow = consent.data as {
     version: number;
     given_at: string;
@@ -514,6 +564,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     display_name: string | null;
     name_is_custom: boolean;
     avatar_path: string | null;
+    findable_since: string | null;
   } | null;
   const blocks = (next?.data ?? []) as { start_at: string; end_at: string }[];
 
@@ -526,6 +577,7 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
       email: caller.email ?? null,
       name: profileRow?.display_name ?? null,
       nameIsCustom: profileRow?.name_is_custom ?? false,
+      findableSince: profileRow?.findable_since ?? null,
       picture: !!profileRow?.avatar_path,
       signIn: signInMethods(caller),
       appleToken: appleTokens > 0,
@@ -575,6 +627,10 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     blindDates: { count: blindDates },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
+    // Yesterday's is deleted during the night: until then it isn't today's.
+    peopleSearches:
+      searched.data?.day === danishDay(now.getTime()) ? (searched.data.searches as number) : 0,
+    groupsLeft: { count: groupsLeft },
     calendarShares: {
       sharing: sharesThat("on"),
       asked: sharesThat("asked"),
@@ -700,12 +756,48 @@ export async function exportMyData(
     .select("friend_id, created_at")
     .eq("profile_id", caller.id);
   if (friendsError) throw friendsError;
-  const shares = await sharesOf(db, caller.id);
+  const blockedIds = new Set(blocked.map((b) => b.profileId));
+  const shares = (await shareRowsOf(db, caller.id)).flatMap((row) => {
+    const share = savedShare(row, caller.id, blockedIds, now.getTime());
+    return share ? [{ row, share, id: row.a === caller.id ? row.b : row.a }] : [];
+  });
+  // Who put you in a group, and those you left (#334).
+  const [put, left] = await Promise.all([
+    db
+      .from("group_members")
+      .select("added_by, joined_at, friend_groups!inner(name)")
+      .eq("profile_id", caller.id)
+      .not("added_by", "is", null),
+    db
+      .from("group_invitations")
+      .select("friend_groups!inner(name)")
+      .eq("profile_id", caller.id)
+      .eq("status", "left"),
+  ]);
+  if (put.error) throw put.error;
+  if (left.error) throw left.error;
+  const putRows = put.data as unknown as {
+    added_by: string;
+    joined_at: string;
+    friend_groups: { name: string };
+  }[];
   const { data: friendNames, error: friendNamesError } = await db
     .from("profiles")
     .select("id, display_name")
-    .in("id", [...new Set([...friendRows.map((f) => f.friend_id as string), ...shares.keys()])]);
+    .in("id", [
+      ...new Set([
+        ...friendRows.map((f) => f.friend_id as string),
+        ...shares.map((s) => s.id),
+        ...putRows.map((p) => p.added_by),
+      ]),
+    ]);
   if (friendNamesError) throw friendNamesError;
+  const { data: groupNames, error: groupNamesError } = await db
+    .from("friend_groups")
+    .select("id, name")
+    .in("id", [...new Set(shares.flatMap((s) => s.row.group_id ?? []))]);
+  if (groupNamesError) throw groupNamesError;
+  const groupNameOf = new Map(groupNames.map((g) => [g.id as string, g.name as string]));
   const friendNameOf = new Map(friendNames.map((p) => [p.id as string, p.display_name as string]));
   const { data: reports, error: reportsError } = await db
     .from("content_reports")
@@ -784,10 +876,21 @@ export async function exportMyData(
       name: friendNameOf.get(f.friend_id as string) ?? null,
       since: f.created_at as string,
     })),
-    calendarSharesSaved: [...shares].map(([id, share]) => ({
+    calendarSharesSaved: shares.map(({ row, share, id }) => ({
       name: friendNameOf.get(id) ?? null,
       share,
+      askedAt: row.asked_at,
+      friendsSince: row.agreed_at,
+      group: groupNameOf.get(row.group_id ?? "") ?? null,
     })),
+    addedToGroups: putRows.map((p) => ({
+      group: p.friend_groups.name,
+      by: friendNameOf.get(p.added_by) ?? null,
+      at: p.joined_at,
+    })),
+    groupsLeftSaved: (left.data as unknown as { friend_groups: { name: string } }[]).map(
+      (l) => l.friend_groups.name,
+    ),
     reportsSent: (
       reports as { kind: string; reason: string; note: string | null; created_at: string }[]
     ).map((r) => ({ kind: r.kind, reason: r.reason, note: r.note, sentAt: r.created_at })),

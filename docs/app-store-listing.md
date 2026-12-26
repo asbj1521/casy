@@ -84,12 +84,12 @@ Læg alles kalendere oven på hinanden, og se grønt, når alle kan. Vi foreslå
 **Keywords** (99/100):
 casy,kalender,planlægning,gruppe,venner,aftale,møde,fælles,ledig,invitation,afstemning,dato,weekend
 
-**Description** (2046/4000):
+**Description** (2087/4000):
 
 "Vi finder lige en dag." Det siger alle i gruppechatten, og så sker der ikke mere. Nu gør der. Appen lægger jeres kalendere oven på hinanden og viser de dage, hvor alle kan.
 
 Sådan virker det
-1. Lav en gruppe, og inviter dine venner med et link eller en QR-kode. Ét link er nok: det fører til appen og ind i gruppen.
+1. Søg efter dine venner på navn, og saml dem i en gruppe. Er de ikke i appen endnu, så send et link: det fører til appen og ind i gruppen.
 2. Alle lader os se, hvornår de er optaget, i de kalendere, der allerede ligger på telefonen.
 3. Du vælger, hvad I skal: en aften, en fast aftale eller en hel ferie. Vi finder de bedste datoer.
 4. Datoerne sendes til gruppen, og vennerne swiper ja eller nej.
@@ -98,11 +98,11 @@ Sådan virker det
 Se det med det samme
 - Læg dine venners kalendere oven på din egen måned. Dagen bliver grøn, når alle kan.
 - Kan alle aldrig på samme tid? Du bestemmer, hvor mange der må mangle, og hvem der skal med.
-- Del kalender med en ven, og planlæg sammen uden at lave en gruppe.
+- Planlæg med en enkelt ven eller flere, uden at lave en gruppe.
 
 Dine regler
 - Sig det med dine egne ord: aldrig før kl. 10 i weekenden, højst to aftaler om ugen, ikke i skoleferien.
-- Vi finder kun datoer, der passer med dine regler. Dine grupper ser aldrig reglerne, kun at du ikke kan.
+- Vi finder kun datoer, der passer med dine regler. Dine venner ser aldrig reglerne, kun at du ikke kan.
 
 Det kan appen også
 - Faste aftaler, for eksempel den første fredag i måneden.
@@ -113,17 +113,17 @@ Det kan appen også
 - Besked, når du skal stemme, og når dagen er fundet. Du vælger selv, hvad du får besked om.
 
 Dine data
-Fra dine kalendere får vi kun at vide, hvornår du er optaget, ikke hvad dine aftaler hedder. Navnene bliver på din telefon, medmindre du selv siger ja til vores AI. Dine venner ser kun, at du ikke kan, og hvornår. Der er ingen reklamer og ingen sporing. Du kan se alt, vi har om dig, hente en kopi og slette din konto i appen.
+Fra dine kalendere får vi kun at vide, hvornår du er optaget, ikke hvad dine aftaler hedder. Navnene bliver på din telefon, medmindre du selv siger ja til vores AI. Folk kan finde dig på dit navn, men kun dine venner ser, hvornår du er optaget. Der er ingen reklamer og ingen sporing. Du kan se alt, vi har om dig, hente en kopi og slette din konto i appen.
 
 Lavet i Danmark, og gratis.
 
-**What's New** (437/4000):
+**What's New** (451/4000):
 
 Hele appen er bygget forfra til iPhone, og den kan meget mere.
 
 - Grønt, når alle kan: læg dine venners kalendere oven på din egen måned.
 - Dine regler: sig det med dine egne ord, og vi finder kun dage, der passer.
-- Venner: del kalender med en ven, og planlæg uden en gruppe.
+- Venner: søg efter dem på navn, og føj dem til dine grupper med det samme.
 - Faste aftaler: hver uge, hver måned, eller som I vil have det.
 - Heldagsaftaler: med AI slået til gætter vi på, om du har aftenen fri. Du kan altid rette det.
 
@@ -139,12 +139,12 @@ Lay everyone's calendars on top of each other and see green when everyone can. W
 **Keywords** (94/100):
 casy,calendar,schedule,group,friends,availability,meeting,poll,plan,invite,shared,weekend,date
 
-**Description** (2090/4000):
+**Description** (2128/4000):
 
 "We'll find a day." Everyone says it in the group chat, and then nothing happens. Now it does. The app lays your calendars on top of each other and shows the days everyone can make.
 
 How it works
-1. Make a group and invite your friends with a link or a QR code. One link is enough: it leads to the app and into the group.
+1. Search for your friends by name and gather them in a group. If they aren't in the app yet, send a link: it leads to the app and into the group.
 2. Everyone lets us see when they are busy, in the calendars already on their phone.
 3. You choose what you are planning: an evening, a recurring event or a whole holiday. We find the best dates.
 4. The dates go to the group, and your friends swipe yes or no.
@@ -153,11 +153,11 @@ How it works
 See it at once
 - Lay your friends' calendars on top of your own month. A day turns green when everyone can.
 - Never a time that suits all of you? You decide how many may be missing, and who must be there.
-- Share calendars with a friend and plan together without making a group.
+- Plan with one friend or several, without making a group.
 
 Your rules
 - Say it in your own words: never before 10 on weekends, no more than two events a week, not in the school holidays.
-- We only find dates that fit your rules. Your groups never see the rules, only that you can't make it.
+- We only find dates that fit your rules. Your friends never see the rules, only that you can't make it.
 
 The app can also
 - Plan recurring events, such as the first Friday of the month.
@@ -168,17 +168,17 @@ The app can also
 - Tell you when it is your turn to vote and when the day is found. You choose what you hear about.
 
 Your data
-From your calendars we only learn when you are busy, not what your events are called. The names stay on your phone unless you yourself say yes to our AI. Your friends only see that you can't, and when. There are no ads and no tracking. You can see everything we have about you, download a copy and delete your account in the app.
+From your calendars we only learn when you are busy, not what your events are called. The names stay on your phone unless you yourself say yes to our AI. People can find you by your name, but only your friends see when you are busy. There are no ads and no tracking. You can see everything we have about you, download a copy and delete your account in the app.
 
 Made in Denmark, and free.
 
-**What's New** (467/4000):
+**What's New** (475/4000):
 
 The whole app is rebuilt from scratch for iPhone, and it can do much more.
 
 - Green when everyone can: lay your friends' calendars on top of your own month.
 - Your rules: say it in your own words, and we only find days that fit.
-- Friends: share calendars with a friend and plan without a group.
+- Friends: search for them by name and add them to your groups right away.
 - Recurring events: every week, every month, or however you want it.
 - All-day events: with AI turned on, we guess whether your evening is free. You can always correct it.
 
@@ -228,7 +228,7 @@ stores": change all three together.
 
 | App Store Connect type | What it is in Casy |
 |---|---|
-| Contact Info > Name | The display name (or the name Sign in with Apple sends the first time) |
+| Contact Info > Name | The display name (or the name Sign in with Apple sends the first time), which anyone with an account can search for (#334) |
 | Contact Info > Email Address | The sign-in address |
 | Identifiers > User ID | The account id |
 | Identifiers > Device ID | The phone's random id for its calendar connection, and the push token |
@@ -239,7 +239,7 @@ stores": change all three together.
 
 - Not collected: location (the phone's place is never read; a rule's town is picked by hand, see above), contacts (the contact picker's choices never leave
   the phone), audio (Apple's speech recognition gives Casy only text), health,
-  financial info, browsing or search history, purchases, diagnostics (no crash
+  financial info, browsing or search history (a search for a person is only counted, for the daily limit), purchases, diagnostics (no crash
   reporting), sensitive info. Feedback is an email the person sends from their
   own mail app, not data the app collects.
 - Product Interaction was declared on 2026-11-04: the AI call notes are close
@@ -260,7 +260,7 @@ nonce), which is exempt; no encryption of its own.
 
 ## Notes for App Review
 
-Paste into the review notes field (at most 4000 characters, these are 2928):
+Paste into the review notes field (at most 4000 characters, these are 3138):
 
 > We'll find a day (Danish: Vi finder lige en dag) helps groups of friends
 > find a date everyone can make. Version 2.0.0 is the same service with the
@@ -275,7 +275,8 @@ Paste into the review notes field (at most 4000 characters, these are 2928):
 > button beside it, "Events" (Aftaler), has Sara's vote "Dinner at Sara's"
 > waiting for your answer and the agreed "Sunday brunch"; "Profile" (Profil)
 > has groups, friends and "Your rules" (Dine regler). On first opening, a
-> sheet says why the app wants the calendar, and "Continue" (Fortsæt) leads to
+> sheet says that friends find each other by name and shows Alex's; the next
+> says why the app wants the calendar, and "Continue" (Fortsæt) leads to
 > iOS's own question; the app works whichever answer is given. The review
 > device may have no events, which is why Alex's calendar is a connected
 > calendar link with sample events. Invites: someone without the app who taps
@@ -295,11 +296,13 @@ Paste into the review notes field (at most 4000 characters, these are 2928):
 > on a day most of them can, everyone answers in secret, and only when at
 > least two have said yes are those told. It is about friends in a group they
 > already share, never strangers, and is not a dating feature; each person can
-> switch it off on the group's page. Friends can share calendars: both say yes, each sees only when the
-> other is busy, and either can stop at any time. Words that break the terms
+> switch it off on the group's page. People find each other by name under
+> Profile, Friends, and ask to be friends; only after a yes does each see when
+> the other is busy, and either can stop at any time. A friend can add you to a
+> group; anyone else has to ask first. Words that break the terms
 > are refused when text is saved, and a report alerts the developer by email.
-> Reporting and blocking are under the group's "Report or block" (Rapportér
-> eller bloker) and "Report" (Rapportér) on an event. Deleting the account is
+> Reporting and blocking are under "Report or block" (Rapportér
+> eller bloker) in a group and in a friend request, and "Report" (Rapportér) on an event. Deleting the account is
 > under Profile and works on the demo account too. Contact:
 > asbjornbay@gmail.com
 
@@ -309,7 +312,7 @@ Paste into the review notes field (at most 4000 characters, these are 2928):
 time; run it before each submission, since a reviewer may vote, leave the group
 or delete the account. It deletes the earlier demo accounts first (through the
 app's own account deletion), then makes Alex, Sara and Jonas with the sample
-calendars in `public/review/`, the group, Sara's vote (three Fridays at least
+calendars in `public/review/`, makes them friends, then the group, Sara's vote (three Fridays at least
 a week away, no deadline, Sara and Jonas have answered) and the agreed brunch.
 Alex has not said yes to the AI, so the reviewer sees the question. Run from the repo root, in your own terminal:
 
