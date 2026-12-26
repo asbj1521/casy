@@ -233,11 +233,12 @@ final class FriendsUITests: XCTestCase {
         friends.tap()
         let asks = app.buttons["friends.asks.Alma Holst"]
         XCTAssertTrue(asks.waitForExistence(timeout: 10))
+        XCTAssertTrue(asks.label.contains("Alma Holst vil være venner"), asks.label)
         XCTAssertTrue(asks.label.contains("Og have dig med i Brætspil"), asks.label)
         XCTAssertFalse(face(app, "Alma Holst").exists, "up there while she asks")
         shot("friends-asks")
         asks.tap()
-        XCTAssertTrue(app.staticTexts["Alma vil være venner"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Alma Holst vil være venner"].waitForExistence(timeout: 5))
         let group = app.descendants(matching: .any)["answer.group"]
         XCTAssertTrue(group.label.contains("Du kommer med i Brætspil"), group.label)
         Thread.sleep(forTimeInterval: 0.6)

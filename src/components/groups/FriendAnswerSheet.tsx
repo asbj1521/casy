@@ -106,7 +106,7 @@ function FriendAnswer({ person, open, onClose, onJoined }: Props) {
             className="mx-auto h-28 w-28 text-[2.5rem]"
           />
           <p className="mt-5 break-words text-[1.625rem] font-bold leading-tight text-foreground">
-            {missed ? words.friendsNow : words.wants(called)}
+            {missed ? words.friendsNow : words.wants(person.name)}
           </p>
         </div>
         {group && (

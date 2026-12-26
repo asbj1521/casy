@@ -24,6 +24,14 @@ test("Venner has your friends as faces, and the others from your groups to ask",
   await expect(page.getByRole("button", { name: /^Tilde.*Spurgt/ })).toBeVisible();
 });
 
+test("a friend's last name is under the face too", async ({ page, backend }) => {
+  backend.world.friends.push({ profileId: "p-alma", name: "Alma Holst", share: "on" });
+  await page.goto("/?profile=friends");
+  await expect(page.getByRole("button", { name: "Alma Holst", exact: true })).toHaveText(
+    /Alma Holst$/,
+  );
+});
+
 test("anyone is found by name and asked, with a group along, in one go", async ({
   page,
   backend,
@@ -162,8 +170,9 @@ test.describe("somebody who asks", () => {
   test("is answered, and a yes opens the group it put you in", async ({ page, backend }) => {
     backend.world.friends.push(alma);
     await page.goto("/?profile=friends");
-    await page.getByRole("button", { name: /^Alma vil være venner.*Brætspil/ }).click();
+    await page.getByRole("button", { name: /^Alma Holst vil være venner.*Brætspil/ }).click();
     const question = page.getByRole("dialog", { name: "Venneanmodning" });
+    await expect(question.getByText("Alma Holst vil være venner")).toBeVisible();
     await expect(question.getByText("Du kommer med i Brætspil")).toBeVisible();
     await expect(question.getByText("6 medlemmer, 2 af dem er dine venner")).toBeVisible();
     await question.getByRole("button", { name: "Bliv venner" }).click();

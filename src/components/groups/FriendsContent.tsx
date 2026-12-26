@@ -70,7 +70,7 @@ export default function FriendsContent() {
             </div>
           )}
           {mine.length > 0 ? (
-            <ul className="mt-6 grid grid-cols-4 gap-x-2 gap-y-6 large-text:grid-cols-2">
+            <ul className="mt-6 grid grid-cols-3 gap-x-2 gap-y-6 large-text:grid-cols-2">
               {mine.map((face) => (
                 <li key={face.profileId}>
                   <button
@@ -86,9 +86,7 @@ export default function FriendsContent() {
                       src={face.avatarUrl}
                       className="h-[68px] w-[68px] text-[1.75rem]"
                     />
-                    <span className="line-clamp-2 w-full break-words text-center">
-                      {face.called}
-                    </span>
+                    <span className="line-clamp-3 w-full break-words text-center">{face.name}</span>
                   </button>
                 </li>
               ))}
@@ -118,11 +116,11 @@ export default function FriendsContent() {
   );
 }
 
-/** "Alma vil være venner", and the group she wants you in: pressed, what a yes means. */
+/** "Alma Holst vil være venner", and the group she wants you in: pressed, what a yes means. */
 function Asks({ friend, onPress }: { friend: Friend; onPress: () => void }) {
   const t = useT();
-  const { index, called } = usePeople().face(friend);
-  const [before, after] = t.friendRequest.wants(called).split(called);
+  const { index } = usePeople().face(friend);
+  const [before, after] = t.friendRequest.wants(friend.name).split(friend.name);
   return (
     <button
       type="button"
@@ -132,7 +130,7 @@ function Asks({ friend, onPress }: { friend: Friend; onPress: () => void }) {
       <Avatar name={friend.name} index={index} size="row" src={friend.avatarUrl} />
       <span className="min-w-0 flex-1">
         {before}
-        <b>{called}</b>
+        <b>{friend.name}</b>
         {after}
         {friend.group && (
           <span className="block text-[0.8125rem] text-muted-foreground">

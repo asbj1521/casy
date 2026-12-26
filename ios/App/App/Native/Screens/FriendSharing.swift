@@ -289,7 +289,7 @@ struct FriendAnswerSheet: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         TogetherFace(person: face, size: 112, ring: true)
-                        Text(missed == nil ? CasyStrings.friendRequestWants(face.first) : CasyStrings.friendRequestFriendsNow)
+                        Text(missed == nil ? CasyStrings.friendRequestWants(face.name) : CasyStrings.friendRequestFriendsNow)
                             .font(.casy(size: 26, weight: .bold))
                             .foregroundStyle(Theme.foreground.color)
                             .multilineTextAlignment(.center)

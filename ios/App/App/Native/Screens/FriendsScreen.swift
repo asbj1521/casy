@@ -95,7 +95,7 @@ struct FriendsScreen: View {
                 LazyVGrid(
                     columns: Array(
                         repeating: GridItem(.flexible(), spacing: 8, alignment: .top),
-                        count: TextSize.isLarge ? 2 : 4),
+                        count: TextSize.isLarge ? 2 : 3),
                     spacing: 24
                 ) {
                     ForEach(friends) { face($0) }
@@ -120,7 +120,7 @@ struct FriendsScreen: View {
         }
     }
 
-    /// "Alma vil være venner", and the group she wants you in: pressed, what a yes means and the
+    /// "Alma Holst vil være venner", and the group she wants you in: pressed, what a yes means and the
     /// answer.
     private func ask(_ friend: Friend) -> some View {
         let face = model.face(Someone(friend))
@@ -130,7 +130,7 @@ struct FriendsScreen: View {
             HStack(spacing: 12) {
                 TogetherFace(person: face, size: 40, ring: true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(boldName(face.first, in: CasyStrings.friendRequestWants(face.first), size: 16))
+                    Text(boldName(face.name, in: CasyStrings.friendRequestWants(face.name), size: 16))
                         .foregroundStyle(Theme.foreground.color)
                     if let group = friend.group {
                         Text(CasyStrings.friendRequestBringsYou(group.name))
@@ -161,11 +161,11 @@ struct FriendsScreen: View {
         } label: {
             VStack(spacing: 7) {
                 TogetherFace(person: face, size: 68, ring: true)
-                Text(verbatim: face.first)
+                Text(verbatim: face.name)
                     .font(.casy(size: 14, weight: .medium))
                     .foregroundStyle(Theme.foreground.color)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
