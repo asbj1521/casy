@@ -11,6 +11,7 @@
  */
 import type { EventSettings } from "@/lib/eventSearch";
 import type { PeopleChoice, SchedulerSettings } from "@/lib/scheduler";
+import { isUnnamed } from "@/lib/unnamed";
 import type { BusyInterval, Participant } from "@/types";
 
 /** A vote's date with the answers on it, as the events list hands it out. */
@@ -20,11 +21,23 @@ interface AnsweredDate {
   answers: Record<string, string>;
 }
 
-/** Everyone's busy time, with their answers to the vote's dates added to it. */
+/**
+ * Everyone's busy time, with their answers to the vote's dates added to it. The
+ * answers of those who aren't your friends have a name and their times don't
+ * (unnamed.ts), so each such person's answers go to one of the unnamed: how many
+ * can't is then right, and nobody is told which times are whose.
+ */
 export function withAnswers(participants: Participant[], dates: AnsweredDate[]): Participant[] {
+  const known = new Set(participants.map((p) => p.profileId));
+  const rest = [...new Set(dates.flatMap((d) => Object.keys(d.answers)))]
+    .filter((id) => !known.has(id))
+    .sort();
+  const unnamed = participants.filter((p) => isUnnamed(p.profileId)).map((p) => p.profileId);
+  const answersAs = new Map(unnamed.map((id, i) => [id, rest[i]]));
   return participants.map((p) => {
+    const id = answersAs.has(p.profileId) ? answersAs.get(p.profileId) : p.profileId;
     const answered = dates.flatMap((d): BusyInterval[] => {
-      const answer = d.answers[p.profileId];
+      const answer = id === undefined ? undefined : d.answers[id];
       if (answer === "declined") return [{ start: d.start, end: d.end, priority: "never" }];
       if (answer === "maybe") return [{ start: d.start, end: d.end, priority: "skip" }];
       return [];

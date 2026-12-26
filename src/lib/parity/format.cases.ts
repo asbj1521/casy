@@ -120,6 +120,11 @@ export function formatCases(): ParityCase[] {
       ["Emilie", "Tessa"],
       ["A", "B", "C"],
       ["A", "B", "C", "D", "E"],
+      [""],
+      ["", ""],
+      ["Emilie", ""],
+      ["Emilie", "", "Tessa", ""],
+      ["A", "B", "C", ""],
     ]) {
       add("nameList", { names, lang }, nameList(names, lang));
     }

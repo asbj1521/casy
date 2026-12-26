@@ -48,6 +48,34 @@ test("Planlæg opens over the calendar, and the dates found are sent as they wer
   await expect(page.getByRole("button", { name: "Aftaler", exact: true })).toBeVisible();
 });
 
+test("those who aren't your friends count in the search, and are never named (#334)", async ({
+  page,
+  backend,
+}) => {
+  const others = backend.world.groups
+    .find((g) => g.name === "Løbeklubben")!
+    .members.filter((m) => !m.isYou);
+  const plan = async () => {
+    await page.goto("/calendar-overview?plan");
+    await pickGroup(page, "Løbeklubben");
+    await page.getByRole("button", { name: "Find dato" }).click();
+    const details = page.getByRole("button", { name: /^Detaljer om/ });
+    await expect(details.first()).toBeVisible();
+    const dates = await details.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+    await details.first().click();
+    const can = page.getByText(/^Alle \d (med kalender )?kan$/).first();
+    await expect(can).toBeVisible();
+    return { dates, can: await can.textContent() };
+  };
+  const asFriends = await plan();
+  backend.world.strangers = others.map((m) => m.profileId);
+  // The same dates for as many people, with nobody's name anywhere on the page.
+  expect(await plan()).toEqual(asFriends);
+  for (const { name } of others) {
+    await expect(page.getByText(name.split(" ")[0])).toHaveCount(0);
+  }
+});
+
 test("Planlæg has no Flere detaljer: a vote goes with no deadline, set on it after (#258)", async ({
   page,
   backend,

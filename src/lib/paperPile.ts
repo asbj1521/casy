@@ -18,6 +18,7 @@ import {
   type MonthAvailabilityOptions,
 } from "@/lib/monthAvailability";
 import type { DatePriority } from "@/lib/scheduler";
+import { isUnnamed } from "@/lib/unnamed";
 import { localDate, startOfMonth, wallTime } from "@/lib/zone";
 import type { Participant } from "@/types";
 
@@ -59,6 +60,7 @@ export interface PileOptions extends MonthAvailabilityOptions {
  * The month `year`/`month` as a pile: a sheet for everyone the search looks
  * at (required members with a calendar; optional ones never block, so a
  * sheet of theirs would knock out days that are really free), yours first.
+ * Those without a name have no sheet, but their days don't shine through.
  */
 export function buildPile(
   participants: Participant[],
@@ -71,7 +73,7 @@ export function buildPile(
   const { searched } = peopleForSearch(participants, search.people);
   const ordered = [
     ...searched.filter((p) => p.profileId === youProfileId),
-    ...searched.filter((p) => p.profileId !== youProfileId),
+    ...searched.filter((p) => p.profileId !== youProfileId && !isUnnamed(p.profileId)),
   ];
   // One person at a time, as everyone: their sheet asks only whether they can.
   const alone: EventSettings = { ...search, people: undefined };

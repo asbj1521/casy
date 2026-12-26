@@ -15,6 +15,7 @@ import {
   sheetTilt,
   type RankedFacts,
 } from "@/lib/paperPile";
+import { unnamedPeople } from "@/lib/unnamed";
 import { startOfMonth } from "@/lib/zone";
 import type { BusyInterval, Participant } from "@/types";
 
@@ -183,6 +184,54 @@ export function paperPileCases(): ParityCase[] {
       }),
     );
   }
+  // Those who aren't your friends (#334): no sheet, no note, but their days count.
+  for (let i = 0; i < 12; i++) {
+    const participants: Participant[] = [
+      ...["p0", "p1"].map((id) => ({
+        profileId: id,
+        name: id,
+        busy: Array.from({ length: int(0, 12) }, block),
+      })),
+      ...unnamedPeople(
+        Array.from({ length: int(1, 3) }, () => Array.from({ length: int(4, 30) }, block)),
+      ),
+    ];
+    const search: EventSettings = {
+      kind: "single",
+      durationMinutes: 120,
+      startHour: int(9, 20),
+      ...(flag(0.5) ? { people: { members: ["p0", "p1", "s1"], optional: [] } } : {}),
+    };
+    const window = { start: iso(NOW), end: iso(startOfMonth(NOW, TZ, 3)) };
+    add(
+      "pile",
+      { participants, search, you: "p0", year: 2026, month: 10, window },
+      buildPile(participants, search, "p0", 2026, 10, {
+        timeZone: TZ,
+        todayMs: NOW,
+        windowEndMs: Date.parse(window.end),
+        locale: "da-DK",
+        window,
+      }),
+    );
+    const penalties: Penalty[] = ["p1", "unnamed:1", "unnamed:2"].map((who) => ({
+      rule: pick(["tightBefore", "tightAfter", "sandwiched", "earlyAfterLate"] as const),
+      points: 10,
+      who,
+    }));
+    add(
+      "comfortNotes",
+      { penalties, warnings: null, youId: "p0" },
+      comfortNotes(penalties, {
+        nameOf: (id) => `Navn ${id}`,
+        youId: "p0",
+        lang: "da",
+        words: WORDS,
+        warnings: null,
+      }),
+    );
+  }
+
   // The timings and layers are built with `**`: rounded, so every engine writes the same.
   return cases.map((c) => ({ ...c, output: roundedDeep(c.output) }));
 }

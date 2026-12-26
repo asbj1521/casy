@@ -2,6 +2,7 @@
 import { ALL_DOWS, type MemberState, type Period, type SchedulerSettings } from "@/lib/scheduler";
 import type { EventSettings } from "@/lib/eventSearch";
 import { planFromVote, withAnswers } from "@/lib/searchAgain";
+import { unnamedPeople } from "@/lib/unnamed";
 import { flexWindow } from "@/lib/startFlex";
 import { daysSooner, firstDateByCount, lowestCount, widenOptions } from "@/lib/widen";
 import { startOfDay, startOfMonth } from "@/lib/zone";
@@ -153,6 +154,20 @@ export function widenCases(): ParityCase[] {
         ),
       };
     });
+    add("withAnswers", { participants, dates }, withAnswers(participants, dates));
+  }
+  // The answers of those who aren't your friends (#334) go to times without a name.
+  for (const strangers of [["s2", "s1"], ["s1"], ["s1", "s2", "s3"]]) {
+    const participants = [
+      { profileId: "you", name: "you", busy: [] },
+      ...unnamedPeople([[block()], [block()]]),
+    ];
+    const dates = [1, 2].map((k) => ({
+      id: `d${k}`,
+      start: iso(NOW + k * 24 * HOUR),
+      end: iso(NOW + (k * 24 + 2) * HOUR),
+      answers: Object.fromEntries(["you", ...strangers].map((id) => [id, pick(ANSWERS)])),
+    }));
     add("withAnswers", { participants, dates }, withAnswers(participants, dates));
   }
   return cases;

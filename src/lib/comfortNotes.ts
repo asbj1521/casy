@@ -10,6 +10,7 @@ import type { Lang } from "@/i18n/locale";
 import { type Penalty, type Rule, MEDIUM } from "@/lib/dateComfort";
 import type { EdgeWarning } from "@/lib/earlyMorning";
 import { nameList } from "@/lib/format";
+import { isUnnamed } from "@/lib/unnamed";
 
 /** The least a person's penalty for a rule must be to be said. */
 const SAID_FROM = MEDIUM / 2;
@@ -59,7 +60,7 @@ export function comfortNotes(
   // Per person: what each rule cost them, summed.
   const costs = new Map<Rule, Map<string, number>>();
   for (const p of penalties) {
-    if (p.who === undefined) continue;
+    if (p.who === undefined || isUnnamed(p.who)) continue;
     const people = costs.get(p.rule) ?? new Map<string, number>();
     people.set(p.who, (people.get(p.who) ?? 0) + p.points);
     costs.set(p.rule, people);

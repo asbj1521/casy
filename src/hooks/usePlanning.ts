@@ -756,14 +756,12 @@ export function usePlanning({
       ? edgeWarnings(participants, slot, TZ, youProfileId, lang, t)
       : [];
   // Members with no calendar check suggested dates themselves (#82): the
-  // answer says who, and doesn't claim to work for "everyone" without them.
-  const checkers =
-    activeGroup && !activeGroup.isExample && !loadingGroup && activeGroup.waitingFor.length > 0
-      ? {
-          names: activeGroup.waitingFor.map((m) => (m.isYou ? t.common.withYou(m.name) : m.name)),
-          everyone: activeGroup.waitingFor.length === activeGroup.memberCount,
-        }
-      : null;
+  // answer doesn't claim to work for "everyone" without them.
+  const someCheckByHand =
+    !!activeGroup &&
+    !activeGroup.isExample &&
+    !loadingGroup &&
+    activeGroup.waitingFor.length + activeGroup.unnamedWaiting > 0;
   // Members whose calendar hasn't been updated for days: still searched, but
   // the answer says so, since something newer may not be known.
   const outdated =
@@ -895,7 +893,7 @@ export function usePlanning({
     applyWiden,
     waiting,
     edge,
-    checkers,
+    someCheckByHand,
     outdated,
     fadeKey,
     groupSize,

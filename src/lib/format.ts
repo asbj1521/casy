@@ -235,8 +235,22 @@ const MORE: Record<Lang, (n: number) => string> = {
   en: (n) => `${n} more`,
 };
 
-/** "Emilie", "Emilie and Tessa", or "Emilie, Tessa and 2 more". */
-export function nameList(names: string[], lang: Lang): string {
+const OTHERS: Record<Lang, (n: number) => string> = {
+  da: (n) => (n === 1 ? "1 anden" : `${n} andre`),
+  en: (n) => (n === 1 ? "1 other" : `${n} others`),
+};
+
+/**
+ * "Emilie", "Emilie and Tessa", or "Emilie, Tessa and 2 more". An empty name is
+ * someone who isn't your friend (unnamed.ts): counted, not named, "Emilie and 1 other".
+ */
+export function nameList(people: string[], lang: Lang): string {
+  const names = people.filter((name) => name !== "");
+  const unnamed = people.length - names.length;
+  if (unnamed > 0) {
+    const others = OTHERS[lang](unnamed + Math.max(0, names.length - 2));
+    return names.length === 0 ? others : `${names.slice(0, 2).join(", ")} ${AND[lang]} ${others}`;
+  }
   if (names.length <= 1) return names[0] ?? "";
   if (names.length === 2) return `${names[0]} ${AND[lang]} ${names[1]}`;
   return `${names.slice(0, 2).join(", ")} ${AND[lang]} ${MORE[lang](names.length - 2)}`;

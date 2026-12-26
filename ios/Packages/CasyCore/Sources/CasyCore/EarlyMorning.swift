@@ -130,10 +130,12 @@ public struct EdgeWarning: Codable, Sendable, Equatable {
     public var text: String
 }
 
+/// Nothing of those without a name (Unnamed.swift): a warning says when someone starts or ends.
 public func edgeWarnings(
-    _ participants: [Participant], start: String, end: String, _ timeZone: String, you: String?, _ lang: Lang,
+    _ everyone: [Participant], start: String, end: String, _ timeZone: String, you: String?, _ lang: Lang,
     backToBack: BackToBackWords, earlyMorning: EarlyMorningWords, newYearsDay: String
 ) -> [EdgeWarning] {
+    let participants = everyone.filter { !isUnnamed($0.profileId) }
     var warnings: [EdgeWarning] = []
     let d = localDate(parseInstant(start) ?? 0, timeZone)
     if d.month == 0 && d.day == 1 { warnings.append(EdgeWarning(kind: "newYearsDay", text: newYearsDay)) }

@@ -112,6 +112,21 @@ const ASKED: [
     },
     withShares,
   ],
+  // A group with two who aren't Mia's friends (#334), whose times come without a name.
+  [
+    "groups-busy-others",
+    DEFAULT_WORLD,
+    "groups",
+    {
+      action: "busy",
+      groupId: "g-running",
+      from: "2026-10-07T00:00:00.000Z",
+      to: "2026-10-14T00:00:00.000Z",
+    },
+    (w) => {
+      w.strangers = ["p-freja", "p-oliver"];
+    },
+  ],
   // Picked in the shared calendar, with no group between you.
   [
     "groups-busy-friends",

@@ -163,7 +163,7 @@ export default function PileScreen({
     sendSuggestion,
     again,
     groupSize,
-    checkers,
+    someCheckByHand,
     suggestions,
     adoptSuggestion,
     widen,
@@ -176,8 +176,6 @@ export default function PileScreen({
   // you. Real, from your own calendar; never anyone else's.
   const mine = useLabelledEvents();
   const aiYes = useAiContent();
-  // A yes or no, so the dates below aren't worked out afresh on every render.
-  const someCheckByHand = !!checkers;
   const { data: profile, isLoading: profileLoading } = useQuery({
     ...eventProfileQuery(user?.id ?? "", profileFor ?? NO_INPUT),
     enabled: aiYes && !!user && !!profileFor,

@@ -547,7 +547,8 @@ final class TogetherModel {
                         }, uniquingKeysWith: { a, _ in a })
                 }.value
                 guard !Task.isCancelled else { return }
-                let missing = Set(people.waitingFor.map(\.profileId))
+                // Those who aren't friends too: a time without a name is nobody's sheet (#334).
+                let missing = Set(members.map(\.profileId).filter { answer.connected[$0] != true })
                 for m in members {
                     if missing.contains(m.profileId) {
                         unknown.insert(m.profileId)
@@ -558,7 +559,7 @@ final class TogetherModel {
                     outdated[m.profileId] = nil
                 }
                 for one in people.outdated { outdated[one.member.profileId] = one.since }
-                let known = cut.filter { !missing.contains($0.key) }
+                let known = cut.filter { !missing.contains($0.key) && !isUnnamed($0.key) }
                 // Drawn again when something moved, or when time has: what is left of today.
                 if known.contains(where: { busy[$0.key] != $0.value }) || Date().timeIntervalSince(workedAt) > 600 {
                     withAnimation(Self.settle) {

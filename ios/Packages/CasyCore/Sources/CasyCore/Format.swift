@@ -258,8 +258,16 @@ public func formatHeadline(
 }
 
 /// "Emilie", "Emilie and Tessa", or "Emilie, Tessa and 2 more".
-public func nameList(_ names: [String], _ lang: Lang) -> String {
+public func nameList(_ people: [String], _ lang: Lang) -> String {
     let and = lang == .da ? "og" : "and"
+    // An empty name is someone who isn't your friend (Unnamed.swift): counted, not named.
+    let names = people.filter { !$0.isEmpty }
+    let unnamed = people.count - names.count
+    if unnamed > 0 {
+        let more = unnamed + max(0, names.count - 2)
+        let others = lang == .da ? (more == 1 ? "1 anden" : "\(more) andre") : (more == 1 ? "1 other" : "\(more) others")
+        return names.isEmpty ? others : "\(names.prefix(2).joined(separator: ", ")) \(and) \(others)"
+    }
     if names.count <= 1 { return names.first ?? "" }
     if names.count == 2 { return "\(names[0]) \(and) \(names[1])" }
     let more = lang == .da ? "\(names.count - 2) andre" : "\(names.count - 2) more"

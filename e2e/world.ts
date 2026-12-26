@@ -631,6 +631,8 @@ export interface World {
   adminConnections: AdminOverview["connections"];
   /** What a woken phone or a slow account brings the next time a group is refreshed (#309). */
   comesIn?: { profileId: string; start: string; end: string }[];
+  /** Members who aren't your friends (#334): their times come without saying whose. */
+  strangers?: string[];
   /** Something new in somebody's calendar while the page is open (#288). */
   moreBusy?: { profileId: string; start: string; end: string; priority?: "maybe" }[];
   /** All-day events in Mia's calendars, with what the AI took each for (#310): only the app draws it. */
@@ -781,13 +783,22 @@ export function groupBusy(
   const busy: GroupBusy["busy"] = {};
   const connected: GroupBusy["connected"] = {};
   const notShared: string[] = [];
+  const others: NonNullable<GroupBusy["others"]> = [];
   for (const m of group?.members ?? []) {
     // A plan with friends (#306) tells only of those you share a group or calendars with.
     const seen =
       !group?.hidden ||
       world.groups.some((g) => !g.hidden && g.members.some((o) => o.profileId === m.profileId)) ||
       world.friends.some((f) => f.profileId === m.profileId && f.share === "on");
-    if (!seen && m.profileId !== ME.id) {
+    const stranger = !!world.strangers?.includes(m.profileId);
+    if (stranger && !group?.hidden && CONNECTED.has(m.profileId)) {
+      const more = (world.moreBusy ?? []).filter((b) => b.profileId === m.profileId);
+      const theirs = [...busyOf(m.profileId), ...more]
+        .filter((b) => b.end > from && b.start < to)
+        .map(({ start, end, category }: Busy) => ({ start, end, category }));
+      others.push(theirs);
+    }
+    if ((!seen || stranger) && m.profileId !== ME.id) {
       notShared.push(m.profileId);
       connected[m.profileId] = false;
       busy[m.profileId] = [];
@@ -812,7 +823,13 @@ export function groupBusy(
           }))
       : [];
   }
-  return { busy, connected, truncated: false, ...(notShared.length > 0 ? { notShared } : {}) };
+  return {
+    busy,
+    connected,
+    truncated: false,
+    ...(notShared.length > 0 ? { notShared } : {}),
+    ...(others.length > 0 ? { others } : {}),
+  };
 }
 
 /** Everything Casy holds about Mia, for Your data. */

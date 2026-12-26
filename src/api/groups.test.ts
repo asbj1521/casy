@@ -61,6 +61,21 @@ describe("participantsFromGroup", () => {
     expect(participantsFromGroup(group, busy(["anna"])).outdated).toEqual([]);
   });
 
+  it("searches those who aren't friends without a name, and never says who has no calendar", () => {
+    const times = [{ start: "2026-10-10T16:00:00.000Z", end: "2026-10-10T18:00:00.000Z" }];
+    const data = { ...busy(["anna"]), notShared: ["bo", "cy"], others: [times] };
+    const people = participantsFromGroup(group, data);
+    expect(people.participants.map((p) => [p.profileId, p.name])).toEqual([
+      ["anna", "anna"],
+      ["unnamed:1", ""],
+    ]);
+    expect(people.participants[1].busy.filter((b) => !b.holiday)).toEqual(times);
+    expect([people.waitingFor, people.unnamedWaiting]).toEqual([[], 1]);
+    // Yours isn't linked, but somebody's is: you are waited for, not searched as free.
+    const without = participantsFromGroup(group, { ...data, connected: {} });
+    expect([ids(without.participants), ids(without.waitingFor)]).toEqual([["unnamed:1"], ["anna"]]);
+  });
+
   it("marks you the way it is asked to", () => {
     const { participants } = participantsFromGroup(group, busy(["anna"]), (n) => `${n} (dig)`);
     expect(participants[0].name).toBe("anna (dig)");

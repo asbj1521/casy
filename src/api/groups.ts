@@ -16,6 +16,7 @@ import { withHolidayBlocks } from "@/lib/holidayBlocks";
 import { isNativeApp } from "@/lib/nativeApp";
 import { firstFromStart } from "@/api/start";
 import { callFunction } from "@/lib/supabaseFunctions";
+import { unnamedPeople } from "@/lib/unnamed";
 import { APP_TIME_ZONE } from "@/lib/zone";
 import type { BusyInterval, EventCategory } from "@/types";
 import { currentMessages } from "@/i18n/current";
@@ -106,8 +107,10 @@ export interface GroupBusy {
    * cached before it existed.
    */
   outdated?: Record<string, string>;
-  /** Friends in a plan who don't share calendars with you (#306): nothing is known of their time. */
+  /** Members who aren't your friends (#334): `busy` and `connected` say nothing of them. */
   notShared?: string[];
+  /** When those of them who have a calendar are busy, a list for each, without saying whose. */
+  others?: BusyInterval[][];
   /** True if the backend stopped early because there were too many blocks. */
   truncated: boolean;
 }
@@ -453,6 +456,10 @@ export async function deleteGroup(
  * group still gets dates to answer by hand, and a decline still finds the
  * next one, rather than no date at all. While the busy times are still
  * loading (`data` undefined) nobody is searched.
+ *
+ * Members who aren't your friends (#334) are searched without a name
+ * (unnamed.ts), and those of them with no calendar are only counted, in
+ * `unnamedWaiting`.
  */
 export function participantsFromGroup(
   group: Group,
@@ -461,21 +468,29 @@ export function participantsFromGroup(
   markYou: (name: string) => string = (name) => name,
 ) {
   const connected = group.members.filter((m) => data?.connected[m.profileId]);
-  const searched = connected.length > 0 || !data ? connected : group.members;
+  const others = data?.others ?? [];
+  const notShared = new Set(data?.notShared);
+  const searched = connected.length + others.length > 0 || !data ? connected : group.members;
   return {
     // With Christmas and New Year blocked for everyone (holidayBlocks.ts):
     // every search of a real group starts here, the scheduler's and a
     // decline's alike.
     participants: withHolidayBlocks(
-      searched.map((m) => ({
-        profileId: m.profileId,
-        name: m.isYou ? markYou(m.name) : m.name,
-        busy: (data?.busy[m.profileId] ?? []) as BusyInterval[],
-      })),
+      [
+        ...searched.map((m) => ({
+          profileId: m.profileId,
+          name: m.isYou ? markYou(m.name) : m.name,
+          busy: (data?.busy[m.profileId] ?? []) as BusyInterval[],
+        })),
+        ...unnamedPeople(others),
+      ],
       APP_TIME_ZONE,
     ),
     /** Members with no calendar linked, who check suggested dates themselves. */
-    waitingFor: group.members.filter((m) => !data?.connected[m.profileId]),
+    waitingFor: group.members.filter(
+      (m) => !data?.connected[m.profileId] && !notShared.has(m.profileId),
+    ),
+    unnamedWaiting: notShared.size - others.length,
     /** Members searched with a calendar that hasn't been updated for days, and since when. */
     outdated: connected.flatMap((m) => {
       const since = data?.outdated?.[m.profileId];

@@ -16,6 +16,7 @@ import {
   settingsToSearch,
 } from "@/lib/scheduler";
 import { flexAround, flexOf, flexWindow } from "@/lib/startFlex";
+import { unnamedPeople } from "@/lib/unnamed";
 import { startOfMonth } from "@/lib/zone";
 import type { BusyInterval, Participant } from "@/types";
 
@@ -178,6 +179,32 @@ export function eventSearchCases(): ParityCase[] {
       "flex",
       { window, hour, flex },
       { around: flexAround(window), own: flexWindow(hour, flex) },
+    );
+  }
+
+  // Those who aren't your friends (#334), searched without a name.
+  for (let i = 0; i < 40; i++) {
+    const named = group();
+    const unnamed = unnamedPeople(
+      Array.from({ length: int(1, 3) }, () => Array.from({ length: int(0, 12) }, block)),
+    );
+    const participants = [...named, ...unnamed];
+    const members = [...named.map((p) => p.profileId), "s1", "s2", "s3"];
+    const s = settings();
+    const people = peopleFromChoice(members, choice(members), !s.multiDay) ?? undefined;
+    const search: EventSettings = settingsToSearch(s, people);
+    const searchStart = iso(NOW);
+    const searchEnd = iso(NOW + int(10, 45) * 24 * HOUR);
+    const found = findEventSlot(participants, search, searchStart, searchEnd, TZ);
+    add(
+      "findEventSlot",
+      { participants, search, searchStart, searchEnd, you: "p0", accepted: null },
+      {
+        found,
+        people: peopleForSearch(participants, search.people),
+        title: fallbackTitleId(search),
+        review: reviewAnswer(found, search, "p0", null),
+      },
     );
   }
 

@@ -16,6 +16,7 @@
 import type { Lang } from "@/i18n/locale";
 import { blockRange } from "@/lib/availability";
 import { formatTime, nameList } from "@/lib/format";
+import { isUnnamed } from "@/lib/unnamed";
 import { addDays, atHour, localDate, startOfDay } from "@/lib/zone";
 import type { Participant } from "@/types";
 
@@ -182,16 +183,18 @@ export interface EdgeWarning {
 /**
  * The warnings for a meeting on `slot`, in the order the pages show them:
  * New Year's Day, back to back, then the early morning after. Empty when
- * none applies.
+ * none applies. Nothing of those without a name (unnamed.ts): a warning says
+ * when someone starts or ends.
  */
 export function edgeWarnings(
-  participants: Participant[],
+  everyone: Participant[],
   slot: { start: string; end: string },
   timeZone: string,
   youId: string | null,
   lang: Lang,
   words: { backToBack: BackToBackWords; earlyMorning: EarlyMorningWords; newYearsDay: string },
 ): EdgeWarning[] {
+  const participants = everyone.filter((p) => !isUnnamed(p.profileId));
   const warnings: EdgeWarning[] = [];
   // Checked here rather than with newYear.ts, which reaches this file through eventImpact.ts.
   const { month, day } = localDate(Date.parse(slot.start), timeZone);

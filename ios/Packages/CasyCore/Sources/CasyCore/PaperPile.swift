@@ -31,12 +31,13 @@ public struct Pile: Codable, Sendable, Equatable {
 }
 
 /// The month `year`/`month` as a pile: a sheet for everyone the search looks at, yours first.
+/// Those without a name have no sheet, but their days don't shine through.
 public func buildPile(
     _ participants: [Participant], _ search: EventSettings, you: String?, year: Int, month: Int, timeZone: String,
     todayMs: Int64, windowEndMs: Int64, window: (start: String, end: String), lang: Lang = .da
 ) -> Pile {
     let searched = peopleForSearch(participants, search.people).searched
-    let ordered = searched.filter { $0.profileId == you } + searched.filter { $0.profileId != you }
+    let ordered = searched.filter { $0.profileId == you } + searched.filter { $0.profileId != you && !isUnnamed($0.profileId) }
     var alone = search
     alone.people = nil
     let sheets = ordered.map { p in
@@ -304,7 +305,7 @@ public func comfortNotes(
     // Per rule, per person (in the order first met), what it cost them.
     var costs: [(rule: String, people: [(id: String, points: Double)])] = []
     for p in penalties {
-        guard let who = p.who else { continue }
+        guard let who = p.who, !isUnnamed(who) else { continue }
         let r = costs.firstIndex { $0.rule == p.rule } ?? {
             costs.append((p.rule, []))
             return costs.count - 1

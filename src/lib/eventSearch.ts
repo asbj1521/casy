@@ -14,6 +14,7 @@ import {
   type MultiDayResult,
   type WeeklySpanShape,
 } from "@/lib/availability";
+import { isUnnamed } from "@/lib/unnamed";
 import { APP_TIME_ZONE, startOfMonth } from "@/lib/zone";
 import type { Participant } from "@/types";
 
@@ -164,7 +165,9 @@ export type EventSettings = (
  * members among `participants` (the group's members with a calendar), and
  * the quorum among those. Members with no calendar are not in
  * `participants`; a required one counts as able, so the quorum asked of the
- * others shrinks by one for each. No quorum (undefined): everyone searched
+ * others shrinks by one for each. Those who came without a name (unnamed.ts)
+ * are searched as long as some required member isn't among the rest: which of
+ * them they are isn't known, so none is left out. No quorum (undefined): everyone searched
  * must be free, as before.
  */
 export function peopleForSearch(
@@ -175,9 +178,13 @@ export function peopleForSearch(
   const optional = new Set(people.optional);
   const required = people.members.filter((id) => !optional.has(id));
   const requiredSet = new Set(required);
-  const searched = participants.filter((p) => requiredSet.has(p.profileId));
+  const known = new Set(participants.map((p) => p.profileId));
+  const someUnnamed = required.some((id) => !known.has(id));
+  const searched = participants.filter((p) =>
+    isUnnamed(p.profileId) ? someUnnamed : requiredSet.has(p.profileId),
+  );
   if (people.atLeast === undefined) return { searched, quorum: undefined };
-  const withoutCalendar = required.filter((id) => !searched.some((p) => p.profileId === id)).length;
+  const withoutCalendar = Math.max(0, required.length - searched.length);
   const quorum = Math.max(0, people.atLeast - withoutCalendar);
   return { searched, quorum: quorum >= searched.length ? undefined : quorum };
 }

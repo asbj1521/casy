@@ -4,6 +4,7 @@ import { edgeWarnings } from "@/lib/earlyMorning";
 import type { DateImpact } from "@/lib/eventImpact";
 import { importantClashes, type LabelledEvent } from "@/lib/eventWarnings";
 import { EFFECTS } from "@/lib/eventVocabulary";
+import { unnamedPeople } from "@/lib/unnamed";
 import { startOfDay } from "@/lib/zone";
 import type { BusyInterval, Participant } from "@/types";
 
@@ -62,6 +63,26 @@ export function earlyMorningCases(): ParityCase[] {
       { participants, slot, you, lang },
       edgeWarnings(participants, slot, TZ, you, lang, EDGE_WORDS),
     );
+  }
+
+  // Nothing is said of those who aren't your friends (#334): it would say when they start.
+  {
+    const start = startOfDay(NOW, TZ) + 20 * HOUR;
+    const slot = { start: iso(start), end: iso(start + 3 * HOUR) };
+    const busy: BusyInterval[] = [
+      { start: iso(start - 2 * HOUR), end: iso(start) },
+      { start: iso(start + 11 * HOUR), end: iso(start + 15 * HOUR) },
+    ];
+    for (const participants of [
+      unnamedPeople([busy]),
+      [{ profileId: "p1", name: "P1", busy }, ...unnamedPeople([busy, busy])],
+    ]) {
+      add(
+        "edge",
+        { participants, slot, you: "p0", lang: "da" },
+        edgeWarnings(participants, slot, TZ, "p0", "da", EDGE_WORDS),
+      );
+    }
   }
 
   for (let i = 0; i < 100; i++) {

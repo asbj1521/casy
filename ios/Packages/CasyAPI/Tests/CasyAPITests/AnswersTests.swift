@@ -200,10 +200,27 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
         GroupMember(profileId: $0, name: $0, isYou: false)
     }
     let people = participantsFrom([you] + friends, busy, now: 1_791_360_000_000, "Europe/Copenhagen")
-    // Those who share are searched, the others named: nothing is known of their time.
-    #expect(people.participants.map(\.profileId).contains("p-mia"))
-    #expect(Set(busy.notShared ?? []).isSubset(of: people.waitingFor.map(\.profileId)))
-    #expect(people.participants.count + people.waitingFor.count == friends.count + 1)
+    // Friends are searched, the others only counted (#334): nothing is known of their time.
+    #expect(people.participants.map(\.profileId) == ["p-mia", "p-jonas"])
+    #expect(people.waitingFor.isEmpty)
+    #expect(people.unnamedWaiting == 1)
+    #expect(people.someWaiting)
+}
+
+/// Those in a group who aren't your friends (#334) are searched without saying who they are.
+@Test func timesWithoutANameRead() throws {
+    let busy = try readsWithNothingLost("groups-busy-others", as: GroupBusy.self)
+    #expect(busy.notShared == ["p-freja", "p-oliver"])
+    #expect(busy.others?.count == 2)
+    let members = ["p-mia", "p-freja", "p-oliver"].map {
+        GroupMember(profileId: $0, name: $0, isYou: $0 == "p-mia")
+    }
+    let people = participantsFrom(members, busy, now: 1_791_360_000_000, "Europe/Copenhagen")
+    #expect(people.participants.map(\.profileId) == ["p-mia", "unnamed:1", "unnamed:2"])
+    #expect(people.participants.map(\.name) == ["p-mia", "", ""])
+    #expect(people.participants[1].busy.count >= busy.others?[0].count ?? 0)
+    #expect(people.waitingFor.isEmpty)
+    #expect(people.unnamedWaiting == 0)
 }
 
 /// What a busy time counts as reaches the search (#310): the app left it out before, so a

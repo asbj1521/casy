@@ -318,7 +318,7 @@ final class PileModel {
         let first = FoundDate(slot: slot, conflicts: found.conflicts, absent: found.absent)
         let you = plan.you
         let before = plan.again?.before
-        let waitingFor = !(plan.people?.waitingFor.isEmpty ?? true)
+        let waitingFor = plan.people?.someWaiting ?? false
         let asking = asking
         // Your important events, labelled on this phone (#114).
         let mine = HomeModel.shared.important
@@ -571,7 +571,7 @@ final class PileModel {
         withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
             dates = Self.checked(
                 first, pool, people.participants, plan.search, window: plan.searchWindow, extras: plan.extras,
-                scores: scores, counted: counted, profile: profile, you: plan.you, waitingFor: !people.waitingFor.isEmpty,
+                scores: scores, counted: counted, profile: profile, you: plan.you, waitingFor: people.someWaiting,
                 asking: asking, now: Native.now, everyTime: !plan.extraSearches.isEmpty, mine: HomeModel.shared.important)
             arrived = Set(dates?.map(\.id) ?? [])
             checked = dates?.count ?? 0

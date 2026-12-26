@@ -47,11 +47,17 @@ public func planFromVote(
 
 /// Everyone's busy time with their answers to the vote's dates added: a
 /// "can't" is that person busy then (never), a "rather not" time they could
-/// skip.
+/// skip. Those who aren't your friends answer by name while their times have none
+/// (Unnamed.swift), so each such person's answers go to one of the unnamed.
 public func withAnswers(_ participants: [Participant], _ dates: [CandidateDate]) -> [Participant] {
-    participants.map { p in
+    let known = Set(participants.map(\.profileId))
+    let rest = Set(dates.flatMap(\.answers.keys)).subtracting(known).sorted()
+    let unnamed = participants.map(\.profileId).filter(isUnnamed)
+    let answersAs = Dictionary(uniqueKeysWithValues: zip(unnamed, rest))
+    return participants.map { p in
+        let id = answersAs[p.profileId] ?? p.profileId
         let answered: [BusyInterval] = dates.compactMap { d in
-            switch d.answers[p.profileId] {
+            switch d.answers[id] {
             case .declined: BusyInterval(start: d.start, end: d.end, priority: .never)
             case .maybe: BusyInterval(start: d.start, end: d.end, priority: .skip)
             default: nil

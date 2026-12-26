@@ -28,7 +28,9 @@ public func searchWindow(now: Int64, _ timeZone: String = appTimeZone) -> (start
 
 /// The required members are searched (optional ones are invited, not waited
 /// for); "at least N" becomes a quorum among those with a calendar, nil when
-/// it would have to be all of them anyway.
+/// it would have to be all of them anyway. Those who came without a name
+/// (Unnamed.swift) are searched as long as some required member isn't among the
+/// rest: which of them they are isn't known, so none is left out.
 public func peopleForSearch(_ participants: [Participant], _ people: PeopleSettings?) -> (
     searched: [Participant], quorum: Int?
 ) {
@@ -36,9 +38,13 @@ public func peopleForSearch(_ participants: [Participant], _ people: PeopleSetti
     let optional = Set(people.optional)
     let required = people.members.filter { !optional.contains($0) }
     let requiredSet = Set(required)
-    let searched = participants.filter { requiredSet.contains($0.profileId) }
+    let known = Set(participants.map(\.profileId))
+    let someUnnamed = required.contains { !known.contains($0) }
+    let searched = participants.filter {
+        isUnnamed($0.profileId) ? someUnnamed : requiredSet.contains($0.profileId)
+    }
     guard let atLeast = people.atLeast else { return (searched, nil) }
-    let withoutCalendar = required.filter { id in !searched.contains { $0.profileId == id } }.count
+    let withoutCalendar = max(0, required.count - searched.count)
     let quorum = max(0, atLeast - withoutCalendar)
     return (searched, quorum >= searched.count ? nil : quorum)
 }

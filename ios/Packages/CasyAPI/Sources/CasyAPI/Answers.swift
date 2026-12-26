@@ -87,8 +87,10 @@ public struct GroupBusy: Codable, Sendable, Equatable {
     public var truncated: Bool
     /// Someone's rule asks what is planned (#295), so the times change with the plan. Never whose.
     public var aboutPlan: Bool?
-    /// Friends in a plan who don't share calendars with you (#306): nothing is known of their time.
+    /// Members who aren't your friends (#334): `busy` and `connected` say nothing of them.
     public var notShared: [String]?
+    /// When those of them who have a calendar are busy, a list for each, without saying whose.
+    public var others: [[Block]]?
 }
 
 public struct GroupRefresh: Codable, Sendable, Equatable {
@@ -101,15 +103,21 @@ public struct GroupRefresh: Codable, Sendable, Equatable {
 /// for everyone; those without are named in `waitingFor`, who check dates
 /// themselves. With no calendar in the group at all everyone is searched as
 /// free, so it still gets dates to answer by hand. While the busy times load
-/// (`data` nil) nobody is searched.
+/// (`data` nil) nobody is searched. Members who aren't your friends (#334) are searched
+/// without a name (CasyCore's Unnamed.swift), and those of them with no calendar are only
+/// counted, in `unnamedWaiting`.
 public struct GroupPeople: Sendable, Equatable {
     public var participants: [Participant]
     public var waitingFor: [GroupMember]
+    public var unnamedWaiting: Int
+    /// Somebody has no calendar, and checks the dates by hand.
+    public var someWaiting: Bool { !waitingFor.isEmpty || unnamedWaiting > 0 }
     /// Searched members whose calendar is days old, and since when.
     public var outdated: [(member: GroupMember, since: String)]
 
     public static func == (a: GroupPeople, b: GroupPeople) -> Bool {
         a.participants == b.participants && a.waitingFor == b.waitingFor
+            && a.unnamedWaiting == b.unnamedWaiting
             && a.outdated.map(\.since) == b.outdated.map(\.since)
     }
 }
@@ -125,20 +133,26 @@ public func participantsFrom(
     _ members: [GroupMember], _ data: GroupBusy?, markYou: (String) -> String = { $0 }, now: Int64, _ timeZone: String
 ) -> GroupPeople {
     let connected = members.filter { data?.connected[$0.profileId] == true }
-    let searched = !connected.isEmpty || data == nil ? connected : members
+    let others = data?.others ?? []
+    let notShared = Set(data?.notShared ?? [])
+    let searched = connected.count + others.count > 0 || data == nil ? connected : members
+    func intervals(_ blocks: [GroupBusy.Block]) -> [BusyInterval] {
+        blocks.map {
+            BusyInterval(
+                start: $0.start, end: $0.end, category: $0.category,
+                // One this app doesn't know yet counts as taken.
+                priority: $0.priority.flatMap(CalendarPriority.init(rawValue:)))
+        }
+    }
     let people = searched.map { m in
         Participant(
             profileId: m.profileId, name: m.isYou ? markYou(m.name) : m.name,
-            busy: (data?.busy[m.profileId] ?? []).map {
-                BusyInterval(
-                    start: $0.start, end: $0.end, category: $0.category,
-                    // One this app doesn't know yet counts as taken.
-                    priority: $0.priority.flatMap(CalendarPriority.init(rawValue:)))
-            })
-    }
+            busy: intervals(data?.busy[m.profileId] ?? []))
+    } + unnamedPeople(others.map(intervals))
     return GroupPeople(
         participants: withHolidayBlocks(people, timeZone, now: now),
-        waitingFor: members.filter { data?.connected[$0.profileId] != true },
+        waitingFor: members.filter { data?.connected[$0.profileId] != true && !notShared.contains($0.profileId) },
+        unnamedWaiting: notShared.count - others.count,
         outdated: connected.compactMap { m in data?.outdated?[m.profileId].map { (m, $0) } })
 }
 
