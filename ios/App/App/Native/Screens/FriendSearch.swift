@@ -176,6 +176,8 @@ struct PersonRow: View {
     let person: Someone
     /// Under the name: the friends you have in common, or your groups together.
     var detailed = true
+    /// In the list of your friends, where "Ven" would be on every row: a chevron instead.
+    var mine = false
     let press: (PersonSheet) -> Void
 
     private let model = GroupsModel.shared
@@ -189,13 +191,13 @@ struct PersonRow: View {
                 TogetherFace(person: model.face(person), size: 40, ring: true)
             } trailing: {
                 switch share {
+                case .on where mine: chevron
                 case .on: quiet(CasyStrings.friendsIsFriend)
                 case .asked:
                     // While you wait for their answer, it can be taken back.
                     HStack(spacing: 8) {
                         quiet(CasyStrings.shareAsked)
-                        LucideIcon("chevron-right", size: 16)
-                            .foregroundStyle(Theme.mutedForeground.color.opacity(0.6))
+                        chevron
                     }
                 case .asks: pill(CasyStrings.shareAnswer)
                 case nil: pill(CasyStrings.friendsAdd)
@@ -204,12 +206,17 @@ struct PersonRow: View {
         }
         .buttonStyle(.cardRow)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("person.\(person.name)")
+        .accessibilityIdentifier("\(mine ? "friends.friend" : "person").\(person.name)")
     }
 
     private var said: String? {
         if person.mutual > 0 { return CasyStrings.friendsMutual(person.mutual) }
         return person.groups.isEmpty ? nil : person.groups.joined(separator: ", ")
+    }
+
+    private var chevron: some View {
+        LucideIcon("chevron-right", size: 16)
+            .foregroundStyle(Theme.mutedForeground.color.opacity(0.6))
     }
 
     private func quiet(_ word: String) -> some View {

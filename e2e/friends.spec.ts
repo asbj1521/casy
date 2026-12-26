@@ -1,12 +1,19 @@
 /** Friends (#306, #334): finding anyone by name, asking, answering, and what a friend's sheet does. */
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 import type { FakeBackend } from "./backend";
 
 const TILDE = { profileId: "p-past", name: "Tilde" };
 const body = (backend: FakeBackend, action: string) =>
   backend.calls.find((c) => c.body.action === action)?.body;
+/** Their row among your friends: what you are to each other is only said in the other lists. */
+const friend = (page: Page, name: string) =>
+  page
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .filter({ hasNotText: /Tilføj|Spurgt|Svar|vil være venner|Ven$/ });
 
-test("Venner has your friends as faces, and the others from your groups to ask", async ({
+test("Venner lists your friends, and the others from your groups to ask", async ({
   page,
   backend,
 }) => {
@@ -17,19 +24,21 @@ test("Venner has your friends as faces, and the others from your groups to ask",
   await page.goto("/?profile");
   await page.getByRole("link", { name: "Venner", exact: true }).click();
   await expect(page).toHaveURL(/\?profile=friends$/);
-  await expect(page.getByRole("button", { name: "Jonas", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sara", exact: true })).toHaveCount(0);
+  await expect(friend(page, "Jonas")).toBeVisible();
+  await expect(friend(page, "Sara")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Sara.*Tilføj/ })).toBeVisible();
   // Waiting for her answer.
   await expect(page.getByRole("button", { name: /^Tilde.*Spurgt/ })).toBeVisible();
 });
 
-test("a friend's last name is under the face too", async ({ page, backend }) => {
+test("a friend's row has their whole name and your groups together, without saying Ven", async ({
+  page,
+  backend,
+}) => {
   backend.world.friends.push({ profileId: "p-alma", name: "Alma Holst", share: "on" });
   await page.goto("/?profile=friends");
-  await expect(page.getByRole("button", { name: "Alma Holst", exact: true })).toHaveText(
-    /Alma Holst$/,
-  );
+  await expect(friend(page, "Alma Holst")).toBeVisible();
+  await expect(friend(page, "Jonas")).toContainText("Fredagsbar");
 });
 
 test("anyone is found by name and asked, with a group along, in one go", async ({
@@ -63,7 +72,7 @@ test("those you know are found at the first letter, and nobody is said", async (
   await search.fill("Xqzw");
   await expect(page.getByText("Vi fandt ingen med det navn")).toBeVisible();
   await page.getByRole("button", { name: "Ryd søgningen" }).click();
-  await expect(page.getByRole("button", { name: "Jonas", exact: true })).toBeVisible();
+  await expect(friend(page, "Jonas")).toBeVisible();
 });
 
 test("without a name you give one before asking a stranger", async ({ page, backend }) => {
@@ -83,7 +92,7 @@ test("without a name you give one before asking a stranger", async ({ page, back
 
 test("a friend is put in a group from their sheet, at once", async ({ page, backend }) => {
   await page.goto("/?profile=friends");
-  await page.getByRole("button", { name: "Jonas", exact: true }).click();
+  await friend(page, "Jonas").click();
   const jonas = page.getByRole("dialog", { name: "Jonas" });
   await jonas.getByRole("button", { name: "Føj til en gruppe" }).click();
   const add = page.getByRole("dialog", { name: "Føj til en gruppe" });
@@ -100,7 +109,7 @@ test("a friend is put in a group from their sheet, at once", async ({ page, back
 
 test("a friend's sheet leads to the group you share", async ({ page }) => {
   await page.goto("/?profile=friends");
-  await page.getByRole("button", { name: "Jonas", exact: true }).click();
+  await friend(page, "Jonas").click();
   const sheet = page.getByRole("dialog", { name: "Jonas" });
   await sheet.getByRole("link", { name: "Fredagsbar" }).click();
   await expect(sheet).toHaveCount(0);
@@ -131,7 +140,7 @@ test("a yes that came first isn't taken back, and says so", async ({ page, backe
   await page.getByRole("button", { name: "Træk tilbage" }).click();
   await expect(page.getByText("That question is no longer open.")).toBeVisible();
   await page.getByRole("button", { name: "Annuller" }).click();
-  await expect(page.getByRole("button", { name: "Tilde", exact: true })).toBeVisible();
+  await expect(friend(page, "Tilde")).toBeVisible();
 });
 
 test("any friend can be removed, asked first, and is then someone from your groups", async ({
@@ -139,7 +148,7 @@ test("any friend can be removed, asked first, and is then someone from your grou
   backend,
 }) => {
   await page.goto("/?profile=friends");
-  await page.getByRole("button", { name: "Jonas", exact: true }).click();
+  await friend(page, "Jonas").click();
   const jonas = page.getByRole("dialog", { name: "Jonas" });
   await jonas.getByRole("button", { name: "Fjern ven" }).click();
   await expect(page.getByText(/^Fjern Jonas som ven\?/)).toBeVisible();
@@ -192,7 +201,7 @@ test.describe("somebody who asks", () => {
     await question.getByRole("button", { name: "Nej tak" }).click();
     await expect(question).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Tilde vil være venner/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Tilde", exact: true })).toHaveCount(0);
+    await expect(friend(page, "Tilde")).toHaveCount(0);
     expect(body(backend, "share-answer")).toMatchObject({ yes: false });
   });
 
@@ -239,7 +248,7 @@ test.describe("a friend link (#226)", () => {
     await expect.poll(() => backend.calls.find(added)?.body).toMatchObject({ share: true });
     await expect(page).toHaveURL(/\?profile=friends$/);
     // There is a Sara in a group already, so both go by their whole names.
-    await expect(page.getByRole("button", { name: "Sara Ny", exact: true })).toBeVisible();
+    await expect(friend(page, "Sara Ny")).toBeVisible();
   });
 
   test("one used before you, or from before, asks whoever made it", async ({ page }) => {
@@ -248,7 +257,7 @@ test.describe("a friend link (#226)", () => {
       await page.getByRole("button", { name: "Bliv venner" }).click();
       await expect(page.getByText("Sara Ny")).toBeVisible();
       await expect(page.getByText("Spurgt").first()).toBeVisible();
-      await expect(page.getByRole("button", { name: "Sara Ny", exact: true })).toHaveCount(0);
+      await expect(friend(page, "Sara Ny")).toHaveCount(0);
     }
   });
 
@@ -318,5 +327,5 @@ test("a yes to a group that has filled up makes you friends, and says you aren't
   await expect(answer.getByRole("button", { name: "Bliv venner" })).toHaveCount(0);
   await answer.getByRole("button", { name: "Luk" }).click();
   await expect(answer).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Tilde", exact: true })).toBeVisible();
+  await expect(friend(page, "Tilde")).toBeVisible();
 });

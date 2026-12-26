@@ -97,11 +97,14 @@ export function RowPill({ children }: { children: string }) {
 export function PersonRow({
   person,
   detailed = true,
+  mine = false,
   onPress,
 }: {
   person: Someone;
   /** Under the name: the friends you have in common, or your groups together. */
   detailed?: boolean;
+  /** In the list of your friends, where "Ven" would be on every row: a chevron instead. */
+  mine?: boolean;
   onPress: (person: Someone) => void;
 }) {
   const t = useT();
@@ -115,10 +118,12 @@ export function PersonRow({
       }
       label={<span className="whitespace-normal break-words">{person.name}</span>}
       detail={(detailed && said) || undefined}
-      value={now === "on" ? t.friends.isFriend : now === "asked" ? t.share.asked : undefined}
+      value={
+        now === "asked" ? t.share.asked : now === "on" && !mine ? t.friends.isFriend : undefined
+      }
       onClick={() => onPress(person)}
       // While you wait for their answer, it can be taken back.
-      chevron={now === "asked"}
+      chevron={now === "asked" || mine}
       trailing={
         (now === "asks" || !now) && <RowPill>{now ? t.share.answer : t.friends.add}</RowPill>
       }

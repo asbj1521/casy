@@ -4,9 +4,9 @@ import CasyUI
 import SwiftUI
 
 /// Venner (#198, #306, #334), pushed inside the Profil sheet, as the web's FriendsContent: a
-/// field that finds anyone by name, those waiting for your answer, your friends as faces to tap
-/// (FriendSheet), and the people from your groups you aren't friends with yet. For someone who
-/// isn't here, a link to the app (#226).
+/// field that finds anyone by name, those waiting for your answer, your friends (FriendSheet), and
+/// the people from your groups you aren't friends with yet, all in the same rows as the search
+/// (#336). For someone who isn't here, a link to the app (#226).
 struct FriendsScreen: View {
     let leave: (LeavingProfile) -> Void
     /// Whose friend request it opens on (a notification's address).
@@ -83,7 +83,7 @@ struct FriendsScreen: View {
     @ViewBuilder private var everyone: some View {
         let asking = model.friends.filter { $0.share == .asks }
         let people = model.people()
-        let friends = model.faces().filter { model.share($0.id) == .on }
+        let friends = people.filter { model.share($0.profileId) == .on }
         let asked = people.filter { model.share($0.profileId) == .asked }
         // Only once your friends have been read is anyone known not to be one.
         let others = model.friendsRead ? people.filter { model.share($0.profileId) == nil } : []
@@ -92,13 +92,10 @@ struct FriendsScreen: View {
                 VStack(spacing: 8) { ForEach(asking) { ask($0) } }
             }
             if !friends.isEmpty {
-                LazyVGrid(
-                    columns: Array(
-                        repeating: GridItem(.flexible(), spacing: 8, alignment: .top),
-                        count: TextSize.isLarge ? 2 : 3),
-                    spacing: 24
-                ) {
-                    ForEach(friends) { face($0) }
+                CardList(spaced: false) {
+                    ForEach(friends) { person in
+                        PersonRow(person: Someone(person), mine: true) { opened = $0 }
+                    }
                 }
             } else if model.friendsRead, asking.isEmpty {
                 Text(CasyStrings.friendsEmpty)
@@ -110,7 +107,7 @@ struct FriendsScreen: View {
             if !asked.isEmpty { list(CasyStrings.shareAsked, asked) }
             if !others.isEmpty { list(CasyStrings.friendsFromGroups, others) }
         }
-        .animation(.snappy(duration: 0.3), value: friends.map(\.id))
+        .animation(.snappy(duration: 0.3), value: friends.map(\.profileId))
         .animation(.snappy(duration: 0.3), value: asking.map(\.id) + asked.map(\.id))
     }
 
@@ -153,27 +150,6 @@ struct FriendsScreen: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("friends.asks.\(friend.name)")
-    }
-
-    private func face(_ face: TogetherPerson) -> some View {
-        Button {
-            opened = .friend(face)
-        } label: {
-            VStack(spacing: 7) {
-                TogetherFace(person: face, size: 68, ring: true)
-                Text(verbatim: face.name)
-                    .font(.casy(size: 14, weight: .medium))
-                    .foregroundStyle(Theme.foreground.color)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(face.name)
-        .accessibilityIdentifier("friends.face.\(face.name)")
     }
 }
 

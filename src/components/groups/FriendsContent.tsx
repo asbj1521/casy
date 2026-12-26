@@ -16,9 +16,10 @@ import { useT } from "@/i18n/lang";
 
 /**
  * Venner, a screen in the Profil sheet (#227, #306, #334): a field that finds anyone by name,
- * those waiting for your answer, your friends as faces to tap (FriendSheet), and the people
- * from your groups you aren't friends with. For someone who isn't here, a link to the app
- * (#226). `?from=<id>`, a notification's address, opens that person's question.
+ * those waiting for your answer, your friends (FriendSheet), and the people from your groups
+ * you aren't friends with, all in the same rows as the search (#336). For someone who isn't
+ * here, a link to the app (#226). `?from=<id>`, a notification's address, opens that person's
+ * question.
  */
 export default function FriendsContent() {
   const t = useT();
@@ -70,27 +71,11 @@ export default function FriendsContent() {
             </div>
           )}
           {mine.length > 0 ? (
-            <ul className="mt-6 grid grid-cols-3 gap-x-2 gap-y-6 large-text:grid-cols-2">
-              {mine.map((face) => (
-                <li key={face.profileId}>
-                  <button
-                    type="button"
-                    onClick={() => sheets.open(face)}
-                    aria-label={face.name}
-                    className="flex w-full flex-col items-center gap-[7px] text-sm font-medium text-foreground transition active:scale-[0.96]"
-                  >
-                    <Avatar
-                      name={face.name}
-                      index={face.index}
-                      size="lg"
-                      src={face.avatarUrl}
-                      className="h-[68px] w-[68px] text-[1.75rem]"
-                    />
-                    <span className="line-clamp-3 w-full break-words text-center">{face.name}</span>
-                  </button>
-                </li>
+            <ListGroup>
+              {mine.map((p) => (
+                <PersonRow key={p.profileId} person={p} mine onPress={sheets.open} />
               ))}
-            </ul>
+            </ListGroup>
           ) : (
             read &&
             asking.length === 0 && (

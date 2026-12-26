@@ -136,7 +136,7 @@ final class InviteUITests: XCTestCase {
         answer.tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["friendLink.screen"].waitForNonExistence(timeout: 15), "friends, it closes")
-        XCTAssertTrue(app.buttons["friends.face.Sara Ny"].waitForExistence(timeout: 15), "on Venner, a friend")
+        XCTAssertTrue(app.buttons["friends.friend.Sara Ny"].waitForExistence(timeout: 15), "on Venner, a friend")
     }
 
     /// Somebody used it before you, or it is from before it said what a yes means: she is asked.
@@ -149,7 +149,7 @@ final class InviteUITests: XCTestCase {
             let sara = app.buttons["person.Sara Ny"]
             XCTAssertTrue(sara.waitForExistence(timeout: 15), "on Venner, waiting for her")
             XCTAssertTrue(sara.label.contains("Spurgt"), sara.label)
-            XCTAssertFalse(app.buttons["friends.face.Sara Ny"].exists)
+            XCTAssertFalse(app.buttons["friends.friend.Sara Ny"].exists)
             app.terminate()
         }
     }
