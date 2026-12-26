@@ -604,3 +604,12 @@ export async function answerFriend(
     errorMessage: currentMessages().api.shareAnswer,
   });
 }
+
+/** Your own question taken back: gone for both of you, and never told. */
+export async function takeBackAsk(profileId: string): Promise<Friend[]> {
+  const { friends } = await callFunction<FriendsAnswer>("groups", {
+    body: { action: "share-withdraw", profileId },
+    errorMessage: currentMessages().api.shareWithdraw,
+  });
+  return friends;
+}

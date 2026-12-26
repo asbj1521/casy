@@ -8,6 +8,9 @@
  * in it. A friend is added to a group without a question (`addToGroup`; the rules are
  * the database's `add_friend_to_group`, the friend_requests migration).
  *
+ * Whoever asked can take the question back (`withdrawAsk`): it is gone for both. The row
+ * stays, unseen, so asking again doesn't notify again and never gets around a no.
+ *
  * A no is never told: whoever asked keeps seeing that they have, and can ask
  * again after 30 days. Nor is a stop: they are simply not sharing any more.
  * Blocking wins over all of it, quietly.
@@ -29,6 +32,8 @@ export interface ShareRow {
   asked_at: string;
   agreed_at: string | null;
   declined_at: string | null;
+  /** Taken back by whoever asked: neither sees it. */
+  withdrawn_at?: string | null;
   /** The group whoever asked wants the other in. */
   group_id?: string | null;
 }
@@ -36,7 +41,7 @@ export interface ShareRow {
 /** As one of the two sees it: sharing, you have asked, they are asking you, or nothing. */
 export type Share = "on" | "asked" | "asks";
 
-const COLUMNS = "a, b, asked_by, asked_at, agreed_at, declined_at, group_id";
+const COLUMNS = "a, b, asked_by, asked_at, agreed_at, declined_at, withdrawn_at, group_id";
 
 export const pairOf = (one: string, other: string) =>
   one < other ? { a: one, b: other } : { a: other, b: one };
@@ -46,7 +51,7 @@ const stands = (row: ShareRow, now: number) => Date.parse(row.asked_at) > now - 
 export function shareFor(row: ShareRow | null, me: string, now: number): Share | null {
   if (!row) return null;
   if (row.agreed_at) return "on";
-  if (!stands(row, now)) return null;
+  if (!stands(row, now) || row.withdrawn_at) return null;
   // Their no isn't told: it looks as though they haven't answered.
   if (row.asked_by === me) return "asked";
   return row.declined_at ? null : "asks";
@@ -54,11 +59,17 @@ export function shareFor(row: ShareRow | null, me: string, now: number): Share |
 
 /**
  * What asking does. Someone whose own question still stands has said yes
- * already, so asking them back settles it, also after a no to it.
+ * already, so asking them back settles it, also after a no to it. One they took back is
+ * no yes any more; one of your own, taken back, is put to them again.
  */
-export function onAsk(row: ShareRow | null, me: string, now: number): "nothing" | "agree" | "ask" {
+export function onAsk(
+  row: ShareRow | null,
+  me: string,
+  now: number,
+): "nothing" | "agree" | "ask" | "again" {
   if (row?.agreed_at) return "nothing";
   if (!row || !stands(row, now)) return "ask";
+  if (row.withdrawn_at) return row.asked_by === me ? "again" : "ask";
   return row.asked_by === me ? "nothing" : "agree";
 }
 
@@ -94,6 +105,7 @@ const agree = async (db: Db, me: string, other: string) => {
     .match(pairOf(me, other))
     // Only the other's question can be said yes to.
     .eq("asked_by", other)
+    .is("withdrawn_at", null)
     .is("agreed_at", null)
     .select("a");
   if (error) throw error;
@@ -233,6 +245,24 @@ export async function askToShare(
       return;
     }
     if ((await asksLeft(db, me)) === 0) throw tooManyAsks();
+    if (what === "again") {
+      // The same row, so a no they gave to it still holds, and they aren't notified twice.
+      const { data, error } = await db
+        .from("calendar_shares")
+        .update({
+          withdrawn_at: null,
+          asked_at: new Date().toISOString(),
+          group_id: groupId,
+          ...(unseen ? { declined_at: new Date().toISOString() } : {}),
+        })
+        .match(pairOf(me, other))
+        .eq("asked_by", me)
+        .is("agreed_at", null)
+        .select("a");
+      if (error) throw error;
+      if (data.length > 0) return;
+      continue;
+    }
     if (row) {
       // One that has run out, which the nightly cleanup hasn't taken yet.
       const { error } = await db
@@ -324,6 +354,20 @@ export async function shareByLink(db: Db, me: string, madeBy: string): Promise<v
     .insert({ ...pairOf(me, madeBy), asked_by: madeBy, agreed_at: now });
   // Already sharing.
   if (insertErr && insertErr.code !== "23505") throw insertErr;
+}
+
+/** Takes your own open question back, its group too. False when there was none, or a yes by now. */
+export async function withdrawAsk(db: Db, me: string, other: string): Promise<boolean> {
+  const { data, error } = await db
+    .from("calendar_shares")
+    .update({ withdrawn_at: new Date().toISOString(), group_id: null })
+    .match(pairOf(me, other))
+    .eq("asked_by", me)
+    .is("agreed_at", null)
+    .is("withdrawn_at", null)
+    .select("a");
+  if (error) throw error;
+  return data.length > 0;
 }
 
 /** Stops sharing, for both. A question that is only asked stays as it is. */

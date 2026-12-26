@@ -11,6 +11,7 @@ import {
   shareByLink,
   sharesOf,
   stopSharing,
+  withdrawAsk,
 } from "../_shared/calendarShares.ts";
 import { INVITE_LIFETIME_MS, looksLikeInviteToken, newInviteToken } from "../_shared/groups.ts";
 import { HttpError } from "../_shared/http.ts";
@@ -123,7 +124,8 @@ export async function listFriends(db: Db, profileId: string, lang: Lang): Promis
 
 /**
  * Both directions go: once either of you removes the other, neither is listed, and you are
- * no longer friends. A question they have asked gets a no, which isn't told.
+ * no longer friends. A question they have asked gets a no, which isn't told, and one of
+ * your own is taken back.
  */
 export async function removeFriend(db: Db, profileId: string, friendId: string): Promise<void> {
   // The id is written into the filter below, so it must be an id and nothing more.
@@ -131,6 +133,7 @@ export async function removeFriend(db: Db, profileId: string, friendId: string):
     throw new HttpError(400, "That person isn't one of your friends.");
   }
   await stopSharing(db, profileId, friendId);
+  await withdrawAsk(db, profileId, friendId);
   if ((await sharesOf(db, profileId)).get(friendId) === "asks") {
     await answerShare(db, profileId, friendId, false);
   }

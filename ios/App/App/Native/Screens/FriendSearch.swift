@@ -190,14 +190,19 @@ struct PersonRow: View {
             } trailing: {
                 switch share {
                 case .on: quiet(CasyStrings.friendsIsFriend)
-                case .asked: quiet(CasyStrings.shareAsked)
+                case .asked:
+                    // While you wait for their answer, it can be taken back.
+                    HStack(spacing: 8) {
+                        quiet(CasyStrings.shareAsked)
+                        LucideIcon("chevron-right", size: 16)
+                            .foregroundStyle(Theme.mutedForeground.color.opacity(0.6))
+                    }
                 case .asks: pill(CasyStrings.shareAnswer)
                 case nil: pill(CasyStrings.friendsAdd)
                 }
             }
         }
         .buttonStyle(.cardRow)
-        .disabled(share == .asked)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("person.\(person.name)")
     }
@@ -226,16 +231,19 @@ struct PersonRow: View {
     }
 }
 
-/// What pressing somebody opens: who they are once you are friends, else the question between you.
+/// What pressing somebody opens: who they are once you are friends, else the question between you,
+/// your own to take back.
 enum PersonSheet: Identifiable {
     case friend(TogetherPerson)
     case ask(Someone)
+    case asked(Someone)
     case answer(Friend)
 
     var id: String {
         switch self {
         case .friend(let face): "friend:\(face.id)"
         case .ask(let person): "ask:\(person.id)"
+        case .asked(let person): "asked:\(person.id)"
         case .answer(let friend): "answer:\(friend.id)"
         }
     }
@@ -266,12 +274,11 @@ extension GroupsModel {
             color: TogetherModel.color(person.id.utf8.reduce(0) { $0 + Int($1) }), called: called)
     }
 
-    /// Nil while you wait for their answer: there is nothing to do.
     func sheet(for person: Someone) -> PersonSheet? {
         switch share(person.id) {
         case .on: .friend(face(person))
         case .asks: friends.first { $0.profileId == person.id }.map { .answer($0) }
-        case .asked: nil
+        case .asked: .asked(person)
         case nil: .ask(person)
         }
     }
@@ -295,6 +302,11 @@ private struct PersonSheets: ViewModifier {
                 switch sheet {
                 case .friend(let face): FriendSheet(face: face) { next = $0 }
                 case .ask(let person): AskFriendSheet(person: person)
+                case .asked(let person):
+                    ConfirmAsk(
+                        message: CasyStrings.friendRequestTakeBackAsk(person.name),
+                        confirmLabel: CasyStrings.friendRequestTakeBack
+                    ) { try await FriendSharing.takeBack(person.id) }
                 case .answer(let friend): FriendAnswerSheet(friend: friend) { next = .group($0) }
                 }
             }

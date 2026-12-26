@@ -61,7 +61,7 @@ final class FriendsUITests: XCTestCase {
         XCTAssertFalse(face(app, "Sara").exists, "in your group, but not a friend")
         XCTAssertTrue(person(app, "Sara").label.contains("Tilføj"), person(app, "Sara").label)
         XCTAssertTrue(person(app, "Viggo").label.contains("Spurgt"), person(app, "Viggo").label)
-        XCTAssertFalse(person(app, "Viggo").isEnabled, "nothing to do but wait")
+        XCTAssertTrue(person(app, "Viggo").label.contains("Spurgt"), person(app, "Viggo").label)
         Thread.sleep(forTimeInterval: 0.6)
         shot("friends")
         open(app, "Jonas")
@@ -142,6 +142,30 @@ final class FriendsUITests: XCTestCase {
         app.buttons["people.clear"].tap()
         XCTAssertTrue(face(app, "Freja").waitForExistence(timeout: 5), "the search cleared")
         XCTAssertTrue(frederik.exists, "among those you wait for")
+    }
+
+    /// The wrong person was asked: taken back, asked first, and gone from those you wait for.
+    @MainActor func testARequestIsTakenBack() async throws {
+        try await seed(#"{"profileId":"p-past","name":"Tilde","share":"asked"}"#)
+        let app = openFriends()
+        let tilde = person(app, "Tilde")
+        XCTAssertTrue(tilde.waitForExistence(timeout: 10))
+        XCTAssertTrue(tilde.label.contains("Spurgt"), tilde.label)
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("friends-asked")
+        tilde.tap()
+        let yes = app.buttons["confirm.yes"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        XCTAssertEqual(yes.label, "Træk tilbage")
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("friends-take-back")
+        app.buttons["Annuller"].tap()
+        XCTAssertTrue(yes.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(tilde.exists, "Annuller keeps it")
+        tilde.tap()
+        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        yes.tap()
+        XCTAssertTrue(tilde.waitForNonExistence(timeout: 10))
     }
 
     /// Someone you know is there from the first letter, and a name nobody has says so.

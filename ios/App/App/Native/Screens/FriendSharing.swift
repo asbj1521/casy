@@ -34,6 +34,18 @@ enum FriendSharing {
         }
     }
 
+    /// Your own question taken back.
+    static func takeBack(_ profileId: String) async throws {
+        let api = try await signedIn(CasyStrings.shareWithdrawFailed)
+        do {
+            told(try await api.takeBackAsk(profileId, errorMessage: CasyStrings.shareWithdrawFailed))
+        } catch {
+            // They have just said yes, say: the fresh list shows it.
+            await read()
+            throw error
+        }
+    }
+
     static func read() async {
         if let friends = try? await Native.api()?.friends() { told(friends) }
     }

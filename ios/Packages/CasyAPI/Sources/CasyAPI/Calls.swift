@@ -309,6 +309,11 @@ private struct ShareAnswer: Encodable, Sendable {
     let groupId: String?
 }
 
+private struct ShareWithdraw: Encodable, Sendable {
+    let action = "share-withdraw"
+    let profileId: String
+}
+
 private struct ShareStop: Encodable, Sendable {
     let action = "share-stop"
     let profileId: String
@@ -1225,6 +1230,13 @@ extension EdgeFunctions {
     ) async throws -> FriendsAnswer {
         try await call(
             "groups", body: ShareAnswer(profileId: profileId, yes: yes, groupId: groupId), errorMessage: errorMessage)
+    }
+
+    /// Takes your own question back, for both of you; they aren't told. Refused once it is answered yes.
+    public func takeBackAsk(_ profileId: String, errorMessage: String? = nil) async throws -> [Friend] {
+        let answer: FriendsAnswer = try await call(
+            "groups", body: ShareWithdraw(profileId: profileId), errorMessage: errorMessage)
+        return answer.friends ?? []
     }
 
     /// Stops sharing calendars with a friend, for both of you.

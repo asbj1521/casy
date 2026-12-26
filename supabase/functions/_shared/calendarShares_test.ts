@@ -14,6 +14,7 @@ import {
   sharesOf,
   stopSharing,
   visibleTo,
+  withdrawAsk,
 } from "./calendarShares.ts";
 import type { Db } from "./supabaseAdmin.ts";
 import { cantNames } from "../events/list.ts";
@@ -385,6 +386,39 @@ Deno.test("inviting is refused before anyone is added, never halfway", async () 
   );
   await assertRejects(() => pick(BO), Error, "too many invitations");
 });
+
+Deno.test(
+  "a question taken back is gone for both, and asking again gets around no no",
+  async () => {
+    const { db, tables } = memory({ friends: friendsWith(IDA) });
+    const seen = async () => [
+      (await sharesOf(db, ME)).get(IDA) ?? null,
+      (await sharesOf(db, IDA)).get(ME) ?? null,
+    ];
+    await askToShare(db, ME, IDA, { groupId: "g" });
+    // Only whoever asked can.
+    assertEquals(await withdrawAsk(db, IDA, ME), false);
+    assertEquals(await withdrawAsk(db, ME, IDA), true);
+    assertEquals(await seen(), [null, null]);
+    assertEquals((await groupsOffered(db, IDA)).size, 0);
+    assertEquals(await withdrawAsk(db, ME, IDA), false);
+    await assertRejects(() => answerShare(db, IDA, ME, true), Error, "no longer open");
+    // Asked again: the same row, which notifies only as it is made.
+    await askToShare(db, ME, IDA);
+    assertEquals([await seen(), tables.calendar_shares.length], [["asked", "asks"], 1]);
+    // Her no holds through it, and nothing tells it.
+    await answerShare(db, IDA, ME, false);
+    await withdrawAsk(db, ME, IDA);
+    await askToShare(db, ME, IDA);
+    assertEquals(await seen(), ["asked", null]);
+    // Taken back, it is no yes to be had by asking: hers is a question of its own.
+    await withdrawAsk(db, ME, IDA);
+    await askToShare(db, IDA, ME);
+    assertEquals([await seen(), tables.calendar_shares.length], [["asks", "asked"], 1]);
+    await answerShare(db, ME, IDA, true);
+    assertEquals(await withdrawAsk(db, IDA, ME), false, "a yes isn't taken back");
+  },
+);
 
 Deno.test("a day's questions have an end", async () => {
   const others = Array.from({ length: MAX_ASKS_PER_DAY + 1 }, (_, i) => id(100 + i));

@@ -27,6 +27,12 @@ alter table calendar_shares
 comment on column calendar_shares.group_id is
   'The group whoever asked wants the other in (#334): a yes puts them in it.';
 
+-- Taken back by whoever asked: neither of them sees it. The row stays its 30 days, or
+-- taking back and asking again would tell the other each time, and get around a no.
+alter table calendar_shares add column if not exists withdrawn_at timestamptz;
+comment on column calendar_shares.withdrawn_at is
+  'When whoever asked took the question back (#334); null while it stands.';
+
 alter table group_members
   add column if not exists added_by uuid references auth.users (id) on delete set null;
 comment on column group_members.added_by is
@@ -217,6 +223,7 @@ begin
   if (
     select count(*) from calendar_shares
     where v_to in (a, b) and asked_by <> v_to and agreed_at is null and declined_at is null
+      and withdrawn_at is null
   ) > 20 then
     return new;
   end if;
@@ -232,3 +239,97 @@ exception when others then
 end;
 $$;
 revoke execute on function push_on_share_ask() from public, anon, authenticated;
+
+-- live_pulse() as before (blind_dates), without a question that was taken back: it leaves
+-- both their screens at once.
+create or replace function live_pulse(p_profile_id uuid)
+returns text
+language sql
+stable
+set search_path = public
+as $$
+  with my_groups as (
+    select group_id from group_members where profile_id = p_profile_id
+  ),
+  open_events as (
+    select p.id, p.status, p.updated_at
+    from event_proposals p
+    where p.group_id in (select group_id from my_groups)
+      and p.status in ('pending', 'scheduled')
+  )
+  select md5(concat_ws('|',
+    coalesce((
+      select string_agg(row(g.id, g.name)::text, ',' order by g.id)
+      from friend_groups g
+      where g.id in (select group_id from my_groups)
+    ), ''),
+    coalesce((
+      select string_agg(row(m.group_id, m.profile_id, pr.display_name)::text, ','
+                        order by m.group_id, m.profile_id)
+      from group_members m
+      left join profiles pr on pr.id = m.profile_id
+      where m.group_id in (select group_id from my_groups)
+    ), ''),
+    coalesce((
+      select string_agg(row(i.group_id, i.profile_id, i.status)::text, ','
+                        order by i.group_id, i.profile_id)
+      from group_invitations i
+      where i.group_id in (select group_id from my_groups) or i.profile_id = p_profile_id
+    ), ''),
+    coalesce((
+      select string_agg(row(e.id, e.status, e.updated_at)::text, ',' order by e.id)
+      from open_events e
+    ), ''),
+    coalesce((
+      select string_agg(row(d.id, d.declined_at)::text, ',' order by d.id)
+      from event_proposal_dates d
+      where d.proposal_id in (select id from open_events)
+    ), ''),
+    coalesce((
+      select string_agg(row(v.proposal_id, v.profile_id)::text, ','
+                        order by v.proposal_id, v.profile_id)
+      from event_invitees v
+      where v.proposal_id in (select id from open_events)
+    ), ''),
+    coalesce((
+      select string_agg(row(r.date_id, r.profile_id, r.response)::text, ','
+                        order by r.date_id, r.profile_id)
+      from event_responses r
+      join event_proposal_dates d on d.id = r.date_id
+      where d.proposal_id in (select id from open_events)
+    ), ''),
+    coalesce((
+      select string_agg(row(w.proposal_id, w.added, w.gone_at)::text, ',' order by w.proposal_id)
+      from calendar_event_writes w
+      where w.profile_id = p_profile_id
+    ), ''),
+    -- Why someone can't (#66): only in the pulse of whoever may read it.
+    coalesce((
+      select string_agg(row(x.proposal_id, x.profile_id, x.kind, x.line)::text, ','
+                        order by x.proposal_id, x.profile_id)
+      from event_decline_reasons x
+      join event_proposals p on p.id = x.proposal_id
+      where x.proposal_id in (select id from open_events)
+        and (x.profile_id = p_profile_id or p.created_by = p_profile_id)
+    ), ''),
+    -- Sharing calendars (#306), only as this person is shown it: a no isn't told to whoever asked.
+    coalesce((
+      select string_agg(row(s.a, s.b, s.asked_by, s.agreed_at)::text, ','
+                        order by s.a, s.b)
+      from calendar_shares s
+      where p_profile_id in (s.a, s.b)
+        and not (s.declined_at is not null and s.asked_by <> p_profile_id)
+        and s.withdrawn_at is null
+    ), ''),
+    -- Blind dates (#311): only this person's own, and only that they have answered, never what,
+    -- or that anybody else has.
+    coalesce((
+      select string_agg(row(b.id, b.status, mine.answer is not null)::text, ',' order by b.id)
+      from blind_date_people mine
+      join blind_dates b on b.id = mine.blind_id
+      where mine.profile_id = p_profile_id
+    ), '')
+  ));
+$$;
+revoke execute on function live_pulse(uuid) from public, anon, authenticated;
+grant execute on function live_pulse(uuid) to service_role;

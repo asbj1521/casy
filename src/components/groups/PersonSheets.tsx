@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import AskFriendSheet from "@/components/groups/AskFriendSheet";
 import FriendAnswerSheet from "@/components/groups/FriendAnswerSheet";
 import FriendSheet from "@/components/groups/FriendSheet";
+import TakeBackAsk from "@/components/groups/TakeBackAsk";
 import type { usePersonSheets } from "@/hooks/usePersonSheets";
 import { sheetAddress } from "@/lib/profileScreens";
 
@@ -16,6 +17,7 @@ export default function PersonSheets({ sheets }: { sheets: ReturnType<typeof use
   const props = { person, open, onClose: close };
   const key = `${kind}:${person.profileId}`;
   if (kind === "friend") return <FriendSheet key={key} {...props} />;
+  if (kind === "asked") return open && <TakeBackAsk key={key} person={person} onClose={close} />;
   if (kind === "ask") return <AskFriendSheet key={key} {...props} />;
   return (
     <FriendAnswerSheet

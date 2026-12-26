@@ -1102,6 +1102,8 @@ public enum CasyStrings {
     public static var friendRequestAddEachOtherTold: String { text("friendRequest.addEachOtherTold") }
     public static var friendRequestFriendsNow: String { text("friendRequest.friendsNow") }
     public static func friendRequestGroupFull(_ value: String) -> String { String(format: text("friendRequest.groupFull"), value) }
+    public static func friendRequestTakeBackAsk(_ value: String) -> String { String(format: text("friendRequest.takeBackAsk"), value) }
+    public static var friendRequestTakeBack: String { text("friendRequest.takeBack") }
     public static func friendRequestGroupWaits(_ value: String) -> String { String(format: text("friendRequest.groupWaits"), value) }
     public static var groupYourFriends: String { text("group.yourFriends") }
     public static var groupOthers: String { text("group.others") }
@@ -1124,6 +1126,7 @@ public enum CasyStrings {
     public static func shareNoIsQuiet(_ name: String) -> String { String(format: text("share.noIsQuiet"), name) }
     public static var shareAnswer: String { text("share.answer") }
     public static var shareAnswerFailed: String { text("share.answerFailed") }
+    public static var shareWithdrawFailed: String { text("share.withdrawFailed") }
     public static var planWithFailed: String { text("plan.withFailed") }
     /// "U41": the week number in the day view's corner.
     public static func dayWeek(_ n: Int) -> String { String(format: text("swipe.week"), n) }

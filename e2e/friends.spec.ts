@@ -20,9 +20,8 @@ test("Venner has your friends as faces, and the others from your groups to ask",
   await expect(page.getByRole("button", { name: "Jonas", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sara", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Sara.*Tilføj/ })).toBeVisible();
-  // Waiting for her answer: nothing to press.
-  await expect(page.getByText("Tilde")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Tilde/ })).toHaveCount(0);
+  // Waiting for her answer.
+  await expect(page.getByRole("button", { name: /^Tilde.*Spurgt/ })).toBeVisible();
 });
 
 test("anyone is found by name and asked, with a group along, in one go", async ({
@@ -98,6 +97,33 @@ test("a friend's sheet leads to the group you share", async ({ page }) => {
   await sheet.getByRole("link", { name: "Fredagsbar" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Fredagsbar" })).toBeVisible();
+});
+
+test("a request is taken back, asked first, and the person can be asked anew", async ({
+  page,
+  backend,
+}) => {
+  backend.world.friends.push({ profileId: "p-frederik", name: "Frederik Bak", share: "asked" });
+  await page.goto("/?profile=friends");
+  await page.getByRole("button", { name: /^Frederik Bak.*Spurgt/ }).click();
+  await expect(page.getByText(/^Træk din anmodning til Frederik Bak tilbage\?/)).toBeVisible();
+  expect(body(backend, "share-withdraw")).toBeUndefined();
+  await page.getByRole("button", { name: "Træk tilbage" }).click();
+  await expect(page.getByText("Frederik Bak")).toHaveCount(0);
+  expect(body(backend, "share-withdraw")).toMatchObject({ profileId: "p-frederik" });
+  await page.getByRole("textbox", { name: "Søg efter navn" }).fill("Fred");
+  await expect(page.getByRole("button", { name: /^Frederik Bak.*Tilføj/ })).toBeVisible();
+});
+
+test("a yes that came first isn't taken back, and says so", async ({ page, backend }) => {
+  backend.world.friends.push({ ...TILDE, share: "asked" });
+  await page.goto("/?profile=friends");
+  await page.getByRole("button", { name: /^Tilde.*Spurgt/ }).click();
+  backend.world.friends.at(-1)!.share = "on";
+  await page.getByRole("button", { name: "Træk tilbage" }).click();
+  await expect(page.getByText("That question is no longer open.")).toBeVisible();
+  await page.getByRole("button", { name: "Annuller" }).click();
+  await expect(page.getByRole("button", { name: "Tilde", exact: true })).toBeVisible();
 });
 
 test("any friend can be removed, asked first, and is then someone from your groups", async ({

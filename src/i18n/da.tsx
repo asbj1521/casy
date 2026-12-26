@@ -232,6 +232,9 @@ export const da = {
     addEachOtherTold: "Du får besked og kan altid gå ud igen",
     friendsNow: "I er venner nu",
     groupFull: (group: string) => `${group} er fuld, så du kom ikke med`,
+    takeBackAsk: (name: string) =>
+      `Træk din anmodning til ${name} tilbage? Vi giver ikke besked om det.`,
+    takeBack: "Træk tilbage",
     groupWaits: (group: string) =>
       `Du er med i 20 grupper, og flere kan man ikke være i. ${group} venter som en invitation.`,
   },
@@ -1918,6 +1921,7 @@ export const da = {
     findPeople: "Vi kunne ikke søge. Prøv igen.",
     shareAsk: "Vi kunne ikke spørge. Prøv igen.",
     shareAnswer: "Vi kunne ikke gemme dit svar. Prøv igen.",
+    shareWithdraw: "Vi kunne ikke trække anmodningen tilbage. Prøv igen.",
     describeGroup: "Kunne ikke gemme beskrivelsen",
     setPrimeDates: "Kunne ikke gemme valget",
     blindDates: "Kunne ikke hente jeres blind dates",

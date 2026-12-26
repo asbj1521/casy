@@ -31042,6 +31042,57 @@
           }
         }
       }
+    },
+    "friendRequest.takeBackAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Træk din anmodning til %@ tilbage? Vi giver ikke besked om det."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take back your request to %@? We won't tell them."
+          }
+        }
+      }
+    },
+    "friendRequest.takeBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Træk tilbage"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take back"
+          }
+        }
+      }
+    },
+    "share.withdrawFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vi kunne ikke trække anmodningen tilbage. Prøv igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't take the request back. Try again."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

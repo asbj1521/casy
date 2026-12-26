@@ -116,8 +116,9 @@ export function PersonRow({
       label={<span className="whitespace-normal break-words">{person.name}</span>}
       detail={(detailed && said) || undefined}
       value={now === "on" ? t.friends.isFriend : now === "asked" ? t.share.asked : undefined}
-      // Nothing to do while you wait for their answer.
-      onClick={now === "asked" ? undefined : () => onPress(person)}
+      onClick={() => onPress(person)}
+      // While you wait for their answer, it can be taken back.
+      chevron={now === "asked"}
       trailing={
         (now === "asks" || !now) && <RowPill>{now ? t.share.answer : t.friends.add}</RowPill>
       }

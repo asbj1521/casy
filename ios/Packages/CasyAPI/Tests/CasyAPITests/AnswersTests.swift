@@ -182,6 +182,7 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     let link = try readsWithNothingLost("groups-friend-link", as: InviteLink.self)
     #expect(link.url.contains("/friend/"))
     _ = try readsWithNothingLost("groups-remove-friend", as: FriendsAnswer.self)
+    _ = try readsWithNothingLost("groups-share-withdraw", as: FriendsAnswer.self)
 }
 
 @Test func findingPeopleReads() throws {

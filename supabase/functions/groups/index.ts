@@ -33,7 +33,8 @@
  * `find-people` finds anyone by name (#334), a few at a time and never by an email
  * address; `be-found` is the caller's having been told that others can find them.
  *
- * Being friends (#306, #334): `share-ask`, `share-answer` and `share-stop`, one yes
+ * Being friends (#306, #334): `share-ask`, `share-answer`, `share-withdraw` (your own
+ * question taken back) and `share-stop`, one yes
  * between two people, which a group can come along with. Friends are put in a group at
  * once (`invite-members`), and told. `busy` in a plan with friends answers only for those
  * who share with the caller.
@@ -55,7 +56,13 @@ import {
   removeFriend,
 } from "./friends.ts";
 import { beFound, findPeople } from "./findPeople.ts";
-import { answerShare, askToShare, countedFor, stopSharing } from "../_shared/calendarShares.ts";
+import {
+  answerShare,
+  askToShare,
+  countedFor,
+  stopSharing,
+  withdrawAsk,
+} from "../_shared/calendarShares.ts";
 import { allowedFrontends, inviteFrontend } from "../_shared/frontend.ts";
 import { claimStaleConnections, freshForMs, refreshTargets } from "../_shared/groupRefresh.ts";
 import { wakePhones } from "../_shared/phoneWakes.ts";
@@ -381,6 +388,13 @@ serve("groups", async (req, body) => {
         ...joined,
       };
     }
+
+    // Your own question taken back; they may have said yes to it just now.
+    case "share-withdraw":
+      if (!(await withdrawAsk(db, profileId, friendIn(body, profileId)))) {
+        throw new HttpError(404, "That question is no longer open.");
+      }
+      return { friends: await listFriends(db, profileId, lang) };
 
     case "share-stop":
       await stopSharing(db, profileId, friendIn(body, profileId));

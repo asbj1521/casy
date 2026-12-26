@@ -1508,6 +1508,13 @@ export class FakeBackend {
         this.changed();
         return ok({ friends: w.friends });
       }
+      case "share-withdraw": {
+        const asked = w.friends.find((f) => f.profileId === body.profileId && f.share === "asked");
+        if (!asked) return fail(404, "That question is no longer open.");
+        w.friends = w.friends.filter((f) => f !== asked);
+        this.changed();
+        return ok({ friends: w.friends });
+      }
       case "remove-friend":
         w.friends = w.friends.filter((f) => f.profileId !== body.profileId);
         return ok({ friends: w.friends });

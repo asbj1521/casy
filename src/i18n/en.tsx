@@ -223,6 +223,8 @@ export const en: Messages = {
     addEachOtherTold: "You're told, and can always leave again",
     friendsNow: "You're friends now",
     groupFull: (group: string) => `${group} is full, so you weren't added`,
+    takeBackAsk: (name: string) => `Take back your request to ${name}? We won't tell them.`,
+    takeBack: "Take back",
     groupWaits: (group: string) =>
       `You're in 20 groups, which is the most you can be in. ${group} is waiting as an invitation.`,
   },
@@ -1843,6 +1845,7 @@ export const en: Messages = {
     findPeople: "We couldn't search. Try again.",
     shareAsk: "We couldn't ask. Try again.",
     shareAnswer: "We couldn't save your answer. Try again.",
+    shareWithdraw: "We couldn't take the request back. Try again.",
     describeGroup: "Couldn't save the description",
     setPrimeDates: "Couldn't save that",
     blindDates: "Couldn't get your blind dates",
