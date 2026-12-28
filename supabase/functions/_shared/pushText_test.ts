@@ -90,6 +90,50 @@ Deno.test("a decided vote says the date and opens the event", () => {
   assertEquals(composePush(facts("moved"), "en").body, "The date has moved: Sat 14 Nov at 19:00");
 });
 
+Deno.test("whole days are said as days, never as midnight (#339)", () => {
+  const holiday = {
+    kind: "vacation" as const,
+    chosenAt: Date.parse("2027-07-09T22:00:00Z"),
+    chosenEnd: Date.parse("2027-07-13T22:00:00Z"),
+  };
+  assertEquals(
+    composePush(facts("decided", holiday), "da").body,
+    "Datoen er fundet: lør. 10. jul. til tirs. 13. jul.",
+  );
+  assertEquals(
+    composePush(facts("moved", holiday), "en").body,
+    "The date has moved: Sat 10 Jul to Tue 13 Jul",
+  );
+  // A trip from midnight to midnight is whole days too, and one day is said once.
+  const day = { ...holiday, kind: "trip" as const, chosenEnd: Date.parse("2027-07-10T22:00:00Z") };
+  assertEquals(composePush(facts("decided", day), "en").body, "The date is set: Sat 10 Jul");
+});
+
+Deno.test("a trip says when it leaves and the day it is back (#339)", () => {
+  const trip = {
+    kind: "trip" as const,
+    chosenAt: Date.parse("2026-11-13T16:00:00Z"),
+    chosenEnd: Date.parse("2026-11-15T19:00:00Z"),
+  };
+  assertEquals(
+    composePush(facts("decided", trip), "da").body,
+    "Datoen er fundet: fre. 13. nov. kl. 17:00 til søn. 15. nov.",
+  );
+});
+
+Deno.test("a group at home elsewhere gets its own clock beside the Danish (#339)", () => {
+  assertEquals(
+    dateText(SATURDAY_19, "da", "Europe/London"),
+    "lør. 14. nov. kl. 19:00 (18:00 i London)",
+  );
+  assertEquals(
+    dateText(SATURDAY_19, "en", "America/New_York"),
+    "Sat 14 Nov at 19:00 (13:00 in New York)",
+  );
+  assertEquals(dateText(SATURDAY_19, "da", "Europe/Stockholm"), "lør. 14. nov. kl. 19:00");
+  assertEquals(dateText(SATURDAY_19, "da", "Not/A_Zone"), "lør. 14. nov. kl. 19:00");
+});
+
 Deno.test("without a name, it is someone", () => {
   assertEquals(
     composePush(facts("cancelled", { actorName: null }), "en").body,

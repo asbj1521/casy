@@ -317,4 +317,89 @@ final class EventsUITests: XCTestCase {
             .firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Mine aftaler"].waitForExistence(timeout: 10))
     }
+
+    // MARK: Votes that got stuck (#339)
+
+    private func world(_ seed: String) async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(seed.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    /// Påmind says who it couldn't reach, with the vote's link for the group's chat.
+    @MainActor func testAReminderSaysWhoItCouldNotReach() async throws {
+        try await world(#"{"noPhone":["p-oliver"]}"#)
+        let app = launch()
+        openEvent(app, "Biograf", group: "Løbeklubben")
+        app.buttons["Påmind 2"].tap()
+        let missed = app.descendants(matching: .any)["vote.unreached"].firstMatch
+        XCTAssertTrue(missed.waitForExistence(timeout: 10))
+        XCTAssertTrue(missed.label.contains("Vi kan ikke give Oliver besked."), missed.label)
+        XCTAssertFalse(app.buttons["Påmindet"].isEnabled)
+        shot("remind-unreached")
+        app.buttons["vote.sendLink"].tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15), "no share sheet")
+    }
+
+    /// When nobody got it nothing was sent, so it never says "Påmindet".
+    @MainActor func testAReminderNobodyGotIsNotSaidToBeSent() async throws {
+        try await world(#"{"noPhone":["p-oliver","p-freja"]}"#)
+        let app = launch()
+        openEvent(app, "Biograf", group: "Løbeklubben")
+        let remind = app.buttons["Påmind 2"]
+        remind.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["vote.unreached"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(remind.exists && remind.isEnabled)
+        XCTAssertFalse(app.buttons["Påmindet"].exists)
+    }
+
+    /// The suggester is gone and every date has a no: it is yours to choose, or to call off.
+    @MainActor func testAVoteWhoseSuggesterIsGoneIsYoursToChoose() async throws {
+        try await world(#"{"gone":true}"#)
+        let app = launch()
+        XCTAssertTrue(row(app, "Biograf").waitForExistence(timeout: 10))
+        XCTAssertTrue(row(app, "Biograf").label.contains("Vælg"), row(app, "Biograf").label)
+        openEvent(app, "Biograf", group: "Løbeklubben")
+        XCTAssertTrue(app.staticTexts["Ingen dato passer alle. Vælg den, der passer bedst."].waitForExistence(timeout: 5))
+        shot("vote-gone")
+        let off = app.buttons["event.callOff"]
+        XCTAssertTrue(off.exists && app.buttons["vote.exit"].exists)
+        off.tap()
+        XCTAssertTrue(app.staticTexts["Aflys aftalen for alle?"].waitForExistence(timeout: 5))
+        app.buttons["Behold den"].tap()
+        XCTAssertTrue(app.staticTexts["Aflys aftalen for alle?"].waitForNonExistence(timeout: 5))
+        app.buttons["Vælg"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Mine aftaler"].waitForExistence(timeout: 10))
+    }
+
+    /// A vote with no date left opens, and gets new dates: open again for everyone.
+    @MainActor func testAVoteOutOfDatesIsSearchedAgain() async throws {
+        try await world(#"{"ranOut":true}"#)
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["Tidligere"].waitForExistence(timeout: 10))
+        XCTAssertTrue(row(app, "Biograf").label.contains("Søg igen"), row(app, "Biograf").label)
+        openEvent(app, "Biograf", group: "Løbeklubben")
+        XCTAssertTrue(app.staticTexts["Ingen af datoerne kan bruges længere."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Ingen dato passer alle. Vælg den, der passer bedst."].exists)
+        XCTAssertFalse(app.buttons["vote.exit"].exists)
+        let again = app.buttons["vote.searchAgain"]
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: again)], timeout: 10)
+        shot("vote-ran-out")
+        again.tap()
+        let find = app.buttons["plan.find"]
+        XCTAssertTrue(find.waitForExistence(timeout: 10))
+        find.swipeAcross()
+        let send = app.buttons["pile.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 30), "the pile's dates")
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true AND isHittable == true"), evaluatedWith: send)
+        wait(for: [ready], timeout: 15)
+        send.tap()
+        let yes = app.buttons["confirm.yes"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 10))
+        yes.tap()
+        XCTAssertTrue(app.navigationBars["Løbeklubben"].waitForExistence(timeout: 20), "back on the vote")
+        XCTAssertTrue(app.buttons["vote.exit"].waitForExistence(timeout: 10), "open again")
+        XCTAssertFalse(app.staticTexts["Ingen af datoerne kan bruges længere."].exists)
+    }
 }

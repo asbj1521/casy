@@ -1,6 +1,7 @@
 /** vote.ts and myEvents.ts, for Events.swift. */
 import { type EventResponse, needsYourAnswer, type SuggestedEvent } from "@/api/events";
 import { nextTogether, phoneEventGroups, sectionEvents, type StagedEvent } from "@/lib/myEvents";
+import { groupNudge } from "@/lib/groupNudge";
 import { newlyDecided, pencilItems, scheduledItems, waitingVotes } from "@/lib/homeVotes";
 import {
   allAnswered,
@@ -67,7 +68,12 @@ export function eventsCases(): ParityCase[] {
       status: pick(["pending", "pending", "scheduled", "no_date", "cancelled"]),
       mode,
       answerBy: flag(0.3) ? iso(NOW + int(-48, 48) * HOUR) : null,
-      createdBy: { id: "p0", name: "Person 0", isYou: flag(0.5) },
+      createdBy: {
+        id: "p0",
+        name: "Person 0",
+        isYou: flag(0.5),
+        ...(flag(0.2) ? { gone: true } : {}),
+      },
       createdAt: iso(NOW - 900 * HOUR),
       updatedAt: iso(NOW - int(0, 400) * HOUR),
       currentDate: dated
@@ -163,6 +169,27 @@ export function eventsCases(): ParityCase[] {
       "nextTogether",
       { events, now },
       ["p1", "p2", "p3"].map((id) => nextTogether(events, id, now)?.id ?? null),
+    );
+  }
+  // groupNudge.ts (#210), for HomeStep.swift (#339).
+  for (let i = 0; i < 60; i++) {
+    const groups = Array.from({ length: int(0, 3) }, (_, n) => ({
+      id: `g${n}`,
+      name: `Group ${n}`,
+      members: flag(0.8) ? 1 : int(2, 5),
+      invited: flag(0.85) ? 0 : int(1, 3),
+    }));
+    const invitations = flag(0.8) ? 0 : int(1, 2);
+    const sent = groups.filter(() => flag(0.15)).map((g) => g.id);
+    const nudge = groupNudge(
+      groups.map((g) => ({ ...g, members: Array(g.members), invited: Array(g.invited) })),
+      Array(invitations),
+      (id) => sent.includes(id),
+    );
+    add(
+      "groupNudge",
+      { groups, invitations, sent, now: NOW },
+      nudge === null ? null : nudge.kind === "new" ? "new" : nudge.group.id,
     );
   }
   return cases;

@@ -653,6 +653,9 @@ public enum CasyStrings {
         n == 1 ? text("remind.button.one") : String(format: text("remind.button.many"), n)
     }
     public static var remindDone: String { text("remind.done") }
+    public static func remindUnreached(_ names: String) -> String { format("remind.unreached", names) }
+    public static func remindMessage(_ title: String) -> String { format("remind.message", title) }
+    public static var eventsNoneLeft: String { text("events.noneLeft") }
     public static var eventsChooseFailed: String { text("events.chooseFailed") }
     public static var eventsDeadlineFailed: String { text("events.deadlineFailed") }
     public static var eventsSettleFailed: String { text("events.settleFailed") }
@@ -926,6 +929,9 @@ public enum CasyStrings {
     public static var homePlan: String { text("planFromCalendar.button") }
     public static var homeTell: String { text("tellCasy.button") }
     public static func homeVoteAnswer(_ title: String) -> String { format("homeVote.answer", title) }
+    public static var homeNudgeCalendar: String { text("homeNudge.calendar") }
+    public static var homeNudgeNewGroup: String { text("homeNudge.newGroup") }
+    public static func homeNudgeInvite(_ group: String) -> String { format("homeNudge.invite", group) }
     public static func homeVotesWaiting(_ n: Int) -> String { format("homeVote.waiting.many", n) }
 
     // Everyone's calendars on top of yours (#288).

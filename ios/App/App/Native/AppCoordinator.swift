@@ -166,6 +166,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             // Nor which agreed dates were seen: remembered on another test's day, one would be
             // said over the month in the middle of this one (`-casyKeepSeen YES` keeps them).
             if !UserDefaults.standard.bool(forKey: "casyKeepSeen") { AgreedSeen.forget() }
+            HomeModel.forgetSteps()
             // `-casyWeakPassword YES`: signed in with a password weaker than today's rules.
             if UserDefaults.standard.bool(forKey: "casyWeakPassword") { WeakPassword.shared.flag() }
             // Nor did an earlier test's ask count against this one's.
@@ -909,6 +910,12 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         if action == "friends" {
             guard let presenter = root, openScreen == nil else { return false }
             present("profile", on: presenter, state: ["start": "friends"])
+            return true
+        }
+        // The pill for somebody new (#339): straight to connecting a calendar.
+        if action == "connect" {
+            guard let presenter = root, openScreen == nil else { return false }
+            present("calendars", on: presenter, state: calendarsState.merging(["start": "accounts"]) { $1 })
             return true
         }
         // A blind date's day or its pill (#311): the question, or "Er du med?" in Mine aftaler.

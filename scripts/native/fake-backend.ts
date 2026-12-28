@@ -215,11 +215,22 @@ createServer((request, response) => {
         ruleNotes?: boolean;
         ruleAsks?: boolean;
         ruleYes?: boolean | "five" | "outdated";
+        /** No groups yet, and no invitation to one (#339). */
+        groups?: "none";
+        /** These can't be reminded: no phone with notifications (#339). */
+        noPhone?: string[];
+        /** The Biograf vote's suggester is gone, with a no on every date (#339). */
+        gone?: boolean;
+        /** The Biograf vote's dates have all passed (#339). */
+        ranOut?: boolean;
         /** "off": the groups have no blind dates (#311). */
         blind?: "asking" | "on" | "in" | "off";
       };
       backend = new FakeBackend(
-        makeWorld(seed.calendars ? { ...DEFAULT_WORLD, calendars: seed.calendars } : DEFAULT_WORLD),
+        makeWorld({
+          calendars: seed.calendars ?? DEFAULT_WORLD.calendars,
+          groups: seed.groups ? "none" : DEFAULT_WORLD.groups,
+        }),
       );
       drawBusy(null);
       if (seed.store) makeStoreWorld(backend.world, seed.store, seed.scene ?? "find");
@@ -252,7 +263,25 @@ createServer((request, response) => {
       if (seed.aiConsent === "old") backend.world.aiConsentOld = true;
       if (seed.outdated) backend.world.minAppVersion = "999.0.0";
       if (seed.entries) backend.world.entries = seed.entries;
+      if (seed.noPhone) backend.world.noPhone = seed.noPhone;
+      // Nor invited to any, so the home page leads on to making one.
+      if (seed.groups) backend.world.invitations = [];
       const cinema = backend.world.events.find((e) => e.id === "ev-cinema");
+      if (seed.gone && cinema) {
+        cinema.createdBy = { id: null, name: "Sofie", isYou: false, gone: true };
+        for (const date of cinema.candidates) {
+          for (const i of cinema.invitees) date.answers[i.profileId] = "accepted";
+          date.answers[PEOPLE.freja.id] = "declined";
+        }
+      }
+      if (seed.ranOut && cinema) {
+        cinema.status = "no_date";
+        cinema.updatedAt = "2026-10-06T18:00:00.000Z";
+        cinema.candidates.forEach((date, i) => {
+          date.start = `2026-10-0${i + 2}T17:00:00.000Z`;
+          date.end = `2026-10-0${i + 2}T20:00:00.000Z`;
+        });
+      }
       if (seed.reasons && cinema) {
         cinema.reasons = [
           { profileId: PEOPLE.freja.id, kind: "work", line: "Jeg har eksamen de næste to uger" },

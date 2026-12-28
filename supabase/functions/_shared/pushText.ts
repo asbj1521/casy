@@ -60,6 +60,12 @@ export interface PushFacts {
   friendId?: string | null;
   /** The date a vote chose (a decided or moved event), as a time. */
   chosenAt: number | null;
+  /** When that date ends, for what lasts days (#339). */
+  chosenEnd?: number | null;
+  /** What kind of event it is: a holiday is whole days, and never has a time. */
+  kind?: "single" | "trip" | "vacation" | null;
+  /** The group's own time zone (#94), said beside Danish time where the clocks differ. */
+  zone?: string | null;
   /**
    * A weekly event's week (#94) that someone can't make, or that is off; the day a rule
    * found (#299); when a calendar was last up to date (#309); a blind date's day (#311).
@@ -75,9 +81,9 @@ export interface PushFacts {
 
 const TIME_ZONE = "Europe/Copenhagen";
 
-/** "lør. 14. nov. kl. 19:00" or "Sat 14 Nov at 19:00", always Danish time. */
-export function dateText(at: number, lang: Lang): string {
-  const date = new Intl.DateTimeFormat(lang === "da" ? "da-DK" : "en-GB", {
+/** "lør. 14. nov." or "Sat 14 Nov", Danish time. */
+const shortDay = (at: number, lang: Lang) =>
+  new Intl.DateTimeFormat(lang === "da" ? "da-DK" : "en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -85,14 +91,51 @@ export function dateText(at: number, lang: Lang): string {
   })
     .format(at)
     .replace(",", "");
-  // The clock reads 19:00 in both languages, whatever the locale says.
-  const time = new Intl.DateTimeFormat("en-GB", {
+
+/** The clock reads 19:00 in both languages, whatever the locale says. */
+const clock = (at: number, timeZone = TIME_ZONE) =>
+  new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
-    timeZone: TIME_ZONE,
+    hourCycle: "h23",
+    timeZone,
   }).format(at);
-  return lang === "da" ? `${date} kl. ${time}` : `${date} at ${time}`;
+
+/**
+ * "lør. 14. nov. kl. 19:00" or "Sat 14 Nov at 19:00", always Danish time, as in the app. A
+ * group at home elsewhere (#94) gets its own clock too: "kl. 20:00 (19:00 i London)".
+ */
+export function dateText(at: number, lang: Lang, zone?: string | null): string {
+  const time = clock(at);
+  const day = shortDay(at, lang);
+  const text = lang === "da" ? `${day} kl. ${time}` : `${day} at ${time}`;
+  let there: string;
+  try {
+    there = zone ? clock(at, zone) : time;
+  } catch {
+    // A zone this server doesn't know: Danish time says enough.
+    return text;
+  }
+  if (!zone || there === time) return text;
+  const city = zone.split("/").pop()!.replaceAll("_", " ");
+  return `${text} (${there} ${lang === "da" ? "i" : "in"} ${city})`;
+}
+
+/**
+ * The date a vote chose, as its kind is said: a meeting's day and time, a trip from when to
+ * which day, and whole days (a holiday, or a trip from midnight to midnight) without a time
+ * (#339): "man. 5. okt. til søn. 11. okt.".
+ */
+function chosenText(facts: PushFacts, lang: Lang): string {
+  const { chosenAt: at, chosenEnd: end, kind, zone } = facts;
+  if (at === null) return "";
+  if (end == null || (kind !== "vacation" && kind !== "trip")) return dateText(at, lang, zone);
+  const wholeDays = kind === "vacation" || (clock(at) === "00:00" && clock(end) === "00:00");
+  const first = shortDay(at, lang);
+  // The end of whole days is the midnight after them.
+  const last = shortDay(end - 1, lang);
+  const from = wholeDays ? first : dateText(at, lang, zone);
+  return first === last ? from : `${from} ${lang === "da" ? "til" : "to"} ${last}`;
 }
 
 /** "Lørdag den 14. november" or "Saturday 14 November". */
@@ -158,7 +201,7 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
   const who = actor && actor !== NO_NAME ? actor : NAMES[lang].someone;
   const event = facts.eventTitle?.trim() || NAMES[lang].event;
   const group = facts.groupName?.trim() || (lang === "da" ? "en gruppe" : "a group");
-  const when = facts.chosenAt === null ? "" : dateText(facts.chosenAt, lang);
+  const when = chosenText(facts, lang);
   const dates = facts.proposalId ? `/events/${facts.proposalId}/dates` : "/events";
   const details = facts.proposalId ? `/events/${facts.proposalId}` : "/events";
   const thread = facts.proposalId ? `event-${facts.proposalId}` : undefined;
@@ -240,7 +283,7 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
     // A weekly event (#94): one week someone can't make (`who` is their names),
     // or one called off because too few can.
     case "week_clash": {
-      const week = facts.weekAt == null ? "" : dateText(facts.weekAt, lang);
+      const week = facts.weekAt == null ? "" : dateText(facts.weekAt, lang, facts.zone);
       return {
         title: event,
         body: da ? `${who} kan ikke ${week}.` : `${who} can't make it ${week}.`,
@@ -249,7 +292,7 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
       };
     }
     case "week_cancelled": {
-      const week = facts.weekAt == null ? "" : dateText(facts.weekAt, lang);
+      const week = facts.weekAt == null ? "" : dateText(facts.weekAt, lang, facts.zone);
       return {
         title: event,
         // It starts the sentence: "Tir. 14. okt. kl. 18:00 er aflyst."

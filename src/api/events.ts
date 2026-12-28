@@ -69,7 +69,8 @@ export interface SuggestedEvent {
    * when none came with it.
    */
   impact?: EventImpact | null;
-  createdBy: { id: string | null; name: string; isYou: boolean };
+  /** `gone` (#339): no longer in the group or on the event, so anyone left runs it (`runsEvent`). */
+  createdBy: { id: string | null; name: string; isYou: boolean; gone?: boolean };
   createdAt: string;
   updatedAt: string;
   /**
@@ -261,11 +262,14 @@ export async function setVoteDeadline(
   );
 }
 
-/** The suggester reminds those still to answer an open vote, by a notification, once a day. */
+/**
+ * The suggester reminds those still to answer an open vote, by a notification, once a day.
+ * `unreached` (#339) are the profile ids it couldn't reach: no app, or the kind switched off.
+ */
 export async function remindVoters(
   proposalId: string,
-): Promise<{ reminded: number; events: SuggestedEvent[] }> {
-  return await eventsCall<{ reminded: number }>(
+): Promise<{ reminded: number; unreached?: string[]; events: SuggestedEvent[] }> {
+  return await eventsCall<{ reminded: number; unreached?: string[] }>(
     { action: "remind", proposalId },
     currentMessages().api.remind,
   );

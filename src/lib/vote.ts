@@ -123,7 +123,8 @@ export function bestPick(event: VoteEvent, now = Date.now()): CandidateDate | nu
  * - `answer`: there are dates you haven't answered.
  * - `waiting`: you have answered them all; others haven't, or the deadline is still ahead.
  * - `choose`: everyone has answered (or the deadline passed) and every date
- *   has a decline, so the date is yours to choose, as the suggester.
+ *   has a decline, so the date is yours to choose, as the suggester or as
+ *   anyone left when the suggester is gone (#339).
  * - `waitingForChoice`: the same, for everyone else: the suggester chooses.
  */
 type VoteStage = "answer" | "waiting" | "choose" | "waitingForChoice";
@@ -136,7 +137,15 @@ export function voteStage(event: VoteEvent, now = Date.now()): VoteStage {
   // Due with a date nobody declined: the database decides it on the next
   // look, so it's still "waiting" until the list says scheduled.
   if (!due || leader(event, now)) return "waiting";
-  return event.createdBy.isYou ? "choose" : "waitingForChoice";
+  return runsEvent(event) ? "choose" : "waitingForChoice";
+}
+
+/**
+ * Whether you may do what the suggester can (choose, settle, remind, cancel): you suggested
+ * it, or whoever did is gone (#339, the database's `may_run_event`).
+ */
+export function runsEvent(event: Pick<SuggestedEvent, "createdBy">): boolean {
+  return event.createdBy.isYou || event.createdBy.gone === true;
 }
 
 /** Who said what on one date (#258), each group in the event's own order. */

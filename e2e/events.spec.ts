@@ -140,6 +140,37 @@ test.describe("a phone's Aftaler (#103, #177)", () => {
     ).toBeDisabled();
   });
 
+  test("a reminder says who it couldn't reach, and stays when nobody got it (#339)", async ({
+    page,
+    backend,
+  }) => {
+    backend.world.noPhone = ["p-oliver", "p-freja"];
+    await page.goto("/?events=ev-cinema");
+    const sheet = page.getByRole("dialog", { name: "Løbeklubben" });
+    await sheet.getByRole("button", { name: "Påmind 2" }).click();
+    await expect(sheet.getByText(/^Vi kan ikke give .* besked\.$/)).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Send til gruppechatten" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Påmind 2" })).toBeEnabled();
+  });
+
+  test("a vote whose suggester is gone is anyone's to choose or call off (#339)", async ({
+    page,
+    backend,
+  }) => {
+    const vote = backend.world.events.find((e) => e.id === "ev-cinema")!;
+    vote.createdBy = { id: null, name: "Sofie", isYou: false, gone: true };
+    for (const date of vote.candidates) {
+      for (const i of vote.invitees) date.answers[i.profileId] = "accepted";
+      date.answers["p-freja"] = "declined";
+    }
+    await page.goto("/?events=ev-cinema");
+    const sheet = page.getByRole("dialog", { name: "Løbeklubben" });
+    await expect(sheet.getByRole("button", { name: "Vælg", exact: true }).first()).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Forlad aftale" })).toBeVisible();
+    await sheet.getByRole("button", { name: "Aflys aftale" }).click();
+    await expect(page.getByText("Aflys aftalen for alle?")).toBeVisible();
+  });
+
   test("only the suggester can remind", async ({ page, backend }) => {
     const cinema = backend.world.events.find((e) => e.id === "ev-cinema")!;
     cinema.createdBy = { id: "p-freja", name: "Freja", isYou: false };

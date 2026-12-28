@@ -592,6 +592,8 @@ export interface World {
   dateScores: Record<string, number>;
   /** Notification kinds switched off (#139). */
   pushOff: string[];
+  /** Who a reminder can't reach (#339): no phone with notifications. */
+  noPhone: string[];
   /** Personal rules (#66), as the account function keeps them; none by default. */
   rules: unknown[];
   /** Rules built from tests (#292); none by default. */
@@ -692,6 +694,7 @@ export function makeWorld(options: WorldOptions): World {
     aiConsentOld: false,
     dateScores: {},
     pushOff: [],
+    noPhone: [],
     rules: [],
     built: [],
     states: [],

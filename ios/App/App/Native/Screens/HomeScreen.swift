@@ -198,6 +198,8 @@ struct HomeScreen: View {
             Task { await together.warm() }
             // Your AI setting and invitations, for Tilføj til kalender and Profil's count.
             if HomeModel.ownData || Asks.on { await ProfileModel.shared.load() }
+            // Your groups, for the pill that leads somebody new on (#339).
+            if GroupsModel.shared.groups == nil { await GroupsModel.shared.load() }
             // Your available windows (#66), drawn behind the day's hours.
             await RulesModel.shared.load()
             sayAgreed()
@@ -208,6 +210,16 @@ struct HomeScreen: View {
             sayAgreed()
         }
         .onChange(of: idle) { _, _ in sayAgreed() }
+        .sheet(item: $stepping) { step in
+            Group {
+                if case .invite(let id, _) = step, let group = GroupsModel.shared.indexed(id)?.group {
+                    InviteSheet(group: group)
+                } else {
+                    NewGroupSheet()
+                }
+            }
+            .nativeSheetLook(NativePreferences.shared)
+        }
         .onChange(of: idle && !model.sheetOver && inFront, initial: true) { _, inView in
             HomeTrips.shared.show(inView)
         }
@@ -765,7 +777,7 @@ struct HomeScreen: View {
     /// Nothing over the month: no vote, no open day, nothing of the page's, no flight.
     private var idle: Bool {
         settled && deck == nil && shownDay == nil && !together.isOpen && flight == nil && agreed == nil
-            && pendingLanding == nil
+            && pendingLanding == nil && stepping == nil
     }
 
     /// A blind date to answer, and the month in sight for its knock to be seen on.
@@ -815,6 +827,8 @@ struct HomeScreen: View {
     }
 
     @State private var pendingLanding: String?
+    /// The new group or the invite opened from the pill for somebody new (#339).
+    @State private var stepping: HomeStep?
 
     private func landed() {
         if let id = pendingLanding { land(id) }
@@ -1020,6 +1034,39 @@ struct HomeScreen: View {
 
     // MARK: Along the bottom
 
+    /// The next thing for somebody new (#339, the web's GroupPill), as the vote pill.
+    private func stepPill(_ step: HomeStep) -> some View {
+        let (icon, words) =
+            switch step {
+            case .calendar: ("calendar-plus", CasyStrings.homeNudgeCalendar)
+            case .newGroup: ("user-plus", CasyStrings.homeNudgeNewGroup)
+            case .invite(_, let name): ("user-plus", CasyStrings.homeNudgeInvite(name))
+            }
+        return Button {
+            if step == .calendar {
+                model.rememberCalendarStep()
+                model.press("connect", nil)
+            } else {
+                stepping = step
+            }
+        } label: {
+            HStack(spacing: 8) {
+                LucideIcon(icon, size: 20)
+                Text(words).lineLimit(1)
+                LucideIcon("chevron-right", size: 16)
+            }
+            .font(.casy(size: 15, weight: .semibold))
+            .foregroundStyle(Theme.primary.color)
+            .padding(.leading, 16)
+            .padding(.trailing, 12)
+            .frame(height: 44)
+            .casyGlass()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.step")
+        .transition(.opacity)
+    }
+
     /// HomeBar: max(safe area, 12) from the bottom, 16 at the sides, 12 between;
     /// Aftaler and Profil 48 round with a 24 icon, Planlæg 48 tall, 16 at its
     /// sides, a 20 icon 8 from 17 semibold. Over it HomePill (the vote pill):
@@ -1067,6 +1114,8 @@ struct HomeScreen: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home.pill")
+            } else if let step = model.step, settled, deck == nil, waiting.isEmpty, BlindModel.shared.unanswered == nil {
+                stepPill(step)
             }
             HStack(spacing: 12) {
                 round("calendar-check", label: CasyStrings.homeEvents, badge: model.badges.events, id: "home.events") {

@@ -217,7 +217,17 @@ struct EventsScreen: View {
                         if !groups.past.isEmpty {
                             CardList(CasyStrings.eventsGroupPast) {
                                 ForEach(groups.past, id: \.event.id) { s in
-                                    row(s, past: true)
+                                    // No date left (#339): it opens, to search it again.
+                                    if ranOut(s.event, now: Native.now) {
+                                        NavigationLink {
+                                            VoteScreen(eventId: s.event.id, leave: leave)
+                                        } label: {
+                                            row(s, cue: CasyStrings.searchAgain)
+                                        }
+                                        .buttonStyle(.cardRow)
+                                    } else {
+                                        row(s, past: true)
+                                    }
                                 }
                             }
                         }

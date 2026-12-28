@@ -247,11 +247,14 @@ public struct EventCreator: Codable, Sendable, Equatable {
     public var id: String?
     public var name: String
     public var isYou: Bool
+    /// No longer in the group or on the event (#339), so anyone left runs it (`runsEvent`).
+    public var gone: Bool?
 
-    public init(id: String?, name: String, isYou: Bool) {
+    public init(id: String?, name: String, isYou: Bool, gone: Bool? = nil) {
         self.id = id
         self.name = name
         self.isYou = isYou
+        self.gone = gone
     }
 }
 
@@ -451,7 +454,19 @@ public func voteStage(_ event: SuggestedEvent, now: Int64) -> VoteStage {
     let past = event.answerBy.map { instantOrZero($0) <= now } ?? false
     let due = allAnswered(event, now: now) || past
     if !due || leader(event, now: now) != nil { return .waiting }
-    return event.createdBy.isYou ? .choose : .waitingForChoice
+    return runsEvent(event) ? .choose : .waitingForChoice
+}
+
+/// Whether you may do what the suggester can (choose, settle, remind, cancel): you suggested
+/// it, or whoever did is gone (#339, the database's `may_run_event`).
+public func runsEvent(_ event: SuggestedEvent) -> Bool {
+    event.createdBy.isYou || event.createdBy.gone == true
+}
+
+/// A vote with no date left to come (#339): over, unless it is searched again.
+public func ranOut(_ event: SuggestedEvent, now: Int64) -> Bool {
+    isVote(event) && event.blind == nil && (event.status == .noDate || event.status == .pending)
+        && upcomingDates(event, now: now).isEmpty
 }
 
 /// The required people (never you) who still owe an answer on some date to come.
@@ -588,8 +603,7 @@ public func phoneEventGroups(_ events: [SuggestedEvent], now: Int64) -> PhoneEve
     let staged = eventsInOrder(sectionEvents(events, now: now))
     func yours(_ s: StagedEvent) -> Bool {
         s.stage == .toSwipe
-            || (s.stage == .voting && s.event.createdBy.isYou
-                && voteStage(s.event, now: now) == .choose)
+            || (s.stage == .voting && voteStage(s.event, now: now) == .choose)
     }
     return PhoneEventGroups(
         answer: staged.filter(yours),

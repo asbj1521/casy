@@ -10,7 +10,10 @@ import { useSignedInUser } from "@/context/auth";
  * cache. A failure refetches the list instead: the usual cause is someone
  * else answering first, and the fresh list shows what changed.
  */
-export function useEventChange<V = void>(change: (v: V) => Promise<{ events: SuggestedEvent[] }>) {
+export function useEventChange<
+  V = void,
+  A extends { events: SuggestedEvent[] } = { events: SuggestedEvent[] },
+>(change: (v: V) => Promise<A>) {
   const userId = useSignedInUser().id;
   const queryClient = useQueryClient();
   return useMutation({

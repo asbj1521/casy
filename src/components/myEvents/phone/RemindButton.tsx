@@ -8,7 +8,7 @@ import Notice from "@/components/ui/Notice";
 import { useEventChange } from "@/hooks/useEventChange";
 import { useT } from "@/i18n/lang";
 import { haptic } from "@/lib/haptics";
-import type { VoteEvent } from "@/lib/vote";
+import { runsEvent, type VoteEvent } from "@/lib/vote";
 
 /** A reminder goes out at most once a day (remind_vote on the server). */
 const DAY_MS = 24 * 3_600_000;
@@ -19,16 +19,19 @@ const DAY_MS = 24 * 3_600_000;
  * event's name and time. Once a day
  * at most, as the server keeps it: pressed, the bell rings and the button
  * rests as "Påmindet" until a day has passed. Only for an open vote with
- * someone still to answer (`waiting`).
+ * someone still to answer (`waiting`). Who it couldn't reach goes to `onUnreached`
+ * (#339); when that was everyone nothing was sent, and it can be pressed again.
  */
 export default function RemindButton({
   event,
   waiting,
+  onUnreached,
   className,
 }: {
   event: VoteEvent;
   /** How many the vote still waits for (stillToAnswer). */
   waiting: number;
+  onUnreached: (profileIds: string[]) => void;
   className?: string;
 }) {
   const t = useT();
@@ -38,8 +41,10 @@ export default function RemindButton({
   // The clock as the button appeared: it rests for the day the server keeps.
   const [now] = useState(() => Date.now());
   const lastAt = event.remindedAt ? Date.parse(event.remindedAt) : null;
-  const done = remind.isSuccess || (lastAt !== null && now - lastAt < DAY_MS);
-  if (!event.createdBy.isYou || event.status !== "pending" || waiting === 0) return null;
+  const sent =
+    remind.isSuccess && (remind.data.reminded > 0 || !(remind.data.unreached ?? []).length);
+  const done = sent || (lastAt !== null && now - lastAt < DAY_MS);
+  if (!runsEvent(event) || event.status !== "pending" || waiting === 0) return null;
 
   return (
     <div className={className}>
@@ -49,7 +54,7 @@ export default function RemindButton({
         disabled={done}
         onClick={() => {
           haptic("select");
-          remind.mutate();
+          remind.mutate(undefined, { onSuccess: (a) => onUnreached(a.unreached ?? []) });
         }}
       >
         {/* The bell rings as it goes out, then rests: shown, not said. */}

@@ -1237,6 +1237,9 @@ export const da = {
   remind: {
     button: (n: number) => (n === 1 ? "Påmind 1" : `Påmind ${n}`),
     done: "Påmindet",
+    unreached: (names: string) => `Vi kan ikke give ${names} besked.`,
+    sendLink: "Send til gruppechatten",
+    message: (title: string) => `Stem på datoerne for ${title}`,
   },
   searchAgain: {
     missing: (n: number) => (n === 1 ? "1 i gruppen er ikke med" : `${n} i gruppen er ikke med`),

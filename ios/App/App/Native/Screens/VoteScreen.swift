@@ -26,6 +26,8 @@ struct VoteScreen: View {
     @State private var reporting = false
     @State private var working: String?
     @State private var reminded = false
+    /// Who Påmind couldn't reach (#339).
+    @State private var unreached: [String] = []
     @State private var failure: String?
     /// Its group, for searching it again with those it left out.
     @State private var group: CasyAPI.Group?
@@ -37,12 +39,14 @@ struct VoteScreen: View {
     @State private var finding = false
     @State private var planPath: [PlanPage] = []
 
-    private enum Asking: Hashable { case exit, settle }
+    private enum Asking: Hashable { case exit, settle, callOff }
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
     var body: some View {
-        if let event = model.events?.first(where: { $0.id == eventId }), event.status == .pending, isVote(event) {
+        if let event = model.events?.first(where: { $0.id == eventId }), isVote(event),
+            event.status == .pending || ranOut(event, now: Native.now)
+        {
             content(event)
         } else {
             // Decided, cancelled or left: back to the list, where it now stands.
@@ -53,12 +57,15 @@ struct VoteScreen: View {
     private func content(_ event: SuggestedEvent) -> some View {
         let now = Native.now
         let mine = event.createdBy.isYou
+        let runs = runsEvent(event)
+        // No date left to come (#339): what is left to do is to search again.
+        let over = ranOut(event, now: now)
         let stage = voteStage(event, now: now)
         let dates = upcomingDates(event, now: now)
         let missing = stillToAnswer(event, now: now)
         let total = event.invitees.count
         let halfIn = (total - missing.count) * 2 >= total
-        let mustChoose = stage == .choose
+        let mustChoose = stage == .choose && !over
         let marked = mustChoose ? bestPick(event, now: now) : halfIn ? leader(event, now: now) : nil
         let ranked = Self.ranked(event, dates)
         let sharedTime = Self.sharedTime(event, dates)
@@ -72,31 +79,40 @@ struct VoteScreen: View {
                     .padding(.top, 8)
                 PeopleRow(
                     invitees: event.invitees, suggesterId: event.createdBy.id,
-                    standing: { p in dates.allSatisfy { $0.answers[p.profileId] != nil } ? "accepted" : "none" },
-                    optional: event.settings.people?.optional ?? [], split: true
+                    standing: { p in over ? "" : dates.allSatisfy { $0.answers[p.profileId] != nil } ? "accepted" : "none" },
+                    optional: event.settings.people?.optional ?? [], split: !over
                 )
                 .padding(.top, 20)
-                if mustChoose {
-                    Text(mine ? CasyStrings.eventsChooseNow : CasyStrings.eventsWaitingForChoice(event.createdBy.name))
+                if !unreached.isEmpty { unreachedCard(event).padding(.top, 16) }
+                if over {
+                    Text(CasyStrings.eventsNoneLeft)
                         .font(.casy(size: 15, weight: .medium))
                         .foregroundStyle(Theme.foreground.color)
                         .padding(.top, 16)
                 }
-                CardList {
-                    ForEach(Array(ranked.enumerated()), id: \.element.date.id) { i, item in
-                        dateRow(event, item.date, item.n, marked: item.date.id == marked?.id, mustChoose: mustChoose,
-                                canChoose: mustChoose && mine, label: dateLabel(event, item.date, sharedTime: sharedTime))
-                            .overlay(alignment: .top) {
-                                if i > 0 {
-                                    Rectangle().fill(Theme.border.color).frame(height: 1).padding(.leading, 16)
-                                }
-                            }
-                    }
+                if mustChoose {
+                    Text(runs ? CasyStrings.eventsChooseNow : CasyStrings.eventsWaitingForChoice(event.createdBy.name))
+                        .font(.casy(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.foreground.color)
+                        .padding(.top, 16)
                 }
-                .animation(.snappy, value: ranked.map { $0.date.id })
+                if !over {
+                    CardList {
+                        ForEach(Array(ranked.enumerated()), id: \.element.date.id) { i, item in
+                            dateRow(event, item.date, item.n, marked: item.date.id == marked?.id, mustChoose: mustChoose,
+                                    canChoose: mustChoose && runs, label: dateLabel(event, item.date, sharedTime: sharedTime))
+                                .overlay(alignment: .top) {
+                                    if i > 0 {
+                                        Rectangle().fill(Theme.border.color).frame(height: 1).padding(.leading, 16)
+                                    }
+                                }
+                        }
+                    }
+                    .animation(.snappy, value: ranked.map { $0.date.id })
+                }
                 if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 8) }
-                if mine && !mustChoose { deadlineList(event) }
-                if !mustChoose && !missing.isEmpty {
+                if runs && !mustChoose && !over { deadlineList(event) }
+                if !mustChoose && !over && !missing.isEmpty {
                     Group {
                         if let answerBy = event.answerBy, let end = parseInstant(answerBy) {
                             Countdown(until: end)
@@ -119,46 +135,53 @@ struct VoteScreen: View {
                 if event.place != nil || event.note != nil {
                     PlaceNoteView(event: event).padding(.top, 24)
                 }
-                CardList(spaced: false) {
-                    // Searching again (#240): any of the group it leaves out, or the same people.
-                    let left = leftOut(event)
-                    if !left.isEmpty {
-                        Button {
-                            picked = Set(left.map(\.profileId))
-                            pickingMissing = true
-                        } label: {
-                            CardRow(CasyStrings.searchAgainMissing(left.count), icon: "user-plus", chevron: true)
+                if !over || !mine || !leftOut(event).isEmpty {
+                    CardList(spaced: false) {
+                        // Searching again (#240): any of the group it leaves out, or the same people.
+                        let left = leftOut(event)
+                        if !left.isEmpty {
+                            Button {
+                                picked = Set(left.map(\.profileId))
+                                pickingMissing = true
+                            } label: {
+                                CardRow(CasyStrings.searchAgainMissing(left.count), icon: "user-plus", chevron: true)
+                            }
+                            .buttonStyle(.cardRow)
+                            .accessibilityIdentifier("vote.missing")
                         }
-                        .buttonStyle(.cardRow)
-                        .accessibilityIdentifier("vote.missing")
-                    }
-                    Button {
-                        loosen(event, add: [])
-                    } label: {
-                        CardRow(CasyStrings.searchAgain, icon: "refresh-cw")
-                    }
-                    .buttonStyle(.cardRow)
-                    .disabled(group == nil)
-                    .accessibilityIdentifier("vote.searchAgain")
-                    if !mine {
-                        Button {
-                            reporting = true
-                        } label: {
-                            CardRow(CasyStrings.reportEvent, icon: "flag")
+                        if !over {
+                            Button {
+                                loosen(event, add: [])
+                            } label: {
+                                CardRow(CasyStrings.searchAgain, icon: "refresh-cw")
+                            }
+                            .buttonStyle(.cardRow)
+                            .disabled(group == nil)
+                            .accessibilityIdentifier("vote.searchAgain")
                         }
-                        .buttonStyle(.cardRow)
+                        if !mine {
+                            Button {
+                                reporting = true
+                            } label: {
+                                CardRow(CasyStrings.reportEvent, icon: "flag")
+                            }
+                            .buttonStyle(.cardRow)
+                        }
+                        if event.status == .pending {
+                            Button {
+                                asking = .exit
+                            } label: {
+                                CardRow(
+                                    mine ? CasyStrings.eventsCancelEvent : CasyStrings.eventsLeaveEvent, icon: "log-out",
+                                    tone: .danger)
+                            }
+                            .buttonStyle(.cardRow)
+                            .accessibilityIdentifier("vote.exit")
+                            if !mine, runs { CallOffRow { asking = .callOff } }
+                        }
                     }
-                    Button {
-                        asking = .exit
-                    } label: {
-                        CardRow(
-                            mine ? CasyStrings.eventsCancelEvent : CasyStrings.eventsLeaveEvent, icon: "log-out",
-                            tone: .danger)
-                    }
-                    .buttonStyle(.cardRow)
-                    .accessibilityIdentifier("vote.exit")
+                    .padding(.top, 32)
                 }
-                .padding(.top, 32)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -167,6 +190,16 @@ struct VoteScreen: View {
         .accessibilityIdentifier("vote.screen")
         .disabled(working != nil)
         .casyPushedBar(event.group.name, close: CasyStrings.done, action: closeSheet)
+        // Over, searching again is the one main action, pinned along the bottom.
+        .safeAreaInset(edge: .bottom) {
+            if over {
+                FlowButton(action: { loosen(event, add: []) }) { Text(CasyStrings.searchAgain) }
+                    .disabled(group == nil)
+                    .accessibilityIdentifier("vote.searchAgain")
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
+        }
         .refreshable { await model.load() }
         .askFirst(
             isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking,
@@ -175,6 +208,8 @@ struct VoteScreen: View {
                     ? AskWords(
                         message: CasyStrings.voteDeadlineSettleAsk, confirm: CasyStrings.voteDeadlineSettleNow,
                         danger: false)
+                    : asked == .callOff
+                    ? .callOff
                     : AskWords(
                         message: mine ? CasyStrings.eventsCancelConfirm : CasyStrings.eventsLeaveConfirm,
                         confirm: mine ? CasyStrings.eventsCancelEvent : CasyStrings.eventsLeaveEvent,
@@ -188,7 +223,7 @@ struct VoteScreen: View {
                     }
                 }
             } else {
-                run("exit") { try await mine ? model.cancel(event.id) : model.leave(event.id) }
+                run("exit") { try await mine || asked == .callOff ? model.cancel(event.id) : model.leave(event.id) }
             }
         }
         .task { await loadGroup(event) }
@@ -338,7 +373,7 @@ struct VoteScreen: View {
             }
             Spacer(minLength: 0)
             // The suggester nudges those the vote waits for, once a day.
-            if event.createdBy.isYou && waiting > 0 {
+            if runsEvent(event) && waiting > 0 {
                 remindButton(event, waiting: waiting)
             }
         }
@@ -349,10 +384,16 @@ struct VoteScreen: View {
         let done = reminded || (last.map { Native.now - $0 < 86_400_000 } ?? false)
         return GlassButton(size: .small, busy: working == "remind") {
             run("remind") {
+                var missed: [String] = []
+                var sent = 0
                 try await model.change(CasyStrings.eventsRemindFailed) {
-                    try await $0.remindVoters(event.id, errorMessage: CasyStrings.eventsRemindFailed).events
+                    let answer = try await $0.remindVoters(event.id, errorMessage: CasyStrings.eventsRemindFailed)
+                    (missed, sent) = (answer.unreached ?? [], answer.reminded)
+                    return answer.events
                 }
-                reminded = true
+                // Nobody got it: nothing was sent, so the button stays (#339).
+                reminded = sent > 0 || missed.isEmpty
+                withAnimation(.snappy) { unreached = missed }
             }
         } label: {
             // The web's GlassButton "sm": the bell (16), the words, never wrapped.
@@ -365,6 +406,41 @@ struct VoteScreen: View {
             }
         }
         .disabled(done)
+    }
+
+    /// Who Påmind couldn't reach (#339), and the vote's link for the group's chat instead.
+    private func unreachedCard(_ event: SuggestedEvent) -> some View {
+        let people = event.invitees.filter { unreached.contains($0.profileId) }
+        return CardList(spaced: false) {
+            HStack(spacing: 12) {
+                HStack(spacing: -10) {
+                    ForEach(people.prefix(3), id: \.profileId) { p in
+                        // Its colour is the one it has among the faces above.
+                        Avatar(name: p.name, index: event.invitees.firstIndex { $0.profileId == p.profileId } ?? 0, size: .row, url: p.avatarUrl.flatMap(URL.init(string:)))
+                            .overlay(Circle().strokeBorder(Theme.card.color, lineWidth: 2))
+                    }
+                }
+                .accessibilityHidden(true)
+                Text(CasyStrings.remindUnreached(nameList(people.map(\.name), lang)))
+                    .font(.casy(size: 15))
+                    .foregroundStyle(Theme.foreground.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("vote.unreached")
+            Button {
+                ChatBack.send(
+                    CasyStrings.remindMessage(CasyStrings.eventTitle(event.title)),
+                    link: ChatBack.link(event.id) + "/dates", subject: event.title)
+            } label: {
+                CardRow(CasyStrings.chatBackSend, icon: "share", tone: .primary)
+            }
+            .buttonStyle(.cardRow)
+            .accessibilityIdentifier("vote.sendLink")
+        }
     }
 
     @ViewBuilder private func dateRow(
@@ -660,5 +736,27 @@ struct PlaceNoteView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore)
+    }
+}
+
+/// "Aflys aftale" for those left when the suggester is gone (#339), beside leaving it.
+struct CallOffRow: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            CardRow(CasyStrings.eventsCancelEvent, icon: "calendar-x", tone: .danger)
+        }
+        .buttonStyle(.cardRow)
+        .accessibilityIdentifier("event.callOff")
+    }
+}
+
+extension AskWords {
+    /// Calling an event off for everyone, asked first.
+    static var callOff: AskWords {
+        AskWords(
+            message: CasyStrings.eventsCancelConfirm, confirm: CasyStrings.eventsCancelEvent,
+            cancel: CasyStrings.eventsKeepIt)
     }
 }

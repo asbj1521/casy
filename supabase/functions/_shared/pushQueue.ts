@@ -64,19 +64,24 @@ async function readyFor(db: Db, row: QueueRow, readyIn: ReadyIn) {
 async function eventFacts(db: Db, proposalId: string) {
   const { data, error } = await db
     .from("event_proposals")
-    .select("title, blind_id, event_proposal_dates(starts_at, chosen_at)")
+    .select("title, blind_id, settings, event_proposal_dates(starts_at, ends_at, chosen_at)")
     .eq("id", proposalId)
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
   const dates = (data.event_proposal_dates ?? []) as {
     starts_at: string;
+    ends_at: string;
     chosen_at: string | null;
   }[];
+  const settings = data.settings as { kind?: PushFacts["kind"]; timeZone?: string } | null;
   const chosen = dates.find((d) => d.chosen_at !== null);
   return {
     title: data.title as string,
     chosenAt: chosen ? Date.parse(chosen.starts_at) : null,
+    chosenEnd: chosen ? Date.parse(chosen.ends_at) : null,
+    kind: settings?.kind ?? null,
+    zone: settings?.timeZone ?? null,
     blind: !!data.blind_id,
   };
 }
@@ -147,6 +152,9 @@ export async function drainQueue(
           groupId: row.group_id,
           friendId: row.friend_id ?? null,
           chosenAt: event?.chosenAt ?? null,
+          chosenEnd: event?.chosenEnd ?? null,
+          kind: event?.kind ?? null,
+          zone: event?.zone ?? null,
           weekAt: row.week_at ? Date.parse(row.week_at) : null,
           blindId: row.blind_id ?? null,
           blind: event?.blind ?? false,

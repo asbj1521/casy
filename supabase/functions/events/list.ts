@@ -112,7 +112,7 @@ export async function listEvents(
   // Whether Casy put each event into the caller's own calendar, and what else
   // is only theirs: none needs another, so all are asked at once. Every accept
   // and decline waits on this list.
-  const [writes, reasons, own, shares] = await Promise.all([
+  const [writes, reasons, own, shares, hostless] = await Promise.all([
     db
       .from("calendar_event_writes")
       .select("proposal_id, wanted, added, last_error, gone_at, on_phone")
@@ -130,7 +130,11 @@ export async function listEvents(
     proposals.some((p) => p.event_series_weeks.some((w) => w.cant.length > 0))
       ? sharesOf(db, profileId)
       : null,
+    // Whose suggester is gone (#339): anyone left does what only they could.
+    db.rpc("events_without_host", { p_ids: proposalIds }),
   ]);
+  if (hostless.error) throw hostless.error;
+  const gone = new Set((hostless.data ?? []) as string[]);
   if (own.error) throw own.error;
   const mine = own.data as unknown as RulesRow | null;
   if (writes.error) throw writes.error;
@@ -207,6 +211,8 @@ export async function listEvents(
         id: p.created_by,
         name: nameOf(p.created_by),
         isYou: p.created_by === profileId,
+        // Left out while they are there, as an older app expects.
+        ...(gone.has(p.id) ? { gone: true } : {}),
       },
       createdAt: p.created_at,
       updatedAt: p.updated_at,

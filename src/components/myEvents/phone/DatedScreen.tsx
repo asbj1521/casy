@@ -21,6 +21,7 @@ import { shownTitle } from "@/i18n/eventTitle";
 import { useLang, useT } from "@/i18n/lang";
 import { formatEventDate, formatTime } from "@/lib/format";
 import type { DatedEvent } from "@/lib/myEvents";
+import { runsEvent } from "@/lib/vote";
 
 /**
  * An agreed event's screen in a phone's Aftaler (#177), shown more than
@@ -42,7 +43,7 @@ export default function DatedScreen({
 }) {
   const t = useT();
   const { lang } = useLang();
-  const [exiting, setExiting] = useState(false);
+  const [exiting, setExiting] = useState<"exit" | "callOff" | null>(null);
   const [backingOut, setBackingOut] = useState(false);
   const backOut = useEventChange(() => answerDate(event.id, event.currentDate.id, "declined"));
   const blind = event.blind !== undefined;
@@ -102,7 +103,11 @@ export default function DatedScreen({
         </Notice>
       )}
       {exiting ? (
-        <ExitConfirm event={event} onCancel={() => setExiting(false)} />
+        <ExitConfirm
+          event={event}
+          callOff={exiting === "callOff"}
+          onCancel={() => setExiting(null)}
+        />
       ) : backingOut ? (
         <ConfirmPanel
           message={t.swipe.moveConfirm}
@@ -133,8 +138,17 @@ export default function DatedScreen({
                   : t.events.leaveEvent
             }
             tone="danger"
-            onClick={() => setExiting(true)}
+            onClick={() => setExiting("exit")}
           />
+          {/* Whoever suggested it is gone (#339): anyone left may call it off. */}
+          {runsEvent(event) && !event.createdBy.isYou && (
+            <ListRow
+              icon={CalendarX}
+              label={t.events.cancelEvent}
+              tone="danger"
+              onClick={() => setExiting("callOff")}
+            />
+          )}
         </ListGroup>
       )}
     </EventScreen>

@@ -263,7 +263,7 @@ const ASKED: [
   ],
   ["events-list", DEFAULT_WORLD, "events", { action: "list" }],
   ["events-list-empty", EMPTY, "events", { action: "list" }],
-  ["events-cancel", DEFAULT_WORLD, "events", { action: "cancel", proposalId: "ev-run" }],
+  ["events-cancel", DEFAULT_WORLD, "events", { action: "cancel", proposalId: "ev-party" }],
   ["events-leave", DEFAULT_WORLD, "events", { action: "leave", proposalId: "ev-boardgames" }],
   [
     "events-add-to-calendar",

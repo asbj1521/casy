@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { Check, ChevronDown, Loader2, LogOut } from "lucide-react";
+import { CalendarX, Check, ChevronDown, Loader2, LogOut } from "lucide-react";
 
 import { answerDate, chooseDate, type EventResponse } from "@/api/events";
 import EventImpactDetails from "@/components/myEvents/EventImpactDetails";
@@ -12,6 +12,7 @@ import EventScreen from "@/components/myEvents/phone/EventScreen";
 import PeopleRow from "@/components/myEvents/phone/PeopleRow";
 import RemindButton from "@/components/myEvents/phone/RemindButton";
 import SearchAgain from "@/components/myEvents/phone/SearchAgain";
+import Unreached from "@/components/myEvents/phone/Unreached";
 import PlaceNote from "@/components/myEvents/PlaceNote";
 import { PhoneVoteDeadline } from "@/components/myEvents/VoteDeadline";
 import YourAnswer from "@/components/myEvents/YourAnswer";
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils";
 import {
   bestPick,
   leader,
+  runsEvent,
   stillToAnswer,
   tally,
   upcomingDates,
@@ -55,7 +57,8 @@ export default function VoteScreen({ event }: { event: VoteEvent }) {
   const t = useT();
   const { lang } = useLang();
   const reduce = useReducedMotion();
-  const [exiting, setExiting] = useState(false);
+  const [exiting, setExiting] = useState<"exit" | "callOff" | null>(null);
+  const [unreached, setUnreached] = useState<string[]>([]);
   // The date opened to who said what (#258), one at a time.
   const [openId, setOpenId] = useState<string | null>(null);
   const choose = useEventChange((dateId: string) => chooseDate(event.id, dateId));
@@ -69,7 +72,9 @@ export default function VoteScreen({ event }: { event: VoteEvent }) {
   const total = event.invitees.length;
   const halfIn = (total - missing.length) * 2 >= total;
   const mustChoose = stage === "choose";
-  const canChoose = mustChoose && event.createdBy.isYou;
+  // Yours, or anyone's once the suggester is gone (#339).
+  const runs = runsEvent(event);
+  const canChoose = mustChoose && runs;
   const marked = mustChoose ? bestPick(event) : halfIn ? leader(event) : null;
   const first = dates[0] ? Date.parse(dates[0].start) : null;
   // A meeting's time, said once at the top when every date shares it; the
@@ -108,7 +113,12 @@ export default function VoteScreen({ event }: { event: VoteEvent }) {
         </div>
         {/* The suggester nudges those the vote waits for, once a day. */}
         {!mustChoose && (
-          <RemindButton event={event} waiting={missing.length} className="shrink-0" />
+          <RemindButton
+            event={event}
+            waiting={missing.length}
+            onUnreached={setUnreached}
+            className="shrink-0"
+          />
         )}
       </div>
 
@@ -123,12 +133,11 @@ export default function VoteScreen({ event }: { event: VoteEvent }) {
           split
         />
       </div>
+      <Unreached event={event} ids={unreached} />
 
       {mustChoose && (
         <p className="mt-4 text-[0.9375rem] font-medium text-foreground">
-          {event.createdBy.isYou
-            ? t.swipe.chooseNow
-            : t.swipe.waitingForChoice(event.createdBy.name)}
+          {runs ? t.swipe.chooseNow : t.swipe.waitingForChoice(event.createdBy.name)}
         </p>
       )}
 
@@ -219,9 +228,7 @@ export default function VoteScreen({ event }: { event: VoteEvent }) {
       )}
 
       {/* The suggester's deadline, and settling now (#179), right under the dates. */}
-      {event.createdBy.isYou && !mustChoose && event.status === "pending" && (
-        <PhoneVoteDeadline event={event} />
-      )}
+      {runs && !mustChoose && event.status === "pending" && <PhoneVoteDeadline event={event} />}
 
       {/* Then the time left on the left, Casy's read on the right. */}
       <EventImpactDetails
@@ -248,7 +255,11 @@ export default function VoteScreen({ event }: { event: VoteEvent }) {
           (nothing invites anyone to call a plan off). */}
       <div className="mt-8">
         {exiting ? (
-          <ExitConfirm event={event} onCancel={() => setExiting(false)} />
+          <ExitConfirm
+            event={event}
+            callOff={exiting === "callOff"}
+            onCancel={() => setExiting(null)}
+          />
         ) : (
           <ListGroup className="mt-0">
             {isNativeApp && event.status === "pending" && <SearchAgain event={event} />}
@@ -257,8 +268,16 @@ export default function VoteScreen({ event }: { event: VoteEvent }) {
               icon={LogOut}
               label={event.createdBy.isYou ? t.events.cancelEvent : t.events.leaveEvent}
               tone="danger"
-              onClick={() => setExiting(true)}
+              onClick={() => setExiting("exit")}
             />
+            {runs && !event.createdBy.isYou && (
+              <ListRow
+                icon={CalendarX}
+                label={t.events.cancelEvent}
+                tone="danger"
+                onClick={() => setExiting("callOff")}
+              />
+            )}
           </ListGroup>
         )}
       </div>

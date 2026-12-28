@@ -49,9 +49,18 @@ export function EdgeWarnings({ event, className }: { event: DatedEvent; classNam
  * The way out of an event, asked first: whoever suggested it cancels it for
  * everyone; anyone else leaves it, and it goes ahead without them.
  */
-export function ExitConfirm({ event, onCancel }: { event: SuggestedEvent; onCancel: () => void }) {
+export function ExitConfirm({
+  event,
+  callOff = false,
+  onCancel,
+}: {
+  event: SuggestedEvent;
+  /** Called off for everyone by someone left, as its suggester is gone (#339). */
+  callOff?: boolean;
+  onCancel: () => void;
+}) {
   const t = useT();
-  const isCancel = event.createdBy.isYou;
+  const isCancel = event.createdBy.isYou || callOff;
   // Out of a blind date (#311): off for everyone once there are under two.
   const words = event.blind
     ? { message: t.blind.cantConfirm, yes: t.blind.cantYes, no: t.common.cancel }

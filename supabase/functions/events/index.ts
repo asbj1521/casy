@@ -15,7 +15,8 @@
  * are still listed (scheduled or past) but no longer answered.
  * The database decides a vote once everyone has answered or its deadline
  * passes (decide_vote); if every date has a decline, the suggester picks
- * one (choose). Votes past their deadline are decided on the next list.
+ * one (choose), or anyone left when the suggester is gone (#339, may_run_event).
+ * Votes past their deadline are decided on the next list.
  * A vote has no deadline unless the suggester gives it one (#179), when
  * suggesting or later (deadline), and the suggester can settle it at once
  * with the answers so far (settle).
@@ -90,6 +91,16 @@ serve("events", async (req, body) => {
   // After an answer or someone leaving: whoever's rule asks who is coming (#293).
   const checkRulesLater = (proposalId: string) =>
     afterResponse("rules after an answer", () => tellRuleOwners(db, proposalId, profileId));
+
+  // The suggester's own buttons, and anyone's still on it once the suggester is gone (#339).
+  const mayRun = async (proposalId: string) => {
+    const { data, error } = await db.rpc("may_run_event", {
+      p_proposal_id: proposalId,
+      p_profile_id: profileId,
+    });
+    if (error) throw error;
+    return data === true;
+  };
 
   // Nobody suggested a blind date (#311): whoever is on may write what and where, and a no
   // is leaving it, as there is no other date to vote about.
@@ -340,12 +351,12 @@ serve("events", async (req, body) => {
       if (answerBy === undefined) throw new HttpError(400, "Choose 1 to 7 days to answer in.");
       const { data: proposal, error } = await db
         .from("event_proposals")
-        .select("created_by, status, mode")
+        .select("status, mode")
         .eq("id", proposalId)
         .maybeSingle();
       if (error) throw error;
       if (!proposal) throw new HttpError(404, "That event no longer exists.");
-      if (proposal.created_by !== profileId) {
+      if (!(await mayRun(proposalId))) {
         throw new HttpError(
           403,
           "Only the person who suggested this event can change its deadline.",
@@ -418,24 +429,18 @@ serve("events", async (req, body) => {
 
     case "cancel": {
       const proposalId = requireString(body, "proposalId");
-      const { data: proposal, error } = await db
-        .from("event_proposals")
-        .select("created_by, status")
-        .eq("id", proposalId)
-        .maybeSingle();
+      // Only the person who suggested it can call it off, or those left once they are
+      // gone (#339); everyone else answers it instead.
+      const { data: outcome, error } = await db.rpc("cancel_event", {
+        p_proposal_id: proposalId,
+        p_profile_id: profileId,
+      });
       if (error) throw error;
-      if (!proposal) throw new HttpError(404, "That event no longer exists.");
-      // Only the person who suggested it can call it off; everyone else
-      // answers it instead.
-      if (proposal.created_by !== profileId) {
+      if (outcome === "not_found") throw new HttpError(404, "That event no longer exists.");
+      if (outcome === "not_creator") {
         throw new HttpError(403, "Only the person who suggested this event can cancel it.");
       }
-      if (proposal.status !== "cancelled") {
-        const { error: updErr } = await db
-          .from("event_proposals")
-          .update({ status: "cancelled", updated_at: new Date().toISOString() })
-          .eq("id", proposalId);
-        if (updErr) throw updErr;
+      if (outcome === "cancelled") {
         // Out of every calendar Casy put it in.
         await unwantEverywhere(db, proposalId);
         syncCalendarsLater(proposalId);
@@ -443,9 +448,6 @@ serve("events", async (req, body) => {
       return await list();
     }
 
-    // New dates for an open vote (#240), searched on the phone with everyone's
-    // calendars, the members added among them. Anyone in the group may: a
-    // group is trusted, and the warning before it says everyone answers again.
     case "remind": {
       // The suggester reminds those who haven't answered an open vote, by a
       // push notification, at most once a day (remind_vote does it all).
@@ -467,9 +469,23 @@ serve("events", async (req, body) => {
         }
         throw error;
       }
-      return { reminded: reminded as number, events: (await list()).events };
+      // Those it couldn't reach (#339), for the vote's link in the group's chat instead.
+      const { data: missed, error: missedErr } = await db.rpc("voters_unreached", {
+        p_proposal_id: proposalId,
+        p_by: profileId,
+      });
+      if (missedErr) throw missedErr;
+      return {
+        reminded: reminded as number,
+        unreached: (missed ?? []) as string[],
+        events: (await list()).events,
+      };
     }
 
+    // New dates for an open vote (#240), or one whose dates have all passed (#339),
+    // searched on the phone with everyone's calendars, the members added among them.
+    // Anyone in the group may: a group is trusted, and the warning before it says
+    // everyone answers again.
     case "search-again": {
       const proposalId = requireString(body, "proposalId");
       if (!isEventSettings(body.settings)) {

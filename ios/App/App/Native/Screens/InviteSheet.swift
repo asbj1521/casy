@@ -125,6 +125,7 @@ final class InviteModel {
         defer { sending = false }
         do {
             try await groups.invite(groupId, profileIds: picked, emails: emails)
+            HomeModel.shared.rememberInvited(to: groupId)
             // A friend who left it before is asked instead, so what is said goes by who is in it now.
             sentNote =
                 !emails.isEmpty ? CasyStrings.inviteSentWithEmail
@@ -161,6 +162,7 @@ final class InviteModel {
 
     /// The link was copied, shared or its QR code shown: someone is probably being invited.
     func linkUsed() {
+        if let groupId { HomeModel.shared.rememberInvited(to: groupId) }
     }
 
     /// Contacts picked, the link made here if there is none yet, and Messages

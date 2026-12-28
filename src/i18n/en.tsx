@@ -1180,6 +1180,9 @@ export const en: Messages = {
   remind: {
     button: (n: number) => `Remind ${n}`,
     done: "Reminded",
+    unreached: (names: string) => `We can't notify ${names}.`,
+    sendLink: "Send to the group chat",
+    message: (title: string) => `Vote on the dates for ${title}`,
   },
   searchAgain: {
     missing: (n: number) =>

@@ -298,6 +298,15 @@ private func idOrNull(_ date: CandidateDate?) -> JSONValue { date.map { .string(
                     scheduledItems(events, calendarItems: try a["calendarItems"].decoded(), titleOf: titleOf, now: now)),
                 "newlyDecided": ids(newlyDecided(events, seen: Set(try a["seen"].decoded([String].self)), now: now)),
             ])
+        case "groupNudge":
+            let step = groupNudge(
+                try a["groups"].decoded(), invitations: Int(try a["invitations"].decoded() as Double),
+                sent: Set(try a["sent"].decoded([String].self)))
+            switch step {
+            case .newGroup: return .string("new")
+            case .invite(let id, _): return .string(id)
+            default: return .null
+            }
         case "nextTogether":
             let events: [SuggestedEvent] = try a["events"].decoded()
             return .array(

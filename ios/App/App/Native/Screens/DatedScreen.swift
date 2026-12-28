@@ -23,7 +23,7 @@ struct DatedScreen: View {
     /// What a blind date's two rows open.
     @State private var editing: BlindEdit.What?
 
-    private enum Asking: Hashable { case exit, backOut }
+    private enum Asking: Hashable { case exit, backOut, callOff }
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
@@ -103,6 +103,7 @@ struct DatedScreen: View {
                     .buttonStyle(.cardRow)
                     // Its words are the question's button's too.
                     .accessibilityIdentifier("dated.exit")
+                    if !mine, runsEvent(event) { CallOffRow { asking = .callOff } }
                 }
                 .disabled(working)
             }
@@ -122,6 +123,8 @@ struct DatedScreen: View {
                     ? AskWords(
                         message: CasyStrings.eventsMoveConfirm, confirm: CasyStrings.eventsMoveYes,
                         cancel: CasyStrings.eventsMoveKeep)
+                    : asked == .callOff
+                    ? .callOff
                     : event.blind != nil
                     ? AskWords(message: CasyStrings.blindCantConfirm, confirm: CasyStrings.blindCantYes)
                     : AskWords(
@@ -133,7 +136,7 @@ struct DatedScreen: View {
             if asked == .backOut {
                 run { try await model.answer(event.id, dateId: date.id, .declined) }
             } else {
-                run { try await mine ? model.cancel(event.id) : model.leave(event.id) }
+                run { try await mine || asked == .callOff ? model.cancel(event.id) : model.leave(event.id) }
             }
         }
         .sheet(item: $editing) { what in
@@ -380,7 +383,7 @@ struct PeopleRow: View {
     @Environment(\.colorScheme) private var scheme
     let invitees: [EventInvitee]
     let suggesterId: String?
-    /// "accepted", "maybe", "declined", or "none" for not yet.
+    /// "accepted", "maybe", "declined", "none" for not yet, or "" with nothing to say.
     let standing: (EventInvitee) -> String
     var optional: [String] = []
     var split = false
@@ -436,7 +439,7 @@ struct PeopleRow: View {
             .opacity(stand == "none" ? 0.5 : 1)
             // Faded on a solid ground, as the web's: the page behind never shows in it.
             .background(Circle().fill(Theme.card.color))
-            .overlay(alignment: .bottomTrailing) { badge(stand).offset(x: 2, y: 2) }
+            .overlay(alignment: .bottomTrailing) { if !stand.isEmpty { badge(stand).offset(x: 2, y: 2) } }
             .overlay(alignment: .bottomLeading) {
                 if p.profileId == suggesterId {
                     // The web's: an orange 16 point circle in a 2 point ring of the
@@ -460,7 +463,7 @@ struct PeopleRow: View {
                 .frame(width: 48)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name): \(CasyStrings.eventsAnswered(stand))\(suggested)")
+        .accessibilityLabel((stand.isEmpty ? name : "\(name): \(CasyStrings.eventsAnswered(stand))") + suggested)
     }
 
     private func badge(_ stand: String) -> some View {

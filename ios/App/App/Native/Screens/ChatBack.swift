@@ -111,16 +111,20 @@ struct ChatBack: View {
         sharing = true
         Task {
             defer { sharing = false }
-            let link = Self.link(event.id)
-            #if DEBUG
-                if TestLaunch.isActive { HomeModel.shared.testAction = "chatBack \(message) \(link)" }
-            #endif
-            guard let top = Self.top(), let url = URL(string: link) else { return }
-            let sheet = UIActivityViewController(activityItems: [message, url], applicationActivities: nil)
-            sheet.setValue(CasyStrings.eventTitle(event.title), forKey: "subject")
-            sheet.popoverPresentationController?.sourceView = top.view
-            top.present(sheet, animated: true)
+            Self.send(message, link: Self.link(event.id), subject: event.title)
         }
+    }
+
+    /// The share sheet with a message and its link, for the group's chat.
+    static func send(_ message: String, link: String, subject: String) {
+        #if DEBUG
+            if TestLaunch.isActive { HomeModel.shared.testAction = "chatBack \(message) \(link)" }
+        #endif
+        guard let top = top(), let url = URL(string: link) else { return }
+        let sheet = UIActivityViewController(activityItems: [message, url], applicationActivities: nil)
+        sheet.setValue(CasyStrings.eventTitle(subject), forKey: "subject")
+        sheet.popoverPresentationController?.sourceView = top.view
+        top.present(sheet, animated: true)
     }
 
     /// The event's own link: it opens the event in the app.

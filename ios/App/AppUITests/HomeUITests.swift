@@ -108,6 +108,38 @@ final class HomeUITests: XCTestCase {
         shot("vote-rule-note")
     }
 
+    /// Somebody new is led on, one step at a time (#339): the calendar, which can wait, a group,
+    /// friends in it.
+    @MainActor func testSomebodyNewIsLedOnOneStepAtATime() async throws {
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"calendars":"none","groups":"none"}"#.utf8)
+        _ = try await URLSession.shared.data(for: reset)
+        let app = launch()
+        let step = app.buttons["home.step"]
+        XCTAssertTrue(step.waitForExistence(timeout: 15))
+        XCTAssertEqual(step.label, "Forbind din kalender")
+        shot("home-step-calendar")
+        step.tap()
+        let done = app.navigationBars.buttons["Færdig"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        shot("home-step-connect")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(step.label, "Lav en gruppe med dine venner")
+        step.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["newGroup.screen"].firstMatch.waitForExistence(timeout: 10))
+        let name = app.textFields.firstMatch
+        name.tap()
+        name.typeText("Padelholdet")
+        app.buttons["Næste"].tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(step.label, "Inviter venner til Padelholdet")
+        shot("home-step-invite")
+    }
+
     /// The days of the vote have something all day that nobody can tell about (#310): the card asks
     /// calmly instead of warning; one that only takes the working hours says nothing of an evening.
     @MainActor func testTheVoteCardAsksAboutAnAllDayEventNobodyCanTell() async throws {

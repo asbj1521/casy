@@ -446,6 +446,16 @@ final class HomeModel {
         return waiting.count > 1 ? CasyStrings.homeVotesWaiting(waiting.count) : CasyStrings.homeVoteAnswer(CasyStrings.eventTitle(first.title))
     }
 
+    /// What somebody new is led on to (#339): their calendar, a group, friends in it; one at
+    /// a time, once all three are known, and gone when done.
+    var step: HomeStep? {
+        guard readAt != nil, let groups = GroupsModel.shared.groups else { return nil }
+        return homeStep(
+            hasCalendar: calendars.contains { $0.provider != "builtin" }, calendarSeen: calendarStepSeen,
+            groups: groups.map { NudgeGroup(id: $0.id, name: $0.name, members: $0.members.count, invited: $0.invited.count) },
+            invitations: GroupsModel.shared.invitations.count, sent: invitedTo)
+    }
+
     /// An agreed event of Casy's at an item's time: what its chip opens.
     func agreedEvent(_ item: MonthItem) -> SuggestedEvent? {
         guard item.calendarId == casyVoteCalendar, item.pencil != true else { return nil }
@@ -647,6 +657,34 @@ final class HomeModel {
 
     /// The calendars gone through in the tour, kept here per person.
     private(set) var tourSeen: Set<String> = []
+    /// The groups somebody was invited to with a link or an email, which the server may not
+    /// tell of (the web's `rememberInviteSent`), and the calendar step looked at once.
+    private(set) var invitedTo: Set<String> = []
+    private(set) var calendarStepSeen = false
+    private static func invitedKey(_ userId: String) -> String { "casy.invitedTo.\(userId)" }
+    private static func calendarStepKey(_ userId: String) -> String { "casy.calendarStepSeen.\(userId)" }
+
+    func rememberInvited(to groupId: String) {
+        guard invitedTo.insert(groupId).inserted, let userId else { return }
+        UserDefaults.standard.set(Array(invitedTo), forKey: Self.invitedKey(userId))
+    }
+
+    #if DEBUG
+        /// A UI test starts with nobody led on yet.
+        static func forgetSteps() {
+            let store = UserDefaults.standard
+            for key in store.dictionaryRepresentation().keys
+            where key.hasPrefix(invitedKey("")) || key.hasPrefix(calendarStepKey("")) {
+                store.removeObject(forKey: key)
+            }
+        }
+    #endif
+
+    func rememberCalendarStep() {
+        calendarStepSeen = true
+        if let userId { UserDefaults.standard.set(true, forKey: Self.calendarStepKey(userId)) }
+    }
+
     /// The AI was on for you when the app was last here.
     private var keptTell = false
     @ObservationIgnored private var userId: String?
@@ -661,6 +699,9 @@ final class HomeModel {
             PhoneKept.forgetAll()
         }
         tourSeen = userId.flatMap { UserDefaults.standard.stringArray(forKey: Self.tourKey($0)) }.map(Set.init) ?? []
+        invitedTo =
+            userId.flatMap { UserDefaults.standard.stringArray(forKey: Self.invitedKey($0)) }.map(Set.init) ?? []
+        calendarStepSeen = userId.map { UserDefaults.standard.bool(forKey: Self.calendarStepKey($0)) } ?? false
         holidaysHidden = userId.map { UserDefaults.standard.bool(forKey: Self.holidaysKey($0)) } ?? false
         keptTell = PhoneKept.read("aiOn", as: Bool.self) == true
         // The faces beside Kalendere are there from the first moment (#288).

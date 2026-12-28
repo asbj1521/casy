@@ -167,7 +167,7 @@
         "durationMinutes": 90,
         "startHour": 9
       },
-      "status": "cancelled",
+      "status": "scheduled",
       "mode": "single",
       "createdBy": {
         "id": "p-freja",
@@ -222,7 +222,7 @@
         "durationMinutes": 300,
         "startHour": 18
       },
-      "status": "scheduled",
+      "status": "cancelled",
       "mode": "single",
       "createdBy": {
         "id": "p-mia",

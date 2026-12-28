@@ -107,7 +107,7 @@ final class VoteDeck {
     /// read it) who hasn't been told before.
     var asksWhy: Bool {
         let event = event
-        guard done, !startedDone, !event.createdBy.isYou, event.createdBy.id != nil,
+        guard done, !startedDone, !event.createdBy.isYou, event.createdBy.id != nil, event.createdBy.gone != true,
             event.status == .pending || event.status == .scheduled
         else { return false }
         return dates.contains { answerOf($0) == .declined } && !(event.reasons ?? []).contains { $0.profileId == you }

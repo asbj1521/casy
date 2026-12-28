@@ -127,8 +127,8 @@ function endedAt(e: SuggestedEvent): number {
 
 /**
  * A phone's Aftaler in its three groups (#177): what needs you now (a vote
- * waiting for your answers, or one whose dates all have a "can't" and you
- * suggested, so you choose), what is to come (votes waiting for the others
+ * waiting for your answers, or one whose dates all have a "can't" and is
+ * yours to choose for), what is to come (votes waiting for the others
  * and agreed events, soonest first), and what is over, most recent first,
  * for PAST_KEPT_MS after it ended. Each keeps its stage, which says how it
  * is drawn.
@@ -139,8 +139,7 @@ export function phoneEventGroups(
 ): { answer: StagedEvent[]; coming: StagedEvent[]; past: StagedEvent[] } {
   const staged = eventsInOrder(sectionEvents(events, now));
   const yours = (s: StagedEvent) =>
-    s.stage === "toSwipe" ||
-    (s.stage === "voting" && s.event.createdBy.isYou && voteStage(s.event, now) === "choose");
+    s.stage === "toSwipe" || (s.stage === "voting" && voteStage(s.event, now) === "choose");
   const answer = staged.filter(yours);
   const coming = staged
     .filter((s) => s.stage !== "closed" && !yours(s))

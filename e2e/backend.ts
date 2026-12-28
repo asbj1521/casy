@@ -94,6 +94,9 @@ function answerBy(days: unknown): string | null {
   return new Date(Date.parse(NOW) + n * 24 * 60 * 60 * 1000).toISOString();
 }
 
+/** As `may_run_event` (#339): the suggester, or anyone left once they are gone. */
+const runsEvent = (event: SuggestedEvent) => event.createdBy.isYou || event.createdBy.gone === true;
+
 export class FakeBackend {
   /** What a sign-in with Apple's token answers for the account (#245); null: the usual person. */
   appleUser: Record<string, unknown> | null = null;
@@ -1625,10 +1628,12 @@ export class FakeBackend {
         return ok(list());
       }
       case "search-again": {
-        // As the real one (#240): an open vote, new dates (answers kept on any
+        // As the real one (#240, #339): an open vote or one out of dates, new dates (answers kept on any
         // offered again unchanged), the members added invited.
-        if (event.status !== "pending")
+        if (event.status !== "pending" && event.status !== "no_date")
           return fail(409, "Only an open vote can be searched again.");
+        event.status = "pending";
+        if (event.answerBy && Date.parse(event.answerBy) <= Date.parse(NOW)) event.answerBy = null;
         const group = w.groups.find((g) => g.id === event.group.id);
         const add = (body.add as string[]) ?? [];
         for (const id of add) {
@@ -1652,13 +1657,15 @@ export class FakeBackend {
         return ok(list());
       }
       case "cancel":
+        if (!runsEvent(event))
+          return fail(403, "Only the person who suggested this event can cancel it.");
         event.status = "cancelled";
         this.changed();
         return ok(list());
       case "deadline":
       case "settle": {
-        // As the real ones (#179): the suggester's open vote only.
-        if (!event.createdBy.isYou)
+        // As the real ones (#179): the suggester's open vote only, or anyone's once they are gone.
+        if (!runsEvent(event))
           return fail(403, "Only the person who suggested this event can change its deadline.");
         if (event.status !== "pending")
           return fail(409, "That event is no longer waiting for answers.");
@@ -1668,21 +1675,25 @@ export class FakeBackend {
         return ok(list());
       }
       case "remind": {
-        // As remind_vote: the suggester's open vote, once a day; the number
-        // still to answer (bar the suggester) is who would get a notification.
-        if (!event.createdBy.isYou)
+        // As remind_vote: the suggester's open vote, once a day; those still to
+        // answer get a notification, bar those with no phone, who are named (#339).
+        if (!runsEvent(event))
           return fail(403, "Only the person who suggested this event can send a reminder.");
         if (event.status !== "pending")
           return fail(409, "That event is no longer waiting for answers.");
         const last = event.remindedAt ? Date.parse(event.remindedAt) : null;
         if (last !== null && Date.parse(NOW) - last < 24 * 3_600_000)
           return fail(429, "You have already sent a reminder today.");
-        event.remindedAt = NOW;
-        const reminded = event.invitees.filter(
-          (i) => !i.isYou && event.candidates.some((c) => c.answers[i.profileId] === undefined),
-        ).length;
+        const owing = event.invitees
+          .filter(
+            (i) => !i.isYou && event.candidates.some((c) => c.answers[i.profileId] === undefined),
+          )
+          .map((i) => i.profileId);
+        const unreached = owing.filter((id) => w.noPhone.includes(id));
+        const reminded = owing.length - unreached.length;
+        if (reminded > 0) event.remindedAt = NOW;
         this.changed();
-        return ok({ reminded, ...list() });
+        return ok({ reminded, unreached, ...list() });
       }
       case "choose": {
         const date = event.candidates.find((c) => c.id === body.dateId);

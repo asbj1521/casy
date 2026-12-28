@@ -887,6 +887,8 @@ public struct OverviewData: Codable, Sendable, Equatable {
 /// How many were reminded, and the events after it.
 public struct RemindAnswer: Codable, Sendable, Equatable {
     public var reminded: Int
+    /// Who it couldn't reach (#339): no app, or that kind switched off. None from an older server.
+    public var unreached: [String]?
     public var events: [SuggestedEvent]
 }
 
