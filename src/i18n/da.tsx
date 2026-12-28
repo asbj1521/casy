@@ -1830,12 +1830,6 @@ export const da = {
     selectLabel: "Vælg primær kalender",
     choose: "Vælg en kalender",
     noneOption: "Spørg mig hver gang",
-    confirmChange: (name: string, current: string) =>
-      `Gør ${name} til din primære kalender? Nye aftaler lægges i ${name}. Aftaler, der allerede er lagt i ${current}, bliver, hvor de er.`,
-    confirmClear: (current: string) =>
-      `Vil du vælge kalender hver gang? Så lægger vi ikke noget ind automatisk. Aftaler, der allerede er lagt i ${current}, bliver, hvor de er.`,
-    yesChange: "Ja, skift",
-    yesStop: "Ja, spørg mig",
     autoAdd: "Tilføj automatisk",
     autoAddHelp:
       "Når alle har sagt ja til en aftale, lægger vi den i din primære kalender med det samme.",

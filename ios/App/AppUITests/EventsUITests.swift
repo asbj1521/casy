@@ -404,7 +404,7 @@ final class EventsUITests: XCTestCase {
         shot("place-read")
     }
 
-    /// An event becomes a genvej: the editor filled in, saved, and said so.
+    /// An event becomes a genvej: the editor fills itself in, and saved it folds into Genveje's grid.
     func testAnEventIsSavedAsAGenvej() {
         let app = launch()
         openEvent(app, "Løbetur", group: "Løbeklubben")
@@ -413,11 +413,18 @@ final class EventsUITests: XCTestCase {
         save.tap()
         let name = app.textFields["editor.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        let done = app.buttons["editor.save"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)
+        waitForExpectations(timeout: 20)
         XCTAssertEqual(name.value as? String, "Løbetur")
-        sleep(1)
         shot("genvej-editor")
-        app.buttons["editor.save"].tap()
+        done.tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["shortcut.Løbetur"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("genvej-grid")
+        app.buttons["Færdig"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["shortcut.Løbetur"].waitForNonExistence(timeout: 5))
         let said = NSPredicate(format: "label CONTAINS %@", "Gemt som genvej")
         expectation(for: said, evaluatedWith: save)
         waitForExpectations(timeout: 10)

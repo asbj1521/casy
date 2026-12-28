@@ -1244,12 +1244,6 @@ public enum CasyStrings {
     public static var primaryWaitingForSync: String { text("primaryCalendar.waitingForSync") }
     public static var primaryChoose: String { text("primaryCalendar.choose") }
     public static var primaryNone: String { text("primaryCalendar.noneOption") }
-    public static func primaryConfirmChange(_ name: String, from current: String) -> String {
-        format("primaryCalendar.confirmChange", name, current)
-    }
-    public static func primaryConfirmClear(_ current: String) -> String { format("primaryCalendar.confirmClear", current) }
-    public static var primaryYesChange: String { text("primaryCalendar.yesChange") }
-    public static var primaryYesStop: String { text("primaryCalendar.yesStop") }
     public static var primaryAutoAdd: String { text("primaryCalendar.autoAdd") }
     public static var primaryAutoAddNeedsPrimary: String { text("primaryCalendar.autoAddNeedsPrimary") }
     public static var primaryAutoAddFailed: String { text("api.setAutoAdd") }

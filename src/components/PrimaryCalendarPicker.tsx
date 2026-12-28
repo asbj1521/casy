@@ -8,7 +8,6 @@ import {
   type CalendarConnectionStatus,
 } from "@/api/calendars";
 import BottomSheet from "@/components/ui/BottomSheet";
-import ConfirmPanel from "@/components/ui/ConfirmPanel";
 import { ListGroup, ListPickRow } from "@/components/ui/ListGroup";
 import Notice from "@/components/ui/Notice";
 import { useSignedInUser } from "@/context/auth";
@@ -24,9 +23,8 @@ import { primaryName, primaryOptions } from "@/lib/primaryCalendar";
  * listing them with a tick, as Planlæg's group picker does; a computer keeps
  * its drop-down.
  *
- * None chosen is "ask me each time" (#338). Choosing the first calendar is one
- * step. Changing it afterwards (or going back to being asked) asks first, because events already added stay behind in
- * the old calendar.
+ * None chosen is "ask me each time" (#338). Any choice is one tap: events already
+ * added stay where they are.
  */
 export default function PrimaryCalendarPicker({
   connections,
@@ -44,60 +42,35 @@ export default function PrimaryCalendarPicker({
   const user = useSignedInUser();
   const queryClient = useQueryClient();
   const { data: primary, isPending } = useQuery(primaryCalendarQuery(user.id));
-  // The choice waiting for a yes: a calendar id, or null for "none".
-  const [asking, setAsking] = useState<{ calendarId: string | null } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const save = useMutation({
     mutationFn: (calendarId: string | null) =>
       updatePrimaryCalendar(queryClient, user.id, { calendarId }),
-    onSuccess: () => {
-      setAsking(null);
-      setSheetOpen(false);
-    },
+    onSuccess: () => setSheetOpen(false),
   });
 
   const list = connections ?? [];
   const primaryId = primary?.calendarId ?? null;
   const groups = primaryOptions(list, primaryId);
   const currentName = primaryName(list, primaryId);
-  const nameOf = (id: string) => primaryName(list, id) ?? id;
   const busy = save.isPending;
   const error = save.error?.message ?? null;
 
   function choose(value: string) {
     const calendarId = value || null;
     if (calendarId === primaryId) return;
-    save.reset();
-    // A first choice needs no second step; anything that replaces one does.
-    if (!primaryId && calendarId) save.mutate(calendarId);
-    else setAsking({ calendarId });
+    save.mutate(calendarId);
   }
 
-  const confirm = asking && (
-    <ConfirmPanel
-      tone="neutral"
-      message={
-        asking.calendarId
-          ? words.confirmChange(nameOf(asking.calendarId), currentName ?? "")
-          : words.confirmClear(currentName ?? "")
-      }
-      confirmLabel={asking.calendarId ? words.yesChange : words.yesStop}
-      busy={busy}
-      error={error}
-      onConfirm={() => save.mutate(asking.calendarId)}
-      onCancel={() => setAsking(null)}
-    />
-  );
-
-  const chosen = asking ? asking.calendarId : primaryId;
+  // The one just tapped is ticked while it is saved.
+  const chosen = busy ? save.variables : primaryId;
   return (
     <div className={className}>
       <button
         type="button"
         onClick={() => {
           save.reset();
-          setAsking(null);
           setSheetOpen(true);
         }}
         disabled={!connections || isPending}
@@ -154,8 +127,7 @@ export default function PrimaryCalendarPicker({
             ))}
           </ListGroup>
         ))}
-        {confirm}
-        {error && !asking && (
+        {error && (
           <Notice tone="error" bare className="mt-2">
             {error}
           </Notice>

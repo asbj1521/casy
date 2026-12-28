@@ -915,6 +915,12 @@ final class PlanModel {
         fill = PlanFill(frames: [Frame(name: from.name, settings: from.settings, ms: 0)], tick: 0)
     }
 
+    /// Closed while it was filled in: nothing goes on playing behind it.
+    func stopFill() {
+        fillTask?.cancel()
+        fill = nil
+    }
+
     /// Play the answer back from the sheet as it was before it was asked;
     /// under reduced motion it is simply there.
     func startFill(from: PlanState) {

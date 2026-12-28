@@ -311,8 +311,8 @@ final class CalendarsUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "Forbundet mia2@icloud.com").waitForExistence(timeout: 10))
     }
 
-    /// Changing the primary calendar asks first, since events already added stay.
-    func testChangingThePrimaryCalendarAsksFirst() {
+    /// Another primary calendar is one tap, and so is being asked each time (#338).
+    func testAnotherPrimaryCalendarIsOneTap() {
         let app = launch("calendars:accounts", title: "Forbundne kalendere")
         let primary = app.buttons["accounts.primary"]
         XCTAssertTrue(primary.waitForExistence(timeout: 10))
@@ -321,18 +321,13 @@ final class CalendarsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Primær kalender"].waitForExistence(timeout: 5))
         shot("primary")
         app.buttons["Arbejde"].tap()
-        XCTAssertTrue(text(app, containing: "Gør Arbejde til din primære kalender?").waitForExistence(timeout: 5))
-        app.buttons["Ja, skift"].tap()
         XCTAssertTrue(app.navigationBars["Forbundne kalendere"].waitForExistence(timeout: 10))
         XCTAssertTrue(primary.label.contains("Arbejde"), primary.label)
-        // Back to being asked each time (#338).
         primary.tap()
         app.buttons["Spørg mig hver gang"].tap()
-        XCTAssertTrue(text(app, containing: "Vil du vælge kalender hver gang?").waitForExistence(timeout: 5))
-        shot("primary-ask")
-        app.buttons["Ja, spørg mig"].tap()
         XCTAssertTrue(app.navigationBars["Forbundne kalendere"].waitForExistence(timeout: 10))
         XCTAssertTrue(primary.label.contains("Spørg mig hver gang"), primary.label)
+        shot("primary-ask")
     }
 }
 

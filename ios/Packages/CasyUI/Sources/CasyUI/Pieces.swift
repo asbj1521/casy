@@ -18,10 +18,12 @@ public struct CasyField: View {
     private let weight: Font.Weight
     private let accessibility: String
     private let autofocus: Bool
+    private let lit: Bool
     @Binding private var text: String
     @FocusState private var focused: Bool
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 48
 
+    /// `lit`: drawn as if written in, while the app itself fills it in.
     public init(
         _ label: String?,
         text: Binding<String>,
@@ -30,9 +32,11 @@ public struct CasyField: View {
         secure: Bool = false,
         weight: Font.Weight = .regular,
         accessibilityLabel: String? = nil,
-        autofocus: Bool = false
+        autofocus: Bool = false,
+        lit: Bool = false
     ) {
         self.autofocus = autofocus
+        self.lit = lit
         self.label = label
         self._text = text
         self.placeholder = placeholder
@@ -65,12 +69,12 @@ public struct CasyField: View {
                 .background(Theme.card.color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(focused ? Theme.primary.color : Theme.border.color, lineWidth: 1)
+                        .strokeBorder(focused || lit ? Theme.primary.color : Theme.border.color, lineWidth: 1)
                 }
                 .background {
                     // focus:ring-2 ring-primary/20, outside the border.
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Theme.primary.color.opacity(focused ? 0.2 : 0))
+                        .fill(Theme.primary.color.opacity(focused || lit ? 0.2 : 0))
                         .padding(-2)
                 }
                 .contentShape(Rectangle())

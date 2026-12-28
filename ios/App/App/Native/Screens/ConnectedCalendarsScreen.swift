@@ -566,37 +566,32 @@ func primaryName(_ connections: [CalendarConnection], _ primaryId: String?) -> S
 }
 
 /// Primær kalender: where agreed events go, or to be asked each time (#338).
-/// Choosing the first is one tap; changing it, or going back to being asked, asks first, since events already added
-/// stay behind in the old one.
+/// One tap, whichever it is: events already added stay where they are.
 struct PrimaryCalendarScreen: View {
     private let model = CalendarsModel.shared
     @Environment(\.closeSheet) private var closeSheet
     @Environment(\.dismiss) private var dismiss
-    @State private var asking: Asking?
+    /// The one just tapped, ticked while it is saved.
+    @State private var picked: String?
     @State private var saving = false
     @State private var failure: String?
-
-    private struct Asking: Identifiable {
-        let calendarId: String?
-        var id: String { calendarId ?? "" }
-    }
 
     var body: some View {
         let connections = model.connections ?? []
         let primaryId = model.primary?.calendarId
-        let current = primaryName(connections, primaryId) ?? ""
+        let ticked = saving ? picked : primaryId
         List {
             // None chosen is asking each time (#338).
             Section {
                 ListPickRow(
                     CasyStrings.primaryNone,
-                    isSelected: model.primaryKnown && (asking.map { $0.calendarId } ?? primaryId) == nil
+                    isSelected: model.primaryKnown && ticked == nil
                 ) { choose(nil) }
             }
             ForEach(calendarChoices(connections, primaryId: primaryId)) { group in
                 Section(group.account) {
                     ForEach(group.calendars) { c in
-                        ListPickRow(c.name, isSelected: (asking.map { $0.calendarId } ?? primaryId) == c.id) {
+                        ListPickRow(c.name, isSelected: ticked == c.id) {
                             choose(c.id)
                         }
                     }
@@ -605,8 +600,6 @@ struct PrimaryCalendarScreen: View {
             if let failure { Notice(failure, tone: .error, bare: true) }
         }
         .casyPushedBar(CasyStrings.primaryTitle, close: CasyStrings.done, action: closeSheet)
-        // Until the current choice is known, a tap can't tell a first choice
-        // from a change, which asks first.
         .disabled(saving || !model.primaryKnown)
         .overlay { if saving || (!model.primaryKnown && failure == nil) { ProgressView() } }
         .task {
@@ -614,38 +607,19 @@ struct PrimaryCalendarScreen: View {
             await model.loadAccounts()
             if !model.primaryKnown { failure = model.primaryFailure ?? CasyStrings.addToCalendarLoadPrimaryFailed }
         }
-        .askFirst(
-            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking,
-            words: { ask in
-                // Nothing is lost by another primary calendar: the web's neutral tone.
-                AskWords(
-                    message: ask.calendarId.map {
-                        CasyStrings.primaryConfirmChange(primaryName(connections, $0) ?? $0, from: current)
-                    } ?? CasyStrings.primaryConfirmClear(current),
-                    confirm: ask.calendarId == nil ? CasyStrings.primaryYesStop : CasyStrings.primaryYesChange,
-                    danger: false)
-            }
-        ) { save($0.calendarId) }
     }
 
     private func choose(_ calendarId: String?) {
-        let primaryId = model.primary?.calendarId
-        guard calendarId != primaryId else { return }
+        guard calendarId != model.primary?.calendarId else { return }
         failure = nil
-        // A first choice needs no second step; anything that replaces one does.
-        if primaryId == nil, let calendarId { save(calendarId) } else { asking = Asking(calendarId: calendarId) }
-    }
-
-    private func save(_ calendarId: String?) {
+        picked = calendarId
         saving = true
         Task {
             defer { saving = false }
             do {
                 try await model.setPrimary(calendarId)
-                asking = nil
                 dismiss()
             } catch {
-                asking = nil
                 failure = error.localizedDescription
             }
         }

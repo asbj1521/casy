@@ -23,6 +23,7 @@ struct PlanSheet: View {
                     }
                 }
         }
+        .foldsShortcuts()
         .environment(\.closeSheet, onDone)
         .nativeSheetLook(preferences)
     }

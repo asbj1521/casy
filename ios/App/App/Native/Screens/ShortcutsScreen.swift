@@ -15,12 +15,15 @@ final class ShortcutsModel {
     private(set) var savingId: String?
     /// One that didn't make it: a tap tries again.
     private(set) var failed: (name: String, retry: () -> Void)?
+    /// One just saved, on its way into its square.
+    var fold: ShortcutFold?
 
     func reset() {
         list = nil
         failure = nil
         savingId = nil
         failed = nil
+        fold = nil
     }
 
     /// Read as Planlæg opens, so Genveje is there with its pictures when it is pressed.
@@ -31,7 +34,10 @@ final class ShortcutsModel {
     func load() async {
         guard let api = await Native.api() else { return }
         do {
-            list = try await api.shortcuts(errorMessage: CasyStrings.shortcutsLoadFailed)
+            let read = try await api.shortcuts(errorMessage: CasyStrings.shortcutsLoadFailed)
+            // One saved meanwhile is on screen already, and the answer to it holds the whole list.
+            guard savingId == nil else { return }
+            list = read
             failure = nil
             PictureMemory.fetch(list?.compactMap { $0.pictureUrl.flatMap(URL.init(string:)) } ?? [])
         } catch {
@@ -92,7 +98,8 @@ enum PlanPage: Hashable {
 /// its times beside it, and the group, Hvornår and how many under it; Find
 /// dato runs it. A tap on the big square puts it back.
 struct ShortcutsScreen: View {
-    let onFind: () -> Void
+    /// Nil in the sheet an event is saved from (#341): there a square is opened to be changed.
+    let onFind: (() -> Void)?
     @Binding var path: [PlanPage]
 
     private let model = ShortcutsModel.shared
@@ -121,6 +128,8 @@ struct ShortcutsScreen: View {
                             .foregroundStyle(Theme.mutedForeground.color)
                             .padding(.horizontal, 4)
                             .padding(.top, 12)
+                            // Gone at once as the first is saved: fading, it was squeezed to a letter a line.
+                            .transition(.identity)
                     }
                 }
             }
@@ -128,7 +137,7 @@ struct ShortcutsScreen: View {
             .padding(.bottom, 16)
         }
         .accessibilityIdentifier("shortcuts.screen")
-        .casyPushedBar(CasyStrings.shortcutsTitle, close: CasyStrings.cancel, action: closeSheet)
+        .modifier(ShortcutsBar(own: onFind == nil, close: closeSheet))
         .safeAreaInset(edge: .bottom) {
             if selected != nil {
                 // A genvej runs with the same swipe as Planlæg (#284).
@@ -167,10 +176,15 @@ struct ShortcutsScreen: View {
         let all = cells
         let rows = stride(from: 0, to: all.count, by: 3).map { Array(all[$0..<min($0 + 3, all.count)]) }
         return VStack(spacing: 12) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
                 HStack(spacing: 12) {
-                    ForEach(row, id: \.self) { cell in
+                    ForEach(Array(row.enumerated()), id: \.element) { c, cell in
                         self.cell(cell).frame(maxWidth: .infinity)
+                            // The one just saved is still on its way here (ShortcutFold).
+                            .opacity(model.fold?.place == r * 3 + c ? 0 : 1)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                                if model.fold?.place == r * 3 + c, frame.width > 0 { model.fold?.to = frame }
+                            }
                     }
                     ForEach(0..<(3 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                 }
@@ -298,6 +312,10 @@ struct ShortcutsScreen: View {
     }
 
     private func select(_ s: Shortcut) {
+        guard onFind != nil else {
+            if s.id != model.savingId { path.append(.editor(s.id)) }
+            return
+        }
         before = plan.snapshot
         plan.load(s)
         withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { selected = s }
@@ -316,7 +334,7 @@ struct ShortcutsScreen: View {
         if let runPeriod { plan.update { $0.period = runPeriod } }
         before = nil
         selected = nil
-        onFind()
+        onFind?()
     }
 }
 
@@ -436,7 +454,7 @@ private struct WhenRow: View {
 struct ShortcutEditor: View {
     let id: String?
     @Binding var path: [PlanPage]
-    /// In a sheet of its own (#341), made from an event: told when it is saved.
+    /// Made from an event (#341): told as it is saved.
     var onSave: (() -> Void)?
 
     private let model = ShortcutsModel.shared
@@ -449,12 +467,18 @@ struct ShortcutEditor: View {
     @State private var pictureFailure: String?
     @State private var removing = false
     @State private var started = false
+    /// Where it stands in the window, to fold from.
+    @State private var frame: CGRect = .zero
 
     private var editing: Shortcut? { id.flatMap { id in model.list?.first { $0.id == id } } }
+    /// Its square's place in the grid: a new one's is where the first plus is.
+    private var place: Int {
+        id.flatMap { id in model.list?.firstIndex { $0.id == id } } ?? model.list?.count ?? 0
+    }
     private var named: Bool { !plan.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// The times as they stand: the one picked is the plan's own on screen.
     private var liveTimes: [ShortcutTime] {
-        times.enumerated().map { i, time in i == current ? timeOf(plan.settings) : time }
+        times.enumerated().map { i, time in i == current ? timeOf(plan.shownSettings) : time }
     }
 
     var body: some View {
@@ -462,10 +486,10 @@ struct ShortcutEditor: View {
             VStack(alignment: .leading, spacing: 0) {
                 CasyField(
                     CasyStrings.shortcutsNameLabel,
-                    text: Binding(get: { plan.name }, set: { plan.name = String($0.prefix(maxShortcutName)) }),
-                    placeholder: CasyStrings.shortcutsNamePlaceholder)
+                    text: Binding(get: { plan.shownName }, set: { plan.name = String($0.prefix(maxShortcutName)) }),
+                    placeholder: CasyStrings.shortcutsNamePlaceholder, lit: plan.lit == .name)
                 .accessibilityIdentifier("editor.name")
-                if !plan.settings.multiDay {
+                if !plan.shownSettings.multiDay {
                     timesRow.padding(.top, 16)
                 }
                 PlanTimeRows()
@@ -496,12 +520,15 @@ struct ShortcutEditor: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
+            // It fills itself in from an event (#341): watched, not pressed.
+            .allowsHitTesting(!plan.isFilling)
         }
         .accessibilityIdentifier("editor.screen")
-        .modifier(EditorBar(title: editing?.name ?? CasyStrings.shortcutsAdd, sheet: onSave != nil, close: closeSheet))
+        .casyPushedBar(editing?.name ?? CasyStrings.shortcutsAdd, close: CasyStrings.cancel, action: closeSheet)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .safeAreaInset(edge: .bottom) {
             FlowButton(action: save) { Text(CasyStrings.shortcutsSave) }
-                .disabled(!named)
+                .disabled(!named || plan.isFilling)
                 .accessibilityIdentifier("editor.save")
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -623,28 +650,39 @@ struct ShortcutEditor: View {
         let name = String(plan.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxShortcutName))
         let saved = shortcutPlan(plan.settings, plan.extras, times: plan.settings.multiDay ? [timeOf(plan.settings)] : liveTimes)
         let shown = picture.map { $0.isEmpty ? nil : "data:image/jpeg;base64,\($0)" } ?? editing?.pictureUrl
+        let still = ShortcutFold.picture(of: frame)
+        if let still {
+            model.fold = ShortcutFold(
+                picture: still, from: frame, place: place,
+                shortcut: Shortcut(id: "", name: name, plan: saved, pictureUrl: shown))
+        }
         model.save(id: editing?.id, name: name, plan: saved, picture: picture, shownPicture: shown)
-        if let onSave { onSave() } else { path.removeLast() }
+        onSave?()
+        // Folding, it is its own way back: no slide to the side under it.
+        var turn = Transaction()
+        turn.disablesAnimations = still != nil
+        withTransaction(turn) { path.removeLast() }
     }
 }
 
-/// The editor's bar: a screen pushed in Planlæg, or a sheet of its own.
-private struct EditorBar: ViewModifier {
-    let title: String
-    let sheet: Bool
+/// Genveje's bar: a screen pushed in Planlæg, or what an event's sheet holds, with nothing to go back to.
+private struct ShortcutsBar: ViewModifier {
+    let own: Bool
     let close: () -> Void
 
     func body(content: Content) -> some View {
-        if sheet {
-            content.casySheetBar(title, close: CasyStrings.cancel, action: close)
+        if own {
+            content.casySheetBar(CasyStrings.shortcutsTitle, close: CasyStrings.done, action: close)
+                .navigationBarBackButtonHidden()
         } else {
-            content.casyPushedBar(title, close: CasyStrings.cancel, action: close)
+            content.casyPushedBar(CasyStrings.shortcutsTitle, close: CasyStrings.cancel, action: close)
         }
     }
 }
 
-/// "Gem som genvej" on an agreed event (#341): the editor filled in with what it was and
-/// when, in a sheet, to change before it is saved. The plan in Planlæg is put back after.
+/// "Gem som genvej" on an agreed event (#341): Genveje's own sheet opens on a new
+/// genvej, which fills itself in from the event as the AI fills Planlæg in. Saved,
+/// it folds into its square in the grid. The plan in Planlæg is put back after.
 struct SaveShortcutRow: View {
     let event: SuggestedEvent
 
@@ -653,12 +691,14 @@ struct SaveShortcutRow: View {
     private let model = ShortcutsModel.shared
     private let plan = PlanModel.shared
     @State private var step = Step.ready
-    @State private var editing = false
+    @State private var open = false
     @State private var before: PlanModel.Snapshot?
+    /// The genveje there were, so the new one is known: removed again in the sheet, it can be made anew.
+    @State private var had: Set<String> = []
     @State private var failure: String?
 
     var body: some View {
-        Button(action: open) {
+        Button(action: press) {
             CardRow(
                 step == .saved ? CasyStrings.eventsSavedShortcut : CasyStrings.eventsSaveShortcut, detail: failure,
                 wrap: true
@@ -673,22 +713,17 @@ struct SaveShortcutRow: View {
         .accessibilityIdentifier("event.saveShortcut")
         .onChange(of: model.savingId) { _, id in
             guard step == .saving, id == nil else { return }
-            step = model.failed == nil ? .saved : .ready
-            if step == .ready { failure = CasyStrings.shortcutsSaveFailed }
+            settle()
         }
-        .sheet(isPresented: $editing, onDismiss: putBack) {
-            NavigationStack {
-                ShortcutEditor(id: nil, path: .constant([])) {
-                    step = .saving
-                    editing = false
-                }
-            }
-            .environment(\.closeSheet) { editing = false }
-            .nativeSheetLook(NativePreferences.shared)
+        .sheet(isPresented: $open, onDismiss: closed) {
+            SaveShortcutSheet(event: event, onSave: { step = .saving }, close: { open = false })
+                .nativeSheetLook(NativePreferences.shared)
+                // As Planlæg's: glass, with the page behind it.
+                .glassHeight()
         }
     }
 
-    private func open() {
+    private func press() {
         failure = nil
         step = .reading
         Task {
@@ -698,16 +733,69 @@ struct SaveShortcutRow: View {
                 failure = CasyStrings.shortcutsFull(maxShortcuts)
                 return
             }
+            had = Set(model.list?.map(\.id) ?? [])
             before = plan.snapshot
-            let start = shortcutStart(event, onto: plan.settings)
-            plan.load(Shortcut(id: "", name: start.name, plan: shortcutPlan(start.settings, start.extras), pictureUrl: nil))
-            editing = true
+            open = true
         }
     }
 
-    private func putBack() {
+    /// Saved, or not: what the list holds now, whatever was done to it in the sheet.
+    private func settle() {
+        let added = model.list?.contains { !had.contains($0.id) } == true
+        step = added ? .saved : .ready
+        failure = !added && model.failed != nil ? CasyStrings.shortcutsSaveFailed : nil
+    }
+
+    private func closed() {
+        plan.stopFill()
+        model.fold = nil
         if let before { plan.restore(before) }
         before = nil
+        if model.savingId == nil { settle() }
+    }
+}
+
+/// Genveje with a new one on top, filling itself in.
+private struct SaveShortcutSheet: View {
+    let event: SuggestedEvent
+    let onSave: () -> Void
+    let close: () -> Void
+
+    private let plan = PlanModel.shared
+    /// Genveje is pushed here too, on nothing: iOS gives a pushed screen a lighter ground than a
+    /// stack's first, and the two of them are to look as in Planlæg.
+    @State private var path: [PlanPage] = [.shortcuts, .editor(nil)]
+    @State private var filled = false
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Color.clear
+                .navigationDestination(for: PlanPage.self) { page in
+                    switch page {
+                    case .shortcuts: ShortcutsScreen(onFind: nil, path: $path)
+                    case .editor(let id): ShortcutEditor(id: id, path: $path, onSave: id == nil ? onSave : nil)
+                    }
+                }
+        }
+        .foldsShortcuts()
+        .environment(\.closeSheet, close)
+        .onAppear(perform: fill)
+        .onChange(of: path.isEmpty) { _, empty in if empty { close() } }
+    }
+
+    /// From an empty genvej to the event's: a moment to see it empty, then a row at a time.
+    private func fill() {
+        guard !filled else { return }
+        filled = true
+        let from = PlanState(name: "", settings: PlanModel.randomSettings())
+        let start = shortcutStart(event, onto: from.settings)
+        plan.load(Shortcut(id: "", name: start.name, plan: shortcutPlan(start.settings, start.extras), pictureUrl: nil))
+        plan.holdFill(from: from)
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            // Closed again before it began: the plan is Planlæg's own again.
+            if plan.isFilling { plan.startFill(from: from) }
+        }
     }
 }
 

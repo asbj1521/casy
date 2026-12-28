@@ -1755,12 +1755,6 @@ export const en: Messages = {
     selectLabel: "Choose primary calendar",
     choose: "Choose a calendar",
     noneOption: "Ask me each time",
-    confirmChange: (name: string, current: string) =>
-      `Make ${name} your primary calendar? New events go into ${name}. Events already added to ${current} stay where they are.`,
-    confirmClear: (current: string) =>
-      `Choose a calendar each time? Then we won't add anything automatically. Events already added to ${current} stay where they are.`,
-    yesChange: "Yes, change",
-    yesStop: "Yes, ask me",
     autoAdd: "Add automatically",
     autoAddHelp:
       "When everyone has accepted an event, we add it to your primary calendar straight away.",
