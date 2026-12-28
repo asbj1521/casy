@@ -235,7 +235,8 @@ test.describe("where, a note and which calendar (#338, #340)", () => {
     await page.getByRole("button", { name: "Note" }).click();
     await page.getByRole("textbox", { name: "Note" }).fill("Husk popcorn");
     await page.getByRole("button", { name: "Gem", exact: true }).click();
-    await expect(page.getByText("Husk popcorn")).toBeVisible();
+    // The row, not the words alone: the sheet they were written in is still closing.
+    await expect(page.getByRole("button", { name: "Husk popcorn" })).toBeVisible();
     const cinema = backend.world.events.find((e) => e.id === "ev-cinema");
     expect(cinema).toMatchObject({ place: "Palads", note: "Husk popcorn" });
   });
