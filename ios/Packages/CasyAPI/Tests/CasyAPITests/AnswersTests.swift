@@ -405,3 +405,17 @@ private func readsWithNothingLost<T: Codable>(_ name: String, as type: T.Type) t
     let events = try readsWithNothingLost("events-edit-blind", as: EventsAnswer.self)
     #expect(events.events.first { $0.blind != nil }?.blind?.named == true)
 }
+
+/// Asked to an event whose date is set (#342): its screen drawn from the question, and those
+/// asked beside the ones who are on it.
+@Test func eventAsksRead() throws {
+    let ask = try #require(try readsWithNothingLost("event-asks", as: EventAsksAnswer.self).asks.first)
+    #expect(ask.askedBy == "Sara" && ask.event.status == .scheduled && ask.event.currentDate?.start == ask.start)
+    #expect(ask.event.invitees.allSatisfy { $0.response == .accepted && !$0.isYou })
+    let events = try readsWithNothingLost("events-ask-in", as: EventsAnswer.self).events
+    let event = try #require(events.first { $0.asked?.isEmpty == false })
+    let emil = GroupMember(profileId: "p-emil", name: "Emil", isYou: false)
+    let ida = GroupMember(profileId: "p-ida", name: "Ida", isYou: false)
+    #expect(canBeAsked(event, [emil, ida]).map(\.name) == ["Ida"])
+    #expect(askedPeople(event, [emil, ida]).map(\.name) == ["Emil"])
+}

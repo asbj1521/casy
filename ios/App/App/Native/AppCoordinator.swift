@@ -819,6 +819,16 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         case .home:
             return true
         case .events(let id):
+            let events = EventsModel.shared
+            if let id, events.events?.contains(where: { $0.id == id }) != true, !events.asks.contains(where: { $0.id == id }) {
+                // News to this phone (somebody asks you to it, #342): read first.
+                Task {
+                    await events.load()
+                    guard openScreen == nil, let presenter = root, HomeModel.shared.shown else { return }
+                    present("events", on: presenter, state: ["vote": id])
+                }
+                return true
+            }
             return sheet("events", id.map { ["vote": $0] } ?? [:])
         case .vote(let id):
             // Still waiting for your answer: answered over the month; else its screen in Aftaler.

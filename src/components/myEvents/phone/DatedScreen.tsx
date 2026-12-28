@@ -27,7 +27,7 @@ import { useLang, useT } from "@/i18n/lang";
 import { askedPeople, canBeAsked } from "@/lib/eventAsks";
 import { formatEventDate, formatTime } from "@/lib/format";
 import type { DatedEvent } from "@/lib/myEvents";
-import { runsEvent } from "@/lib/vote";
+import { isOptional, runsEvent } from "@/lib/vote";
 
 /**
  * An agreed event's screen in a phone's Aftaler (#177), shown more than
@@ -64,8 +64,10 @@ export default function DatedScreen({
   const keep = useEventChange(() => keepComing(event.id));
   const { data: groups } = useQuery(groupsQuery(useSignedInUser().id));
   const members = groups?.find((g) => g.id === event.group.id)?.members ?? [];
-  // Your no moves the date (an agreed vote); a blind date is left instead.
-  const movable = event.mode === "vote" && !blind;
+  // Your no moves the date (an agreed vote). A blind date is left instead, and so is an event
+  // your answer decides nothing on, as when you were asked to it later (#342).
+  const you = event.invitees.find((i) => i.isYou)?.profileId;
+  const movable = event.mode === "vote" && !blind && !(you && isOptional(event, you));
   const title = shownTitle(event, t, lang);
   const start = Date.parse(event.currentDate.start);
   const end = Date.parse(event.currentDate.end);
@@ -94,6 +96,12 @@ export default function DatedScreen({
           />
         </div>
       </div>
+
+      {ask && (
+        <p className="mt-4 text-[0.9375rem] font-medium text-foreground">
+          {t.joining.asks(ask.askedBy)}
+        </p>
+      )}
 
       <div className="mt-5">
         <DaySlice start={start} end={end} label={title} onOpen={onOpenDay} />
@@ -202,7 +210,7 @@ export default function DatedScreen({
   );
 }
 
-/** "Er du med?" (#342), with who asks: a yes makes it an event of yours. */
+/** Your answer to "Er du med?" (#342): a yes makes it an event of yours. */
 function AskAnswer({ ask, onAnswered }: { ask: EventAsk; onAnswered?: (yes: boolean) => void }) {
   const t = useT();
   const answer = useAskAnswer(ask.id);
@@ -218,9 +226,6 @@ function AskAnswer({ ask, onAnswered }: { ask: EventAsk; onAnswered?: (yes: bool
           {answer.error.message}
         </Notice>
       )}
-      <p className="text-center text-[0.9375rem] font-medium text-foreground">
-        {t.joining.asks(ask.askedBy)}
-      </p>
       <FlowButton {...button(true)}>{t.blind.joinYes}</FlowButton>
       <FlowButton quiet {...button(false)}>
         {t.blind.no}

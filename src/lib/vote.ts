@@ -30,7 +30,7 @@ interface Tally {
 }
 
 /** True if this invitee is optional (#89): invited, but never deciding. */
-function isOptional(event: SuggestedEvent, profileId: string): boolean {
+export function isOptional(event: SuggestedEvent, profileId: string): boolean {
   return event.settings.people?.optional.includes(profileId) ?? false;
 }
 

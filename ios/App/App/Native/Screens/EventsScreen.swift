@@ -17,6 +17,8 @@ final class EventsModel {
             if rolled != events { self.events = rolled }
         }
     }
+    /// Events whose date is set that somebody on them asks you to (#342): none of yours yet.
+    private(set) var asks: [EventAsk] = []
     private(set) var failure: String?
     private var deciding: Task<Void, Never>?
     /// Asks the page to write the phone's calendar (the bridge sets it).
@@ -24,6 +26,7 @@ final class EventsModel {
 
     func reset() {
         events = nil
+        asks = []
         failure = nil
         deciding?.cancel()
     }
@@ -39,12 +42,15 @@ final class EventsModel {
             failure = CasyStrings.eventsLoadFailed
             return
         }
+        // An older function knows of no asks: the events are shown all the same.
+        async let asked = try? api.eventAsks()
         do {
             show(try await api.events(errorMessage: CasyStrings.eventsLoadFailed))
             failure = nil
         } catch {
             failure = CasyStrings.eventsLoadFailed
         }
+        if let asked = await asked { asks = asked }
     }
 
     func show(_ events: [SuggestedEvent]) {
@@ -136,6 +142,20 @@ final class EventsModel {
         LivePulse.shared.touched()
     }
 
+    /// "Er du med?" (#342): with a yes the event is here before the question goes, so its
+    /// screen stays.
+    func answerAsk(_ id: String, yes: Bool) async throws {
+        guard let api = await Native.api() else { throw APIError.failed(status: 401, message: CasyStrings.eventsAnswerFailed) }
+        let left = try await api.answerEventAsk(id, yes: yes, errorMessage: CasyStrings.eventsAnswerFailed)
+        if yes {
+            // You have just said so yourself: not said again over the month.
+            AgreedSeen.mark(id)
+            if let events = try? await api.events() { show(events) }
+        }
+        asks = left
+        LivePulse.shared.touched()
+    }
+
     func leave(_ id: String) async throws {
         guard let api = await Native.api() else { throw APIError.failed(status: 401, message: CasyStrings.eventsLeaveFailed) }
         show(try await api.leaveEvent(id, errorMessage: CasyStrings.eventsLeaveFailed))
@@ -162,7 +182,8 @@ struct EventsSheet: View {
                     // An agreed event opens as one; a vote as its vote.
                     if id.hasPrefix(Self.blind) {
                         BlindJoinScreen(blindId: String(id.dropFirst(Self.blind.count)), leave: leave)
-                    } else if EventsModel.shared.events?.first(where: { $0.id == id })?.status == .scheduled {
+                    } else if EventsModel.shared.events?.first(where: { $0.id == id })?.status ?? .scheduled == .scheduled {
+                        // So does one you are asked to (#342), which is among no events yet.
                         DatedScreen(eventId: id, leave: leave)
                     } else {
                         VoteScreen(eventId: id, leave: leave)
@@ -202,7 +223,7 @@ struct EventsScreen: View {
                 }
                 if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 16) }
                 if let groups = model.groups {
-                    let answering = !groups.answer.isEmpty || !blinds.joinable.isEmpty
+                    let answering = !groups.answer.isEmpty || !blinds.joinable.isEmpty || !model.asks.isEmpty
                     let older = model.older
                     if !answering && groups.coming.isEmpty && groups.past.isEmpty {
                         empty
@@ -211,6 +232,7 @@ struct EventsScreen: View {
                         if answering {
                             CardList(CasyStrings.eventsGroupAnswer, spaced: false) {
                                 joinable
+                                asked
                                 rows(groups.answer, answering: true)
                             }
                             .padding(.top, 16)
@@ -308,6 +330,22 @@ struct EventsScreen: View {
             }
             .buttonStyle(.cardRow)
             .accessibilityIdentifier("events.blind")
+        }
+    }
+
+    /// Events whose date is set that you are asked to (#342).
+    private var asked: some View {
+        ForEach(model.asks) { ask in
+            NavigationLink(value: ask.id) {
+                CardRow(ask.event.shownTitle, detail: CasyStrings.joiningRow(ask.group.name)) {
+                    DateTile(start: parseInstant(ask.start))
+                } trailing: {
+                    cueLabel(CasyStrings.eventsAnswerNow)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .buttonStyle(.cardRow)
+            .accessibilityIdentifier("events.asked")
         }
     }
 

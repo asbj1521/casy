@@ -9,7 +9,8 @@ import SwiftUI
 /// you can't after all (an agreed vote, moving it for everyone), report it,
 /// cancel or leave, each asked first. Tilføj til min kalender is pinned along
 /// the bottom. One that is over (#341) is only to look back at, and to save as
-/// a genvej.
+/// a genvej. One you are asked to (#342) is the same screen before it is yours,
+/// with the question along the bottom and nothing else to do.
 struct DatedScreen: View {
     let eventId: String
     let leave: (LeavingProfile) -> Void
@@ -21,6 +22,8 @@ struct DatedScreen: View {
     @State private var reporting = false
     @State private var working = false
     @State private var failure: String?
+    /// Everyone in its group, for who isn't on it (#342).
+    @State private var members: [GroupMember] = []
 
     private enum Asking: Hashable { case exit, backOut, callOff }
 
@@ -31,8 +34,10 @@ struct DatedScreen: View {
             let date = event.currentDate
         {
             content(event, date)
+        } else if let ask = model.asks.first(where: { $0.id == eventId }), let date = ask.event.currentDate {
+            content(ask.event, date, ask: ask)
         } else {
-            // Cancelled, left or moved: back to the list.
+            // Cancelled, left, moved, or a no to coming: back to the list.
             Color.clear.task { dismiss() }
         }
     }
@@ -40,23 +45,48 @@ struct DatedScreen: View {
     /// The web's DatedScreen (#281): the hero tile with what and when (8
     /// below the bar), the day slice and the faces 20 apart, the place and
     /// note, then what you can do as a CardList.
-    private func content(_ event: SuggestedEvent, _ date: EventDate) -> some View {
+    private func content(_ event: SuggestedEvent, _ date: EventDate, ask: EventAsk? = nil) -> some View {
         let mine = event.createdBy.isYou
+        // Your no moves the date (an agreed vote). A blind date is left instead, and so is an
+        // event your answer decides nothing on, as when you were asked to it later (#342).
+        let you = event.invitees.first(where: \.isYou)?.profileId ?? ""
+        let movable = event.mode == .vote && event.blind == nil && event.settings.people?.optional.contains(you) != true
         // Over (#341): only to look back at, and to do again.
         let over = isOver(event, now: Native.now)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header(event, date).padding(.top, 8)
+                if let ask {
+                    Text(CasyStrings.joiningAsks(ask.askedBy))
+                        .font(.casy(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.foreground.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 16)
+                }
                 if !over, let start = parseInstant(date.start), let end = parseInstant(date.end) {
                     DaySlice(start: start, end: end, label: event.shownTitle) { day in
                         leave(.webScreen("/?day=\(dayKey(day, appTimeZone))"))
                     }
                     .padding(.top, 20)
                 }
+                if event.clash == true, !over {
+                    ClashCard(
+                        onKeep: {
+                            run {
+                                try await model.change(CasyStrings.eventsAnswerFailed) {
+                                    try await $0.keepComing(event.id, errorMessage: CasyStrings.eventsAnswerFailed)
+                                }
+                            }
+                        }, onCant: { asking = movable ? .backOut : .exit }
+                    )
+                    .disabled(working)
+                    .padding(.top, 20)
+                }
                 PeopleRow(
                     invitees: event.invitees, suggesterId: event.createdBy.id,
                     standing: { $0.response?.rawValue ?? "none" },
-                    optional: event.settings.people?.optional ?? []
+                    optional: ask == nil ? event.settings.people?.optional ?? [] : [],
+                    asked: askedPeople(event, members)
                 )
                 .padding(.top, 20)
                 if event.blind != nil {
@@ -69,55 +99,28 @@ struct DatedScreen: View {
                 if !over {
                     RuleNoteLine(event: event, dateId: date.id).padding(.top, 12)
                     if event.settings.repeat != nil { comingWeeks(event).padding(.top, 20) }
-                    ChatBack(event: event).padding(.top, 20)
+                    if ask == nil { ChatBack(event: event).padding(.top, 20) }
                 }
                 if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 16) }
-                PlaceNoteRows(event: event, closed: over)
-                CardList {
-                    SaveShortcutRow(event: event)
-                    if event.mode == .vote, !over {
-                        Button {
-                            asking = .backOut
-                        } label: {
-                            CardRow(CasyStrings.eventsCantAfterAll, icon: "calendar-x", tone: .primary)
-                        }
-                        .buttonStyle(.cardRow)
-                    }
-                    // Nobody suggested a blind date: there is nobody to report for it.
-                    if !mine, event.blind == nil {
-                        Button {
-                            reporting = true
-                        } label: {
-                            CardRow(CasyStrings.reportEvent, icon: "flag")
-                        }
-                        .buttonStyle(.cardRow)
-                    }
-                    if !over {
-                        Button {
-                            asking = .exit
-                        } label: {
-                            CardRow(
-                                event.blind != nil
-                                    ? CasyStrings.blindCant
-                                    : mine ? CasyStrings.eventsCancelEvent : CasyStrings.eventsLeaveEvent, icon: "log-out",
-                                tone: .danger)
-                        }
-                        .buttonStyle(.cardRow)
-                        // Its words are the question's button's too.
-                        .accessibilityIdentifier("dated.exit")
-                        if !mine, runsEvent(event) { CallOffRow { asking = .callOff } }
-                    }
-                }
-                .disabled(working)
+                PlaceNoteRows(event: event, closed: over || ask != nil)
+                if ask == nil { actions(event, over: over, movable: movable).disabled(working) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
         .accessibilityIdentifier("dated.screen")
-        .casyPushedBar(event.group.name, close: CasyStrings.done, action: closeSheet)
+        // Nothing is done yet while it asks.
+        .casyPushedBar(event.group.name, close: ask == nil ? CasyStrings.done : CasyStrings.close, action: closeSheet)
         // Its one main action, pinned along the bottom.
-        .casyBottomBar { if !over { AddToCalendar(event: event) } }
+        .casyBottomBar {
+            if let ask { AskAnswer(ask: ask) } else if !over { AddToCalendar(event: event) }
+        }
+        .task(id: ask == nil) {
+            guard ask == nil, event.blind == nil, !over, let api = await Native.api() else { return }
+            let groups = try? await api.groups(errorMessage: CasyStrings.groupsLoadFailed)
+            members = groups?.first { $0.id == event.group.id }?.members ?? []
+        }
         .refreshable { await model.load() }
         .askFirst(
             isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking,
@@ -145,6 +148,50 @@ struct DatedScreen: View {
         .sheet(isPresented: $reporting) {
             ReportSheet(event: event)
                 .nativeSheetLook(NativePreferences.shared)
+        }
+    }
+
+    /// What you can do with it, the way out last.
+    private func actions(_ event: SuggestedEvent, over: Bool, movable: Bool) -> some View {
+        let mine = event.createdBy.isYou
+        return CardList {
+            SaveShortcutRow(event: event)
+            if event.blind == nil, !over {
+                let missing = canBeAsked(event, members)
+                if !missing.isEmpty { AskMoreRow(event: event, missing: missing) }
+            }
+            if movable, !over, event.clash != true {
+                Button {
+                    asking = .backOut
+                } label: {
+                    CardRow(CasyStrings.eventsCantAfterAll, icon: "calendar-x", tone: .primary)
+                }
+                .buttonStyle(.cardRow)
+            }
+            // Nobody suggested a blind date: there is nobody to report for it.
+            if !mine, event.blind == nil {
+                Button {
+                    reporting = true
+                } label: {
+                    CardRow(CasyStrings.reportEvent, icon: "flag")
+                }
+                .buttonStyle(.cardRow)
+            }
+            if !over {
+                Button {
+                    asking = .exit
+                } label: {
+                    CardRow(
+                        event.blind != nil
+                            ? CasyStrings.blindCant
+                            : mine ? CasyStrings.eventsCancelEvent : CasyStrings.eventsLeaveEvent, icon: "log-out",
+                        tone: .danger)
+                }
+                .buttonStyle(.cardRow)
+                // Its words are the question's button's too.
+                .accessibilityIdentifier("dated.exit")
+                if !mine, runsEvent(event) { CallOffRow { asking = .callOff } }
+            }
         }
     }
 
@@ -353,7 +400,7 @@ private struct RuleQuestion: View {
 /// Everyone asked, as a row of faces (#177): each with a small badge for where
 /// they stand, the one who suggested it with an orange star, those still to
 /// answer greyed. With `split` (a vote), those still to answer stand apart at
-/// the end, after a thin line.
+/// the end, after a thin line; so do those `asked` once the date was set (#342).
 struct PeopleRow: View {
     @Environment(\.colorScheme) private var scheme
     let invitees: [EventInvitee]
@@ -362,6 +409,7 @@ struct PeopleRow: View {
     let standing: (EventInvitee) -> String
     var optional: [String] = []
     var split = false
+    var asked: [EventInvitee] = []
 
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
@@ -377,8 +425,9 @@ struct PeopleRow: View {
     }
 
     var body: some View {
-        let people = people
-        let firstWaiting = split ? people.firstIndex { standing($0) == "none" } : nil
+        let on = people
+        let people = on + asked
+        let apart = !asked.isEmpty ? on.count : split ? on.firstIndex { standing($0) == "none" } : nil
         let optionalNames = people.filter { optional.contains($0.profileId) }.map { $0.isYou ? CasyStrings.eventsYou : $0.name }
         // The web's: faces 12 apart, wrapping 8 under; a thin line before
         // those still to answer; the members whose answer decides nothing named
@@ -386,10 +435,10 @@ struct PeopleRow: View {
         VStack(alignment: .leading, spacing: 6) {
             WrapLayout(spacing: 12, lineSpacing: 8) {
                 ForEach(Array(people.enumerated()), id: \.element.profileId) { i, p in
-                    if i == firstWaiting && i > 0 {
+                    if i == apart && i > 0 {
                         Rectangle().fill(Theme.border.color).frame(width: 1, height: 52).padding(.horizontal, 4)
                     }
-                    face(p)
+                    face(p, index: invitees.firstIndex(of: p) ?? i)
                 }
             }
             if !optionalNames.isEmpty {
@@ -400,7 +449,7 @@ struct PeopleRow: View {
         }
     }
 
-    private func face(_ p: EventInvitee) -> some View {
+    private func face(_ p: EventInvitee, index: Int) -> some View {
         let stand = standing(p)
         let name = p.isYou ? CasyStrings.eventsYou : p.name
         let suggested =
@@ -408,7 +457,7 @@ struct PeopleRow: View {
             ? ". \(p.isYou ? CasyStrings.eventsYouSuggested : CasyStrings.eventsSuggestedBy(p.name))" : ""
         return VStack(spacing: 4) {
             Avatar(
-                name: p.name, index: invitees.firstIndex(of: p) ?? 0, size: .row,
+                name: p.name, index: index, size: .row,
                 url: p.avatarUrl.flatMap(URL.init(string:))
             )
             .opacity(stand == "none" ? 0.5 : 1)

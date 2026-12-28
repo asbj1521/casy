@@ -701,6 +701,9 @@ public struct MyData: Codable, Sendable, Equatable {
     public var ruleNudges: Count?
     /// Blind dates (#311) you are asked about now; missing from an older function.
     public var blindDates: Count?
+    /// Events you are asked to (#342), and those held up against your calendar (#343).
+    public var eventAsks: Count?
+    public var eventClashes: Count?
     /// The town you picked for the weather in your rules (#297), by name.
     public var weatherTown: String?
     /// The week you picked for the winter holiday in your rules (#298).
@@ -781,6 +784,62 @@ public struct PushTestAnswer: Codable, Sendable, Equatable {
 /// Every event you were asked about (`eventsCall` in src/api/events.ts).
 public struct EventsAnswer: Codable, Sendable, Equatable {
     public var events: [SuggestedEvent]
+}
+
+/// "Er du med?" (#342): an event whose date is set that somebody on it asks you to. Until you
+/// say yes it is no event of yours, so it comes on its own (`EventAsk` in src/api/events.ts).
+public struct EventAsk: Codable, Sendable, Equatable, Identifiable {
+    public struct Person: Codable, Sendable, Equatable {
+        public var profileId: String
+        public var name: String
+        public var avatarUrl: String?
+    }
+
+    public var id: String
+    public var group: EventGroupRef
+    public var title: String
+    public var place: String?
+    public var note: String?
+    public var settings: EventSettings
+    public var start: String
+    public var end: String
+    public var askedBy: String
+    public var people: [Person]
+
+    /// The event as its screen shows it (`askedEvent` in src/lib/eventAsks.ts): those going,
+    /// with nothing said of who suggested it.
+    public var event: SuggestedEvent {
+        SuggestedEvent(
+            id: id, group: group, title: title, place: place, note: note, settings: settings,
+            status: .scheduled, mode: .vote,
+            createdBy: EventCreator(id: nil, name: askedBy, isYou: false), createdAt: start, updatedAt: start,
+            currentDate: EventDate(id: id, start: start, end: end),
+            invitees: people.map {
+                EventInvitee(profileId: $0.profileId, name: $0.name, isYou: false, avatarUrl: $0.avatarUrl, response: .accepted)
+            })
+    }
+}
+
+public struct EventAsksAnswer: Codable, Sendable, Equatable {
+    public var asks: [EventAsk]
+}
+
+/// Members of the group who can still be asked to an event (`canBeAsked`): not on it, and
+/// not asked already.
+public func canBeAsked(_ event: SuggestedEvent, _ members: [GroupMember]) -> [GroupMember] {
+    let known = Set(event.invitees.map(\.profileId) + (event.asked ?? []).map(\.profileId))
+    return members.filter { !known.contains($0.profileId) }
+}
+
+/// Those asked since the date was set, as faces beside the others (`askedPeople`).
+public func askedPeople(_ event: SuggestedEvent, _ members: [GroupMember]) -> [EventInvitee] {
+    (event.asked ?? []).compactMap { asked in
+        members.first { $0.profileId == asked.profileId }.map {
+            EventInvitee(
+                profileId: $0.profileId, name: $0.name, isYou: false, avatarUrl: $0.avatarUrl,
+                response: asked.no ? .declined : nil)
+        }
+    }
 }
 
 /// The events after an answer, and what it did: "answered", "scheduled",

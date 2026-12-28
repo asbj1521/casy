@@ -19,6 +19,9 @@ test("asked to a dinner, it is in Svar nu, and a yes makes it mine", async ({ pa
   await expect(sheet(page)).not.toContainText("Rapportér");
   await sheet(page).getByRole("button", { name: "Jeg er med" }).click();
   await expect(sheet(page).getByRole("button", { name: /Tilføj til min kalender/ })).toBeVisible();
+  // A no of mine moves nothing for those who agreed on it: I leave it instead.
+  await expect(sheet(page)).not.toContainText("Kan ikke alligevel");
+  await expect(sheet(page)).toContainText("Forlad aftale");
   expect(backend.calls.filter((c) => c.name === "events").map((c) => c.body)).toContainEqual({
     action: "ask-answer",
     proposalId: "ev-asked",

@@ -622,14 +622,16 @@ final class HomeModel {
     static var ownData: Bool { AppCoordinator.nativeLabels }
 
     /// The counts on Kalendere (calendars still wanting a look in the tour), Aftaler
-    /// (votes waiting for your answer, and blind dates on without you) and Profil (invitations and friend requests).
+    /// (votes waiting for your answer, blind dates on without you, and events you are asked to) and Profil (invitations and friend requests).
     var badges: HomeBadges {
-        guard Self.ownData else { return HomeBadges(events: BlindModel.shared.joinable.count) }
+        // What you are asked to come to, dates already set.
+        let asked = BlindModel.shared.joinable.count + EventsModel.shared.asks.count
+        guard Self.ownData else { return HomeBadges(events: asked) }
         let now = Native.now
         return HomeBadges(
             calendars: calendars.isEmpty ? 0 : unsortedCalendars(calendars, seen: tourSeen).count,
             events: (EventsModel.shared.events.map { $0.filter { needsYourAnswer($0, now: now) }.count } ?? 0)
-                + BlindModel.shared.joinable.count,
+                + asked,
             profile: ProfileModel.shared.whoAmI == nil ? 0
                 : ProfileModel.shared.invitations + GroupsModel.shared.shareAsks)
     }

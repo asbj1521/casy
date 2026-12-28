@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 26. december 2026",
+  updated: "Senest opdateret 28. december 2026",
   sections: [
     {
       title: "Kort fortalt",
@@ -213,6 +213,20 @@ const da: LegalCopy = {
               spørgsmålet senest dagen efter datoen. Vi husker også, hvor mange gange i træk du ikke
               har svaret, så vi kan holde op med at sende notifikationer om det. Det slettes, når du
               forlader gruppen eller sletter din konto. Du kan slå Blind date fra for hver gruppe.
+            </li>
+            <li>
+              <Term>Flere med til en aftale:</Term> er datoen sat, kan dem, der er med, spørge andre
+              i gruppen, om de også er med. Vi gemmer, hvem der er spurgt, af hvem og hvornår, og om
+              de sagde nej. Den, der bliver spurgt, ser aftalen, og hvem der er med. Dem, der er
+              med, ser, hvem der er spurgt, og hvem der sagde nej. Det slettes sammen med aftalen,
+              og når den, der er spurgt, forlader gruppen eller sletter sin konto.
+            </li>
+            <li>
+              <Term>Noget andet på samme tid:</Term> en gang i timen ser vi, om der er kommet noget
+              nyt i din kalender på samme tid som en aftale, du er med til. Til det gemmer vi,
+              hvornår i løbet af aftalen du var optaget, da datoen blev sat. Kun tiderne, aldrig
+              hvad det er. Er der kommet noget nyt, får kun du en notifikation, og kun én gang for
+              hver aftale. Det slettes, når aftalen er slut, og når du sletter din konto.
             </li>
             <li>
               <Term>Regler, der har dit ja klar:</Term> beder du os sige ja for dig, når en gruppe
@@ -697,6 +711,7 @@ const da: LegalCopy = {
             <li>dine svar på spørgsmål i dine egne regler 30 dage efter datoen;</li>
             <li>hvornår en regel sidst fandt en dag med en gruppe, efter et år;</li>
             <li>blind dates dagen efter datoen. Svarene er slettet, så snart det blev afgjort;</li>
+            <li>hvornår du var optaget under en aftale, så snart aftalen er slut;</li>
             <li>tider, du selv har tilføjet, 30 dage efter, at de er slut;</li>
             <li>
               rapporter 180 dage efter, de blev sendt, eller før, når den, der driver tjenesten, har
@@ -774,7 +789,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 26 December 2026",
+  updated: "Last updated 28 December 2026",
   sections: [
     {
       title: "In short",
@@ -962,6 +977,21 @@ const en: LegalCopy = {
               how many times in a row you left it unanswered, so we can stop sending notifications
               about it. That is deleted when you leave the group or delete your account. You can
               turn Blind date off for each group.
+            </li>
+            <li>
+              <Term>More people on an event:</Term> once the date is set, those going can ask others
+              in the group if they are in too. We keep who was asked, by whom and when, and whether
+              they said no. Whoever is asked sees the event and who is going. Those going see who
+              was asked and who said no. It is deleted together with the event, and when the person
+              who was asked leaves the group or deletes their account.
+            </li>
+            <li>
+              <Term>Something else at the same time:</Term> once an hour we look at whether
+              something new has come into your calendar at the same time as an event you are going
+              to. For that we keep when during the event you were busy when the date was set. Only
+              the times, never what it is. If something new has come up, only you get a
+              notification, and only once for each event. It is deleted when the event is over, and
+              when you delete your account.
             </li>
             <li>
               <Term>Rules that have your yes ready:</Term> if you ask us to say yes for you when a
@@ -1449,6 +1479,7 @@ const en: LegalCopy = {
             <li>
               blind dates the day after the date. The answers are deleted as soon as it is settled;
             </li>
+            <li>when you were busy during an event, as soon as the event is over;</li>
             <li>times you added yourself, 30 days after they end;</li>
             <li>
               reports 180 days after they were sent, or sooner once the operator has dealt with

@@ -14,7 +14,8 @@
 //              1 border on top except the first row's; label 15 medium, one
 //              line cut with "..."; detail 13 muted, one line; value 14 muted;
 //              chevron 16 muted at 60 %. Pressed: bg-secondary. `wrap`: the
-//              detail runs over several lines (ListSwitchRow's).
+//              detail runs over several lines (ListSwitchRow's). At the large
+//              text sizes a value that doesn't fit beside its label goes under it.
 
 import SwiftUI
 
@@ -160,30 +161,19 @@ public struct CardRow<Leading: View, Trailing: View>: View {
         HStack(spacing: 12) {
             leading
             HStack(spacing: 12) {
-                // The web's lines are 1.5 high (22.5 for the label, 19.5 for
-                // the detail): the room above and under each line added.
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(label)
-                        .font(.casy(size: 15, weight: .medium))
-                        .foregroundStyle(tone.color)
-                        .lineLimit(wrapsLabel ? nil : lines)
-                        .cssLineHeight(22.5, size: 15)
-                        .fixedSize(horizontal: false, vertical: wrapsLabel || TextSize.isLarge)
-                    if let detail {
-                        Text(detail)
-                            .font(.casy(size: 13))
-                            .foregroundStyle(Theme.mutedForeground.color)
-                            .lineLimit(wrap ? nil : lines)
-                            .cssLineHeight(19.5, size: 13)
-                            .fixedSize(horizontal: false, vertical: wrap || TextSize.isLarge)
+                if let value, TextSize.isLarge {
+                    // Beside the label only when both fit on one line: a long value took
+                    // the room, and the label broke in the middle of a word (#346).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            words(oneLine: true)
+                            valueText(value).fixedSize()
+                        }
+                        words(under: value)
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let value {
-                    Text(value)
-                        .font(.casy(size: 14))
-                        .foregroundStyle(Theme.mutedForeground.color)
-                        .fixedSize()
+                } else {
+                    words()
+                    if let value { valueText(value).fixedSize() }
                 }
                 trailing
                 // `expanded`: a row that opens rows under it, its chevron
@@ -206,6 +196,36 @@ public struct CardRow<Leading: View, Trailing: View>: View {
         }
         .padding(.leading, 16)
         .contentShape(Rectangle())
+    }
+
+    /// The label with its detail, and a value that didn't fit beside it on a line of its own.
+    /// The web's lines are 1.5 high (22.5 for the label, 19.5 for the detail): the room
+    /// above and under each line added.
+    private func words(oneLine: Bool = false, under value: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label)
+                .font(.casy(size: 15, weight: .medium))
+                .foregroundStyle(tone.color)
+                .lineLimit(oneLine ? 1 : wrapsLabel ? nil : lines)
+                .cssLineHeight(22.5, size: 15)
+                .fixedSize(horizontal: oneLine, vertical: wrapsLabel || TextSize.isLarge)
+            if let value { valueText(value).fixedSize(horizontal: false, vertical: true) }
+            if let detail {
+                Text(detail)
+                    .font(.casy(size: 13))
+                    .foregroundStyle(Theme.mutedForeground.color)
+                    .lineLimit(wrap ? nil : lines)
+                    .cssLineHeight(19.5, size: 13)
+                    .fixedSize(horizontal: false, vertical: wrap || TextSize.isLarge)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func valueText(_ value: String) -> some View {
+        Text(value)
+            .font(.casy(size: 14))
+            .foregroundStyle(Theme.mutedForeground.color)
     }
 }
 

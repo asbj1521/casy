@@ -153,6 +153,8 @@ private struct PushToken: Encodable, Sendable {
     let lang: String?
     /// This app has the page a blind date (#311) opens, so its phone may be told of one.
     var blind: Bool?
+    /// And the one that asks you to an event whose date is set (#342).
+    var asks: Bool?
 }
 
 private struct AppleToken: Encodable, Sendable {
@@ -359,6 +361,19 @@ private struct AdminUser: Encodable, Sendable {
 private struct EventAction: Encodable, Sendable {
     let action: String
     let proposalId: String
+}
+
+/// Members of its group asked to an event whose date is set (#342).
+private struct AskInto: Encodable, Sendable {
+    let action = "ask-in"
+    let proposalId: String
+    let members: [String]
+}
+
+private struct AnswerAsk: Encodable, Sendable {
+    let action = "ask-answer"
+    let proposalId: String
+    let yes: Bool
 }
 
 /// An agreed event for one's calendar: the one picked for it alone (#338), nil for the primary one.
@@ -841,7 +856,7 @@ extension EdgeFunctions {
     /// notifications are written in (#202, the web's registerPushToken).
     public func registerPushToken(_ token: String, lang: Lang, errorMessage: String? = nil) async throws {
         let _: Ignored = try await call(
-            "account", body: PushToken(action: "push-register", token: token, lang: lang.rawValue, blind: true),
+            "account", body: PushToken(action: "push-register", token: token, lang: lang.rawValue, blind: true, asks: true),
             errorMessage: errorMessage)
     }
 
@@ -1646,6 +1661,34 @@ extension EdgeFunctions {
         let answer: EventsAnswer = try await call(
             "events", body: EventDetails(proposalId: id, title: title, place: place, note: note),
             errorMessage: errorMessage)
+        return answer.events
+    }
+
+    /// Events whose date is set that somebody on them asks you to (#342).
+    public func eventAsks(errorMessage: String? = nil) async throws -> [EventAsk] {
+        let answer: EventAsksAnswer = try await call(
+            "events", body: Action(action: "asks"), errorMessage: errorMessage)
+        return answer.asks
+    }
+
+    /// "Er du med?" answered: a yes makes it an event of yours. What is still asked comes back.
+    public func answerEventAsk(_ id: String, yes: Bool, errorMessage: String? = nil) async throws -> [EventAsk] {
+        let answer: EventAsksAnswer = try await call(
+            "events", body: AnswerAsk(proposalId: id, yes: yes), errorMessage: errorMessage)
+        return answer.asks
+    }
+
+    /// Members of its group asked to an event whose date is set (#342).
+    public func askInto(_ id: String, members: [String], errorMessage: String? = nil) async throws -> [SuggestedEvent] {
+        let answer: EventsAnswer = try await call(
+            "events", body: AskInto(proposalId: id, members: members), errorMessage: errorMessage)
+        return answer.events
+    }
+
+    /// "Jeg kommer stadig": what else is in your calendar then is fine (#343).
+    public func keepComing(_ id: String, errorMessage: String? = nil) async throws -> [SuggestedEvent] {
+        let answer: EventsAnswer = try await call(
+            "events", body: EventAction(action: "clash-keep", proposalId: id), errorMessage: errorMessage)
         return answer.events
     }
 

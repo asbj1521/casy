@@ -19,6 +19,7 @@ import {
 import type { Db } from "./supabaseAdmin.ts";
 import { cantNames } from "../events/list.ts";
 import { groupBusy } from "../groups/busy.ts";
+import { isOneWholeDay } from "./eventPriority.ts";
 import {
   addFriendByLink,
   listFriends,
@@ -519,6 +520,39 @@ Deno.test("in a group the others' time is sent without saying whose (#334)", asy
   const own = await groupBusy(db, "g", everyone, ...range, { seenBy: ME, inside: true });
   assertEquals([own.busy[IDA].length, own.notShared, own.others], [1, undefined, undefined]);
 });
+
+Deno.test(
+  "looking for a clash, the event's own copy and a silent all-day event don't count (#343)",
+  async () => {
+    const { db, tables } = plan(false);
+    const range = [new Date(now), new Date(now + 7 * DAY)] as const;
+    const copy = tables.calendar_busy_cache[0] as { start_at: string; end_at: string };
+    const at = (start_at: string, end_at: string, guess: string | null = null) => ({
+      source_id: `calendar-${ME}`,
+      start_at,
+      end_at,
+      guess,
+    });
+    // The first Danish midnight in the range, whatever the time of year.
+    const midnight = [...Array(48).keys()]
+      .map((h) => Math.ceil(now / 3600_000) * 3600_000 + (24 + h) * 3600_000)
+      .find((ms) => isOneWholeDay(new Date(ms).toISOString(), new Date(ms + DAY).toISOString()))!;
+    const day = [midnight, midnight + DAY].map((ms) => new Date(ms).toISOString());
+    tables.calendar_busy_cache.push(at(day[0], day[1]));
+    const event = { event: "e", start: Date.parse(copy.start_at), end: Date.parse(copy.end_at) };
+    const looked = await groupBusy(db, "g", [ME], ...range, { maybe: true, without: event });
+    assertEquals(
+      looked.busy[ME].map((b) => b.priority),
+      ["maybe"],
+    );
+    // Otherwise both are simply taken.
+    const usual = await groupBusy(db, "g", [ME], ...range, { maybe: true });
+    assertEquals(
+      usual.busy[ME].map((b) => b.priority),
+      [undefined, undefined],
+    );
+  },
+);
 
 Deno.test("in a plan with friends the time of anyone else is never read", async () => {
   const { db, asked } = plan();

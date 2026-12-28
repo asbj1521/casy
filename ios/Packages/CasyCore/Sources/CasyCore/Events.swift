@@ -272,6 +272,17 @@ public struct EventDate: Codable, Sendable, Equatable {
     }
 }
 
+/// Someone asked to an event once its date was set (#342): a no, or nothing yet.
+public struct AskedMember: Codable, Sendable, Equatable {
+    public var profileId: String
+    public var no: Bool
+
+    public init(profileId: String, no: Bool) {
+        self.profileId = profileId
+        self.no = no
+    }
+}
+
 public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var id: String
     public var group: EventGroupRef
@@ -298,6 +309,10 @@ public struct SuggestedEvent: Codable, Sendable, Equatable {
     public var reasons: [EventReason]?
     /// It came from a blind date (#311): nobody suggested it.
     public var blind: EventBlind?
+    /// Members of its group asked to it since its date was set (#342), who haven't said yes.
+    public var asked: [AskedMember]?
+    /// Something else came into your calendar at the same time (#343), and you have said nothing of it.
+    public var clash: Bool?
     /// Your own rules that a date no longer fits (#293); missing from an older function.
     public var ruleNotes: [RuleNote]?
     /// What your own rules ask or tell you of its dates (#296); missing from an older function.

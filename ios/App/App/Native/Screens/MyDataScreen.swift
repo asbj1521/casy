@@ -415,6 +415,10 @@ struct MyDataScreen: View {
                     CasyStrings.myDataInviteLinksValue(made: links.made, active: links.active))
             }
             if let blind = data.blindDates, blind.count > 0 { fact(CasyStrings.blindInData, "\(blind.count)") }
+            if let asks = data.eventAsks, asks.count > 0 { fact(CasyStrings.joiningInData, "\(asks.count)") }
+            if let clashes = data.eventClashes, clashes.count > 0 {
+                fact(CasyStrings.joiningClashInData, "\(clashes.count)")
+            }
             if let friends = data.friends, friends.count > 0 {
                 fact(CasyStrings.friendsInData, "\(friends.count)")
             }

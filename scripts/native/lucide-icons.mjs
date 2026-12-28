@@ -29,6 +29,7 @@ export const ICONS = {
   "book-user": [2],
   "bell-ring": [2],
   "calendar-check": [2],
+  "calendar-clock": [2],
   "calendar-days": [2],
   "calendar-heart": [2],
   "circle-dashed": [2],

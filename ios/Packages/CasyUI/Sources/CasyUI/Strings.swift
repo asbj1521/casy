@@ -1420,6 +1420,17 @@ public enum CasyStrings {
     public static var blindEditFailed: String { text("blind.editFailed") }
     public static var blindAnswerFailed: String { text("blind.answerFailed") }
 
+    // Asked to an event whose date is set (#342), and something new at the same time (#343).
+    public static func joiningRow(_ group: String) -> String { format("joining.row", group) }
+    public static func joiningAsks(_ name: String) -> String { format("joining.asks", name) }
+    public static var joiningPickTitle: String { text("joining.pickTitle") }
+    public static var joiningAsk: String { text("joining.ask") }
+    public static var joiningClash: String { text("joining.clash") }
+    public static var joiningKeep: String { text("joining.keep") }
+    public static var joiningInData: String { text("joining.inData") }
+    public static var joiningClashInData: String { text("joining.clashInData") }
+    public static var joiningAskFailed: String { text("joining.askFailed") }
+
     // A trip found in the calendar (#115, #200).
     public static func tripTitle(_ city: String) -> String { format("trips.title", city) }
     public static var tripFound: String { text("trips.found") }
