@@ -42,6 +42,7 @@ import { type AgreedEvent, buildEventIcs, eventResourceName, eventUid } from "./
 import { ruleOf, seriesTimes, type RepeatRule } from "./series.ts";
 import { currentDate } from "./events.ts";
 import { type Lang, NO_NAME } from "./i18n.ts";
+import { HttpError } from "./http.ts";
 import { decryptSecret, encryptionKeyFromEnv } from "./secretBox.ts";
 import type { Db } from "./supabaseAdmin.ts";
 import { APP_NAME } from "./brand.ts";
@@ -126,27 +127,31 @@ function todoQuery(db: Db, scope: WriteScope) {
 }
 
 /**
- * Ask for an event to be in someone's primary calendar. Answers "no_primary"
- * when they haven't chosen one, and changes nothing then.
+ * Ask for an event to be in someone's calendar: the one picked for this event
+ * alone (`calendarId`, #338, checked by the caller), else their primary one.
+ * Trying again keeps a calendar picked before. Answers "no_primary" when there
+ * is neither, and changes nothing then.
  */
 export async function wantInCalendar(
   db: Db,
   proposalId: string,
   profileId: string,
+  calendarId: string | null = null,
 ): Promise<"queued" | "no_primary"> {
   const [{ data: primary, error: primaryErr }, { data: existing, error: existingErr }] =
     await Promise.all([
       db.from("primary_calendars").select("source_id").eq("profile_id", profileId).maybeSingle(),
       db
         .from("calendar_event_writes")
-        .select("source_id, added, requeue")
+        .select("source_id, wanted, added, requeue, chosen")
         .eq("proposal_id", proposalId)
         .eq("profile_id", profileId)
         .maybeSingle(),
     ]);
   if (primaryErr) throw primaryErr;
   if (existingErr) throw existingErr;
-  if (!primary) return "no_primary";
+  const target = writeTarget(existing, calendarId, (primary?.source_id as string) ?? null);
+  if (!target) return "no_primary";
   // The entry on the old date is still being taken out after a move: the
   // new date goes in once it is (catchUpWrites), so nothing to change here.
   if (existing?.requeue) return "queued";
@@ -155,8 +160,7 @@ export async function wantInCalendar(
     {
       proposal_id: proposalId,
       profile_id: profileId,
-      // Already in a calendar: it stays there. Otherwise the primary one.
-      source_id: existing?.added ? existing.source_id : primary.source_id,
+      ...target,
       wanted: true,
       attempts: 0,
       last_error: null,
@@ -167,6 +171,45 @@ export async function wantInCalendar(
   );
   if (error) throw error;
   return "queued";
+}
+
+/**
+ * Which calendar an event goes into, and whether it was picked for it alone.
+ * One already in a calendar stays there; a pick beats the primary calendar, also
+ * when it is still waiting from before and is now tried again.
+ */
+export function writeTarget(
+  existing: { source_id: string | null; wanted: boolean; added: boolean; chosen: boolean } | null,
+  picked: string | null,
+  primary: string | null,
+): { source_id: string | null; chosen: boolean } | null {
+  if (existing?.added) return { source_id: existing.source_id, chosen: existing.chosen };
+  if (picked) return { source_id: picked, chosen: true };
+  if (existing?.wanted && existing.chosen && existing.source_id) {
+    return { source_id: existing.source_id, chosen: true };
+  }
+  return primary ? { source_id: primary, chosen: false } : null;
+}
+
+/**
+ * Turns away a calendar that isn't the caller's own, or that nothing may be
+ * added to: for the primary calendar and one picked for a single event.
+ */
+export async function requireWritableCalendar(
+  db: Db,
+  profileId: string,
+  calendarId: string,
+): Promise<void> {
+  const { data: source, error } = await db
+    .from("calendar_sources")
+    .select("id, writable, calendar_connections!inner(profile_id, status)")
+    .eq("id", calendarId)
+    .eq("calendar_connections.profile_id", profileId)
+    .eq("calendar_connections.status", "connected")
+    .maybeSingle();
+  if (error) throw error;
+  if (!source) throw new HttpError(404, "Calendar not found");
+  if (!source.writable) throw new HttpError(400, "We can't add events to that calendar.");
 }
 
 /** An added entry, as markGoneEntries checks it. */

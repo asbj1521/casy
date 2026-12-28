@@ -151,6 +151,8 @@ public struct MyCalendarState: Codable, Sendable, Equatable {
     public var state: String
     public var error: String?
     public var onPhone: Bool?
+    /// Which of your calendars, as each event may have its own (#338); nil once it is gone.
+    public var calendarId: String?
 }
 
 public struct CandidateDate: Codable, Sendable, Equatable {
@@ -504,6 +506,14 @@ public struct EventSections: Sendable, Equatable {
 public struct StagedEvent: Sendable, Equatable {
     public var stage: EventStage
     public var event: SuggestedEvent
+
+    init(stage: EventStage, event: SuggestedEvent) {
+        self.stage = stage
+        self.event = event
+    }
+
+    /// One that is over.
+    public init(closed event: SuggestedEvent) { self.init(stage: .closed, event: event) }
 }
 
 public struct PhoneEventGroups: Sendable, Equatable {
@@ -614,4 +624,17 @@ public func phoneEventGroups(_ events: [SuggestedEvent], now: Int64) -> PhoneEve
             staged.filter { $0.stage == .closed && now - endedAt($0.event) < pastKeptMs }
         ) { endedAt($0.event) > endedAt($1.event) }
     )
+}
+
+/// Whether an agreed event is over: it opens to look at, with nothing left to change (#341).
+public func isOver(_ event: SuggestedEvent, now: Int64) -> Bool {
+    event.status == .scheduled && event.currentDate.map { instantOrZero($0.end) <= now } == true
+}
+
+/// The agreed events that ended before Tidligere's week (#341), most recent first: shown when
+/// asked for. Votes that came to nothing aren't among them.
+public func olderEvents(_ events: [SuggestedEvent], now: Int64) -> [SuggestedEvent] {
+    stableSorted(events.filter { isOver($0, now: now) && now - endedAt($0) >= pastKeptMs }) {
+        endedAt($0) > endedAt($1)
+    }
 }

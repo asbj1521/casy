@@ -31,6 +31,8 @@ final class EventsModel {
     private static var now: Int64 { Native.now }
 
     var groups: PhoneEventGroups? { events.map { phoneEventGroups($0, now: Self.now) } }
+    /// Agreed events that ended more than a week ago (#341).
+    var older: [SuggestedEvent] { olderEvents(events ?? [], now: Self.now) }
 
     func load() async {
         guard let api = await Native.api() else {
@@ -103,17 +105,18 @@ final class EventsModel {
         return answer.outcome
     }
 
-    /// Into your primary calendar; one on this phone is written by the page
-    /// right after, and the list is fetched again once it is in.
-    func addToCalendar(_ id: String, choosing calendarId: String? = nil) async throws {
+    /// Into the calendar picked for it alone (#338), else your primary one; `always` makes
+    /// the one picked your primary. One on this phone is written by the page right after,
+    /// and the list is fetched again once it is in.
+    func addToCalendar(_ id: String, choosing calendarId: String? = nil, always: Bool = false) async throws {
         guard let api = await Native.api() else { throw APIError.failed(status: 401, message: CasyStrings.addToCalendarFailed) }
         do {
-            if let calendarId {
+            if let calendarId, always {
                 _ = try await api.setPrimaryCalendar(calendarId, errorMessage: CasyStrings.addToCalendarSetPrimaryFailed)
             }
-            let events = try await api.addToMyCalendar(id, errorMessage: CasyStrings.addToCalendarFailed)
+            let events = try await api.addToMyCalendar(id, calendarId: calendarId, errorMessage: CasyStrings.addToCalendarFailed)
             show(events)
-        LivePulse.shared.touched()
+            LivePulse.shared.touched()
             let mine = events.first { $0.id == id }?.myCalendar
             if mine?.state == "adding", mine?.onPhone == true, let writeOnPhone {
                 await writeOnPhone()
@@ -188,6 +191,8 @@ struct EventsScreen: View {
     @State private var failure: String?
     /// The row swiped open: one at a time, as on the web.
     @State private var swiped: String?
+    /// Tidligere shows what ended more than a week ago too (#341).
+    @State private var showingOlder = false
 
     var body: some View {
         ScrollView {
@@ -198,9 +203,11 @@ struct EventsScreen: View {
                 if let failure { Notice(failure, tone: .error, bare: true).padding(.top, 16) }
                 if let groups = model.groups {
                     let answering = !groups.answer.isEmpty || !blinds.joinable.isEmpty
+                    let older = model.older
                     if !answering && groups.coming.isEmpty && groups.past.isEmpty {
                         empty
-                    } else {
+                    }
+                    Group {
                         if answering {
                             CardList(CasyStrings.eventsGroupAnswer, spaced: false) {
                                 joinable
@@ -214,7 +221,7 @@ struct EventsScreen: View {
                             }
                             .padding(.top, answering ? 0 : 16)
                         }
-                        if !groups.past.isEmpty {
+                        if !groups.past.isEmpty || !older.isEmpty {
                             CardList(CasyStrings.eventsGroupPast) {
                                 ForEach(groups.past, id: \.event.id) { s in
                                     // No date left (#339): it opens, to search it again.
@@ -225,8 +232,23 @@ struct EventsScreen: View {
                                             row(s, cue: CasyStrings.searchAgain)
                                         }
                                         .buttonStyle(.cardRow)
+                                    } else if isOver(s.event, now: Native.now) {
+                                        overRow(s)
                                     } else {
                                         row(s, past: true)
+                                    }
+                                }
+                                if !older.isEmpty {
+                                    if showingOlder {
+                                        ForEach(older, id: \.id) { overRow(StagedEvent(closed: $0)) }
+                                    } else {
+                                        Button {
+                                            withAnimation(.snappy) { showingOlder = true }
+                                        } label: {
+                                            CardRow(CasyStrings.eventsShowOlder, icon: "chevron-down", tone: .primary)
+                                        }
+                                        .buttonStyle(.cardRow)
+                                        .accessibilityIdentifier("events.older")
                                     }
                                 }
                             }
@@ -348,20 +370,30 @@ struct EventsScreen: View {
     /// One event as the web's EventRow: the date tile, the name (15 medium,
     /// muted once over) and the group; at the end what a press does ("Svar",
     /// 15 semibold orange with its chevron) or the muted chevron, nothing
-    /// for what is over.
-    private func row(_ s: StagedEvent, cue: String? = nil, past: Bool = false) -> some View {
+    /// for what is over and can't be opened.
+    private func row(_ s: StagedEvent, cue: String? = nil, past: Bool = false, opens: Bool = false) -> some View {
         CardRow(s.event.shownTitle, detail: s.event.groupLine, tone: past ? .muted : .standard) {
             EventRowTile(staged: s, past: past)
         } trailing: {
             if let cue {
                 cueLabel(cue)
-            } else if !past {
+            } else if !past || opens {
                 LucideIcon("chevron-right", size: 16)
                     .foregroundStyle(Theme.mutedForeground.color.opacity(0.6))
                     .accessibilityHidden(true)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// An agreed event that is over (#341): it opens, to look back at or do again.
+    private func overRow(_ s: StagedEvent) -> some View {
+        NavigationLink {
+            DatedScreen(eventId: s.event.id, leave: leave)
+        } label: {
+            row(s, past: true, opens: true)
+        }
+        .buttonStyle(.cardRow)
     }
 
     /// What a press does, in Svar nu: answer, or (a vote in Svar nu that isn't

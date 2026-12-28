@@ -497,7 +497,7 @@ function events(): SuggestedEvent[] {
         end: cph("2026-11-28", "23:00"),
       },
       invitees: friday.map((p) => invitee(p, "accepted")),
-      myCalendar: { state: "added" },
+      myCalendar: { state: "added", calendarId: "cal-private" },
     },
     // Past and closed: one that happened, one that found no date.
     {

@@ -118,9 +118,9 @@ struct TripScreen: View {
             words: { _ in AskWords(message: CasyStrings.tripRemoveAsk, confirm: CasyStrings.tripRemove) },
             action: { mark in decline(mark) })
         .sheet(isPresented: Binding(get: { model.choices != nil }, set: { if !$0 { model.choices = nil } })) {
-            ChooseCalendarSheet(options: model.choices ?? []) { calendarId in
+            ChooseCalendarSheet(options: model.choices ?? []) { calendarId, always in
                 model.choices = nil
-                if let mark { HomeTrips.shared.add(mark.id, into: calendarId) }
+                if let mark { HomeTrips.shared.add(mark.id, into: calendarId, always: always) }
             }
             .nativeSheetLook(NativePreferences.shared)
         }

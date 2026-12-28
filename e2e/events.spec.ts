@@ -222,3 +222,41 @@ test.describe("a phone's Aftaler (#103, #177)", () => {
     await expect(page.getByRole("region", { name: "Lørdag 28. november" })).toBeVisible();
   });
 });
+
+test.describe("where, a note and which calendar (#338, #340)", () => {
+  test("whoever suggested a vote writes where it is and a note", async ({ page, backend }) => {
+    await page.goto("/events");
+    await page.getByRole("button", { name: /Biograf/ }).click();
+    await expect(page.getByRole("button", { name: "Åbn i Kort" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Hvor" }).click();
+    await page.getByRole("textbox", { name: "Hvor" }).fill("Palads");
+    await page.getByRole("button", { name: "Gem", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Åbn i Kort" })).toBeVisible();
+    await page.getByRole("button", { name: "Note" }).click();
+    await page.getByRole("textbox", { name: "Note" }).fill("Husk popcorn");
+    await page.getByRole("button", { name: "Gem", exact: true }).click();
+    await expect(page.getByText("Husk popcorn")).toBeVisible();
+    const cinema = backend.world.events.find((e) => e.id === "ev-cinema");
+    expect(cinema).toMatchObject({ place: "Palads", note: "Husk popcorn" });
+  });
+
+  for (const always of [false, true]) {
+    test(`with no primary calendar it asks, ${always ? "and stops when told to" : "for this event alone"}`, async ({
+      page,
+      backend,
+    }) => {
+      backend.world.primary = null;
+      await page.goto("/events");
+      await page.getByRole("button", { name: /Løbetur/ }).click();
+      await page.getByRole("button", { name: "Tilføj til min kalender" }).click();
+      await page.getByRole("radio", { name: "Arbejde" }).check();
+      if (always) await page.getByRole("checkbox", { name: "Brug altid den her" }).check();
+      await page.getByRole("button", { name: "Tilføj", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Lagt i Arbejde" })).toBeVisible();
+      const calls = backend.calls.filter(
+        (c) => c.name === "calendar-primary" && c.body.action === "set",
+      );
+      expect(calls.map((c) => c.body.calendarId)).toEqual(always ? ["cal-work"] : []);
+    });
+  }
+});

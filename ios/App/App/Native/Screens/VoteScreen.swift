@@ -132,9 +132,7 @@ struct VoteScreen: View {
                         }
                     }
                 }
-                if event.place != nil || event.note != nil {
-                    PlaceNoteView(event: event).padding(.top, 24)
-                }
+                PlaceNoteRows(event: event)
                 if !over || !mine || !leftOut(event).isEmpty {
                     CardList(spaced: false) {
                         // Searching again (#240): any of the group it leaves out, or the same people.

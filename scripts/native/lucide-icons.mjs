@@ -76,6 +76,7 @@ export const ICONS = {
   "loader-circle": [2],
   lock: [2],
   mail: [2],
+  map: [2],
   "map-pin": [2],
   house: [2],
   "alarm-clock": [2],

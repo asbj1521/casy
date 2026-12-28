@@ -9816,30 +9816,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hvilken kalender skal vi lægge aftaler i?"
+            "value": "Hvilken kalender skal den i?"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Which calendar should we add events to?"
-          }
-        }
-      }
-    },
-    "addToCalendar.chooseHelp": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den bliver din primære kalender. Du kan skifte den under Forbundne kalendere."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It becomes your primary calendar. You can change it under Connected calendars."
+            "value": "Which calendar should it go into?"
           }
         }
       }
@@ -9850,13 +9833,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brug den og tilføj"
+            "value": "Tilføj"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use it and add"
+            "value": "Add"
           }
         }
       }
@@ -12043,13 +12026,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ingen (vi lægger intet i dine kalendere)"
+            "value": "Spørg mig hver gang"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None (we add nothing to your calendars)"
+            "value": "Ask me each time"
           }
         }
       }
@@ -12077,13 +12060,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop med at bruge %@ som primær kalender? Så lægger vi ingen aftaler i dine kalendere. Aftaler, der allerede er lagt der, bliver."
+            "value": "Vil du vælge kalender hver gang? Så lægger vi ikke noget ind automatisk. Aftaler, der allerede er lagt i %@, bliver, hvor de er."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop using %@ as your primary calendar? We then add no events to your calendars. Events already added stay."
+            "value": "Choose a calendar each time? Then we won't add anything automatically. Events already added to %@ stay where they are."
           }
         }
       }
@@ -12111,13 +12094,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ja, stop"
+            "value": "Ja, spørg mig"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yes, stop"
+            "value": "Yes, ask me"
           }
         }
       }
@@ -31549,6 +31532,125 @@
           "stringUnit": {
             "state": "translated",
             "value": "None of the dates work any more."
+          }
+        }
+      }
+    },
+    "addToCalendar.always": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug altid den her"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always use this one"
+          }
+        }
+      }
+    },
+    "addToCalendar.alwaysHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Så spørger vi ikke næste gang. Du kan skifte under Forbundne kalendere."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Then we won't ask next time. You can change it under Connected calendars."
+          }
+        }
+      }
+    },
+    "eventDetails.openMaps": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Åbn i Kort"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Maps"
+          }
+        }
+      }
+    },
+    "events.saveShortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gem som genvej"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as a shortcut"
+          }
+        }
+      }
+    },
+    "events.savedShortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemt som genvej"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved as a shortcut"
+          }
+        }
+      }
+    },
+    "events.showOlder": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis ældre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show older"
+          }
+        }
+      }
+    },
+    "shortcuts.full": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du har allerede %d genveje. Slet en i Planlæg, så er der plads."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already have %d shortcuts. Delete one in Plan to make room."
           }
         }
       }

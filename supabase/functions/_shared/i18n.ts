@@ -125,8 +125,8 @@ export const DANISH: Record<string, string> = {
   "That shortcut isn't valid.": "Genvejen er ikke gyldig.",
   "That picture can't be used. Try another one.": "Det billede kan ikke bruges. Prøv et andet.",
   "That shortcut no longer exists.": "Genvejen findes ikke længere.",
-  "You can keep at most 6 shortcuts. Delete one first.":
-    "Du kan højst have 6 genveje. Slet en først.",
+  "You can keep at most 12 shortcuts. Delete one first.":
+    "Du kan højst have 12 genveje. Slet en først.",
   "Only the person who suggested this event can send a reminder.":
     "Kun den, der foreslog aftalen, kan sende en påmindelse.",
   "You have already sent a reminder today.": "Du har allerede sendt en påmindelse i dag.",

@@ -436,6 +436,8 @@ private struct WhenRow: View {
 struct ShortcutEditor: View {
     let id: String?
     @Binding var path: [PlanPage]
+    /// In a sheet of its own (#341), made from an event: told when it is saved.
+    var onSave: (() -> Void)?
 
     private let model = ShortcutsModel.shared
     @Bindable private var plan = PlanModel.shared
@@ -496,7 +498,7 @@ struct ShortcutEditor: View {
             .padding(.bottom, 16)
         }
         .accessibilityIdentifier("editor.screen")
-        .casyPushedBar(editing?.name ?? CasyStrings.shortcutsAdd, close: CasyStrings.cancel, action: closeSheet)
+        .modifier(EditorBar(title: editing?.name ?? CasyStrings.shortcutsAdd, sheet: onSave != nil, close: closeSheet))
         .safeAreaInset(edge: .bottom) {
             FlowButton(action: save) { Text(CasyStrings.shortcutsSave) }
                 .disabled(!named)
@@ -622,7 +624,90 @@ struct ShortcutEditor: View {
         let saved = shortcutPlan(plan.settings, plan.extras, times: plan.settings.multiDay ? [timeOf(plan.settings)] : liveTimes)
         let shown = picture.map { $0.isEmpty ? nil : "data:image/jpeg;base64,\($0)" } ?? editing?.pictureUrl
         model.save(id: editing?.id, name: name, plan: saved, picture: picture, shownPicture: shown)
-        path.removeLast()
+        if let onSave { onSave() } else { path.removeLast() }
+    }
+}
+
+/// The editor's bar: a screen pushed in Planlæg, or a sheet of its own.
+private struct EditorBar: ViewModifier {
+    let title: String
+    let sheet: Bool
+    let close: () -> Void
+
+    func body(content: Content) -> some View {
+        if sheet {
+            content.casySheetBar(title, close: CasyStrings.cancel, action: close)
+        } else {
+            content.casyPushedBar(title, close: CasyStrings.cancel, action: close)
+        }
+    }
+}
+
+/// "Gem som genvej" on an agreed event (#341): the editor filled in with what it was and
+/// when, in a sheet, to change before it is saved. The plan in Planlæg is put back after.
+struct SaveShortcutRow: View {
+    let event: SuggestedEvent
+
+    private enum Step { case ready, reading, saving, saved }
+
+    private let model = ShortcutsModel.shared
+    private let plan = PlanModel.shared
+    @State private var step = Step.ready
+    @State private var editing = false
+    @State private var before: PlanModel.Snapshot?
+    @State private var failure: String?
+
+    var body: some View {
+        Button(action: open) {
+            CardRow(
+                step == .saved ? CasyStrings.eventsSavedShortcut : CasyStrings.eventsSaveShortcut, detail: failure,
+                wrap: true
+            ) {
+                CardRowIcon(step == .saved ? "check" : "bookmark")
+            } trailing: {
+                if step == .reading || step == .saving { ProgressView().controlSize(.small) }
+            }
+        }
+        .buttonStyle(.cardRow)
+        .disabled(step != .ready)
+        .accessibilityIdentifier("event.saveShortcut")
+        .onChange(of: model.savingId) { _, id in
+            guard step == .saving, id == nil else { return }
+            step = model.failed == nil ? .saved : .ready
+            if step == .ready { failure = CasyStrings.shortcutsSaveFailed }
+        }
+        .sheet(isPresented: $editing, onDismiss: putBack) {
+            NavigationStack {
+                ShortcutEditor(id: nil, path: .constant([])) {
+                    step = .saving
+                    editing = false
+                }
+            }
+            .environment(\.closeSheet) { editing = false }
+            .nativeSheetLook(NativePreferences.shared)
+        }
+    }
+
+    private func open() {
+        failure = nil
+        step = .reading
+        Task {
+            if model.list == nil { await model.load() }
+            step = .ready
+            guard (model.list?.count ?? 0) < maxShortcuts else {
+                failure = CasyStrings.shortcutsFull(maxShortcuts)
+                return
+            }
+            before = plan.snapshot
+            let start = shortcutStart(event, onto: plan.settings)
+            plan.load(Shortcut(id: "", name: start.name, plan: shortcutPlan(start.settings, start.extras), pictureUrl: nil))
+            editing = true
+        }
+    }
+
+    private func putBack() {
+        if let before { plan.restore(before) }
+        before = nil
     }
 }
 

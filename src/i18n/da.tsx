@@ -701,11 +701,7 @@ export const da = {
   eventDetails: {
     place: "Sted",
     note: "Note",
-    edit: "Ret sted og note",
-    add: "Tilføj sted eller note",
-    save: "Gem",
-    saving: "Gemmer…",
-    cancel: "Annuller",
+    openMaps: "Åbn i Kort",
   },
   groupSwitcher: {
     select: "Vælg gruppe",
@@ -1814,9 +1810,10 @@ export const da = {
       "Vi kunne ikke lægge den i telefonens kalender endnu og prøver igen, næste gang appen åbnes.",
     gone: "Den er ikke i din kalender længere.",
     addAgain: "Tilføj igen",
-    chooseTitle: "Hvilken kalender skal vi lægge aftaler i?",
-    chooseHelp: "Den bliver din primære kalender. Du kan skifte den under Forbundne kalendere.",
-    useAndAdd: "Brug den og tilføj",
+    chooseTitle: "Hvilken kalender skal den i?",
+    always: "Brug altid den her",
+    alwaysHelp: "Så spørger vi ikke næste gang. Du kan skifte under Forbundne kalendere.",
+    useAndAdd: "Tilføj",
     downloadInstead: "Hent en kalenderfil i stedet",
   },
   primaryCalendar: {
@@ -1832,13 +1829,13 @@ export const da = {
       "Vi tjekker, hvilke af dine Apple-kalendere vi må lægge aftaler i. Tryk Synkronisér nu, eller vent op til en time.",
     selectLabel: "Vælg primær kalender",
     choose: "Vælg en kalender",
-    noneOption: "Ingen (vi lægger intet i dine kalendere)",
+    noneOption: "Spørg mig hver gang",
     confirmChange: (name: string, current: string) =>
       `Gør ${name} til din primære kalender? Nye aftaler lægges i ${name}. Aftaler, der allerede er lagt i ${current}, bliver, hvor de er.`,
     confirmClear: (current: string) =>
-      `Stop med at bruge ${current} som primær kalender? Så lægger vi ingen aftaler i dine kalendere. Aftaler, der allerede er lagt der, bliver.`,
+      `Vil du vælge kalender hver gang? Så lægger vi ikke noget ind automatisk. Aftaler, der allerede er lagt i ${current}, bliver, hvor de er.`,
     yesChange: "Ja, skift",
-    yesStop: "Ja, stop",
+    yesStop: "Ja, spørg mig",
     autoAdd: "Tilføj automatisk",
     autoAddHelp:
       "Når alle har sagt ja til en aftale, lægger vi den i din primære kalender med det samme.",

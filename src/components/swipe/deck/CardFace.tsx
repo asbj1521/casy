@@ -127,7 +127,7 @@ export default function CardFace({
         />
         {/* Only mounted with something to show: the welcome screen's made-up card has neither, and no one signed in. */}
         {(event.place || event.note) && !reading && (
-          <PlaceNote event={event} readOnly className={compact ? "mt-2" : "mt-3"} />
+          <PlaceNote event={event} className={compact ? "mt-2" : "mt-3"} />
         )}
       </div>
       <div className={cn("mt-auto pt-3", compact && "shrink-0 short:pt-1.5")}>

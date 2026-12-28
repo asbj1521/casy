@@ -208,7 +208,8 @@
       "candidates": [],
       "answerBy": null,
       "myCalendar": {
-        "state": "added"
+        "state": "added",
+        "calendarId": "cal-private"
       },
       "place": "Mikkeller Bar",
       "note": null,

@@ -195,6 +195,8 @@ final class EventsUITests: XCTestCase {
     func testReportingAnEventSaysThankYou() {
         let app = launch()
         openEvent(app, "Løbetur", group: "Løbeklubben")
+        // It lies under the pinned button until the page is scrolled.
+        app.swipeUp()
         app.buttons["Rapportér aftalen"].tap()
         let spam = app.buttons["Spam eller reklame"]
         XCTAssertTrue(spam.waitForExistence(timeout: 10))
@@ -316,6 +318,143 @@ final class EventsUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Afgør nu", "vote.settle"))
             .firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Mine aftaler"].waitForExistence(timeout: 10))
+    }
+
+    // MARK: Which calendar, where, and doing it again (#338, #340, #341)
+
+    /// What Primær kalender says on the accounts' screen, in an app opened anew.
+    @MainActor private func primaryNow() -> String {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-casyBackend", testBackend, "-casyOpenScreen", "calendars:accounts", "-casyLang", "da",
+            "-casyNow", "2026-10-07T08:00:00.000Z",
+        ]
+        app.launch()
+        let row = app.buttons["accounts.primary"]
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        return row.label
+    }
+
+    @MainActor private func choose(_ calendar: String, always: Bool) async throws {
+        try await world(#"{"primary":"none"}"#)
+        let app = launch()
+        openEvent(app, "Løbetur", group: "Løbeklubben")
+        XCTAssertTrue(app.staticTexts["Du vælger, hvilken kalender den skal i."].waitForExistence(timeout: 10))
+        app.buttons["Tilføj til min kalender"].tap()
+        let pick = app.buttons[calendar]
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Tilføj"].isEnabled, "nothing is picked for you")
+        pick.tap()
+        let toggle = app.switches["calendar.always"]
+        for _ in 0..<3 where !toggle.isHittable { app.swipeUp() }
+        if always { toggle.switches.firstMatch.tap() }
+        XCTAssertEqual(toggle.value as? String, always ? "1" : "0")
+        shot(always ? "calendar-always" : "calendar-once")
+        app.buttons["Tilføj"].tap()
+        XCTAssertTrue(app.buttons["Lagt i \(calendar)"].waitForExistence(timeout: 10))
+        app.terminate()
+    }
+
+    /// With no primary calendar it asks which one, for this event alone.
+    @MainActor func testACalendarIsPickedForOneEventAlone() async throws {
+        try await choose("Arbejde", always: false)
+        let now = primaryNow()
+        XCTAssertTrue(now.contains("Spørg mig hver gang"), now)
+    }
+
+    /// "Brug altid den her" stops the asking.
+    @MainActor func testACalendarCanBeAlwaysUsed() async throws {
+        try await choose("Arbejde", always: true)
+        let now = primaryNow()
+        XCTAssertTrue(now.contains("Arbejde"), now)
+    }
+
+    /// Whoever suggested it writes where and a note, from the moment it is a vote.
+    func testAVoteGetsAPlaceAndANote() {
+        let app = launch()
+        openEvent(app, "Biograf", group: "Løbeklubben")
+        let place = app.buttons["event.place"]
+        for _ in 0..<4 where !place.isHittable { app.swipeUp() }
+        XCTAssertFalse(app.buttons["event.maps"].exists)
+        shot("place-empty")
+        for (row, words) in [("event.place", "Palads"), ("event.note", "Husk popcorn")] {
+            app.buttons[row].tap()
+            let field = app.descendants(matching: .any)["eventEdit.field"].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.typeText(words)
+            if row == "event.note" { shot("note-edit") }
+            app.buttons["eventEdit.save"].tap()
+            XCTAssertTrue(app.buttons["eventEdit.save"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons[row].label.contains(words), app.buttons[row].label)
+        }
+        XCTAssertTrue(app.buttons["event.place"].label.contains("Palads"), "the note took the place away")
+        XCTAssertTrue(app.buttons["event.maps"].exists)
+        shot("place-written")
+    }
+
+    /// Everyone else reads them, and finds the way there.
+    @MainActor func testSomebodyElsesPlaceIsOnlyRead() async throws {
+        try await world(#"{"placed":true}"#)
+        let app = launch()
+        openEvent(app, "Løbetur", group: "Løbeklubben")
+        let place = app.descendants(matching: .any)["event.place"].firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["event.place"].exists)
+        XCTAssertTrue(app.buttons["event.maps"].exists)
+        shot("place-read")
+    }
+
+    /// An event becomes a genvej: the editor filled in, saved, and said so.
+    func testAnEventIsSavedAsAGenvej() {
+        let app = launch()
+        openEvent(app, "Løbetur", group: "Løbeklubben")
+        let save = app.buttons["event.saveShortcut"]
+        for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        let name = app.textFields["editor.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        XCTAssertEqual(name.value as? String, "Løbetur")
+        sleep(1)
+        shot("genvej-editor")
+        app.buttons["editor.save"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        let said = NSPredicate(format: "label CONTAINS %@", "Gemt som genvej")
+        expectation(for: said, evaluatedWith: save)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(save.isEnabled)
+        shot("genvej-saved")
+    }
+
+    /// Room for 12: then it says so instead of opening.
+    @MainActor func testNoRoomForAThirteenthGenvej() async throws {
+        try await world(#"{"presets":12}"#)
+        let app = launch()
+        openEvent(app, "Løbetur", group: "Løbeklubben")
+        let save = app.buttons["event.saveShortcut"]
+        for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        let full = NSPredicate(format: "label CONTAINS %@", "Du har allerede 12 genveje")
+        expectation(for: full, evaluatedWith: save)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.textFields["editor.name"].exists)
+        shot("genvej-full")
+    }
+
+    /// What ended more than a week ago is a tap away, and opens with nothing left to change.
+    func testAnOldEventOpensToDoAgain() {
+        let app = launch()
+        let older = app.buttons["events.older"]
+        XCTAssertTrue(older.waitForExistence(timeout: 10))
+        XCTAssertFalse(row(app, "Fødselsdag").exists)
+        for _ in 0..<3 where !older.isHittable { app.swipeUp() }
+        older.tap()
+        XCTAssertTrue(row(app, "Fødselsdag").waitForExistence(timeout: 5))
+        shot("events-older")
+        openEvent(app, "Fødselsdag", group: "Fredagsbar")
+        XCTAssertTrue(app.buttons["event.saveShortcut"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Tilføj til min kalender"].exists)
+        XCTAssertFalse(app.buttons["dated.exit"].exists)
+        shot("dated-over")
     }
 
     // MARK: Votes that got stuck (#339)

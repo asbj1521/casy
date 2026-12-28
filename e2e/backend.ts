@@ -1000,7 +1000,8 @@ export class FakeBackend {
         if (!preset) return fail(404, "Genvejen findes ikke længere.");
         Object.assign(preset, fields, picture !== undefined && { pictureUrl });
       } else {
-        if (w.presets.length >= 6) return fail(400, "Du kan højst have 6 genveje. Slet en først.");
+        if (w.presets.length >= 12)
+          return fail(400, "Du kan højst have 12 genveje. Slet en først.");
         savedId = `00000000-0000-4000-8000-${String(w.presets.length + 1).padStart(12, "0")}`;
         w.presets.push({ id: savedId, ...fields, pictureUrl });
       }
@@ -1619,7 +1620,7 @@ export class FakeBackend {
           const title = typeof body.title === "string" ? body.title.trim() : "";
           event.title = title || event.group.name;
           event.blind = { ...event.blind, named: title !== "" };
-        } else if (!event.createdBy.isYou)
+        } else if (!runsEvent(event))
           return fail(403, "Only the person who suggested this event can change it.");
         const detail = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
         event.place = detail(body.place);
@@ -1703,7 +1704,12 @@ export class FakeBackend {
         return ok(list());
       }
       case "add-to-calendar":
-        event.myCalendar = { state: "added" };
+        // Into the calendar picked for this event alone (#338), else the primary one.
+        if (!body.calendarId && !w.primary) return fail(409, "Choose a primary calendar first.");
+        event.myCalendar = {
+          state: "added",
+          calendarId: (body.calendarId as string) ?? w.primary!.calendarId,
+        };
         this.changed();
         return ok(list());
       case "ics":

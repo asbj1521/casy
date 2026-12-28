@@ -88,7 +88,7 @@ export default function AgreedCard({
         </ul>
 
         <div className="mt-4">
-          <AddToCalendar event={event} flow />
+          <AddToCalendar event={event} />
         </div>
         {primary && (
           <ListGroup className="mt-3">

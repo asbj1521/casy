@@ -27,8 +27,9 @@
  * alone, and back to the person who gave it. Someone's rule that no longer
  * fits who is coming (#293, ruleNotes.ts) is told to them alone.
  *
- * Agreed events also go into people's primary calendars (calendarWrites.ts):
- * on an "Add to my calendar" click (add-to-calendar), or on their own for
+ * Agreed events also go into people's calendars (calendarWrites.ts): on an
+ * "Add to my calendar" click (add-to-calendar), into the calendar picked for
+ * that event or their primary one (#338), or on their own for
  * anyone with "Add automatically" on, once an event is scheduled. A cancel
  * takes them out again. The calendar work runs after the answer is sent, so
  * accepting or cancelling never waits on iCloud; the hourly sync retries
@@ -40,6 +41,7 @@ import { requireCaller } from "../_shared/auth.ts";
 import {
   catchUpWrites,
   processWrites,
+  requireWritableCalendar,
   unwantEverywhere,
   wantInCalendar,
 } from "../_shared/calendarWrites.ts";
@@ -61,6 +63,7 @@ import { groupMemberIds, MAX_RANKED_DATES, scoreDates } from "../_shared/rankDat
 import { cleanProfile } from "../_shared/profileAi.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { langOf } from "../_shared/i18n.ts";
+import { readUuid } from "../_shared/presets.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { listEvents } from "./list.ts";
 import { answerRule, tellRuleOwners } from "./ruleNotes.ts";
@@ -388,7 +391,7 @@ serve("events", async (req, body) => {
     }
 
     case "edit": {
-      // The suggester changes the place and the note (#84); empty clears one.
+      // Whoever runs it changes the place and the note (#84, #340); empty clears one.
       // Entries already in people's calendars are rewritten with them.
       const proposalId = requireString(body, "proposalId");
       const details = eventDetails(body);
@@ -557,7 +560,10 @@ serve("events", async (req, body) => {
     }
 
     case "add-to-calendar": {
+      // `calendarId`: a calendar picked for this event alone (#338); without it, the primary one.
       const proposalId = requireString(body, "proposalId");
+      const calendarId = body.calendarId == null ? null : readUuid(body.calendarId);
+      if (body.calendarId != null && !calendarId) throw new HttpError(404, "Calendar not found");
       const event = await one(proposalId);
       if (
         event.status !== "scheduled" ||
@@ -566,7 +572,8 @@ serve("events", async (req, body) => {
       ) {
         throw new HttpError(409, "Only upcoming events everyone has accepted can be added.");
       }
-      if ((await wantInCalendar(db, proposalId, profileId)) === "no_primary") {
+      if (calendarId) await requireWritableCalendar(db, profileId, calendarId);
+      if ((await wantInCalendar(db, proposalId, profileId, calendarId)) === "no_primary") {
         throw new HttpError(409, "Choose a primary calendar first.");
       }
       // Waited for, unlike the automatic adds: the button says how it went.

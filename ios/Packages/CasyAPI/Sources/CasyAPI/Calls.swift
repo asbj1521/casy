@@ -361,11 +361,18 @@ private struct EventAction: Encodable, Sendable {
     let proposalId: String
 }
 
-/// What a blind date's event is, where, and a note (#311): anyone on it may write them.
+/// An agreed event for one's calendar: the one picked for it alone (#338), nil for the primary one.
+private struct AddEvent: Encodable, Sendable {
+    let action = "add-to-calendar"
+    let proposalId: String
+    let calendarId: String?
+}
+
+/// Where an event is and a note (#340); a blind date's name too (#311), nil for any other.
 private struct EventDetails: Encodable, Sendable {
     let action = "edit"
     let proposalId: String
-    let title: String
+    let title: String?
     let place: String
     let note: String
 }
@@ -1484,10 +1491,13 @@ extension EdgeFunctions {
         return answer.events
     }
 
-    /// Into your primary calendar now; on a phone calendar, "adding" until the app writes it.
-    public func addToMyCalendar(_ id: String, errorMessage: String? = nil) async throws -> [SuggestedEvent] {
+    /// Into the calendar picked for it, or your primary one, now; on a phone calendar,
+    /// "adding" until the app writes it.
+    public func addToMyCalendar(
+        _ id: String, calendarId: String? = nil, errorMessage: String? = nil
+    ) async throws -> [SuggestedEvent] {
         let answer: EventsAnswer = try await call(
-            "events", body: EventAction(action: "add-to-calendar", proposalId: id), errorMessage: errorMessage)
+            "events", body: AddEvent(proposalId: id, calendarId: calendarId), errorMessage: errorMessage)
         return answer.events
     }
 
@@ -1629,9 +1639,9 @@ extension EdgeFunctions {
         return answer.events
     }
 
-    /// What a blind date's event is, where, and a note (#311); empty is none.
-    public func editBlindEvent(
-        _ id: String, title: String, place: String, note: String, errorMessage: String? = nil
+    /// Where an event is and a note (#340), and a blind date's name (#311); empty is none.
+    public func editEvent(
+        _ id: String, title: String?, place: String, note: String, errorMessage: String? = nil
     ) async throws -> [SuggestedEvent] {
         let answer: EventsAnswer = try await call(
             "events", body: EventDetails(proposalId: id, title: title, place: place, note: note),

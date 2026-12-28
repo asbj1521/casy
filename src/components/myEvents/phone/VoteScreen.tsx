@@ -3,6 +3,7 @@ import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import { CalendarX, Check, ChevronDown, Loader2, LogOut } from "lucide-react";
 
 import { answerDate, chooseDate, type EventResponse } from "@/api/events";
+import EventDetails from "@/components/myEvents/EventDetails";
 import EventImpactDetails from "@/components/myEvents/EventImpactDetails";
 import { ExitConfirm } from "@/components/myEvents/parts";
 import Countdown from "@/components/myEvents/phone/Countdown";
@@ -13,7 +14,6 @@ import PeopleRow from "@/components/myEvents/phone/PeopleRow";
 import RemindButton from "@/components/myEvents/phone/RemindButton";
 import SearchAgain from "@/components/myEvents/phone/SearchAgain";
 import Unreached from "@/components/myEvents/phone/Unreached";
-import PlaceNote from "@/components/myEvents/PlaceNote";
 import { PhoneVoteDeadline } from "@/components/myEvents/VoteDeadline";
 import YourAnswer from "@/components/myEvents/YourAnswer";
 import ReportEventButton from "@/components/safety/ReportEventButton";
@@ -248,8 +248,8 @@ export default function VoteScreen({ event }: { event: VoteEvent }) {
         }
       />
 
-      {/* A place or note written when it was planned, shown only. */}
-      <PlaceNote event={event} readOnly className="mt-6" />
+      {/* Where and a note (#340), for whoever runs it to write. */}
+      <EventDetails event={event} />
 
       {/* Searching again, cancelling or leaving: last, scrolled to, never pinned
           (nothing invites anyone to call a plan off). */}

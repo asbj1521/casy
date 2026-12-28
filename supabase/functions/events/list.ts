@@ -58,11 +58,19 @@ export type WriteRow = {
   last_error: string | null;
   gone_at: string | null;
   on_phone: boolean;
+  source_id: string | null;
 };
 
-/** `onPhone`: the calendar is on a phone, whose app adds it when it next runs (#105). */
+/**
+ * `onPhone`: the calendar is on a phone, whose app adds it when it next runs (#105).
+ * `calendarId`: which of their calendars it is in, as each event may have its own (#338);
+ * null once that calendar is gone.
+ */
 export type MyCalendar =
-  { state: "added" | "gone" } | { state: "adding"; error: string | null; onPhone: boolean } | null;
+  | { state: "added"; calendarId: string | null }
+  | { state: "gone" }
+  | { state: "adding"; error: string | null; onPhone: boolean; calendarId: string | null }
+  | null;
 
 /**
  * Every event the caller was invited to, in groups they are still in, or
@@ -115,7 +123,7 @@ export async function listEvents(
   const [writes, reasons, own, shares, hostless] = await Promise.all([
     db
       .from("calendar_event_writes")
-      .select("proposal_id, wanted, added, last_error, gone_at, on_phone")
+      .select("proposal_id, wanted, added, last_error, gone_at, on_phone, source_id")
       .eq("profile_id", profileId)
       .in("proposal_id", proposalIds),
     // Why people can't (#66): your own, and everyone's on what you suggested.
@@ -305,8 +313,13 @@ export function myCalendarState(write: WriteRow | undefined): MyCalendar {
   if (!write) return null;
   if (!write.wanted) return write.gone_at && !write.added ? { state: "gone" } : null;
   return write.added
-    ? { state: "added" }
-    : { state: "adding", error: write.last_error, onPhone: write.on_phone };
+    ? { state: "added", calendarId: write.source_id }
+    : {
+        state: "adding",
+        error: write.last_error,
+        onPhone: write.on_phone,
+        calendarId: write.source_id,
+      };
 }
 
 /** Left out when there are none, as an older app expects. */

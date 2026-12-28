@@ -1,7 +1,7 @@
 // Run with: deno test --node-modules-dir=none supabase/functions/_shared/
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { type AddedEntry, missingEntries, nextStep } from "./calendarWrites.ts";
+import { type AddedEntry, missingEntries, nextStep, writeTarget } from "./calendarWrites.ts";
 
 const NOW = Date.parse("2026-09-28T12:00:00Z");
 const scheduled = { status: "scheduled", end: "2026-10-02T19:00:00Z" };
@@ -98,4 +98,23 @@ Deno.test("only events the read could have seen are judged", () => {
 Deno.test("cancelled events, and events with no date, are left to the cancel path", () => {
   assertEquals(missing([entry("a", { status: "cancelled" })], []), []);
   assertEquals(missing([entry("a", { start: null, end: null })], []), []);
+});
+
+Deno.test("an event goes into the calendar picked for it, else the primary one (#338)", () => {
+  assertEquals(writeTarget(null, null, null), null);
+  assertEquals(writeTarget(null, null, "work"), { source_id: "work", chosen: false });
+  assertEquals(writeTarget(null, "party", "work"), { source_id: "party", chosen: true });
+  // Still waiting: trying again keeps the pick, and a new one replaces it.
+  const waiting = { source_id: "party", wanted: true, added: false, chosen: true };
+  assertEquals(writeTarget(waiting, null, "work"), { source_id: "party", chosen: true });
+  assertEquals(writeTarget(waiting, "school", null), { source_id: "school", chosen: true });
+  // Its calendar is gone, or it was deleted by hand: the pick no longer holds.
+  assertEquals(writeTarget({ ...waiting, source_id: null }, null, null), null);
+  assertEquals(writeTarget({ ...waiting, wanted: false }, null, "work"), {
+    source_id: "work",
+    chosen: false,
+  });
+  // Already in one: it stays there.
+  const added = { source_id: "party", wanted: true, added: true, chosen: true };
+  assertEquals(writeTarget(added, "school", "work"), { source_id: "party", chosen: true });
 });

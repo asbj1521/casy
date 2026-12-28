@@ -325,6 +325,14 @@ final class CalendarsUITests: XCTestCase {
         app.buttons["Ja, skift"].tap()
         XCTAssertTrue(app.navigationBars["Forbundne kalendere"].waitForExistence(timeout: 10))
         XCTAssertTrue(primary.label.contains("Arbejde"), primary.label)
+        // Back to being asked each time (#338).
+        primary.tap()
+        app.buttons["Spørg mig hver gang"].tap()
+        XCTAssertTrue(text(app, containing: "Vil du vælge kalender hver gang?").waitForExistence(timeout: 5))
+        shot("primary-ask")
+        app.buttons["Ja, spørg mig"].tap()
+        XCTAssertTrue(app.navigationBars["Forbundne kalendere"].waitForExistence(timeout: 10))
+        XCTAssertTrue(primary.label.contains("Spørg mig hver gang"), primary.label)
     }
 }
 

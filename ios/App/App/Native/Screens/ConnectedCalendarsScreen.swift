@@ -360,7 +360,9 @@ struct ConnectedCalendarsScreen: View {
                     NavigationLink(value: CalendarsPage.primary) {
                         CardRow(
                             CasyStrings.primaryTitle,
-                            value: primaryName(accounts, model.primary?.calendarId) ?? CasyStrings.primaryChoose,
+                            value: model.primary == nil
+                                ? (model.primaryKnown ? CasyStrings.primaryNone : nil)
+                                : primaryName(accounts, model.primary?.calendarId) ?? CasyStrings.primaryChoose,
                             chevron: true)
                     }
                     .buttonStyle(.cardRow)
@@ -563,8 +565,8 @@ func primaryName(_ connections: [CalendarConnection], _ primaryId: String?) -> S
     return connections.lazy.flatMap(\.calendar_sources).first { $0.id == primaryId }?.name
 }
 
-/// Primær kalender: where agreed events go. Choosing the first is one tap;
-/// changing it, or choosing none, asks first, since events already added
+/// Primær kalender: where agreed events go, or to be asked each time (#338).
+/// Choosing the first is one tap; changing it, or going back to being asked, asks first, since events already added
 /// stay behind in the old one.
 struct PrimaryCalendarScreen: View {
     private let model = CalendarsModel.shared
@@ -584,20 +586,19 @@ struct PrimaryCalendarScreen: View {
         let primaryId = model.primary?.calendarId
         let current = primaryName(connections, primaryId) ?? ""
         List {
+            // None chosen is asking each time (#338).
+            Section {
+                ListPickRow(
+                    CasyStrings.primaryNone,
+                    isSelected: model.primaryKnown && (asking.map { $0.calendarId } ?? primaryId) == nil
+                ) { choose(nil) }
+            }
             ForEach(calendarChoices(connections, primaryId: primaryId)) { group in
                 Section(group.account) {
                     ForEach(group.calendars) { c in
                         ListPickRow(c.name, isSelected: (asking.map { $0.calendarId } ?? primaryId) == c.id) {
                             choose(c.id)
                         }
-                    }
-                }
-            }
-            // Choosing none only means something once one is chosen.
-            if primaryId != nil {
-                Section {
-                    ListPickRow(CasyStrings.primaryNone, isSelected: asking != nil && asking?.calendarId == nil) {
-                        choose(nil)
                     }
                 }
             }

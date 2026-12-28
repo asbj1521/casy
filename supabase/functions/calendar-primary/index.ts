@@ -6,7 +6,8 @@
  *
  * - get:      your current choice
  * - set:      { calendarId } makes that calendar primary; { calendarId: null }
- *             clears the choice (and with it "Add automatically")
+ *             clears the choice (and with it "Add automatically"): the app
+ *             then asks which calendar each time (#338)
  * - auto-add: { autoAdd } switches adding automatically on or off; needs a
  *             primary calendar first
  *
@@ -20,7 +21,7 @@
  * checks ownership again.
  */
 import { requireCaller } from "../_shared/auth.ts";
-import { catchUpWrites } from "../_shared/calendarWrites.ts";
+import { catchUpWrites, requireWritableCalendar } from "../_shared/calendarWrites.ts";
 import { afterResponse, HttpError, serve } from "../_shared/http.ts";
 import { langOf } from "../_shared/i18n.ts";
 import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
@@ -53,16 +54,7 @@ serve("calendar-primary", async (req, body) => {
         break;
       }
       if (typeof calendarId !== "string") throw new HttpError(400, "calendarId is required");
-      const { data: source, error: lookupErr } = await db
-        .from("calendar_sources")
-        .select("id, writable, calendar_connections!inner(profile_id, status)")
-        .eq("id", calendarId)
-        .eq("calendar_connections.profile_id", profileId)
-        .eq("calendar_connections.status", "connected")
-        .maybeSingle();
-      if (lookupErr) throw lookupErr;
-      if (!source) throw new HttpError(404, "Calendar not found");
-      if (!source.writable) throw new HttpError(400, "We can't add events to that calendar.");
+      await requireWritableCalendar(db, profileId, calendarId);
       // Changing calendars keeps "Add automatically" as it was; a first
       // choice starts with it off.
       const { error } = await db.from("primary_calendars").upsert(
@@ -76,13 +68,14 @@ serve("calendar-primary", async (req, body) => {
       );
       if (error) throw error;
       // Anything still waiting to be added goes to the new calendar; what is
-      // already added stays where it is.
+      // already added stays where it is, and so does one picked for its event alone (#338).
       const { error: moveErr } = await db
         .from("calendar_event_writes")
         .update({ source_id: calendarId, attempts: 0, last_error: null })
         .eq("profile_id", profileId)
         .eq("wanted", true)
-        .eq("added", false);
+        .eq("added", false)
+        .eq("chosen", false);
       if (moveErr) throw moveErr;
       break;
     }

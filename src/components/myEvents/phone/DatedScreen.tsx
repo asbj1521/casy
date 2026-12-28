@@ -3,14 +3,13 @@ import { CalendarX, LogOut } from "lucide-react";
 
 import { answerDate } from "@/api/events";
 import AddToCalendar from "@/components/AddToCalendar";
-import BlindDetails from "@/components/blind/BlindDetails";
+import EventDetails from "@/components/myEvents/EventDetails";
 import EventImpactDetails from "@/components/myEvents/EventImpactDetails";
 import { EdgeWarnings, ExitConfirm } from "@/components/myEvents/parts";
 import DateTile from "@/components/myEvents/phone/DateTile";
 import DaySlice from "@/components/myEvents/phone/DaySlice";
 import EventScreen from "@/components/myEvents/phone/EventScreen";
 import PeopleRow from "@/components/myEvents/phone/PeopleRow";
-import PlaceNote from "@/components/myEvents/PlaceNote";
 import ReportEventButton from "@/components/safety/ReportEventButton";
 import YourTime from "@/components/time/YourTime";
 import ConfirmPanel from "@/components/ui/ConfirmPanel";
@@ -32,7 +31,7 @@ import { runsEvent } from "@/lib/vote";
  * first, moving it for everyone, #74), report it, cancel or leave. Its one
  * main action, pinned along the bottom, puts it in your calendar.
  * A blind date (#311) nobody suggested: anyone on it writes what and where
- * (BlindDetails), and there is nobody to report for it.
+ * (EventDetails), and there is nobody to report for it.
  */
 export default function DatedScreen({
   event,
@@ -56,7 +55,7 @@ export default function DatedScreen({
       : formatEventDate(event.settings.kind, event.currentDate, lang);
 
   return (
-    <EventScreen action={<AddToCalendar event={event} flow />}>
+    <EventScreen action={<AddToCalendar event={event} />}>
       <div className="mt-2 flex items-center gap-4">
         <DateTile start={start} size="hero" />
         <div className="min-w-0">
@@ -90,11 +89,7 @@ export default function DatedScreen({
       </div>
 
       <EdgeWarnings event={event} className="mt-4" />
-      {blind ? (
-        <BlindDetails event={event} />
-      ) : (
-        <PlaceNote event={event} readOnly className="mt-4" />
-      )}
+      <EventDetails event={event} />
       <EventImpactDetails event={event} className="mt-4" />
 
       {backOut.error && (

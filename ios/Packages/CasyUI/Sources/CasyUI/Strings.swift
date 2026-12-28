@@ -606,6 +606,10 @@ public enum CasyStrings {
     public static func reportTargetEvent(_ title: String) -> String { String(format: text("report.targetEvent"), title) }
     public static var eventPlace: String { text("eventDetails.place") }
     public static var eventNote: String { text("eventDetails.note") }
+    public static var eventOpenMaps: String { text("eventDetails.openMaps") }
+    public static var eventsSaveShortcut: String { text("events.saveShortcut") }
+    public static var eventsSavedShortcut: String { text("events.savedShortcut") }
+    public static var eventsShowOlder: String { text("events.showOlder") }
     public static var addToCalendar: String { text("addToCalendar.button") }
     public static func addToCalendarGoesInto(_ name: String) -> String { String(format: text("addToCalendar.goesInto"), name) }
     public static var addToCalendarGoesIntoFallback: String { text("addToCalendar.goesIntoFallback") }
@@ -620,7 +624,8 @@ public enum CasyStrings {
     public static var addToCalendarGone: String { text("addToCalendar.gone") }
     public static var addToCalendarAddAgain: String { text("addToCalendar.addAgain") }
     public static var addToCalendarChooseTitle: String { text("addToCalendar.chooseTitle") }
-    public static var addToCalendarChooseHelp: String { text("addToCalendar.chooseHelp") }
+    public static var addToCalendarAlways: String { text("addToCalendar.always") }
+    public static var addToCalendarAlwaysHelp: String { text("addToCalendar.alwaysHelp") }
     public static var addToCalendarUseAndAdd: String { text("addToCalendar.useAndAdd") }
     public static var addToCalendarDownloadInstead: String { text("addToCalendar.downloadInstead") }
     public static var addToCalendarFailed: String { text("addToCalendar.failed") }
@@ -761,6 +766,7 @@ public enum CasyStrings {
     public static func shortcutsRemoveTime(_ n: Int) -> String { String(format: text("shortcuts.removeTime"), n) }
     public static var shortcutsAnyTime: String { text("shortcuts.anyTime") }
     public static var shortcutsLoadFailed: String { text("shortcuts.loadFailed") }
+    public static func shortcutsFull(_ most: Int) -> String { String(format: text("shortcuts.full"), most) }
     public static var shortcutsSaveFailed: String { text("shortcuts.saveFailed") }
     public static var shortcutsDeleteFailed: String { text("shortcuts.deleteFailed") }
     public static var planWhenLabel: String { text("plan.when.label") }

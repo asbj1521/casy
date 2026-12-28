@@ -7,7 +7,7 @@
 
 import Foundation
 
-public let maxShortcuts = 6
+public let maxShortcuts = 12
 public let maxShortcutName = 40
 public let maxShortcutTimes = 3
 
@@ -87,6 +87,29 @@ public func shortcutPlan(_ settings: SchedulerSettings, _ extras: EventExtras, t
             anyTime: first.anyTime, durationMinutes: first.durationMinutes, dows: settings.dows, days: settings.days,
             startDow: settings.startDow),
         times: Array(times.prefix(maxShortcutTimes)), extras: extras)
+}
+
+/// An event as the start of a genvej (#341): what it was and when, to look over and save.
+/// Not who it was for, nor its place and note, which were about that one time. What its
+/// settings leave out (a blind date's hour) is read off the date it is on.
+public func shortcutStart(_ event: SuggestedEvent, onto base: SchedulerSettings) -> (
+    name: String, settings: SchedulerSettings, extras: EventExtras
+) {
+    var s = planFromVote(event.settings, invited: [], group: [], onto: base).sched
+    if event.settings.kind == .single, let date = event.currentDate, let start = parseInstant(date.start),
+        let end = parseInstant(date.end)
+    {
+        let zone = event.settings.timeZone ?? appTimeZone
+        if event.settings.startHour == nil {
+            s.startHour = Double((start - startOfDay(start, zone)) / 60_000) / 60
+        }
+        if event.settings.durationMinutes == nil, end > start { s.durationMinutes = Int((end - start) / 60_000) }
+    }
+    var extras = EventExtras.defaults
+    if event.candidates.count > 1 { extras.dateCount = min(5, event.candidates.count) }
+    // A blind date nobody has named is called what its group is.
+    let title = event.blind.map { $0.named } == false ? "" : event.title
+    return (String(title.prefix(maxShortcutName)), s, extras)
 }
 
 // MARK: - Reading what the server stores

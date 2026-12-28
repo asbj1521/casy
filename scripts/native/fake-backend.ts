@@ -223,6 +223,12 @@ createServer((request, response) => {
         gone?: boolean;
         /** The Biograf vote's dates have all passed (#339). */
         ranOut?: boolean;
+        /** No primary calendar: asked which one each time (#338). */
+        primary?: "none";
+        /** Freja has written where the run is, and a note (#340). */
+        placed?: boolean;
+        /** This many genveje already (#341). */
+        presets?: number;
         /** "off": the groups have no blind dates (#311). */
         blind?: "asking" | "on" | "in" | "off";
       };
@@ -264,6 +270,21 @@ createServer((request, response) => {
       if (seed.outdated) backend.world.minAppVersion = "999.0.0";
       if (seed.entries) backend.world.entries = seed.entries;
       if (seed.noPhone) backend.world.noPhone = seed.noPhone;
+      if (seed.primary) backend.world.primary = null;
+      const run = backend.world.events.find((e) => e.id === "ev-run");
+      if (seed.placed && run) {
+        run.place = "Fælledparken, indgangen ved Trianglen";
+        run.note = "Vi mødes ved løveporten. Tag vand med, og sig til, hvis du bliver forsinket.";
+      }
+      for (let i = 1; i <= (seed.presets ?? 0); i++) {
+        backend.world.presets.push({
+          id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+          name: `Padel ${i}`,
+          plan: { v: 1, settings: {}, times: [], extras: {} },
+          updatedAt: "2026-10-01T08:00:00.000Z",
+          pictureUrl: null,
+        });
+      }
       // Nor invited to any, so the home page leads on to making one.
       if (seed.groups) backend.world.invitations = [];
       const cinema = backend.world.events.find((e) => e.id === "ev-cinema");

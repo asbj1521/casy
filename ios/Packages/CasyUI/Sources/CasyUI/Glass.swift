@@ -31,6 +31,18 @@ extension View {
             safeAreaInset(edge: .top, spacing: 0) { bar().background(Theme.background.color) }
         }
     }
+
+    /// The same along the bottom, for a button with a line of words under it:
+    /// rows scrolling behind it are softened, so the words can be read.
+    @ViewBuilder
+    public func casyBottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            safeAreaBar(edge: .bottom) { bar() }
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            safeAreaInset(edge: .bottom) { bar().background(Theme.background.color) }
+        }
+    }
 }
 
 extension View {

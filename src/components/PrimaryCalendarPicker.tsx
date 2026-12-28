@@ -24,8 +24,8 @@ import { primaryName, primaryOptions } from "@/lib/primaryCalendar";
  * listing them with a tick, as Planlæg's group picker does; a computer keeps
  * its drop-down.
  *
- * Choosing the first calendar is one step. Changing it afterwards (or
- * choosing none) asks first, because events already added stay behind in
+ * None chosen is "ask me each time" (#338). Choosing the first calendar is one
+ * step. Changing it afterwards (or going back to being asked) asks first, because events already added stay behind in
  * the old calendar.
  */
 export default function PrimaryCalendarPicker({
@@ -110,7 +110,7 @@ export default function PrimaryCalendarPicker({
           )}
         </span>
         <span className="min-w-0 truncate text-[0.9375rem] text-muted-foreground">
-          {currentName ?? words.choose}
+          {primaryId ? (currentName ?? words.choose) : words.noneOption}
         </span>
         {busy ? (
           <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
@@ -130,8 +130,18 @@ export default function PrimaryCalendarPicker({
         doneLabel={t.common.done}
         busy={busy}
       >
-        {groups.map((group, i) => (
-          <ListGroup key={group.account} title={group.account} className={i === 0 ? "mt-0" : ""}>
+        {/* None chosen is asking each time (#338). */}
+        <ListGroup className="mt-0">
+          <ListPickRow
+            type="radio"
+            name="primary-calendar"
+            checked={!chosen}
+            onChange={() => choose("")}
+            label={words.noneOption}
+          />
+        </ListGroup>
+        {groups.map((group) => (
+          <ListGroup key={group.account} title={group.account}>
             {group.calendars.map((c) => (
               <ListPickRow
                 key={c.id}
@@ -144,18 +154,6 @@ export default function PrimaryCalendarPicker({
             ))}
           </ListGroup>
         ))}
-        {/* Choosing none only means something once one is chosen. */}
-        {primaryId && (
-          <ListGroup>
-            <ListPickRow
-              type="radio"
-              name="primary-calendar"
-              checked={asking?.calendarId === null}
-              onChange={() => choose("")}
-              label={words.noneOption}
-            />
-          </ListGroup>
-        )}
         {confirm}
         {error && !asking && (
           <Notice tone="error" bare className="mt-2">

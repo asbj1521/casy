@@ -4,10 +4,10 @@ import CasyUI
 import SwiftUI
 
 /// Tilføj til min kalender (#199), the bottom of an agreed event's screen, as
-/// the web's AddToCalendar `flow`: with a primary calendar, straight into it;
-/// without one but with a calendar Casy may write to, it asks which (that
-/// becomes the primary); with none, a calendar file to open. Once in, it says
-/// where; if the last sync found it deleted by hand, it offers it again.
+/// the web's AddToCalendar: with a primary calendar, straight into it; without
+/// one but with a calendar Casy may write to, it asks which each time (#338),
+/// for this event alone unless "Brug altid den her" is on, which makes it the
+/// primary; with none, a calendar file to open. Once in, it says where; if the last sync found it deleted by hand, it offers it again.
 struct AddToCalendar: View {
     let event: SuggestedEvent
 
@@ -37,9 +37,9 @@ struct AddToCalendar: View {
         .padding(.bottom, 8)
         .task { await loadCalendars() }
         .sheet(isPresented: $choosing) {
-            ChooseCalendarSheet(options: options) { calendarId in
+            ChooseCalendarSheet(options: options) { calendarId, always in
                 choosing = false
-                add(choosing: calendarId)
+                add(choosing: calendarId, always: always)
             } download: {
                 choosing = false
                 download()
@@ -58,7 +58,9 @@ struct AddToCalendar: View {
                 // The web's: lucide check (20) in emerald 600, then the words.
                 HStack(spacing: 8) {
                     LucideIcon("check", size: 20).foregroundStyle(Theme.emerald600.color)
-                    Text(primaryLabel.map(CasyStrings.addToCalendarAdded) ?? CasyStrings.addToCalendarAddedFallback)
+                    Text(
+                        primaryName(connections, event.myCalendar?.calendarId).map(CasyStrings.addToCalendarAdded)
+                            ?? CasyStrings.addToCalendarAddedFallback)
                 }
             }
             .disabled(true)
@@ -136,14 +138,14 @@ struct AddToCalendar: View {
         }
     }
 
-    private func add(choosing calendarId: String? = nil) {
+    private func add(choosing calendarId: String? = nil, always: Bool = false) {
         adding = true
         failure = nil
         Task {
             defer { adding = false }
             do {
-                try await model.addToCalendar(event.id, choosing: calendarId)
-                if calendarId != nil { await loadCalendars() }
+                try await model.addToCalendar(event.id, choosing: calendarId, always: always)
+                if always { await loadCalendars() }
             } catch {
                 failure = error.localizedDescription
             }
@@ -169,23 +171,21 @@ struct AddToCalendar: View {
     }
 }
 
-/// Which calendar agreed events go into: the choice becomes the primary calendar.
-/// Without `download` (a trip, #202), no calendar file is offered instead.
+/// Which calendar an event goes into (#338): this one alone, or with "Brug altid den her"
+/// every one after it, as the primary calendar. Without `download` (a trip, #202), no calendar file is offered instead.
 struct ChooseCalendarSheet: View {
     let options: [CalendarChoices]
-    let choose: (String) -> Void
+    /// The calendar, and whether it is always to be used.
+    let choose: (String, Bool) -> Void
     var download: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: String?
+    @State private var always = false
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                } footer: {
-                    Text(CasyStrings.addToCalendarChooseHelp)
-                }
                 ForEach(options) { group in
                     Section(group.account) {
                         ForEach(group.calendars) { c in
@@ -193,11 +193,18 @@ struct ChooseCalendarSheet: View {
                         }
                     }
                 }
+                Section {
+                    Toggle(CasyStrings.addToCalendarAlways, isOn: $always)
+                        .tint(Theme.primary.color)
+                        .accessibilityIdentifier("calendar.always")
+                } footer: {
+                    Text(CasyStrings.addToCalendarAlwaysHelp)
+                }
             }
             .casySheetBar(CasyStrings.addToCalendarChooseTitle, close: CasyStrings.cancel) { dismiss() }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
-                    FlowButton(action: { if let chosen { choose(chosen) } }) {
+                    FlowButton(action: { if let chosen { choose(chosen, always) } }) {
                         Text(CasyStrings.addToCalendarUseAndAdd)
                     }
                     .disabled(chosen == nil)

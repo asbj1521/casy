@@ -98,15 +98,16 @@ final class BlindDateUITests: XCTestCase {
         XCTAssertTrue(says(app, "Jonas").exists)
         sleep(1)
         shot("blind-event")
-        let what = app.buttons["dated.what"]
-        what.tap()
-        let field = app.textFields["blindEdit.field"]
+        // It lies under the pinned button until the page is scrolled.
+        app.swipeUp()
+        app.buttons["event.what"].tap()
+        let field = app.textFields["eventEdit.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Bowling")
         shot("blind-edit")
-        app.buttons["blindEdit.save"].tap()
-        XCTAssertTrue(app.buttons["blindEdit.save"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["dated.what"].label.contains("Bowling"), app.buttons["dated.what"].label)
+        app.buttons["eventEdit.save"].tap()
+        XCTAssertTrue(app.buttons["eventEdit.save"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["event.what"].label.contains("Bowling"), app.buttons["event.what"].label)
         let out = app.buttons["dated.exit"]
         for _ in 0..<3 where !out.isHittable { app.swipeUp() }
         XCTAssertTrue(out.label.contains("Jeg kan ikke alligevel"), out.label)

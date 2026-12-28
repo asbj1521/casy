@@ -656,11 +656,7 @@ export const en: Messages = {
   eventDetails: {
     place: "Place",
     note: "Note",
-    edit: "Edit place and note",
-    add: "Add a place or note",
-    save: "Save",
-    saving: "Saving…",
-    cancel: "Cancel",
+    openMaps: "Open in Maps",
   },
   groupSwitcher: {
     select: "Select group",
@@ -1740,9 +1736,10 @@ export const en: Messages = {
       "We couldn't add it to the phone's calendar yet, and will try again next time the app opens.",
     gone: "It's no longer in your calendar.",
     addAgain: "Add it again",
-    chooseTitle: "Which calendar should we add events to?",
-    chooseHelp: "It becomes your primary calendar. You can change it under Connected calendars.",
-    useAndAdd: "Use it and add",
+    chooseTitle: "Which calendar should it go into?",
+    always: "Always use this one",
+    alwaysHelp: "Then we won't ask next time. You can change it under Connected calendars.",
+    useAndAdd: "Add",
     downloadInstead: "Download a calendar file instead",
   },
   primaryCalendar: {
@@ -1757,13 +1754,13 @@ export const en: Messages = {
       "We're checking which of your Apple calendars we may add events to. Press Sync now, or wait up to an hour.",
     selectLabel: "Choose primary calendar",
     choose: "Choose a calendar",
-    noneOption: "None (we add nothing to your calendars)",
+    noneOption: "Ask me each time",
     confirmChange: (name: string, current: string) =>
       `Make ${name} your primary calendar? New events go into ${name}. Events already added to ${current} stay where they are.`,
     confirmClear: (current: string) =>
-      `Stop using ${current} as your primary calendar? We then add no events to your calendars. Events already added stay.`,
+      `Choose a calendar each time? Then we won't add anything automatically. Events already added to ${current} stay where they are.`,
     yesChange: "Yes, change",
-    yesStop: "Yes, stop",
+    yesStop: "Yes, ask me",
     autoAdd: "Add automatically",
     autoAddHelp:
       "When everyone has accepted an event, we add it to your primary calendar straight away.",

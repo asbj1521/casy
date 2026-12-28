@@ -90,9 +90,10 @@ export interface SuggestedEvent {
    * the last sync found). Null or missing: Casy hasn't been asked to.
    */
   myCalendar?:
-    | { state: "added" }
+    /** `calendarId`: which of your calendars, as each event may have its own (#338). */
+    | { state: "added"; calendarId?: string | null }
     /** `onPhone`: the calendar is on a phone, whose app adds it when it runs (#105). */
-    | { state: "adding"; error: string | null; onPhone?: boolean }
+    | { state: "adding"; error: string | null; onPhone?: boolean; calendarId?: string | null }
     | { state: "gone" }
     | null;
   /**
@@ -322,9 +323,12 @@ export async function leaveEvent(proposalId: string): Promise<{ events: Suggeste
  * answer, so a failure (with its reason) comes back as an error; Casy then
  * keeps trying on its own every hour.
  */
-export async function addToMyCalendar(proposalId: string): Promise<{ events: SuggestedEvent[] }> {
+export async function addToMyCalendar(
+  proposalId: string,
+  calendarId: string | null = null,
+): Promise<{ events: SuggestedEvent[] }> {
   return await eventsCall(
-    { action: "add-to-calendar", proposalId },
+    { action: "add-to-calendar", proposalId, ...(calendarId ? { calendarId } : {}) },
     currentMessages().api.addToCalendar,
   );
 }
