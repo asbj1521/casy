@@ -12,7 +12,7 @@ import type { MyData } from "@/api/account";
 import type { AdminOverview, AdminReport } from "@/api/admin";
 import type { BlindDate } from "@/api/blindDates";
 import type { CalendarConnectionStatus } from "@/api/calendars";
-import type { EventResponse, SuggestedEvent } from "@/api/events";
+import type { EventResponse, SuggestedEvent, EventAsk } from "@/api/events";
 import type { FoundPerson, Friend, Group, GroupBusy, Invitation } from "@/api/groups";
 import type { BlockedPerson } from "@/api/safety";
 import type { OverviewBlock, OverviewCalendar } from "@/lib/calendarOverview";
@@ -651,6 +651,8 @@ export interface World {
   events: SuggestedEvent[];
   /** Blind dates (#311) Mia is asked about; none until a test adds one (addBlindDate). */
   blindDates: BlindDate[];
+  /** Events whose date is set that Mia is asked to (#342); none until a test adds one (addEventAsk). */
+  asks: EventAsk[];
   /** Bumped on every change, so the live-update pulse moves like the real one. */
   version: number;
   /** The oldest app release Casy still works with (#143); none unless a test sets one. */
@@ -716,6 +718,7 @@ export function makeWorld(options: WorldOptions): World {
     invitations: invitations(),
     events: withGroups ? events() : [],
     blindDates: [],
+    asks: [],
     version: 1,
   };
 }
@@ -776,6 +779,58 @@ export function blindEvent(people: Person[]): SuggestedEvent {
     invitees: people.map((p) => invitee(p, "accepted")),
     myCalendar: null,
   };
+}
+
+/** Sara asks Mia to a dinner in Fredagsbar on Friday 16 October that is agreed without her (#342). */
+export function addEventAsk(world: World): void {
+  world.asks.push({
+    id: "ev-asked",
+    group: { id: "g-friday", name: "Fredagsbar" },
+    title: "Middag",
+    place: "Mikkeller Bar",
+    note: null,
+    settings: { kind: "single", durationMinutes: 180, startHour: 19 },
+    start: cph("2026-10-16", "19:00"),
+    end: cph("2026-10-16", "22:00"),
+    askedBy: PEOPLE.sara.name,
+    people: [PEOPLE.jonas, PEOPLE.sara].map((p) => ({
+      profileId: p.id,
+      name: p.name,
+      avatarUrl: null,
+    })),
+  });
+}
+
+/** What an ask becomes with a yes: an event of Mia's too, her no of no consequence to its date. */
+export function askedEvent(ask: EventAsk): SuggestedEvent {
+  return {
+    id: ask.id,
+    group: ask.group,
+    title: ask.title,
+    place: ask.place,
+    note: ask.note,
+    settings: {
+      ...ask.settings,
+      people: { members: [...ask.people.map((p) => p.profileId), ME.id], optional: [ME.id] },
+    } as SuggestedEvent["settings"],
+    status: "scheduled",
+    mode: "vote",
+    answerBy: null,
+    createdBy: { id: PEOPLE.sara.id, name: PEOPLE.sara.name, isYou: false },
+    createdAt: "2026-10-05T07:00:00.000Z",
+    updatedAt: "2026-10-07T08:00:00.000Z",
+    currentDate: { id: "d-asked-1", start: ask.start, end: ask.end },
+    declinedDates: [],
+    candidates: [],
+    invitees: [ME, PEOPLE.jonas, PEOPLE.sara].map((p) => invitee(p, "accepted")),
+    myCalendar: null,
+  };
+}
+
+/** Emil isn't on the agreed Julefrokost: he can be asked (#342). */
+export function leaveEmilOut(world: World): void {
+  const party = world.events.find((e) => e.id === "ev-party")!;
+  party.invitees = party.invitees.filter((i) => i.profileId !== PEOPLE.emil.id);
 }
 
 /** Mia's own blocks between two instants, for My calendar. */
@@ -936,6 +991,8 @@ export function myData(world: World): MyData {
     safety: { blocked: world.blocked.length, reportsSent: world.reports.length },
     friends: { count: world.friends.length },
     blindDates: { count: world.blindDates.length },
+    eventAsks: { count: world.asks.length },
+    eventClashes: { count: world.events.filter((e) => e.clash).length },
     calendarShares: {
       sharing: world.friends.filter((f) => f.share === "on").length,
       asked: world.friends.filter((f) => f.share === "asked").length,

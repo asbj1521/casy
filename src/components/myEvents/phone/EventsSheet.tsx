@@ -15,9 +15,11 @@ import Notice from "@/components/ui/Notice";
 import { PUSH, pushTransition } from "@/components/ui/push";
 import { useSignedInUser } from "@/context/auth";
 import { useBlindDates } from "@/hooks/useBlindDates";
+import { useEventAsks } from "@/hooks/useEventAsks";
 import { useT } from "@/i18n/lang";
 import { BLIND_JOIN } from "@/lib/blindDates";
 import { dayParam } from "@/lib/dayView";
+import { askedEvent } from "@/lib/eventAsks";
 import { phoneEventGroups } from "@/lib/myEvents";
 
 /** What the home page's address says of the sheet, kept with each step. */
@@ -36,7 +38,9 @@ interface SheetState {
  * agreed event's screen is DatedScreen, a vote's VoteScreen; a vote to
  * answer goes straight to answering it, over the day view. A blind date that
  * is on without you (#311) is pushed too, at `?events=blind:<id>`
- * (BlindJoinScreen), and becomes the event's own screen with a yes.
+ * (BlindJoinScreen), and becomes the event's own screen with a yes. An event
+ * whose date is set that you are asked to (#342) is its own screen from the
+ * start, with the question at the bottom.
  */
 export default function EventsSheet({
   open,
@@ -51,7 +55,7 @@ export default function EventsSheet({
   origin?: RefObject<HTMLElement | null>;
   /** Open already as the home page appears: shown in place (BottomSheet). */
   arrived?: boolean;
-  /** You joined a blind date, now this event of yours: no news to say over the month. */
+  /** You joined a blind date or an event you were asked to, now yours: no news to say over the month. */
   onJoined: (eventId: string) => void;
 }) {
   const t = useT();
@@ -61,6 +65,7 @@ export default function EventsSheet({
   const userId = useSignedInUser().id;
   const { data: events, isPending, isError } = useQuery(eventsQuery(userId));
   const blindDates = useBlindDates();
+  const asks = useEventAsks();
   const key = new URLSearchParams(location.search).get("events") ?? "";
   const state = (location.state as SheetState | null) ?? {};
   const depth = state.sheetDepth ?? 0;
@@ -98,6 +103,9 @@ export default function EventsSheet({
 
   const joinable = blindDates.joinable.find((b) => BLIND_JOIN + b.id === key);
 
+  // Asked to it: until a yes has made it one of yours.
+  const ask = staged ? undefined : asks.find((a) => a.id === key);
+
   let screen: { title: string; body: ReactNode };
   if (joinable) {
     screen = {
@@ -109,6 +117,18 @@ export default function EventsSheet({
     screen = {
       title: staged.event.group.name,
       body: <DatedScreen event={staged.event} onOpenDay={openDay} />,
+    };
+  } else if (ask) {
+    screen = {
+      title: ask.group.name,
+      body: (
+        <DatedScreen
+          event={askedEvent(ask)}
+          ask={ask}
+          onAnswered={(yes) => (yes ? onJoined(ask.id) : back())}
+          onOpenDay={openDay}
+        />
+      ),
     };
   } else if (staged?.stage === "voting" || staged?.stage === "toSwipe") {
     screen = {
@@ -134,6 +154,7 @@ export default function EventsSheet({
             <EventRowsPage
               events={events}
               joinable={blindDates.joinable}
+              asks={asks}
               onAnswer={answer}
               onOpen={openEvent}
               onJoin={(id) => openEvent(BLIND_JOIN + id)}
@@ -143,7 +164,8 @@ export default function EventsSheet({
       ),
     };
   }
-  const inEvent = staged !== undefined || joinable !== undefined;
+  const asking = joinable !== undefined || ask !== undefined;
+  const inEvent = staged !== undefined || asking;
 
   return (
     <BottomSheet
@@ -151,7 +173,7 @@ export default function EventsSheet({
       onClose={onClose}
       title={screen.title}
       // Nothing is done yet while it asks.
-      doneLabel={joinable ? t.invite.close : t.swipe.done}
+      doneLabel={asking ? t.invite.close : t.swipe.done}
       origin={origin}
       arrived={arrived}
       stacked

@@ -11,6 +11,7 @@
 import { CONSENT_STILL_GOOD } from "./aiAccess.ts";
 import type { Caller } from "./auth.ts";
 import { saysYes } from "./blindDates.ts";
+import { storedSpans } from "./clashes.ts";
 import { readPages } from "./pages.ts";
 import { type Share, shareFor, type ShareRow, shareRowsOf, sharesOf } from "./calendarShares.ts";
 import { danishDay } from "./planAi.ts";
@@ -138,6 +139,10 @@ export interface MyData {
   ruleNudges: { count: number };
   /** Blind dates (#311) you are asked about right now: how many. What you answered is only in the download. */
   blindDates: { count: number };
+  /** Events whose date is set that somebody asked you to (#342), and that you haven't said yes to. */
+  eventAsks: { count: number };
+  /** Events to come that we compare with your calendar for something new (#343). */
+  eventClashes: { count: number };
   /** Why you couldn't make a date (#66), told to whoever suggested it. Missing from an older function. */
   declineReasons: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */
@@ -186,6 +191,19 @@ interface BlindRow {
   blind_id: string;
   answer: string | null;
   blind_dates: { starts_at: string; friend_groups: { name: string } };
+}
+
+interface AskRow {
+  asked_at: string;
+  declined_at: string | null;
+  event_proposal_dates: { starts_at: string; event_proposals: { title: string } };
+}
+
+interface ClashRow {
+  seen: unknown;
+  told_at: string | null;
+  kept_at: string | null;
+  event_proposal_dates: { event_proposals: { title: string } };
 }
 
 interface QuietRow {
@@ -247,6 +265,15 @@ export interface MyDataExport extends MyData {
   blindDatesSaved: { group: string; date: string; answer: "yes" | "no" | null }[];
   /** How many in a row you have left unanswered, by group: after three they come without a notification. */
   blindDatesUnanswered: { group: string; count: number }[];
+  /** The events you were asked to (#342), and whether you said no. */
+  eventAsksSaved: { event: string; date: string; askedAt: string; saidNo: boolean }[];
+  /** When you were busy during an event as its date was set (#343), and whether you were told of more. */
+  eventClashesSaved: {
+    event: string;
+    busy: { start: string; end: string }[];
+    toldAt: string | null;
+    stillComing: boolean;
+  }[];
   /** Your available windows (#66), as the app keeps them. */
   availableWindowsSaved: AvailableWindow[];
   /** Why you couldn't make a date (#66): for which event, and what you said. */
@@ -451,6 +478,8 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ruleAnswers,
     ruleNudges,
     blindDates,
+    eventAsks,
+    eventClashes,
     blockedCount,
     reportsCount,
     friendsCount,
@@ -535,6 +564,8 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     count(db.from("event_rule_answers").select("question", head).eq("profile_id", me)),
     count(db.from("rule_nudges").select("group_id", head).eq("profile_id", me)),
     count(db.from("blind_date_people").select("blind_id", head).eq("profile_id", me)),
+    count(db.from("event_asks").select("date_id", head).eq("profile_id", me)),
+    count(db.from("event_clashes").select("date_id", head).eq("profile_id", me)),
     count(db.from("blocked_people").select("blocked_id", head).eq("blocker_id", me)),
     count(db.from("content_reports").select("id", head).eq("reporter_id", me)),
     count(db.from("friends").select("friend_id", head).eq("profile_id", me)),
@@ -629,6 +660,8 @@ export async function readMyData(db: Db, caller: Caller, now = new Date()): Prom
     ruleAnswers: { count: ruleAnswers },
     ruleNudges: { count: ruleNudges },
     blindDates: { count: blindDates },
+    eventAsks: { count: eventAsks },
+    eventClashes: { count: eventClashes },
     safety: { blocked: blockedCount, reportsSent: reportsCount },
     friends: { count: friendsCount },
     // Yesterday's is deleted during the night: until then it isn't today's.
@@ -824,7 +857,7 @@ export async function exportMyData(
     .select("told_at, group_members!inner(friend_groups!inner(name))")
     .eq("profile_id", caller.id);
   if (nudgesError) throw nudgesError;
-  const [blind, quiet] = await Promise.all([
+  const [blind, quiet, asks, clashes] = await Promise.all([
     db
       .from("blind_date_people")
       .select("blind_id, answer, blind_dates!inner(starts_at, friend_groups!inner(name))")
@@ -834,9 +867,21 @@ export async function exportMyData(
       .select("missed, group_members!inner(friend_groups!inner(name))")
       .eq("profile_id", caller.id)
       .gt("missed", 0),
+    db
+      .from("event_asks")
+      .select(
+        "asked_at, declined_at, event_proposal_dates!inner(starts_at, event_proposals!inner(title))",
+      )
+      .eq("profile_id", caller.id),
+    db
+      .from("event_clashes")
+      .select("seen, told_at, kept_at, event_proposal_dates!inner(event_proposals!inner(title))")
+      .eq("profile_id", caller.id),
   ]);
   if (blind.error) throw blind.error;
   if (quiet.error) throw quiet.error;
+  if (asks.error) throw asks.error;
+  if (clashes.error) throw clashes.error;
   return {
     ...data,
     exportedAt: now.toISOString(),
@@ -867,6 +912,21 @@ export async function exportMyData(
     blindDatesUnanswered: (quiet.data as unknown as QuietRow[]).map((q) => ({
       group: q.group_members.friend_groups.name,
       count: q.missed,
+    })),
+    eventAsksSaved: (asks.data as unknown as AskRow[]).map((a) => ({
+      event: a.event_proposal_dates.event_proposals.title,
+      date: a.event_proposal_dates.starts_at,
+      askedAt: a.asked_at,
+      saidNo: a.declined_at !== null,
+    })),
+    eventClashesSaved: (clashes.data as unknown as ClashRow[]).map((c) => ({
+      event: c.event_proposal_dates.event_proposals.title,
+      busy: storedSpans(c.seen).map(([start, end]) => ({
+        start: new Date(start).toISOString(),
+        end: new Date(end).toISOString(),
+      })),
+      toldAt: c.told_at,
+      stillComing: c.kept_at !== null,
     })),
     availableWindowsSaved: saved.windows,
     declineReasonsSaved: (reasons as unknown as ReasonRow[]).map((r) => ({

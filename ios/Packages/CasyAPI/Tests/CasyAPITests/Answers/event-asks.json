@@ -1,0 +1,34 @@
+{
+  "asks": [
+    {
+      "id": "ev-asked",
+      "group": {
+        "id": "g-friday",
+        "name": "Fredagsbar"
+      },
+      "title": "Middag",
+      "place": "Mikkeller Bar",
+      "note": null,
+      "settings": {
+        "kind": "single",
+        "durationMinutes": 180,
+        "startHour": 19
+      },
+      "start": "2026-10-16T17:00:00.000Z",
+      "end": "2026-10-16T20:00:00.000Z",
+      "askedBy": "Sara",
+      "people": [
+        {
+          "profileId": "p-jonas",
+          "name": "Jonas",
+          "avatarUrl": null
+        },
+        {
+          "profileId": "p-sara",
+          "name": "Sara",
+          "avatarUrl": null
+        }
+      ]
+    }
+  ]
+}

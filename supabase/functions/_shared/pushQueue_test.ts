@@ -295,3 +295,34 @@ Deno.test("a blind date only goes to a phone whose app has its page", async () =
   );
   assertEquals((await seen[0].json()).url, "/blind/b1");
 });
+
+Deno.test("an ask to an event only goes to a phone whose app has it (#342)", async () => {
+  const key = await newKey();
+  const phone = { profile_id: "p1", environment: "production", lang: "da" };
+  const w = world({
+    queue: [row({ kind: "vote_invited", topic: "ask_in" })],
+    events: {
+      e1: {
+        title: "Grillaften",
+        event_proposal_dates: [
+          {
+            starts_at: "2026-11-14T18:00:00Z",
+            ends_at: "2026-11-14T21:00:00Z",
+            chosen_at: "2026-11-01T10:00:00Z",
+          },
+        ],
+      },
+    },
+    devices: [
+      { ...phone, token: "a".repeat(64), knows_blind: true },
+      { ...phone, token: "b".repeat(64), knows_asks: true },
+    ],
+  });
+  const seen = await withApple(ok, async () => {
+    assertEquals((await drainQueue(fakeDb(w), key)).sent, 1);
+  });
+  assertEquals(
+    seen.map((r) => r.url.split("/").pop()),
+    ["b".repeat(64)],
+  );
+});

@@ -2,7 +2,9 @@
  * Suggested events: suggest a date to your group, answer one suggested to
  * you, cancel one you suggested or change its place and note (edit, #84),
  * leave one someone else suggested, search an open vote again with the members
- * it left out (search-again, #240), and list everything you're part of.
+ * it left out (search-again, #240), ask members to one whose date is set (ask-in,
+ * answered with ask-answer, #342), say you still come though something new clashes
+ * (clash-keep, #343), and list everything you're part of.
  *
  * One function with an `action` in the POST body, the same shape as `groups`.
  * Identity always comes from the caller's verified login (_shared/auth.ts);
@@ -65,6 +67,7 @@ import { encryptionKeyFromEnv } from "../_shared/secretBox.ts";
 import { langOf } from "../_shared/i18n.ts";
 import { readUuid } from "../_shared/presets.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
+import { listAsks } from "./asks.ts";
 import { listEvents } from "./list.ts";
 import { answerRule, tellRuleOwners } from "./ruleNotes.ts";
 import { ruleOf, seriesTimes } from "../_shared/series.ts";
@@ -550,6 +553,61 @@ serve("events", async (req, body) => {
         );
       } catch (scoreError) {
         console.error("events: couldn't score the vote's new dates", scoreError);
+      }
+      return await list();
+    }
+
+    // Members of the group who aren't on an event whose date is set (#342): asked whether
+    // they come, by anyone who is on it. They are no part of it until they say yes.
+    case "ask-in": {
+      const members = parseMemberIds(body.members);
+      if (!members?.length) throw new HttpError(400, "Everyone added must be in the group.");
+      const { data: outcome, error } = await db.rpc("ask_into_event", {
+        p_proposal_id: requireString(body, "proposalId"),
+        p_by: profileId,
+        p_members: members,
+      });
+      if (error) throw error;
+      if (outcome === "not_found") throw new HttpError(404, "That event no longer exists.");
+      if (outcome === "not_invited") {
+        throw new HttpError(403, "You weren't asked about that event.");
+      }
+      if (outcome === "closed") throw new HttpError(409, "That event is no longer going ahead.");
+      if (outcome === "outsider") throw new HttpError(400, "Everyone added must be in the group.");
+      return await list();
+    }
+
+    // The events you are asked to (#342), and your answer to one: a yes makes it yours, into
+    // your calendar as everyone else's; a no moves nothing.
+    case "asks":
+      return { asks: await listAsks(db, profileId, lang) };
+    case "ask-answer": {
+      const proposalId = requireString(body, "proposalId");
+      if (typeof body.yes !== "boolean") throw new HttpError(400, "yes must be true or false");
+      const { data: outcome, error } = await db.rpc("answer_event_ask", {
+        p_proposal_id: proposalId,
+        p_profile_id: profileId,
+        p_yes: body.yes,
+      });
+      if (error) throw error;
+      if (outcome === "gone") throw new HttpError(409, "That event is no longer going ahead.");
+      if (outcome === "joined") {
+        syncCalendarsLater(proposalId);
+        checkRulesLater(proposalId);
+      }
+      return { asks: await listAsks(db, profileId, lang) };
+    }
+
+    // "Jeg kommer stadig" (#343): what is new in your calendar at the same time is fine.
+    case "clash-keep": {
+      const event = await one(requireString(body, "proposalId"));
+      if (event.currentDate) {
+        const { error } = await db
+          .from("event_clashes")
+          .update({ kept_at: new Date().toISOString() })
+          .eq("date_id", event.currentDate.id)
+          .eq("profile_id", profileId);
+        if (error) throw error;
       }
       return await list();
     }

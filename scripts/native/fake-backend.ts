@@ -21,6 +21,8 @@
  * Brætspilsaften, `"outdated"` for none as a calendar is out of date,
  * and `{ ruleAsks: true }` with a question of hers and something she wanted to know (#296),
  * `{ store: "da" | "en", scene: "find" | "agreed" }` for the App Store's pictures (store-world.ts, #202),
+ * `{ asked: true }` with a dinner Mia is asked to, `{ missing: true }` with Emil not on
+ * the Julefrokost, and `{ clash: true }` with something new at the same time as it (#342, #343),
  * `{ blind: "asking" | "on" | "in" }` with a blind date for Fredagsbar (#311),
  * and `{ reasons: true }` with Freja and Oliver unable to make Mia's Biograf, both having said why (#66).
  *
@@ -51,7 +53,16 @@ import process from "node:process";
 import { addReviews } from "../../e2e/adminReviews";
 import { FakeBackend } from "../../e2e/backend";
 import { CORS, session, user } from "../../e2e/session";
-import { addBlindDate, DEFAULT_WORLD, makeWorld, mates, PEOPLE, drawBusy } from "../../e2e/world";
+import {
+  addBlindDate,
+  addEventAsk,
+  leaveEmilOut,
+  DEFAULT_WORLD,
+  makeWorld,
+  mates,
+  PEOPLE,
+  drawBusy,
+} from "../../e2e/world";
 import { makeStoreWorld, type StoreScene } from "./store-world";
 
 const PORT = Number(process.env.PORT ?? 4318);
@@ -229,6 +240,12 @@ createServer((request, response) => {
         placed?: boolean;
         /** This many genveje already (#341). */
         presets?: number;
+        /** A dinner Mia is asked to (#342). */
+        asked?: boolean;
+        /** Emil isn't on the Julefrokost, so he can be asked. */
+        missing?: boolean;
+        /** Something new is at the same time as the Julefrokost (#343). */
+        clash?: boolean;
         /** "off": the groups have no blind dates (#311). */
         blind?: "asking" | "on" | "in" | "off";
       };
@@ -260,6 +277,9 @@ createServer((request, response) => {
       if (seed.busy) backend.world.moreBusy = seed.busy;
       if (seed.blind === "off") for (const g of backend.world.groups) g.blindDates = false;
       else if (seed.blind) addBlindDate(backend.world, seed.blind);
+      if (seed.asked) addEventAsk(backend.world);
+      if (seed.missing) leaveEmilOut(backend.world);
+      if (seed.clash) backend.world.events.find((e) => e.id === "ev-party")!.clash = true;
       if (seed.guessed) backend.world.guessed = seed.guessed;
       if (seed.comesIn) backend.world.comesIn = seed.comesIn;
       if (seed.phones) backend.world.adminConnections = adminPhones();

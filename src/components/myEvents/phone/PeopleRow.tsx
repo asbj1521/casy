@@ -23,7 +23,8 @@ const BADGES = {
  * suggested it first with an orange star, those still to answer greyed.
  * Shows what "Accepteret af alle" and "Du foreslog den" used to say.
  * With `split` (a vote, #258), those still to answer stand apart at the end,
- * after a thin line, so who the vote waits for is seen at a glance.
+ * after a thin line, so who the vote waits for is seen at a glance. So do
+ * those asked to an event once its date was set (`asked`, #342).
  */
 export default function PeopleRow({
   invitees,
@@ -31,6 +32,7 @@ export default function PeopleRow({
   standing,
   optional = [],
   split = false,
+  asked = [],
 }: {
   invitees: EventInvitee[];
   /** Who suggested it; null once they have deleted their account. */
@@ -39,18 +41,20 @@ export default function PeopleRow({
   /** Members whose answer decides nothing (#89), named in a footnote. */
   optional?: string[];
   split?: boolean;
+  asked?: EventInvitee[];
 }) {
   const t = useT();
   const { lang } = useLang();
   // The suggester first, then as the event lists them.
   const waiting = (p: EventInvitee) => split && standing(p) === "waiting";
-  const people = [...invitees].sort(
+  const on = [...invitees].sort(
     (a, b) =>
       Number(waiting(a)) - Number(waiting(b)) ||
       Number(b.profileId === suggesterId) - Number(a.profileId === suggesterId),
   );
+  const people = [...on, ...asked];
   // Where the line goes: before the first still to answer, if anyone has answered.
-  const firstWaiting = people.findIndex(waiting);
+  const apart = asked.length > 0 ? on.length : on.findIndex(waiting);
   const optionalNames = people.filter((p) => optional.includes(p.profileId));
   return (
     <div>
@@ -66,7 +70,7 @@ export default function PeopleRow({
               : "";
           return (
             <Fragment key={p.profileId}>
-              {i === firstWaiting && i > 0 && (
+              {i === apart && i > 0 && (
                 <li aria-hidden className="mx-1 my-1 w-px self-stretch bg-border" />
               )}
               <li
@@ -77,7 +81,7 @@ export default function PeopleRow({
                 <span className="relative rounded-full bg-card">
                   <Avatar
                     name={p.name}
-                    index={invitees.indexOf(p)}
+                    index={i < on.length ? invitees.indexOf(p) : i}
                     size="row"
                     src={p.avatarUrl}
                     className={cn(stand === "waiting" && "opacity-50")}

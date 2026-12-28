@@ -390,6 +390,12 @@ function GroupsPart({ data }: { data: MyData }) {
       {(data.blindDates?.count ?? 0) > 0 && (
         <Fact label={t.blind.inData} value={data.blindDates!.count} />
       )}
+      {(data.eventAsks?.count ?? 0) > 0 && (
+        <Fact label={t.joining.inData} value={data.eventAsks!.count} />
+      )}
+      {(data.eventClashes?.count ?? 0) > 0 && (
+        <Fact label={t.joining.clashInData} value={data.eventClashes!.count} />
+      )}
       {data.safety.reportsSent > 0 && (
         <Fact label={w.reportsSent} value={data.safety.reportsSent} />
       )}

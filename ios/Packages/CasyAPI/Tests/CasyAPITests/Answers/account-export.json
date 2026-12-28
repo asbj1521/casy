@@ -194,6 +194,12 @@
   "blindDates": {
     "count": 0
   },
+  "eventAsks": {
+    "count": 0
+  },
+  "eventClashes": {
+    "count": 0
+  },
   "calendarShares": {
     "sharing": 5,
     "asked": 0,

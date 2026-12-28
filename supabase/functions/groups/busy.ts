@@ -6,6 +6,7 @@ import { countedFor, visibleTo } from "../_shared/calendarShares.ts";
 import {
   daytimeOf,
   duplicates,
+  isOneWholeDay,
   levelOf,
   overrides,
   priorityFor,
@@ -143,6 +144,10 @@ export const OUTDATED_AFTER_MS = 2 * 24 * 60 * 60_000;
  *
  * `maybe`: whoever asked knows what a "maybe" is (#310), an all-day event nobody can
  * tell about. To everyone else, older apps and our own checks, it is simply taken.
+ *
+ * `without`: an event that is looked for clashes with (#343). It is left out itself, both as we
+ * agreed it and as it stands in a calendar, and a single whole day nobody has said anything
+ * about, by hand or as a guess, is a "maybe": as likely a birthday as something to go to.
  */
 export async function groupBusy(
   db: Db,
@@ -158,6 +163,7 @@ export async function groupBusy(
     seenBy,
     inside = false,
     maybe = false,
+    without,
   }: {
     rules?: boolean;
     by?: string;
@@ -166,6 +172,7 @@ export async function groupBusy(
     seenBy?: string;
     inside?: boolean;
     maybe?: boolean;
+    without?: { event: string; start: number; end: number };
   } = {},
 ) {
   const memberIds = seenBy ? await countedFor(db, seenBy, groupId, everyone) : everyone;
@@ -231,7 +238,11 @@ export async function groupBusy(
     ),
     seenBy ? secretEvents(db, seenBy, near.from, near.to) : [],
   ]);
-  const agreed = allAgreed.filter((e) => !secrets.some((s) => s.id === e.id));
+  const agreed = allAgreed.filter(
+    (e) => e.id !== without?.event && !secrets.some((s) => s.id === e.id),
+  );
+  const isItself = (from: string, to: string) =>
+    without?.start === Date.parse(from) && without.end === Date.parse(to);
   const isSecret = (owner: string, from: string, to: string) =>
     secrets.some(
       (s) =>
@@ -318,10 +329,12 @@ export async function groupBusy(
     for (const r of cached.rows) {
       const source = sourceById.get(r.source_id);
       if (!source || isSecret(source.owner, r.start_at, r.end_at)) continue;
+      if (isItself(r.start_at, r.end_at)) continue;
+      const unsaid = without && isOneWholeDay(r.start_at, r.end_at) ? "maybe" : null;
       const level = levelOf(
         priorityFor(r.source_id, r.start_at, r.end_at, source.choices, repeated),
         // A yes on someone's behalf (`ownOf`) never rests on a guess.
-        ownOf ? null : r.guess,
+        ownOf ? null : (r.guess ?? unsaid),
         source.priority,
       );
       if (level === "free") continue;

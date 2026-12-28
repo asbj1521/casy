@@ -67,6 +67,15 @@ export function levelOf(
   return guess === "free" && calendar === "skip" ? "free" : calendar;
 }
 
+/** From one Danish midnight to the next: a single all-day event. */
+export function isOneWholeDay(start: string, end: string): boolean {
+  const from = Date.parse(start);
+  const to = Date.parse(end);
+  const midnight = (at: number) =>
+    (at + offsetMinutes(DEFAULT_ZONE, at) * 60_000) % (24 * 3600_000) === 0;
+  return to - from <= 25 * 3600_000 && to > from && midnight(from) && midnight(to);
+}
+
 /** What "day" takes: Danish time, on each day it covers. The app draws the same hours. */
 export const DAYTIME = { from: 8, to: 17 };
 

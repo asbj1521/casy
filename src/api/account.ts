@@ -180,6 +180,9 @@ export interface MyData {
   travelBy?: "car" | "transit" | "bike" | null;
   /** Blind dates (#311) you are asked about right now; missing from an older function. */
   blindDates?: { count: number };
+  /** Events you are asked to (#342), and those compared with your calendar (#343); missing from an older function. */
+  eventAsks?: { count: number };
+  eventClashes?: { count: number };
   /** Why you couldn't make a date (#66, said in the iPhone app); missing from an older function. */
   declineReasons?: { count: number };
   /** Report and block (#142): how many people you blocked, and your reports Casy keeps. */

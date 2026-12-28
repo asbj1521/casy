@@ -12,7 +12,16 @@ import { describe, expect, it } from "vitest";
 
 import { addReviews } from "./adminReviews";
 import { FakeBackend } from "./backend";
-import { addBlindDate, DEFAULT_WORLD, makeWorld, ME, type World, type WorldOptions } from "./world";
+import {
+  addBlindDate,
+  addEventAsk,
+  leaveEmilOut,
+  DEFAULT_WORLD,
+  makeWorld,
+  ME,
+  type World,
+  type WorldOptions,
+} from "./world";
 
 const ANSWERS = resolve(process.cwd(), "ios/Packages/CasyAPI/Tests/CasyAPITests/Answers");
 const EMPTY: WorldOptions = { calendars: "none", groups: "none" };
@@ -87,6 +96,17 @@ const ASKED: [
     "events",
     { action: "edit", proposalId: "ev-blind", title: "Bowling", place: "Valby", note: "" },
     withBlind("in"),
+  ],
+  ["event-asks", DEFAULT_WORLD, "events", { action: "asks" }, addEventAsk],
+  [
+    "events-ask-in",
+    DEFAULT_WORLD,
+    "events",
+    { action: "ask-in", proposalId: "ev-party", members: ["p-emil"] },
+    (w) => {
+      leaveEmilOut(w);
+      w.events.find((e) => e.id === "ev-party")!.clash = true;
+    },
   ],
   ["groups-list", DEFAULT_WORLD, "groups", { action: "list" }],
   ["groups-list-empty", EMPTY, "groups", { action: "list" }],

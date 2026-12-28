@@ -23,6 +23,8 @@ export type DateRow = {
   event_responses: { profile_id: string; response: string }[];
   /** How well the date suits the group by their important events, 0 to 100 (#119). */
   match_score: number | null;
+  /** Members asked to it once it was set (#342), and whether they said no. */
+  event_asks: { profile_id: string; declined_at: string | null }[];
 };
 
 export type ProposalRow = {
@@ -96,7 +98,8 @@ export async function listEvents(
         "created_at, " +
         "updated_at, friend_groups!inner(name, group_members!inner(profile_id)), " +
         "event_proposal_dates(id, starts_at, ends_at, declined_by, declined_at, created_at, " +
-        "chosen_at, match_score, event_responses(profile_id, response)), " +
+        "chosen_at, match_score, event_responses(profile_id, response), " +
+        "event_asks(profile_id, declined_at)), " +
         "event_series_weeks(starts_at, ends_at, cant, cancelled), " +
         "mine:event_invitees!inner(profile_id), event_invitees(profile_id)",
     )
@@ -120,7 +123,7 @@ export async function listEvents(
   // Whether Casy put each event into the caller's own calendar, and what else
   // is only theirs: none needs another, so all are asked at once. Every accept
   // and decline waits on this list.
-  const [writes, reasons, own, shares, hostless] = await Promise.all([
+  const [writes, reasons, own, shares, hostless, clashes] = await Promise.all([
     db
       .from("calendar_event_writes")
       .select("proposal_id, wanted, added, last_error, gone_at, on_phone, source_id")
@@ -140,7 +143,18 @@ export async function listEvents(
       : null,
     // Whose suggester is gone (#339): anyone left does what only they could.
     db.rpc("events_without_host", { p_ids: proposalIds }),
+    // Something new in your own calendar at the same time (#343), until you have said you
+    // still come.
+    db
+      .from("event_clashes")
+      .select("date_id")
+      .eq("profile_id", profileId)
+      .eq("clashing", true)
+      .not("told_at", "is", null)
+      .is("kept_at", null),
   ]);
+  if (clashes.error) throw clashes.error;
+  const clashing = new Set(clashes.data.map((c) => c.date_id as string));
   if (hostless.error) throw hostless.error;
   const gone = new Set((hostless.data ?? []) as string[]);
   if (own.error) throw own.error;
@@ -271,6 +285,8 @@ export async function listEvents(
       ...(ready.get(p.id)?.dates.length ? { ruleYes: ready.get(p.id)!.dates } : {}),
       // Their rule has a yes, but nothing tells us whether they are free.
       ...(ready.get(p.id)?.off ? { ruleYesOff: ready.get(p.id)!.off } : {}),
+      ...(p.status === "scheduled" && date ? asked(date.event_asks, invited) : {}),
+      ...(p.status === "scheduled" && date && clashing.has(date.id) ? { clash: true } : {}),
       // Weekly (#94): the coming weeks someone can't make (named) or that are off.
       ...(p.event_series_weeks.length > 0
         ? {
@@ -320,6 +336,13 @@ export function myCalendarState(write: WriteRow | undefined): MyCalendar {
         onPhone: write.on_phone,
         calendarId: write.source_id,
       };
+}
+
+/** Who has been asked to it since its date was set (#342) and isn't on it; left out when nobody. */
+function asked(asks: DateRow["event_asks"], invited: string[]) {
+  const open = asks.filter((a) => !invited.includes(a.profile_id));
+  if (open.length === 0) return {};
+  return { asked: open.map((a) => ({ profileId: a.profile_id, no: a.declined_at !== null })) };
 }
 
 /** Left out when there are none, as an older app expects. */

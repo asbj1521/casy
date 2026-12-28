@@ -40,6 +40,8 @@ interface Device {
   lang: "da" | "en";
   /** Its app has the page a blind date (#311) opens. */
   knows_blind?: boolean;
+  /** Its app has "Er du med?" for an event whose date is set (#342). */
+  knows_asks?: boolean;
 }
 
 /** events/readyYes.ts, handed in by the push function. */
@@ -96,11 +98,14 @@ async function groupName(db: Db, groupId: string): Promise<string | null> {
   return (data?.name as string | undefined) ?? null;
 }
 
+/** Said of the date an event is on, so not once it has none. */
+const ABOUT_ITS_DATE = new Set<PushTopic>(["decided", "moved", "ask_in", "clash"]);
+
 /** Whether the thing a notification is about still exists and still says it. */
 function stillTrue(row: QueueRow, event: { chosenAt: number | null } | null): boolean {
   if (row.proposal_id && !event) return false;
   // "The date is set" with no date chosen any more (it was reopened since).
-  if ((row.topic === "decided" || row.topic === "moved") && event?.chosenAt == null) return false;
+  if (ABOUT_ITS_DATE.has(row.topic) && event?.chosenAt == null) return false;
   return true;
 }
 
@@ -132,12 +137,13 @@ export async function drainQueue(
           row.group_id ? groupName(db, row.group_id) : null,
           db
             .from("push_devices")
-            .select("token, environment, lang, knows_blind")
+            .select("token, environment, lang, knows_blind, knows_asks")
             .eq("profile_id", row.profile_id),
         ]);
         if (devices.error) throw devices.error;
         const phones = ((devices.data ?? []) as Device[]).filter(
-          (phone) => !row.blind_id || phone.knows_blind,
+          (phone) =>
+            (!row.blind_id || phone.knows_blind) && (row.topic !== "ask_in" || phone.knows_asks),
         );
         if (phones.length === 0 || !stillTrue(row, event)) {
           dropped++;

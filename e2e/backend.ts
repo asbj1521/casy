@@ -29,6 +29,7 @@ import { TOWNS, townOf } from "../supabase/functions/_shared/towns.ts";
 import { homeOf, travelByOf } from "../supabase/functions/_shared/travel.ts";
 import {
   adminOverview,
+  askedEvent,
   blindEvent,
   groupBusy,
   ME,
@@ -1585,6 +1586,16 @@ export class FakeBackend {
       this.changed();
       return ok(list());
     }
+    // The events Mia is asked to (#342), and her answer: a yes makes it hers.
+    if (action === "asks") return ok({ asks: w.asks });
+    if (action === "ask-answer") {
+      const ask = w.asks.find((a) => a.id === body.proposalId);
+      if (!ask) return fail(409, "Aftalen bliver ikke til noget længere.");
+      w.asks = w.asks.filter((a) => a !== ask);
+      if (body.yes) w.events.push(askedEvent(ask));
+      this.changed();
+      return ok({ asks: w.asks });
+    }
     const event = w.events.find((e) => e.id === body.proposalId);
     if (!event) return fail(404, "Event not found");
     const me = event.invitees.find((i) => i.isYou);
@@ -1657,6 +1668,24 @@ export class FakeBackend {
         this.changed();
         return ok(list());
       }
+      case "ask-in": {
+        const group = w.groups.find((g) => g.id === event.group.id);
+        const members = (body.members as string[]) ?? [];
+        if (members.some((id) => !group?.members.some((m) => m.profileId === id)))
+          return fail(400, "Everyone added must be in the group.");
+        const known = [...(event.asked ?? []), ...event.invitees].map((p) => p.profileId);
+        const fresh = members.filter((id) => !known.includes(id));
+        event.asked = [
+          ...(event.asked ?? []),
+          ...fresh.map((profileId) => ({ profileId, no: false })),
+        ];
+        this.changed();
+        return ok(list());
+      }
+      case "clash-keep":
+        delete event.clash;
+        this.changed();
+        return ok(list());
       case "cancel":
         if (!runsEvent(event))
           return fail(403, "Only the person who suggested this event can cancel it.");

@@ -1244,6 +1244,17 @@ export const da = {
     warning: "Advarsel",
     warningText: "Hvis I søger igen, skal alle stemme igen.",
   },
+  /** Asked to an event whose date is set (#342), and something new at the same time as one (#343). */
+  joining: {
+    row: (group: string) => `${group}. Er du med?`,
+    asks: (name: string) => `${name} spørger, om du er med.`,
+    pickTitle: "Hvem skal med?",
+    ask: "Spørg, om de er med",
+    clash: "Du har fået noget andet på samme tid",
+    keep: "Jeg kommer stadig",
+    inData: "Aftaler, du er spurgt om at være med til",
+    clashInData: "Aftaler, vi holder op mod din kalender",
+  },
   voteDeadline: {
     label: "Svarfrist",
     none: "Ingen frist",
@@ -1977,6 +1988,7 @@ export const da = {
     searchAgain: "Kunne ikke søge igen. Prøv igen.",
     editEvent: "Kunne ikke gemme ændringen",
     leaveEvent: "Kunne ikke forlade aftalen",
+    askIn: "Kunne ikke spørge dem. Prøv igen.",
     answerDate: "Kunne ikke gemme dit svar",
     chooseDate: "Kunne ikke vælge datoen",
     setDeadline: "Kunne ikke ændre svarfristen",

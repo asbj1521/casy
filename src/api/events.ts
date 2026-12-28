@@ -106,6 +106,10 @@ export interface SuggestedEvent {
    * group's name until somebody writes what they will do (`named`).
    */
   blind?: { id: string; named: boolean };
+  /** Members asked to it since its date was set (#342), and who said no. Missing when nobody is. */
+  asked?: { profileId: string; no: boolean }[];
+  /** Something new in your own calendar is at the same time (#343), and you haven't said you still come. */
+  clash?: boolean;
   /** Your own rules a date no longer fits (#293); the app shows them. */
   ruleNotes?: { dateId: string; say: string; missing: string[] }[];
   /** What your own rules ask or tell you of a date (#296); the app shows them. */
@@ -120,6 +124,22 @@ export interface SuggestedEvent {
   ruleYes?: string[];
   /** Why none is, though a rule has one: nothing tells whether you are free. */
   ruleYesOff?: "outdated" | "noCalendar";
+}
+
+/** An event whose date is set that somebody on it asks you to (#342). */
+export interface EventAsk {
+  id: string;
+  group: { id: string; name: string };
+  title: string;
+  place: string | null;
+  note: string | null;
+  settings: EventSettings;
+  /** Of a repeating one, its next time. */
+  start: string;
+  end: string;
+  askedBy: string;
+  /** Those going. */
+  people: { profileId: string; name: string; avatarUrl: string | null }[];
 }
 
 /**
@@ -167,6 +187,36 @@ export function eventsQuery(userId: string) {
     },
     staleTime: 30_000,
   });
+}
+
+export const eventAsksQueryKey = (userId: string) => ["event-asks", userId] as const;
+
+/** The events you are asked to (#342), soonest first. */
+export const eventAsksQuery = (userId: string) =>
+  queryOptions({
+    queryKey: eventAsksQueryKey(userId),
+    queryFn: () => asksCall({ action: "asks" }, currentMessages().api.loadEvents),
+  });
+
+async function asksCall(body: Record<string, unknown>, errorMessage: string): Promise<EventAsk[]> {
+  return (await callFunction<{ asks: EventAsk[] }>("events", { body, errorMessage })).asks;
+}
+
+/** Whether you come to one you are asked to; the ones left. */
+export const answerEventAsk = (proposalId: string, yes: boolean): Promise<EventAsk[]> =>
+  asksCall({ action: "ask-answer", proposalId, yes }, currentMessages().api.answerDate);
+
+/** Members who aren't on an event whose date is set, asked whether they come (#342). */
+export async function askInto(
+  proposalId: string,
+  members: string[],
+): Promise<{ events: SuggestedEvent[] }> {
+  return await eventsCall({ action: "ask-in", proposalId, members }, currentMessages().api.askIn);
+}
+
+/** You still come, though something new is at the same time (#343). */
+export async function keepComing(proposalId: string): Promise<{ events: SuggestedEvent[] }> {
+  return await eventsCall({ action: "clash-keep", proposalId }, currentMessages().api.answerDate);
 }
 
 /** True if a vote is waiting for your answer on any date still to come. */

@@ -1188,6 +1188,17 @@ export const en: Messages = {
     warning: "Warning",
     warningText: "If you search again, everyone will have to vote again.",
   },
+  /** Asked to an event whose date is set (#342), and something new at the same time as one (#343). */
+  joining: {
+    row: (group: string) => `${group}. Are you in?`,
+    asks: (name: string) => `${name} asks if you're in.`,
+    pickTitle: "Who else is coming?",
+    ask: "Ask if they're in",
+    clash: "Something else has come up at the same time",
+    keep: "I'm still coming",
+    inData: "Events you are asked to",
+    clashInData: "Events we compare with your calendar",
+  },
   voteDeadline: {
     label: "Deadline",
     none: "No deadline",
@@ -1899,6 +1910,7 @@ export const en: Messages = {
     searchAgain: "Couldn't search again. Try again.",
     editEvent: "Couldn't save the change",
     leaveEvent: "Couldn't leave the event",
+    askIn: "Couldn't ask them. Try again.",
     answerDate: "Couldn't save your answer",
     chooseDate: "Couldn't choose the date",
     setDeadline: "Couldn't change the deadline",

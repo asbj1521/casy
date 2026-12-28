@@ -28,12 +28,15 @@ export async function registerDevice(
   lang: "da" | "en",
   /** Its app can open a blind date (#311); an older one is never told of any. */
   knowsBlind = false,
+  /** Its app has "Er du med?" for an event whose date is set (#342). */
+  knowsAsks = false,
 ): Promise<void> {
   const { error } = await db.from("push_devices").upsert({
     token,
     profile_id: profileId,
     lang,
     knows_blind: knowsBlind,
+    knows_asks: knowsAsks,
     last_seen_at: new Date().toISOString(),
   });
   if (error) throw error;

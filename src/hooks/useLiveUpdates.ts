@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { blindDatesQueryKey } from "@/api/blindDates";
-import { eventsQueryKey } from "@/api/events";
+import { eventAsksQueryKey, eventsQueryKey } from "@/api/events";
 import {
   friendsQueryKey,
   groupsQueryKey,
@@ -132,6 +132,7 @@ export function useLiveUpdates() {
 
     const before = membershipKey(queryClient.getQueryData<Group[]>(groupsQueryKey(userId)));
     void queryClient.invalidateQueries({ queryKey: eventsQueryKey(userId) });
+    void queryClient.invalidateQueries({ queryKey: eventAsksQueryKey(userId) });
     void queryClient.invalidateQueries({ queryKey: blindDatesQueryKey(userId) });
     void queryClient.invalidateQueries({ queryKey: invitationsQueryKey(userId) });
     void queryClient.invalidateQueries({ queryKey: friendsQueryKey(userId) });

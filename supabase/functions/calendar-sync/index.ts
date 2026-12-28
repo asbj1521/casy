@@ -23,6 +23,7 @@
  */
 import { requireCaller } from "../_shared/auth.ts";
 import { catchUpWrites } from "../_shared/calendarWrites.ts";
+import { watchClashes } from "./clashes.ts";
 import { watchSeries } from "./series.ts";
 import { forgetPastStates } from "./states.ts";
 import { afterResponse, HttpError, json, serve } from "../_shared/http.ts";
@@ -97,6 +98,13 @@ async function afterSyncs(db: Db, key: string): Promise<void> {
     if (looked > 0) console.log(`weekly series: ${looked} checked`);
   } catch (err) {
     console.error("checking weekly series failed", err);
+  }
+  // Something new at the same time as an event whose date is set (#343).
+  try {
+    const looked = await watchClashes(db);
+    if (looked > 0) console.log(`clashes: ${looked} events checked`);
+  } catch (err) {
+    console.error("looking for clashes failed", err);
   }
   // The days of people's states that have passed (#293) are deleted.
   try {

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 import type { BlindDate } from "@/api/blindDates";
-import { cancelEvent, leaveEvent } from "@/api/events";
+import { cancelEvent, leaveEvent, type EventAsk } from "@/api/events";
 import DateTile from "@/components/myEvents/phone/DateTile";
 import ConfirmPanel from "@/components/ui/ConfirmPanel";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
@@ -13,6 +13,7 @@ import { useEventChange } from "@/hooks/useEventChange";
 import { shownTitle } from "@/i18n/eventTitle";
 import { useLang, useT } from "@/i18n/lang";
 import { blindDayFrom } from "@/lib/blindDates";
+import { askedEvent } from "@/lib/eventAsks";
 import type { StagedEvent } from "@/lib/myEvents";
 import { upcomingDates, type VoteEvent } from "@/lib/vote";
 
@@ -28,10 +29,12 @@ import { upcomingDates, type VoteEvent } from "@/lib/vote";
  * since it goes for everyone, anyone else's to leave at the press. Their
  * screens keep both, for anyone who can't swipe. What is over has neither.
  * One out of a blind date (#311) may call it off, so it is asked first too;
- * those on without you come first of all (`joinable`).
+ * those on without you come first of all (`joinable`), then the events whose
+ * date is set that you are asked to (`asks`, #342).
  */
 export default function EventRows({
   joinable,
+  asks,
   answer,
   coming,
   past,
@@ -40,6 +43,7 @@ export default function EventRows({
   onJoin,
 }: {
   joinable: BlindDate[];
+  asks: EventAsk[];
   answer: StagedEvent[];
   coming: StagedEvent[];
   past: StagedEvent[];
@@ -49,7 +53,7 @@ export default function EventRows({
 }) {
   const t = useT();
   const { lang } = useLang();
-  const answering = joinable.length + answer.length > 0;
+  const answering = joinable.length + asks.length + answer.length > 0;
   // One row swiped open at a time.
   const [swiped, setSwiped] = useState<string | null>(null);
   const swipe = { swiped, setSwiped };
@@ -64,6 +68,17 @@ export default function EventRows({
               label={t.blind.join(blindDayFrom(b.start, lang))}
               detail={`${b.group.name}. ${t.blind.in(b.going ?? 0)}`}
               onClick={() => onJoin(b.id)}
+              chevron={false}
+              trailing={<Cue>{t.events.answerNow}</Cue>}
+            />
+          ))}
+          {asks.map((ask) => (
+            <ListRow
+              key={ask.id}
+              leading={<DateTile start={Date.parse(ask.start)} />}
+              label={shownTitle(askedEvent(ask), t, lang)}
+              detail={t.joining.row(ask.group.name)}
+              onClick={() => onOpen(ask.id)}
               chevron={false}
               trailing={<Cue>{t.events.answerNow}</Cue>}
             />

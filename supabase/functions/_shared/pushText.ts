@@ -42,7 +42,9 @@ export type PushTopic =
   | "calendar_open"
   | "calendar_reconnect"
   | "blind_ask"
-  | "blind_on";
+  | "blind_on"
+  | "ask_in"
+  | "clash";
 
 type Lang = "da" | "en";
 
@@ -253,6 +255,27 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
       return {
         title: event,
         body: da ? `Datoen er flyttet: ${when}` : `The date has moved: ${when}`,
+        url: details,
+        thread,
+      };
+    // Asked to an event whose date is set (#342). A repeating one's own date may be long gone.
+    case "ask_in": {
+      const at = facts.chosenAt !== null && facts.chosenAt > now ? `: ${when}` : ".";
+      return {
+        title: event,
+        body: da ? `${who} spørger, om du er med${at}` : `${who} asks if you're in${at}`,
+        url: details,
+        thread,
+      };
+    }
+    // Something new in their own calendar at the same time (#343): only to them, and never
+    // what, as we only know that they are busy.
+    case "clash":
+      return {
+        title: event,
+        body: da
+          ? "Du har fået noget andet på samme tid. Kan du stadig?"
+          : "Something else has come up at the same time. Can you still make it?",
         url: details,
         thread,
       };

@@ -97,6 +97,12 @@
   "blindDates": {
     "count": 0
   },
+  "eventAsks": {
+    "count": 0
+  },
+  "eventClashes": {
+    "count": 0
+  },
   "calendarShares": {
     "sharing": 0,
     "asked": 0,

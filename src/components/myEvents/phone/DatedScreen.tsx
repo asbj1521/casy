@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { CalendarX, LogOut } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarCheck, CalendarClock, CalendarX, LogOut } from "lucide-react";
 
-import { answerDate } from "@/api/events";
+import { answerDate, keepComing, type EventAsk } from "@/api/events";
+import { groupsQuery } from "@/api/groups";
 import AddToCalendar from "@/components/AddToCalendar";
 import EventDetails from "@/components/myEvents/EventDetails";
 import EventImpactDetails from "@/components/myEvents/EventImpactDetails";
 import { EdgeWarnings, ExitConfirm } from "@/components/myEvents/parts";
+import AskMore from "@/components/myEvents/phone/AskMore";
 import DateTile from "@/components/myEvents/phone/DateTile";
 import DaySlice from "@/components/myEvents/phone/DaySlice";
 import EventScreen from "@/components/myEvents/phone/EventScreen";
@@ -13,11 +16,15 @@ import PeopleRow from "@/components/myEvents/phone/PeopleRow";
 import ReportEventButton from "@/components/safety/ReportEventButton";
 import YourTime from "@/components/time/YourTime";
 import ConfirmPanel from "@/components/ui/ConfirmPanel";
+import FlowButton from "@/components/ui/FlowButton";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import Notice from "@/components/ui/Notice";
+import { useSignedInUser } from "@/context/auth";
+import { useAskAnswer } from "@/hooks/useEventAsks";
 import { useEventChange } from "@/hooks/useEventChange";
 import { shownTitle } from "@/i18n/eventTitle";
 import { useLang, useT } from "@/i18n/lang";
+import { askedPeople, canBeAsked } from "@/lib/eventAsks";
 import { formatEventDate, formatTime } from "@/lib/format";
 import type { DatedEvent } from "@/lib/myEvents";
 import { runsEvent } from "@/lib/vote";
@@ -32,12 +39,20 @@ import { runsEvent } from "@/lib/vote";
  * main action, pinned along the bottom, puts it in your calendar.
  * A blind date (#311) nobody suggested: anyone on it writes what and where
  * (EventDetails), and there is nobody to report for it.
+ * Those in the group who aren't on it can be asked (AskMore, #342). For one of
+ * them (`ask`) this is the same screen, with "Er du med?" for its action and
+ * nothing else to do. Something new in your own calendar at the same time
+ * (`clash`, #343) is said right under your day, with the two ways on.
  */
 export default function DatedScreen({
   event,
+  ask,
+  onAnswered,
   onOpenDay,
 }: {
   event: DatedEvent;
+  ask?: EventAsk;
+  onAnswered?: (yes: boolean) => void;
   onOpenDay: (day: number) => void;
 }) {
   const t = useT();
@@ -46,6 +61,11 @@ export default function DatedScreen({
   const [backingOut, setBackingOut] = useState(false);
   const backOut = useEventChange(() => answerDate(event.id, event.currentDate.id, "declined"));
   const blind = event.blind !== undefined;
+  const keep = useEventChange(() => keepComing(event.id));
+  const { data: groups } = useQuery(groupsQuery(useSignedInUser().id));
+  const members = groups?.find((g) => g.id === event.group.id)?.members ?? [];
+  // Your no moves the date (an agreed vote); a blind date is left instead.
+  const movable = event.mode === "vote" && !blind;
   const title = shownTitle(event, t, lang);
   const start = Date.parse(event.currentDate.start);
   const end = Date.parse(event.currentDate.end);
@@ -55,7 +75,11 @@ export default function DatedScreen({
       : formatEventDate(event.settings.kind, event.currentDate, lang);
 
   return (
-    <EventScreen action={<AddToCalendar event={event} />}>
+    <EventScreen
+      action={
+        ask ? <AskAnswer ask={ask} onAnswered={onAnswered} /> : <AddToCalendar event={event} />
+      }
+    >
       <div className="mt-2 flex items-center gap-4">
         <DateTile start={start} size="hero" />
         <div className="min-w-0">
@@ -75,12 +99,39 @@ export default function DatedScreen({
         <DaySlice start={start} end={end} label={title} onOpen={onOpenDay} />
       </div>
 
+      {event.clash && (
+        <ListGroup className="mt-5">
+          <ListRow
+            icon={CalendarClock}
+            label={<span className="whitespace-normal">{t.joining.clash}</span>}
+          />
+          <ListRow
+            icon={CalendarCheck}
+            label={t.joining.keep}
+            tone="primary"
+            onClick={() => keep.mutate()}
+          />
+          <ListRow
+            icon={CalendarX}
+            label={t.events.cantAfterAll}
+            tone="primary"
+            onClick={() => (movable ? setBackingOut(true) : setExiting("exit"))}
+          />
+        </ListGroup>
+      )}
+      {keep.error && (
+        <Notice tone="error" bare className="mt-4">
+          {keep.error.message}
+        </Notice>
+      )}
+
       <div className="mt-5">
         <PeopleRow
           invitees={event.invitees}
           suggesterId={event.createdBy.id}
           standing={(p) => p.response ?? "waiting"}
-          optional={event.settings.people?.optional}
+          optional={ask ? [] : event.settings.people?.optional}
+          asked={askedPeople(event, members)}
         />
         {/* Always so, whoever has said what: it gives nobody away. */}
         {blind && (
@@ -97,7 +148,7 @@ export default function DatedScreen({
           {backOut.error.message}
         </Notice>
       )}
-      {exiting ? (
+      {ask ? null : exiting ? (
         <ExitConfirm
           event={event}
           callOff={exiting === "callOff"}
@@ -114,7 +165,8 @@ export default function DatedScreen({
         />
       ) : (
         <ListGroup>
-          {event.mode === "vote" && (
+          {!blind && <AskMore event={event} missing={canBeAsked(event, members)} />}
+          {movable && !event.clash && (
             <ListRow
               icon={CalendarX}
               label={t.events.cantAfterAll}
@@ -147,5 +199,32 @@ export default function DatedScreen({
         </ListGroup>
       )}
     </EventScreen>
+  );
+}
+
+/** "Er du med?" (#342), with who asks: a yes makes it an event of yours. */
+function AskAnswer({ ask, onAnswered }: { ask: EventAsk; onAnswered?: (yes: boolean) => void }) {
+  const t = useT();
+  const answer = useAskAnswer(ask.id);
+  const button = (yes: boolean) => ({
+    onClick: () => answer.mutate(yes, { onSuccess: () => onAnswered?.(yes) }),
+    busy: answer.isPending && answer.variables === yes,
+    disabled: answer.isPending,
+  });
+  return (
+    <div className="flex flex-col gap-2.5">
+      {answer.error && (
+        <Notice tone="error" bare>
+          {answer.error.message}
+        </Notice>
+      )}
+      <p className="text-center text-[0.9375rem] font-medium text-foreground">
+        {t.joining.asks(ask.askedBy)}
+      </p>
+      <FlowButton {...button(true)}>{t.blind.joinYes}</FlowButton>
+      <FlowButton quiet {...button(false)}>
+        {t.blind.no}
+      </FlowButton>
+    </div>
   );
 }

@@ -291,3 +291,32 @@ Deno.test("a blind date that is off was cancelled by nobody (#311)", () => {
   const off = facts("cancelled", { actorName: null, blind: true });
   assertEquals(composePush(off, "da").body, "Aftalen er aflyst. Der er ikke nok, der kan.");
 });
+
+Deno.test("asked to an event whose date is set: who asks, and when it is (#342)", () => {
+  const now = Date.parse("2026-11-01T10:00:00Z");
+  const ask = (chosenAt: number) =>
+    facts("ask_in", { proposalId: "e1", actorName: "Sara", eventTitle: "Middag", chosenAt });
+  const friday = Date.parse("2026-11-13T18:00:00Z");
+  assertEquals(composePush(ask(friday), "da", now), {
+    title: "Middag",
+    body: "Sara spørger, om du er med: fre. 13. nov. kl. 19:00",
+    url: "/events/e1",
+    thread: "event-e1",
+  });
+  assertEquals(
+    composePush(ask(friday), "en", now).body,
+    "Sara asks if you're in: Fri 13 Nov at 19:00",
+  );
+  // A repeating event's first date, long over, says nothing.
+  assertEquals(composePush(ask(now - 86_400_000), "da", now).body, "Sara spørger, om du er med.");
+});
+
+Deno.test("something new at the same time says never what (#343)", () => {
+  const clash = facts("clash", { proposalId: "e1", eventTitle: "Middag", actorName: null });
+  assertEquals(composePush(clash, "da"), {
+    title: "Middag",
+    body: "Du har fået noget andet på samme tid. Kan du stadig?",
+    url: "/events/e1",
+    thread: "event-e1",
+  });
+});
