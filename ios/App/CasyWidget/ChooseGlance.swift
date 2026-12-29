@@ -13,11 +13,13 @@ struct ChooseGlance: WidgetConfigurationIntent {
 }
 
 enum GlanceShow: String, AppEnum {
-    case automatic, event, vote, month
+    case automatic, event, vote
+    /// The name it had when it was a month, so one set to it stays.
+    case calendar = "month"
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "choice.show"
     static let caseDisplayRepresentations: [GlanceShow: DisplayRepresentation] = [
-        .automatic: "choice.automatic", .event: "choice.event", .vote: "choice.vote", .month: "choice.month",
+        .automatic: "choice.automatic", .event: "choice.event", .vote: "choice.vote", .calendar: "choice.calendar",
     ]
 
     var choice: GlanceChoice { GlanceChoice(rawValue: rawValue) ?? .automatic }

@@ -25,12 +25,14 @@ import Testing
         #expect(glanceFace(glance, now: at("2027-01-15T20:59:00Z")) == .event(dinner))
         #expect(glanceFace(glance, now: at("2027-01-15T21:00:00Z")) == .ask(ask))
         // Too late to answer.
-        #expect(glanceFace(glance, now: ask.until) == .nothing)
+        #expect(glanceFace(glance, now: ask.until) == .calendar)
     }
 
-    @Test func withoutAnAnswerOwedItIsTheNextEventAndWithNothingItSaysSo() {
-        #expect(glanceFace(Glance(lang: .da, asks: [], events: [dinner]), now: at("2027-01-02T10:00:00Z")) == .event(dinner))
-        #expect(glanceFace(Glance(lang: .da, asks: [], events: []), now: 0) == .nothing)
+    @Test func withoutAnAnswerOwedItIsTheNextEventThisWeekElseYourCalendar() {
+        #expect(glanceFace(Glance(lang: .da, asks: [], events: [dinner]), now: at("2027-01-09T10:00:00Z")) == .event(dinner))
+        // A week away or more it says nothing about today.
+        #expect(glanceFace(Glance(lang: .da, asks: [], events: [dinner]), now: at("2027-01-08T10:00:00Z")) == .calendar)
+        #expect(glanceFace(Glance(lang: .da, asks: [], events: []), now: 0) == .calendar)
         #expect(glanceFace(nil, now: 0) == .signedOut)
     }
 
@@ -39,10 +41,10 @@ import Testing
         let glance = Glance(lang: .da, asks: [ask], events: [dinner])
         #expect(glanceFace(glance, now: now, .vote) == .ask(ask))
         #expect(glanceFace(glance, now: at("2027-01-10T10:00:00Z"), .event) == .event(dinner))
-        #expect(glanceFace(glance, now: now, .month) == .month)
-        // None to show: said, or the month with a way to one.
+        #expect(glanceFace(glance, now: now, .calendar) == .calendar)
+        // None to show: said, or the calendar.
         #expect(glanceFace(glance, now: ask.until, .vote) == .answered)
-        #expect(glanceFace(glance, now: ask.until, .event) == .nothing)
+        #expect(glanceFace(glance, now: ask.until, .event) == .calendar)
         #expect(GlanceChoice.allCases.allSatisfy { glanceFace(nil, now: now, $0) == .signedOut })
     }
 
@@ -135,10 +137,14 @@ import Testing
         #expect(ask?.dates.first?.people.map(\.name) == ["Bo"])
     }
 
-    @Test func theMonthKeepsWhichDaysHaveSomethingAndNeverWhat() throws {
-        let now = at("2027-01-10T10:00:00Z")
-        func own(_ start: String, _ end: String) -> MonthItem {
-            MonthItem(calendarId: "mine", start: at(start), end: at(end), label: "Tandlæge")
+    private func own(_ title: String, _ start: String, _ end: String, _ color: String = "1, 2, 3") -> GlanceItem {
+        GlanceItem(title: title, start: at(start), end: at(end), color: color)
+    }
+
+    @Test func theCalendarKeepsEightWeeksOfYoursAndTheDaysOfOurs() throws {
+        let now = at("2027-01-13T10:00:00Z")
+        func item(_ label: String, _ start: String, _ end: String, _ calendar: String = "mine") -> MonthItem {
+            MonthItem(calendarId: calendar, start: at(start), end: at(end), label: label)
         }
         let events = [
             suggested("dinner", .scheduled, start: "2027-01-15T18:00:00Z", end: "2027-01-15T21:00:00Z"),
@@ -146,18 +152,58 @@ import Testing
             suggested("party", .scheduled, start: "2027-06-18T18:00:00Z", end: "2027-06-18T21:00:00Z"),
         ]
         let calendar = [
-            // A whole weekend ends at a midnight, which is not a day of it.
-            own("2027-01-22T23:00:00Z", "2027-01-24T23:00:00Z"), own("2027-04-02T08:00:00Z", "2027-04-02T15:00:00Z"),
-            own("2026-12-30T08:00:00Z", "2026-12-30T15:00:00Z"),
+            item("Hytte", "2027-01-22T23:00:00Z", "2027-01-24T23:00:00Z"), item("Marts", "2027-03-08T08:00:00Z", "2027-03-08T15:00:00Z"),
+            item("Tandlæge", "2027-01-11T08:00:00Z", "2027-01-11T09:00:00Z"), item("Før", "2027-01-10T08:00:00Z", "2027-01-10T15:00:00Z"),
         ]
-        let days = glanceDays(calendar: calendar, kept: nil, events: events, now: now)
+        let days = glanceDays(calendar: calendar, colors: ["mine": "1, 2, 3"], kept: nil, events: events, now: now)
         #expect(days.agreed == [at("2027-01-14T23:00:00Z")])
         #expect(days.votes == [at("2027-01-19T23:00:00Z")])
-        #expect(days.busy == [at("2027-01-22T23:00:00Z"), at("2027-01-23T23:00:00Z")])
+        // From this week's Monday, soonest first.
+        #expect(days.items.map(\.title) == ["Tandlæge", "Hytte"] && days.items[0].color == "1, 2, 3")
         // Not read: what was known stays.
-        #expect(glanceDays(calendar: nil, kept: days, events: [], now: now) == GlanceDays(busy: days.busy))
-        let written = try JSONEncoder().encode(Glance(lang: .da, asks: [], events: [], days: days))
-        #expect(!String(decoding: written, as: UTF8.self).contains("Tandlæge"))
+        #expect(glanceDays(calendar: nil, kept: days, events: [], now: now) == GlanceDays(items: days.items))
+        #expect(glanceDays(calendar: [], kept: days, events: [], now: now) == GlanceDays())
+    }
+
+    @Test func whatIsLeftOfTodayComesFirstThenTheDaysToCome() {
+        let glance = Glance(
+            lang: .da, asks: [], events: [dinner],
+            days: GlanceDays(items: [
+                own("Ferie", "2027-01-12T23:00:00Z", "2027-01-16T23:00:00Z"), own("Morgenmøde", "2027-01-15T07:00:00Z", "2027-01-15T08:00:00Z"),
+                own("Nattevagt", "2027-01-14T21:00:00Z", "2027-01-15T13:00:00Z"),
+                // The dinner's own copy in your calendar.
+                own("Middag med Holdet", "2027-01-15T18:00:00Z", "2027-01-15T21:00:00Z"),
+                own("Løbetur", "2027-01-16T09:00:00Z", "2027-01-16T10:00:00Z"), own("Hytte", "2027-01-17T23:00:00Z", "2027-01-19T23:00:00Z"),
+                own("Tandlæge", "2027-01-29T09:00:00Z", "2027-01-29T10:00:00Z"),
+            ]))
+        let lines = glanceAgenda(glance, now: at("2027-01-15T10:00:00Z"), words(.da))
+        #expect(lines.map(\.title) == ["Nattevagt", "dinner", "Ferie", "Løbetur", "Hytte", "Tandlæge"])
+        #expect(lines.map(\.detail) == ["Til 14:00", "19:00-22:00", "Hele dagen", "I morgen 10:00", "Mandag", "Fre 29. jan 10:00"])
+        #expect(lines.map(\.short) == ["14:00", "19:00", nil, "lør", "man", "29. jan"])
+        #expect(lines.map(\.isToday) == [true, true, true, false, false, false])
+        #expect(lines[1].color == nil && lines[0].color == "1, 2, 3")
+        // Over: gone, at one of the moments it is drawn anew.
+        #expect(glanceMoments(glance, now: at("2027-01-15T10:00:00Z")).contains(at("2027-01-15T13:00:00Z")))
+        #expect(glanceAgenda(glance, now: at("2027-01-15T13:00:00Z"), words(.da)).first?.title == "dinner")
+    }
+
+    @Test func theWeeksBeginWithThisOneAndEachDayHasItsCalendarsOnce() {
+        let glance = Glance(
+            lang: .da, asks: [], events: [dinner],
+            days: GlanceDays(
+                agreed: [at("2027-01-14T23:00:00Z")], votes: [at("2027-01-19T23:00:00Z")],
+                items: [
+                    own("a", "2027-01-16T08:00:00Z", "2027-01-16T09:00:00Z"), own("b", "2027-01-16T10:00:00Z", "2027-01-16T11:00:00Z"),
+                    own("c", "2027-01-15T23:00:00Z", "2027-01-17T23:00:00Z", "9, 9, 9"),
+                    own("copy", "2027-01-15T18:00:00Z", "2027-01-15T21:00:00Z"),
+                ]))
+        let weeks = glanceWeeks(glance, now: at("2027-01-13T10:00:00Z"), count: 5)
+        #expect(weeks.count == 5 && weeks.allSatisfy { $0.count == 7 })
+        #expect(weeks[0].map(\.number) == [11, 12, 13, 14, 15, 16, 17])
+        #expect(weeks[0].map(\.isPast) == [true, true, false, false, false, false, false] && weeks[0][2].isToday)
+        #expect(weeks[0][4].mark == .agreed && weeks[0][4].colors.isEmpty && weeks[1][2].mark == .vote)
+        #expect(weeks[0][5].colors == ["1, 2, 3", "9, 9, 9"] && weeks[0][6].colors == ["9, 9, 9"] && weeks[1][0].colors.isEmpty)
+        #expect(glanceToday(at("2027-01-13T10:00:00Z"), .da).wide == "ons 13")
     }
 
     @Test func aTripSpansDaysAndAnEveningDoesNot() {
@@ -167,8 +213,12 @@ import Testing
     }
 
     @Test func oneWrittenBeforeTheDaysWereKeptStillReads() throws {
-        let old = #"{"lang":"da","asks":[],"events":[],"items":[],"colors":{}}"#
-        #expect(try JSONDecoder().decode(Glance.self, from: Data(old.utf8)) == Glance(lang: .da, asks: [], events: []))
+        for old in [
+            #"{"lang":"da","asks":[],"events":[],"items":[],"colors":{}}"#,
+            #"{"lang":"da","asks":[],"events":[],"days":{"agreed":[],"votes":[],"busy":[1]},"groupPictures":{}}"#,
+        ] {
+            #expect(try JSONDecoder().decode(Glance.self, from: Data(old.utf8)) == Glance(lang: .da, asks: [], events: []))
+        }
     }
 
     @Test func itIsReadAsItWasWritten() throws {
@@ -243,7 +293,7 @@ import Testing
     }
 
     @Test func aTapLeadsToAScreenTheAppHas() {
-        for face in [GlanceFace.event(dinner), .ask(ask), .month, .answered, .nothing, .signedOut] {
+        for face in [GlanceFace.event(dinner), .ask(ask), .calendar, .answered, .signedOut] {
             #expect(appRoute(glancePath(face)) != nil)
         }
         #expect(appRoute(glancePath(.ask(ask))) == .vote("b"))

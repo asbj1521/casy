@@ -13,12 +13,33 @@ enum GlanceWork {
     /// The groups' pictures, asked for once in a launch when no screen has read the groups.
     private static var groups: [String: String]?
 
+    /// At once with what is known, then with the pictures. They are fetched, and somebody who only
+    /// looked in was gone before they came, which left the widget as it was the time before.
     static func write(_ events: [SuggestedEvent], asks: [EventAsk], blind: [BlindDate]) async {
         guard GlanceFile.folder != nil else { return }
+        // Time to finish it when the app is left meanwhile.
+        let held = UIApplication.shared.beginBackgroundTask()
+        defer { UIApplication.shared.endBackgroundTask(held) }
+        GlanceFile.write(glance(events, asks: asks, blind: blind, of: GroupsModel.shared.groups.map(links) ?? groups))
+        // Also when nothing is new: one added before the app was opened, or whose redraw iOS
+        // dropped, would go on saying "Log ind". It costs nothing while the app is on screen.
+        WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind)
+
+        let ofGroups = await groupPictures()
+        guard !Task.isCancelled else { return }
+        let whole = glance(events, asks: asks, blind: blind, of: ofGroups)
+        let links = events.flatMap(\.invitees).compactMap(\.avatarUrl) + asks.flatMap(\.people).compactMap(\.avatarUrl)
+            + (ofGroups.map { Array($0.values) } ?? []) + blind.compactMap(\.group.pictureUrl)
+        let fetched = await keepPictures(links, for: whole)
+        guard !Task.isCancelled else { return }
+        if GlanceFile.write(whole) || fetched { WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind) }
+    }
+
+    private static func glance(
+        _ events: [SuggestedEvent], asks: [EventAsk], blind: [BlindDate], of groupLinks: [String: String]?
+    ) -> Glance {
         let now = Native.now
         let kept = GlanceFile.read()
-        let groupLinks = await groupPictures()
-        guard !Task.isCancelled else { return }
         let ofGroups = groupLinks?.compactMapValues(name) ?? kept?.groupPictures ?? [:]
         // Asked to something: until it begins.
         let waiting =
@@ -38,19 +59,12 @@ enum GlanceWork {
             }
         let coming = glanceEvents(
             events, now: now, title: \.shownTitle, groupPictures: ofGroups, picture: { $0.avatarUrl.flatMap(name) })
-        let glance = Glance(
+        return Glance(
             lang: CasyStrings.language == "en" ? .en : .da, asks: waiting, events: coming,
             // Woken without its calendar read: the days it had.
-            days: glanceDays(calendar: HomeModel.shared.glanceCalendar, kept: kept?.days, events: events, now: now),
+            days: glanceDays(
+                calendar: HomeModel.shared.glanceCalendar, colors: HomeModel.shared.colors, kept: kept?.days, events: events, now: now),
             groupPictures: ofGroups)
-        let links = events.flatMap(\.invitees).compactMap(\.avatarUrl) + asks.flatMap(\.people).compactMap(\.avatarUrl)
-            + (groupLinks.map { Array($0.values) } ?? []) + blind.compactMap(\.group.pictureUrl)
-        await keepPictures(links, for: glance)
-        guard !Task.isCancelled else { return }
-        GlanceFile.write(glance)
-        // Also when nothing is new: one added before the app was opened, or whose redraw iOS
-        // dropped, would go on saying "Log ind". It costs nothing while the app is on screen.
-        WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind)
     }
 
     static func clear() {
@@ -63,12 +77,13 @@ enum GlanceWork {
 
     /// The links by the group's id; nil when they can't be had, and what the widget has stays.
     private static func groupPictures() async -> [String: String]? {
-        func links(_ list: [CasyAPI.Group]) -> [String: String] {
-            Dictionary(list.compactMap { group in group.pictureUrl.map { (group.id, $0) } }, uniquingKeysWith: { first, _ in first })
-        }
         if let known = GroupsModel.shared.groups { return links(known) }
         if groups == nil, let api = await Native.api(), let list = try? await api.groups() { groups = links(list) }
         return groups
+    }
+
+    private static func links(_ list: [CasyAPI.Group]) -> [String: String] {
+        Dictionary(list.compactMap { group in group.pictureUrl.map { (group.id, $0) } }, uniquingKeysWith: { first, _ in first })
     }
 
     /// The same file whatever the link's signature; a new picture is a new address.
@@ -78,9 +93,10 @@ enum GlanceWork {
     }
 
     /// The faces the widget has room for, small, as it can't fetch any. One that can't be had
-    /// is a letter there.
-    private static func keepPictures(_ links: [String], for glance: Glance) async {
-        guard let folder = GlanceFile.folder else { return }
+    /// is a letter there. True when there is a new one.
+    private static func keepPictures(_ links: [String], for glance: Glance) async -> Bool {
+        guard let folder = GlanceFile.folder else { return false }
+        var fetched = false
         let wanted = Set(
             (glance.events.flatMap { $0.people.prefix(faces) } + glance.asks.flatMap(\.dates).flatMap { $0.people.prefix(faces) })
                 .compactMap(\.picture) + glance.events.compactMap(\.groupPicture) + glance.asks.compactMap(\.groupPicture))
@@ -100,7 +116,8 @@ enum GlanceWork {
                 UIImage(cgImage: image).draw(
                     in: CGRect(origin: CGPoint(x: (side - drawn.width) / 2, y: (side - drawn.height) / 2), size: drawn))
             }
-            try? small.write(to: place, options: .atomic)
+            if (try? small.write(to: place, options: .atomic)) != nil { fetched = true }
         }
+        return fetched
     }
 }

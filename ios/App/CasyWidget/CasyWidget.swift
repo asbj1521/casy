@@ -3,7 +3,7 @@ import CasyUI
 import SwiftUI
 import WidgetKit
 
-/// The widget (#345): a poster of your next event, the answer you owe or your month, by itself
+/// The widget (#345): a poster of your next event, the answer you owe or your calendar, by itself
 /// or as chosen (`ChooseGlance`). It reads what the app wrote
 /// (`GlanceFile`) and nothing else: no login, no network.
 @main
@@ -39,7 +39,7 @@ struct GlanceProvider: AppIntentTimelineProvider {
             date: Date(timeIntervalSince1970: Double(ms) / 1000), face: glanceFace(glance, now: ms, choice), glance: glance)
     }
 
-    /// Before anything is read, and in the gallery for somebody with nothing planned: a made-up dinner.
+    /// Before anything is read, and in the gallery for somebody not signed in: a made-up dinner.
     private static func example(_ kept: Glance?) -> GlanceEntry {
         let now = ms(.now)
         let day = addDays(startOfDay(now, appTimeZone), 2, appTimeZone)
@@ -54,8 +54,7 @@ struct GlanceProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: ChooseGlance, in context: Context) async -> GlanceEntry {
         let glance = GlanceFile.read()
         let entry = Self.entry(glance, Self.ms(.now), configuration.show.choice)
-        let empty = entry.face == .nothing || entry.face == .signedOut
-        return context.isPreview && empty ? Self.example(glance) : entry
+        return context.isPreview && entry.face == .signedOut ? Self.example(glance) : entry
     }
 
     /// Every time it looks different, two weeks ahead; the app asks for a new one when it knows more.

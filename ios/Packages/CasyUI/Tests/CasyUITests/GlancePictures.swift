@@ -26,19 +26,25 @@ import WidgetKit
     func letters(_ first: String, _ second: String, _ wide: String? = nil) -> GlanceLetters {
         GlanceLetters(first, second, wide: wide ?? "\(first) \(second)")
     }
-    func month(_ name: String, first: Int, days: Int, finds: Bool) -> GlanceMonth {
-        GlanceMonth(
-            name: name, short: String(name.prefix(3)), finds: finds, letters: ["M", "T", "O", "T", "F", "L", "S"],
-            weeks: (0..<((first + days + 6) / 7)).map { w in
+    let (blue, green, purple) = ("37, 99, 235", "22, 163, 74", "147, 51, 234")
+    func calendar(_ day: String, _ rows: [GlanceRow]) -> GlanceCalendar {
+        GlanceCalendar(
+            letters: letters(day, "29"), rows: rows, weekdays: ["M", "T", "O", "T", "F", "L", "S"],
+            weeks: (0..<5).map { w in
                 (0..<7).map { c in
-                    let n = w * 7 + c - first + 1
-                    guard n > 0, n <= days else { return nil }
+                    let n = w * 7 + c + 28
                     return GlanceNumber(
-                        number: n, isToday: n == 11, isPast: n < 11, mark: n == 15 ? .agreed : n == 20 || n == 23 ? .vote : .none,
-                        isBusy: c < 5 && n % 3 != 0)
+                        number: n > 31 ? n - 31 : n, isToday: n == 29, isPast: n < 29, mark: n == 40 ? .agreed : n == 45 || n == 48 ? .vote : .none,
+                        dots: c > 4 ? (w == 1 ? [purple] : []) : n % 3 == 0 ? [blue, green] : n % 5 == 0 ? [blue, green, purple] : n % 2 == 0 ? [blue] : [])
                 }
             })
     }
+    let busy = [
+        GlanceRow("Tandlæge", detail: "14:00-14:30", short: "14:00", color: blue),
+        GlanceRow("Middag", detail: "19:00-22:00", short: "19:00"),
+        GlanceRow("Ferie", detail: "Hele dagen", color: green),
+        GlanceRow("Løbetur", detail: "I morgen 10:00", short: "ons", color: purple, isToday: false),
+    ]
     let long = "Generalforsamling i andelsboligforeningen"
     let cards: [GlanceCard] = [
         .event(GlancePoster(letters: letters("søndag", "19:00"), title: "Middag", group: "Fredagsbar", details: ["Hos Sara"], faces: group)),
@@ -51,9 +57,9 @@ import WidgetKit
         .event(GlancePoster(letters: letters("19.-22.", "jan"), title: "Sommerhus", group: "Holdet fra højskolen", details: ["Rørvig"], faces: people)),
         .vote(GlancePoster(letters: letters("Kan du", "ons 20?"), title: "Brætspilsaften", group: "Fredagsbar", details: ["18:30"], count: "Dato 1 af 3", faces: group)),
         .vote(GlancePoster(letters: letters("Can you", "Tomorrow?"), title: long, group: "Fredagsbar", details: ["18:30"], count: "Date 1 of 3", faces: people)),
-        .month(month("Januar", first: 4, days: 31, finds: false)),
-        // Six weeks, the most a month has.
-        .month(month("November", first: 6, days: 30, finds: true)),
+        .calendar(calendar("tirs", busy)),
+        .calendar(calendar("tirs", [GlanceRow(long, detail: "Fre 22. jan 16:30", short: "22. jan", color: blue, isToday: false)])),
+        .calendar(calendar("lør", [])),
         .answered(letters("Alt er", "besvaret")), .signedOut(letters("Log", "ind")),
     ]
     // The smallest and the largest an iPhone has.

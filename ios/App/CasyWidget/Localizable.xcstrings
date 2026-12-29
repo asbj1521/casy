@@ -86,19 +86,19 @@
         }
       }
     },
-    "choice.month": {
+    "choice.calendar": {
       "extractionState": "manual",
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Måned"
+            "value": "Kalender"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Month"
+            "value": "Calendar"
           }
         }
       }

@@ -1362,14 +1362,13 @@ const WEB: Record<string, (t: Messages) => string> = {
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   // The widget (#345), which only the app has.
-  "widget.name": { da: "Dag, afstemning eller måned", en: "Day, vote or month" },
+  "widget.name": { da: "Aftale, afstemning eller kalender", en: "Event, vote or calendar" },
   "widget.about": {
     da: "Den skifter selv, eller du vælger, hvad den viser.",
     en: "It switches by itself, or you choose what it shows.",
   },
   "widget.example": { da: "Middag", en: "Dinner" },
   "widget.answered": { da: "Alt er besvaret", en: "All answered" },
-  "widget.nothing": { da: "Skal vi finde en dag?", en: "Shall we find a day?" },
   "widget.signedOut": { da: "Log ind", en: "Sign in" },
   "widget.tomorrow": { da: "I morgen", en: "Tomorrow" },
   "widget.now": { da: "Lige nu", en: "Right now" },
@@ -2404,7 +2403,7 @@ describe("the widget's String Catalog", () => {
       "choice.automatic": "Skifter selv",
       "choice.event": "Næste aftale",
       "choice.vote": "Afstemning",
-      "choice.month": "Måned",
+      "choice.calendar": "Kalender",
     });
     expect(said("en")).toEqual({
       "choice.title": "Choose what it shows",
@@ -2412,7 +2411,7 @@ describe("the widget's String Catalog", () => {
       "choice.automatic": "Switches by itself",
       "choice.event": "Next event",
       "choice.vote": "Vote",
-      "choice.month": "Month",
+      "choice.calendar": "Calendar",
     });
   });
 });

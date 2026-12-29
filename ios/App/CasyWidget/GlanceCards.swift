@@ -9,8 +9,7 @@ extension GlanceCard {
         switch face {
         case .event(let event): self = .event(drawn.event(event))
         case .ask(let ask): self = .vote(drawn.vote(ask))
-        case .month: self = .month(drawn.month(finds: false))
-        case .nothing: self = .month(drawn.month(finds: true))
+        case .calendar: self = .calendar(drawn.calendar())
         case .answered: self = .answered(letters(GlanceHeadline(words: CasyStrings.widgetAnswered)))
         case .signedOut: self = .signedOut(letters(GlanceHeadline(words: CasyStrings.widgetSignedOut)))
         }
@@ -60,24 +59,19 @@ private struct Drawn {
             faces: faces(ask.groupPicture, ask.group, date.people))
     }
 
-    func month(finds: Bool) -> GlanceMonth {
-        let local = localDate(now, appTimeZone)
-        let today = startOfDay(now, appTimeZone)
-        let days = glance?.days ?? GlanceDays()
-        let agreed = Set(days.agreed)
-        let votes = Set(days.votes)
-        let busy = Set(days.busy)
-        let weeks = monthLayout(local.year, local.month, appTimeZone).weeks
-        return GlanceMonth(
-            name: capitalize(monthName(now, lang)), short: String(monthName(now, lang).prefix(3)), finds: finds,
-            letters: (weeks.first ?? []).map { String(weekdayShortName($0.date, lang).prefix(1)).uppercased() },
-            // A neighbouring month's days are left out, and its weeks with them.
-            weeks: weeks.filter { $0.contains(where: \.inMonth) }.map { week in
+    func calendar() -> GlanceCalendar {
+        let weeks = glanceWeeks(glance, now: now, count: 5)
+        return GlanceCalendar(
+            letters: letters(glanceToday(now, lang)),
+            rows: (glance.map { glanceAgenda($0, now: now, words) } ?? []).prefix(20).map {
+                GlanceRow($0.title, detail: $0.detail, short: $0.short, color: $0.color, isToday: $0.isToday)
+            },
+            weekdays: (weeks.first ?? []).map { String(weekdayShortName($0.date, lang).prefix(1)).uppercased() },
+            weeks: weeks.map { week in
                 week.map { day in
-                    guard day.inMonth else { return nil }
-                    return GlanceNumber(
-                        number: localDate(day.date, appTimeZone).day, isToday: day.date == today, isPast: day.date < today,
-                        mark: agreed.contains(day.date) ? .agreed : votes.contains(day.date) ? .vote : .none, isBusy: busy.contains(day.date))
+                    GlanceNumber(
+                        number: day.number, isToday: day.isToday, isPast: day.isPast,
+                        mark: day.mark == .agreed ? .agreed : day.mark == .vote ? .vote : .none, dots: day.colors)
                 }
             })
     }

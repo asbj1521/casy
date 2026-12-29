@@ -97,6 +97,17 @@ private func near(_ ms: Int64, _ now: Int64, _ lang: Lang, _ words: GlanceWords)
     }
 }
 
+/// The day as a line in the calendar has room for: "fredag" and "fre", past a week "fre 22. jan" and "22. jan".
+func glanceDayName(_ ms: Int64, now: Int64, _ lang: Lang, _ words: GlanceWords) -> (long: String, short: String) {
+    if let near = near(ms, now, lang, words) { return (capitalize(near), shortDay(ms, lang)) }
+    return (capitalize("\(shortDay(ms, lang)) \(dayAndMonth(ms, lang))"), dayAndMonth(ms, lang))
+}
+
+/// "TIRS" and "29": today, over the calendar.
+public func glanceToday(_ now: Int64, _ lang: Lang) -> GlanceHeadline {
+    GlanceHeadline(shortDay(now, lang), "\(localDate(now, appTimeZone).day)")
+}
+
 private func bare(_ short: String) -> String { short.replacingOccurrences(of: ".", with: "") }
 private func shortDay(_ ms: Int64, _ lang: Lang) -> String { bare(weekdayShortName(ms, lang)) }
 

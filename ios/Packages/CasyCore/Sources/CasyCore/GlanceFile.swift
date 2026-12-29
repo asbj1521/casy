@@ -51,8 +51,7 @@ public func glancePath(_ face: GlanceFace) -> String {
     case .event(let event): "/events/\(event.id)"
     case .ask(let ask): ask.path
     case .answered: "/events"
-    case .nothing: "/plan"
-    case .month, .signedOut: "/"
+    case .calendar, .signedOut: "/"
     }
 }
 

@@ -31814,13 +31814,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dag, afstemning eller måned"
+            "value": "Aftale, afstemning eller kalender"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Day, vote or month"
+            "value": "Event, vote or calendar"
           }
         }
       }
@@ -31872,23 +31872,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "All answered"
-          }
-        }
-      }
-    },
-    "widget.nothing": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skal vi finde en dag?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shall we find a day?"
           }
         }
       }

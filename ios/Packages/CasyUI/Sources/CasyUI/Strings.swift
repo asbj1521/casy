@@ -543,7 +543,6 @@ public enum CasyStrings {
     public static var widgetAbout: String { text("widget.about") }
     public static var widgetExample: String { text("widget.example") }
     public static var widgetAnswered: String { text("widget.answered") }
-    public static var widgetNothing: String { text("widget.nothing") }
     public static var widgetSignedOut: String { text("widget.signedOut") }
     public static var widgetTomorrow: String { text("widget.tomorrow") }
     public static var widgetNow: String { text("widget.now") }

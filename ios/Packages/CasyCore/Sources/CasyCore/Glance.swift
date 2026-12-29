@@ -104,7 +104,7 @@ public struct Glance: Codable, Sendable, Equatable {
     /// Soonest first.
     public var asks: [GlanceAsk]
     public var events: [GlanceEvent]
-    /// The month's days, each by its midnight: only that something is there, never what.
+    /// What the calendar draws.
     public var days: GlanceDays
     /// Every group's picture by the group's id, for when the app is woken without its groups.
     public var groupPictures: [String: String]
@@ -131,15 +131,40 @@ public struct Glance: Codable, Sendable, Equatable {
 }
 
 public struct GlanceDays: Codable, Sendable, Equatable {
-    /// An agreed event, a date being voted on, something of your own.
+    /// The days with an agreed event, and those being voted on.
     public var agreed: [Int64]
     public var votes: [Int64]
-    public var busy: [Int64]
+    /// Your own calendar, soonest first.
+    public var items: [GlanceItem]
 
-    public init(agreed: [Int64] = [], votes: [Int64] = [], busy: [Int64] = []) {
+    public init(agreed: [Int64] = [], votes: [Int64] = [], items: [GlanceItem] = []) {
         self.agreed = agreed
         self.votes = votes
-        self.busy = busy
+        self.items = items
+    }
+
+    /// One that only knew which days had something still reads.
+    public init(from decoder: any Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            agreed: try box.decode([Int64].self, forKey: .agreed), votes: try box.decode([Int64].self, forKey: .votes),
+            items: try box.decodeIfPresent([GlanceItem].self, forKey: .items) ?? [])
+    }
+}
+
+/// Something in your own calendar.
+public struct GlanceItem: Codable, Sendable, Equatable {
+    public var title: String
+    public var start: Int64
+    public var end: Int64
+    /// Its calendar's, "r, g, b".
+    public var color: String
+
+    public init(title: String, start: Int64, end: Int64, color: String) {
+        self.title = title
+        self.start = start
+        self.end = end
+        self.color = color
     }
 }
 
@@ -148,12 +173,10 @@ public enum GlanceFace: Sendable, Equatable {
     case event(GlanceEvent)
     /// An answer you owe.
     case ask(GlanceAsk)
-    /// Your month, chosen to be shown.
-    case month
+    /// Your calendar: today, what is coming, and the weeks.
+    case calendar
     /// The votes were chosen, and none waits.
     case answered
-    /// Nothing planned: the month too, and a tap finds a day.
-    case nothing
     case signedOut
 }
 
@@ -161,11 +184,13 @@ public enum GlanceFace: Sendable, Equatable {
 public enum GlanceChoice: String, Sendable, CaseIterable {
     /// Whatever matters most just now.
     case automatic
-    case event, vote, month
+    case event, vote
+    case calendar = "month"
 }
 
 /// What it shows at `now`, by itself: an event today before an answer you owe, as someone on their way
-/// needs that more; then the answer, then the next event. No glance is nobody signed in.
+/// needs that more; then the answer, then an event within the week. Else your calendar, as one
+/// two months away says nothing about today. No glance is nobody signed in.
 public func glanceFace(
     _ glance: Glance?, now: Int64, _ choice: GlanceChoice = .automatic, _ timeZone: String = appTimeZone
 ) -> GlanceFace {
@@ -173,27 +198,34 @@ public func glanceFace(
     let next = glance.events.first { $0.end > now }
     let ask = glance.asks.first { $0.until > now }
     switch choice {
-    case .month: return .month
+    case .calendar: return .calendar
     case .vote: return ask.map { .ask($0) } ?? .answered
-    case .event: return next.map { .event($0) } ?? .nothing
+    case .event: return next.map { .event($0) } ?? .calendar
     case .automatic:
-        let tomorrow = addDays(startOfDay(now, timeZone), 1, timeZone)
-        if let next, next.start < tomorrow { return .event(next) }
-        return ask.map { .ask($0) } ?? next.map { .event($0) } ?? .nothing
+        let today = startOfDay(now, timeZone)
+        if let next, next.start < addDays(today, 1, timeZone) { return .event(next) }
+        if let ask { return .ask(ask) }
+        if let next, next.start < addDays(today, 7, timeZone) { return .event(next) }
+        return .calendar
     }
 }
 
 /// How far ahead it is drawn at a time; then the widget asks again.
 private let glanceDays = 14
 
+/// The most drawn at a time, for a full calendar.
+private let glanceMost = 60
+
 /// The moments it looks different from `now` on, `now` first: every midnight, as today moves
-/// on, when an event begins and ends, and when a date is too late to answer.
+/// on, when an event begins and ends, when something in your calendar is over, and when a date
+/// is too late to answer.
 public func glanceMoments(_ glance: Glance?, now: Int64, _ timeZone: String = appTimeZone) -> [Int64] {
     guard let glance else { return [now] }
     let today = startOfDay(now, timeZone)
     let midnights = (1...glanceDays).map { addDays(today, $0, timeZone) }
     let turns = glance.events.flatMap { [$0.start, $0.end] } + glance.asks.flatMap { $0.dates.map(\.start) }
-    return [now] + Set(midnights + turns.filter { $0 > now && $0 < midnights[glanceDays - 1] }).sorted()
+        + glance.days.items.map(\.end)
+    return Array(([now] + Set(midnights + turns.filter { $0 > now && $0 < midnights[glanceDays - 1] }).sorted()).prefix(glanceMost))
 }
 
 /// The coming agreed events you go to, a series as its next times, for the glance. `title`
@@ -239,28 +271,44 @@ public func glanceVotes(
     }
 }
 
-/// The days the month marks, for this month and the two after: ours, and those your own
-/// `calendar` has something on. Nil `calendar` is one not read: the days `kept` stay.
+/// How many weeks of the calendar are kept: more than are drawn, as they move on by themselves.
+private let glanceWeeksKept = 8
+
+private func monday(_ ms: Int64, _ timeZone: String) -> Int64 {
+    let today = startOfDay(ms, timeZone)
+    return addDays(today, -((localDate(today, timeZone).dow + 6) % 7), timeZone)
+}
+
+/// The calendar for the weeks from this one on: the days with something of ours, and what is in
+/// your own `calendar`, in its `colors`. Nil `calendar` is one not read: what was `kept` stays.
 public func glanceDays(
-    calendar: [MonthItem]?, kept: GlanceDays?, events: [SuggestedEvent], now: Int64, _ timeZone: String = appTimeZone
+    calendar: [MonthItem]?, colors: [String: String] = [:], kept: GlanceDays?, events: [SuggestedEvent], now: Int64,
+    _ timeZone: String = appTimeZone
 ) -> GlanceDays {
-    let first = startOfMonth(now, timeZone)
-    let end = startOfMonth(first, timeZone, 3)
+    let first = monday(now, timeZone)
+    let end = addDays(first, 7 * glanceWeeksKept, timeZone)
     func days(_ items: [MonthItem]) -> [Int64] {
-        var found: Set<Int64> = []
-        for item in items where item.end > first && item.start < end {
-            var day = startOfDay(max(item.start, first), timeZone)
-            repeat {
-                found.insert(day)
-                day = addDays(day, 1, timeZone)
-            } while day < min(item.end, end)
-        }
-        return found.sorted()
+        Set(items.flatMap { glanceDaysOf($0.start, $0.end, from: first, to: end, timeZone) }).sorted()
+    }
+    let own = calendar?.filter { $0.calendarId != casyVoteCalendar && $0.end > first && $0.start < end }.map {
+        GlanceItem(title: $0.label, start: $0.start, end: $0.end, color: colors[$0.calendarId] ?? "")
     }
     return GlanceDays(
         agreed: days(scheduledItems(expandSeries(events, now: now, timeZone), calendarItems: [], titleOf: \.title, now: now)),
         votes: days(pencilItems(waitingVotes(events, now: now), titleOf: \.title, now: now)),
-        busy: calendar.map { days($0.filter { $0.calendarId != casyVoteCalendar }) } ?? kept?.busy ?? [])
+        items: own?.sorted { ($0.start, $0.end, $0.title) < ($1.start, $1.end, $1.title) } ?? kept?.items ?? [])
+}
+
+/// The midnights of the days it is on. A whole day ends at a midnight that is not one of them.
+func glanceDaysOf(_ start: Int64, _ end: Int64, from: Int64, to: Int64, _ timeZone: String) -> [Int64] {
+    guard max(end, start + 1) > from, start < to else { return [] }
+    var found: [Int64] = []
+    var day = startOfDay(max(start, from), timeZone)
+    repeat {
+        found.append(day)
+        day = addDays(day, 1, timeZone)
+    } while day < min(end, to)
+    return found
 }
 
 /// Whether it goes on over several days, as a trip: past midnight is still that evening.
