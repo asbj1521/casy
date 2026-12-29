@@ -28,9 +28,13 @@ enum SessionKeychain {
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else {
-            return nil
-        }
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        #if DEBUG
+            if status == errSecMissingEntitlement, let data = TestLaunch.unsignedLogin {
+                return try? JSONDecoder().decode(AuthSession.self, from: data)
+            }
+        #endif
+        guard status == errSecSuccess, let data = item as? Data else { return nil }
         return try? JSONDecoder().decode(AuthSession.self, from: data)
     }
 
@@ -45,9 +49,11 @@ enum SessionKeychain {
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        if SecItemUpdate(match as CFDictionary, update as CFDictionary) == errSecItemNotFound {
-            SecItemAdd(match.merging(update) { $1 } as CFDictionary, nil)
-        }
+        let status = SecItemUpdate(match as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound { SecItemAdd(match.merging(update) { $1 } as CFDictionary, nil) }
+        #if DEBUG
+            if status == errSecMissingEntitlement { TestLaunch.unsignedLogin = data }
+        #endif
     }
 
     static func delete() {
@@ -57,6 +63,9 @@ enum SessionKeychain {
             kSecAttrAccount as String: account,
         ]
         SecItemDelete(match as CFDictionary)
+        #if DEBUG
+            TestLaunch.unsignedLogin = nil
+        #endif
     }
 }
 
@@ -108,13 +117,16 @@ final class AppSession {
         #if DEBUG
             // A signed-out test starts with no login of the app's own and leaves the page's
             // storage alone, unless it asks for it read (`-casyReadPage YES`) or seeds it first.
-            if TestLaunch.isActive {
+            // Started by iOS for a notification's button (#344), it keeps the login, as in real use.
+            if TestLaunch.byTest {
                 SessionKeychain.delete()
                 let read = UserDefaults.standard.bool(forKey: "casyReadPage")
                 UserDefaults.standard.set(!read, forKey: Self.pageLookedKey)
             }
         #endif
-        if let kept = SessionKeychain.load() {
+        // A notification's button may have started the app before its screen (`wake`): that login
+        // is the newest, and may be being renewed right now.
+        if let kept = session ?? SessionKeychain.load() {
             adopt(kept)
             return
         }
@@ -143,6 +155,30 @@ final class AppSession {
             }
             changed(nil)
         }
+    }
+
+    /// The login ready for a call with no screen (#344): iOS starts the app in the background
+    /// for a notification's button, and `start` only runs once there is a screen. Answers whose
+    /// it is, nil when nobody is signed in. Renewed here when it has run out, through `refresh`,
+    /// as the refresh token works once.
+    func wake() async -> String? {
+        #if DEBUG
+            // A test's made-up login is in SessionBox already, or on its way there.
+            if TestLaunch.isActive, !TestLaunch.signedOut, let made = TestLaunch.connection() {
+                await SessionBox.shared.set(made)
+                return made.userId
+            }
+        #endif
+        if session == nil { session = SessionKeychain.load() }
+        guard let kept = session else { return nil }
+        if kept.expiresAt.timeIntervalSinceNow < 60 { await refresh() }
+        // Refused, it has signed out; offline, the old one is still whose it is.
+        guard let now = session else { return nil }
+        await SessionBox.shared.set(connection(now))
+        await SessionBox.shared.setAskWeb {
+            Task { @MainActor in _ = await AppSession.shared.refresh() }
+        }
+        return now.user.id
     }
 
     /// A new login: kept, used, passed on.

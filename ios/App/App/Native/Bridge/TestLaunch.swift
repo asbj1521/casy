@@ -3,6 +3,7 @@
     import CasyUI
     import Foundation
     import UIKit
+    import UserNotifications
 
     /// How the UI tests start a native screen signed in, against the fake
     /// backend (scripts/native/ui-tests.sh). A Debug build only: a Release
@@ -23,6 +24,8 @@
             defaults.string(forKey: "casyBackend").flatMap(URL.init(string:))
         }
         static var isActive: Bool { backend != nil }
+        /// Started by the test itself, not by iOS afterwards with what `-casyKeepBackend` kept (#344).
+        static var byTest: Bool { isActive && ProcessInfo.processInfo.arguments.contains("-casyBackend") }
         /// The welcome opens on its animation, as the page does with
         /// `__casySkipIntro`, unless `-casyKeepIntro YES` asks for the intro.
         static var skipIntro: Bool { isActive && !defaults.bool(forKey: "casyKeepIntro") }
@@ -42,6 +45,53 @@
         static var push: Bool { defaults.bool(forKey: "casyPush") }
         /// `-casyPushTap /events`: a notification's tap launching the app (#202).
         static var pushTap: String? { defaults.string(forKey: "casyPushTap") }
+        /// `-casyPushLocal <base64 JSON>` (#344): a notification with buttons, as the server's, shown
+        /// `after` seconds from now by the phone itself, so a test can press it on the lock screen.
+        /// `-casyKeepBackend YES` keeps this launch's settings for the one iOS makes when the
+        /// button is pressed, which has no arguments; any other test launch forgets them.
+        @MainActor static func preparePush() {
+            let kept = ["casyBackend", "casyLang", "casyPageAuth"]
+            // Read before anything is removed: arguments win, and stay for this launch.
+            guard byTest else { return }
+            let keep = defaults.bool(forKey: "casyKeepBackend")
+            for key in kept {
+                let value = defaults.string(forKey: key)
+                if keep, let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+            }
+            guard let encoded = defaults.string(forKey: "casyPushLocal"), let data = Data(base64Encoded: encoded),
+                let said = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            else { return }
+            let content = UNMutableNotificationContent()
+            content.title = said["title"] as? String ?? ""
+            content.body = said["body"] as? String ?? ""
+            content.threadIdentifier = said["thread"] as? String ?? ""
+            content.categoryIdentifier = said["category"] as? String ?? ""
+            content.userInfo = said.filter { $0.key == "url" || $0.key == "answer" }
+            let request = UNNotificationRequest(
+                identifier: "test", content: content,
+                trigger: UNTimeIntervalNotificationTrigger(
+                    timeInterval: said["after"] as? Double ?? 5, repeats: false))
+            Task {
+                let center = UNUserNotificationCenter.current()
+                center.removeAllDeliveredNotifications()
+                _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+                try? await center.add(request)
+            }
+        }
+
+        /// The made-up login of a test whose app isn't signed (ui-tests.sh), as iOS gives that no
+        /// Keychain (#344). Never anything outside a test.
+        static var unsignedLogin: Data? {
+            get { isActive ? defaults.data(forKey: "casyUnsignedLogin") : nil }
+            set {
+                if let newValue, isActive {
+                    defaults.set(newValue, forKey: "casyUnsignedLogin")
+                } else {
+                    defaults.removeObject(forKey: "casyUnsignedLogin")
+                }
+            }
+        }
+
         static var pushPermission: String? { defaults.string(forKey: "casyPushPermission") }
         /// `-casyPushAnswer <granted|denied|failed>`: how turning notifications on goes, without the page.
         static var pushAnswer: String? { defaults.string(forKey: "casyPushAnswer") }

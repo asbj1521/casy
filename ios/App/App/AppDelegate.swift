@@ -10,6 +10,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         PhoneCalendarBackground.register()
         // Before the first screen, so a notification's tap that launched the app reaches it (#202).
         PushWork.shared.takeTaps()
+        // The buttons a notification can be answered with (#344).
+        PushAnswers.register()
+        #if DEBUG
+            TestLaunch.preparePush()
+        #endif
         return true
     }
 

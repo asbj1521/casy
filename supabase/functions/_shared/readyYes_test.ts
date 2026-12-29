@@ -266,7 +266,10 @@ Deno.test(
       event_responses: [{ date_id: "tue", profile_id: "me", response: "maybe" }],
       profiles: [],
     });
-    assertEquals(await readyIn(fakeDb(tables([always])), "me", "e1", now), { ready: 2, of: 3 });
-    assertEquals(await readyIn(fakeDb(tables([])), "me", "e1", now), { ready: 0, of: 0 });
+    assertEquals(await readyIn(fakeDb(tables([always])), "me", "e1", now), {
+      ready: ["fri", "sun"],
+      of: 3,
+    });
+    assertEquals(await readyIn(fakeDb(tables([])), "me", "e1", now), { ready: [], of: 0 });
   },
 );

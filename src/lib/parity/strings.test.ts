@@ -1360,6 +1360,14 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  // A notification answered where it is (#344).
+  "push.answer.send": { da: "Send dit ja", en: "Send your yes" },
+  "push.answer.hidden": { da: "Der er en dato at svare på", en: "There is a date to answer" },
+  "push.answer.failed": {
+    da: "Dit svar kom ikke afsted. Tryk for at svare igen.",
+    en: "Your answer didn't get through. Tap to answer again.",
+  },
+  "push.answer.decided": { da: "Datoen er fundet: %@", en: "The date is set: %@" },
   "priority.free": { da: "Ledig", en: "Free" },
   "calendarTour.levels.free": { da: "Ledig", en: "Free" },
   "eventLevel.days.free": { da: "Ledig", en: "Free" },

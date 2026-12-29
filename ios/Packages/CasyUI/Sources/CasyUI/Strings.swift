@@ -534,6 +534,11 @@ public enum CasyStrings {
 
     public static var pushFailed: String { text("push.failed") }
     public static var pushTitle: String { text("push.title") }
+    // A notification answered where it is (#344).
+    public static var pushAnswerSend: String { text("push.answer.send") }
+    public static var pushAnswerHidden: String { text("push.answer.hidden") }
+    public static var pushAnswerFailed: String { text("push.answer.failed") }
+    public static func pushAnswerDecided(_ when: String) -> String { format("push.answer.decided", when) }
     public static var pushTurnOn: String { text("push.turnOn") }
     public static var pushDeniedTitle: String { text("push.deniedTitle") }
     public static var pushDenied: String { text("push.denied") }

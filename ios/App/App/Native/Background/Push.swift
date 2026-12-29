@@ -98,6 +98,7 @@ final class PushWork: NSObject {
 
     /// The language changed: the server writes notifications in the one registered.
     func languageChanged() {
+        PushAnswers.register()
         guard Self.on, userId != nil else { return }
         Task { if await permission() == "granted" { _ = await register() } }
     }
@@ -259,10 +260,38 @@ extension PushWork: UNUserNotificationCenterDelegate {
         [.banner, .sound, .list]
     }
 
+    /// A tap opens its screen; a button sends its answer (#344), and iOS is only told it is done
+    /// once that is over, as it may put the app to sleep then. Told on the main thread, which
+    /// the async version of this doesn't promise.
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
-        guard let path = Self.path(of: response.notification.request.content) else { return }
-        await MainActor.run { PushWork.shared.open(path) }
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let done = Done(call: completionHandler)
+        let content = response.notification.request.content
+        let path = Self.path(of: content)
+        switch response.actionIdentifier {
+        case UNNotificationDefaultActionIdentifier:
+            Task { @MainActor in
+                if let path { PushWork.shared.open(path) }
+                done.call()
+            }
+        case UNNotificationDismissActionIdentifier:
+            completionHandler()
+        default:
+            let carried = content.userInfo["answer"] as? [String: Any] ?? [:]
+            let pressed = PushAnswers.Pressed(
+                title: content.title, thread: content.threadIdentifier, path: path,
+                answer: PushAnswer(button: response.actionIdentifier, carried: carried))
+            Task { @MainActor in
+                await PushAnswers.send(pressed)
+                done.call()
+            }
+        }
+    }
+
+    /// iOS's own completion handler, which it gives on the main thread and gets back there.
+    private struct Done: @unchecked Sendable {
+        let call: () -> Void
     }
 }

@@ -69,6 +69,20 @@ export function forgetProviderToken(): void {
   cached = null;
 }
 
+/** The buttons a notification can have (#344); the app has each one's words (PushAnswer.swift). */
+export type PushAnswerKind = "vote" | "ready" | "blind" | "ask" | "clash";
+
+/** What a notification's buttons answer. An app that doesn't know them shows none. */
+export interface PushAnswer {
+  kind: PushAnswerKind;
+  /** Whose it is: never answered by somebody else signed in on the phone since. */
+  who: string;
+  event?: string;
+  blind?: string;
+  /** The vote's dates it answers. */
+  dates?: string[];
+}
+
 /** What a notification says, and where a tap on it leads in the app. */
 export interface PushMessage {
   title: string;
@@ -77,6 +91,7 @@ export interface PushMessage {
   url?: string;
   /** Notifications about the same thing are grouped under it on the lock screen. */
   thread?: string;
+  answer?: PushAnswer;
 }
 
 /** One push as Apple takes it: what kind, how long it keeps trying, and what is in it. */
@@ -98,7 +113,9 @@ const shown = (message: PushMessage): Push => ({
       alert: { title: message.title, body: message.body },
       sound: "default",
       ...(message.thread ? { "thread-id": message.thread } : {}),
+      ...(message.answer ? { category: message.answer.kind } : {}),
     },
+    ...(message.answer ? { answer: message.answer } : {}),
     ...(message.url ? { url: message.url } : {}),
   },
 });

@@ -5,7 +5,7 @@
  * language of each phone it goes to and sent; a row Apple could not be
  * reached for is put back, twice at most.
  */
-import { type ApnsKey, deliver } from "./apns.ts";
+import { type ApnsKey, deliver, type PushAnswerKind } from "./apns.ts";
 import { type PushFacts, composePush, type PushTopic } from "./pushText.ts";
 import type { Db } from "./supabaseAdmin.ts";
 
@@ -15,7 +15,7 @@ const MAX_ATTEMPTS = 3;
 const BATCH = 50;
 
 /** A claimed row of push_queue. */
-interface QueueRow {
+export interface QueueRow {
   id: number;
   profile_id: string;
   kind: string;
@@ -49,7 +49,31 @@ export type ReadyIn = (
   db: Db,
   me: string,
   proposalId: string,
-) => Promise<{ ready: number; of: number }>;
+) => Promise<{ ready: string[]; of: number }>;
+
+/** What a notification can be answered with, and the one date it is about (#344). */
+export interface ToAnswer {
+  only?: PushFacts["only"];
+  buttons?: { kind: PushAnswerKind; dates?: string[] };
+}
+
+/** events/pushAnswer.ts, handed in by the push function; `ready` as `ReadyIn` found them. */
+export type AnswerIn = (
+  db: Db,
+  row: QueueRow,
+  ready: readonly string[],
+  now?: number,
+) => Promise<ToAnswer>;
+
+/** Without it the notification has no buttons, and a tap opens it as always. */
+async function answerFor(db: Db, row: QueueRow, answerIn: AnswerIn, ready: readonly string[]) {
+  try {
+    return await answerIn(db, row, ready);
+  } catch (err) {
+    console.error(`push row ${row.id}: no buttons could be found`, err);
+    return {};
+  }
+}
 
 /** Only for new dates to answer; without it the notification says what it always has. */
 async function readyFor(db: Db, row: QueueRow, readyIn: ReadyIn) {
@@ -117,7 +141,9 @@ export async function drainQueue(
   db: Db,
   key: ApnsKey,
   /** How many of a vote's dates someone's own yes is ready for (#299). */
-  readyIn: ReadyIn = () => Promise.resolve({ ready: 0, of: 0 }),
+  readyIn: ReadyIn = () => Promise.resolve({ ready: [], of: 0 }),
+  /** Which buttons it gets (#344). */
+  answerIn: AnswerIn = () => Promise.resolve({}),
 ): Promise<{ claimed: number; sent: number; dropped: number }> {
   let claimed = 0;
   let sent = 0;
@@ -149,6 +175,8 @@ export async function drainQueue(
           dropped++;
           continue;
         }
+        const yes = await readyFor(db, row, readyIn);
+        const { only, buttons } = await answerFor(db, row, answerIn, yes?.ready ?? []);
         const facts: PushFacts = {
           topic: row.topic,
           proposalId: row.proposal_id,
@@ -164,7 +192,9 @@ export async function drainQueue(
           weekAt: row.week_at ? Date.parse(row.week_at) : null,
           blindId: row.blind_id ?? null,
           blind: event?.blind ?? false,
-          yes: await readyFor(db, row, readyIn),
+          yes: yes && { ready: yes.ready.length, of: yes.of },
+          only,
+          answer: buttons && { ...buttons, who: row.profile_id },
         };
         let reached = false;
         let unreachable = false;

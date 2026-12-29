@@ -426,6 +426,74 @@
         }
       }
     },
+    "push.answer.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send dit ja"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send your yes"
+          }
+        }
+      }
+    },
+    "push.answer.hidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der er en dato at svare på"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is a date to answer"
+          }
+        }
+      }
+    },
+    "push.answer.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit svar kom ikke afsted. Tryk for at svare igen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your answer didn't get through. Tap to answer again."
+          }
+        }
+      }
+    },
+    "push.answer.decided": {
+      "extractionState": "manual",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datoen er fundet: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The date is set: %@"
+          }
+        }
+      }
+    },
     "push.denied": {
       "extractionState": "manual",
       "localizations": {

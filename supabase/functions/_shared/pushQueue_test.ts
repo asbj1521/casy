@@ -326,3 +326,31 @@ Deno.test("an ask to an event only goes to a phone whose app has it (#342)", asy
     ["b".repeat(64)],
   );
 });
+
+Deno.test(
+  "the buttons go along as a category the app knows, with what they answer (#344)",
+  async () => {
+    const key = await newKey();
+    const w = world();
+    const seen = await withApple(ok, async () => {
+      await drainQueue(fakeDb(w), key, undefined, () =>
+        Promise.resolve({ buttons: { kind: "vote", dates: ["d1"] } }),
+      );
+    });
+    const body = await seen[0].json();
+    assertEquals(body.aps.category, "vote");
+    assertEquals(body.answer, { kind: "vote", dates: ["d1"], who: "p1", event: "e1" });
+  },
+);
+
+Deno.test("a notification still goes out when its buttons can't be found (#344)", async () => {
+  const key = await newKey();
+  const w = world();
+  const seen = await withApple(ok, async () => {
+    const failing = () => Promise.reject(new Error("no answer"));
+    assertEquals((await drainQueue(fakeDb(w), key, undefined, failing)).sent, 1);
+  });
+  const body = await seen[0].json();
+  assertEquals(body.aps.category, undefined);
+  assertEquals(body.answer, undefined);
+});

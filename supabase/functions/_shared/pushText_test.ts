@@ -320,3 +320,45 @@ Deno.test("something new at the same time says never what (#343)", () => {
     thread: "event-e1",
   });
 });
+
+Deno.test("a vote with one date left says it, so a button answers something seen (#344)", () => {
+  const only = { start: SATURDAY_19, end: SATURDAY_19 + 3 * 3600_000 };
+  const said = (topic: PushTopic, lang: "da" | "en", extra: Partial<PushFacts> = {}) =>
+    composePush(facts(topic, { only, kind: "single", chosenAt: null, ...extra }), lang).body;
+  assertEquals(said("invited", "da"), "Sara foreslår lør. 14. nov. kl. 19:00. Kan du?");
+  assertEquals(said("invited", "en"), "Sara suggests Sat 14 Nov at 19:00. Can you make it?");
+  assertEquals(
+    said("invited", "da", { yes: { ready: 1, of: 1 } }),
+    "Sara foreslår lør. 14. nov. kl. 19:00. Dit ja er klar til at sende.",
+  );
+  assertEquals(said("new_dates", "da"), "Sara foreslår nu lør. 14. nov. kl. 19:00. Kan du?");
+  assertEquals(said("reminder", "da"), "Sara venter på dit svar. Kan du lør. 14. nov. kl. 19:00?");
+  assertEquals(
+    said("deadline", "en"),
+    "The deadline is today or tomorrow. Can you make Sat 14 Nov at 19:00?",
+  );
+  // Whole days end in a month's own full stop: never two.
+  const holiday = {
+    kind: "vacation" as const,
+    only: { start: Date.parse("2027-07-09T22:00:00Z"), end: Date.parse("2027-07-13T22:00:00Z") },
+  };
+  assertEquals(
+    said("invited", "da", holiday),
+    "Sara foreslår lør. 10. jul. til tirs. 13. jul. Kan du?",
+  );
+});
+
+Deno.test("the buttons carry what they answer and whose it is (#344)", () => {
+  const vote = { kind: "vote" as const, who: "p1", dates: ["d1"] };
+  assertEquals(composePush(facts("invited", { answer: vote }), "da").answer, {
+    ...vote,
+    event: "e1",
+  });
+  const blind = { proposalId: null, blindId: "b1", weekAt: SATURDAY_19 };
+  assertEquals(
+    composePush(facts("blind_ask", { ...blind, answer: { kind: "blind", who: "p1" } }), "da")
+      .answer,
+    { kind: "blind", who: "p1", blind: "b1" },
+  );
+  assertEquals(composePush(facts("invited"), "da").answer, undefined);
+});

@@ -4,7 +4,7 @@
  * Names are the ones people wrote (the event, the group, who did it), shown
  * as written; without one the sentence says "someone".
  */
-import type { PushMessage } from "./apns.ts";
+import type { PushAnswer, PushMessage } from "./apns.ts";
 import { NO_NAME } from "./i18n.ts";
 
 export type PushKind =
@@ -79,6 +79,10 @@ export interface PushFacts {
   yes?: { ready: number; of: number };
   /** The event came from a blind date (#311). */
   blind?: boolean;
+  /** The one date of a vote they haven't answered (#344), as start and end: the text says it. */
+  only?: { start: number; end: number };
+  /** The buttons it gets (#344), and whose it is. */
+  answer?: Pick<PushAnswer, "kind" | "who" | "dates">;
 }
 
 const TIME_ZONE = "Europe/Copenhagen";
@@ -124,12 +128,16 @@ export function dateText(at: number, lang: Lang, zone?: string | null): string {
 }
 
 /**
- * The date a vote chose, as its kind is said: a meeting's day and time, a trip from when to
+ * A date, as its kind is said: a meeting's day and time, a trip from when to
  * which day, and whole days (a holiday, or a trip from midnight to midnight) without a time
  * (#339): "man. 5. okt. til søn. 11. okt.".
  */
-function chosenText(facts: PushFacts, lang: Lang): string {
-  const { chosenAt: at, chosenEnd: end, kind, zone } = facts;
+function spanText(
+  at: number | null,
+  end: number | null | undefined,
+  { kind, zone }: PushFacts,
+  lang: Lang,
+): string {
   if (at === null) return "";
   if (end == null || (kind !== "vacation" && kind !== "trip")) return dateText(at, lang, zone);
   const wholeDays = kind === "vacation" || (clock(at) === "00:00" && clock(end) === "00:00");
@@ -197,13 +205,25 @@ function blindDay(at: number, lang: Lang, now: number): string {
     : `${weekday} ${part({ day: "numeric", month: "long" })}`;
 }
 
-/** The notification for these facts, in this language. */
+/** Ended with one full stop: a Danish month may bring its own ("5. okt."). */
+const stop = (text: string) => (text.endsWith(".") ? text : `${text}.`);
+
+/** The notification for these facts, in this language, with what its buttons answer (#344). */
 export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): PushMessage {
+  const message = write(facts, lang, now);
+  if (!facts.answer) return message;
+  const about = facts.blindId ? { blind: facts.blindId } : { event: facts.proposalId ?? undefined };
+  return { ...message, answer: { ...facts.answer, ...about } };
+}
+
+function write(facts: PushFacts, lang: Lang, now: number): PushMessage {
   const actor = facts.actorName?.trim();
   const who = actor && actor !== NO_NAME ? actor : NAMES[lang].someone;
   const event = facts.eventTitle?.trim() || NAMES[lang].event;
   const group = facts.groupName?.trim() || (lang === "da" ? "en gruppe" : "a group");
-  const when = chosenText(facts, lang);
+  const when = spanText(facts.chosenAt, facts.chosenEnd, facts, lang);
+  // The date a vote has left to answer, when it is only one (#344).
+  const only = facts.only && spanText(facts.only.start, facts.only.end, facts, lang);
   const dates = facts.proposalId ? `/events/${facts.proposalId}/dates` : "/events";
   const details = facts.proposalId ? `/events/${facts.proposalId}` : "/events";
   const thread = facts.proposalId ? `event-${facts.proposalId}` : undefined;
@@ -213,9 +233,13 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
     case "invited":
       return {
         title: event,
-        body: da
-          ? `${who} foreslog datoer. ${readyText(facts.yes, lang) ?? "Svar nu."}`
-          : `${who} suggested dates. ${readyText(facts.yes, lang) ?? "Tap to answer."}`,
+        body: only
+          ? da
+            ? `${who} foreslår ${stop(only)} ${readyText(facts.yes, lang) ?? "Kan du?"}`
+            : `${who} suggests ${stop(only)} ${readyText(facts.yes, lang) ?? "Can you make it?"}`
+          : da
+            ? `${who} foreslog datoer. ${readyText(facts.yes, lang) ?? "Svar nu."}`
+            : `${who} suggested dates. ${readyText(facts.yes, lang) ?? "Tap to answer."}`,
         url: dates,
         thread,
       };
@@ -297,9 +321,13 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
     case "new_dates":
       return {
         title: event,
-        body: da
-          ? `${who} har fundet nye datoer. ${readyText(facts.yes, lang) ?? "Stem igen."}`
-          : `${who} found new dates. ${readyText(facts.yes, lang) ?? "Vote again."}`,
+        body: only
+          ? da
+            ? `${who} foreslår nu ${stop(only)} ${readyText(facts.yes, lang) ?? "Kan du?"}`
+            : `${who} now suggests ${stop(only)} ${readyText(facts.yes, lang) ?? "Can you make it?"}`
+          : da
+            ? `${who} har fundet nye datoer. ${readyText(facts.yes, lang) ?? "Stem igen."}`
+            : `${who} found new dates. ${readyText(facts.yes, lang) ?? "Vote again."}`,
         url: dates,
         thread,
       };
@@ -473,8 +501,8 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
       return {
         title: event,
         body: da
-          ? `${who} venter på dit svar. Stem på datoerne.`
-          : `${who} is waiting for your answer. Vote on the dates.`,
+          ? `${who} venter på dit svar. ${only ? `Kan du ${only}?` : "Stem på datoerne."}`
+          : `${who} is waiting for your answer. ${only ? `Can you make ${only}?` : "Vote on the dates."}`,
         url: dates,
         thread,
       };
@@ -482,8 +510,8 @@ export function composePush(facts: PushFacts, lang: Lang, now = Date.now()): Pus
       return {
         title: event,
         body: da
-          ? "Svarfristen er i dag eller i morgen. Du mangler at svare."
-          : "The deadline is today or tomorrow. You have not answered yet.",
+          ? `Svarfristen er i dag eller i morgen. ${only ? `Kan du ${only}?` : "Du mangler at svare."}`
+          : `The deadline is today or tomorrow. ${only ? `Can you make ${only}?` : "You have not answered yet."}`,
         url: dates,
         thread,
       };

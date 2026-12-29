@@ -113,14 +113,14 @@ export async function readyYes(
   return out;
 }
 
-/** For the notification that someone has suggested dates: how many a yes is ready for, and of how many. */
+/** For the notification that someone has suggested dates: which a yes is ready for, and of how many. */
 export async function readyIn(
   db: Db,
   me: string,
   proposalId: string,
   now = Date.now(),
-): Promise<{ ready: number; of: number }> {
-  const none = { ready: 0, of: 0 };
+): Promise<{ ready: string[]; of: number }> {
+  const none = { ready: [], of: 0 };
   // Most have no such rule, and then the event isn't read at all.
   const { data: row, error: rulesErr } = await db
     .from("personal_rules")
@@ -148,5 +148,5 @@ export async function readyIn(
     answerOf,
     now,
   );
-  return { ready: ready.get(event.id)?.dates.length ?? 0, of: openDates(event, now).length };
+  return { ready: ready.get(event.id)?.dates ?? [], of: openDates(event, now).length };
 }

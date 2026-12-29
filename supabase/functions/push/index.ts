@@ -11,6 +11,7 @@ import { apnsKeyFromEnv } from "../_shared/apns.ts";
 import { afterResponse, HttpError, json, serve } from "../_shared/http.ts";
 import { drainQueue, sameSecret } from "../_shared/pushQueue.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
+import { answerIn } from "../events/pushAnswer.ts";
 import { readyIn } from "../events/readyYes.ts";
 
 serve("push", async (req) => {
@@ -22,7 +23,7 @@ serve("push", async (req) => {
   const db = supabaseAdmin();
   const key = apnsKeyFromEnv();
   afterResponse("push queue", async () => {
-    const outcome = await drainQueue(db, key, readyIn);
+    const outcome = await drainQueue(db, key, readyIn, answerIn);
     if (outcome.claimed > 0) console.log("push queue", outcome);
   });
   return json({ queued: true }, 202);
