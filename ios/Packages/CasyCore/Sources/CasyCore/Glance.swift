@@ -121,8 +121,8 @@ public struct Glance: Codable, Sendable, Equatable {
     public var days: GlanceDays
     /// Every group's picture by the group's id, for when the app is woken without its groups.
     public var groupPictures: [String: String]
-    /// When a question was last answered on the widget itself.
-    public var answeredAt: Int64?
+    /// The last answer given on the widget itself.
+    public var pressed: GlancePress?
 
     public init(
         lang: Lang, who: String? = nil, asks: [GlanceAsk], events: [GlanceEvent], days: GlanceDays = GlanceDays(), groupPictures: [String: String] = [:]
@@ -144,8 +144,18 @@ public struct Glance: Codable, Sendable, Equatable {
             events: try box.decode([GlanceEvent].self, forKey: .events),
             days: try box.decodeIfPresent(GlanceDays.self, forKey: .days) ?? GlanceDays(),
             groupPictures: try box.decodeIfPresent([String: String].self, forKey: .groupPictures) ?? [:])
-        answeredAt = try box.decodeIfPresent(Int64.self, forKey: .answeredAt)
+        pressed = try box.decodeIfPresent(GlancePress.self, forKey: .pressed)
     }
+}
+
+/// A button pressed on the widget.
+public struct GlancePress: Codable, Sendable, Equatable {
+    public var at: Int64
+    /// `PushButton`'s, and what it answered.
+    public var button: String
+    public var id: String?
+    /// All that waited before it.
+    public var asks: [GlanceAsk]
 }
 
 public struct GlanceDays: Codable, Sendable, Equatable {
@@ -369,9 +379,25 @@ extension Glance {
         return again
     }
 
+    /// The same, given on the widget itself.
+    public func pressed(_ answer: PushAnswer, button: String, at now: Int64) -> Glance {
+        var next = answered(answer)
+        next.pressed = GlancePress(at: now, button: button, id: asks.first { !next.asks.contains($0) }?.id, asks: asks)
+        return next
+    }
+
     /// Answered on the widget a moment ago: only what it shows now is drawn, so the next question
     /// is there at once. Two weeks take iOS over half a second, and are drawn after.
-    public func isJustAnswered(_ now: Int64) -> Bool { answeredAt.map { now - $0 < 2500 && now >= $0 } ?? false }
+    public func isJustPressed(_ now: Int64) -> Bool { pressed.map { now - $0.at < 2500 && now >= $0.at } ?? false }
+
+    /// The button just pressed, where the widget showed its question.
+    public func justPressed(_ now: Int64, _ choice: GlanceChoice = .automatic) -> PushButton? {
+        guard isJustPressed(now), let pressed, let button = PushButton(rawValue: pressed.button) else { return nil }
+        var before = self
+        before.asks = pressed.asks
+        guard case .ask(let ask) = glanceFace(before, now: now, choice), ask.id == pressed.id else { return nil }
+        return button
+    }
 }
 
 extension GlanceAsk {

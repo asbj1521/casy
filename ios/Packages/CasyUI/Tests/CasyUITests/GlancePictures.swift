@@ -72,7 +72,8 @@ import WidgetKit
             ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
                 GridRow {
                     ForEach(Array(sizes.enumerated()), id: \.offset) { _, size in
-                        GlanceView(card, size: size.0)
+                        // The widest with its answers under a finger.
+                        GlanceView(card, size: size.0).environment(\.isGlancePressed, size.1 == 364)
                             .frame(width: size.1, height: size.2)
                             .background(paper ? card.ground.color : Color(white: 0.12))
                             .clipShape(RoundedRectangle(cornerRadius: 24))

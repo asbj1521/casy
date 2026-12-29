@@ -4,8 +4,8 @@ import Foundation
 
 /// What the widget says (#345) as a poster: the words in its big letters and the lines under them.
 extension GlanceCard {
-    init(_ face: CasyCore.GlanceFace, of glance: Glance?, now: Int64, _ lang: Lang) {
-        let drawn = Drawn(glance: glance, now: now, lang: lang)
+    init(_ face: CasyCore.GlanceFace, of glance: Glance?, now: Int64, _ lang: Lang, pressed: PushButton? = nil) {
+        let drawn = Drawn(glance: glance, now: now, lang: lang, pressed: pressed)
         switch face {
         case .event(let event): self = .event(drawn.event(event))
         case .ask(let ask): self = .vote(drawn.vote(ask))
@@ -30,6 +30,7 @@ private struct Drawn {
     let glance: Glance?
     let now: Int64
     let lang: Lang
+    var pressed: PushButton?
 
     private var words: GlanceWords {
         GlanceWords(
@@ -63,7 +64,7 @@ private struct Drawn {
             letters: letters(line), title: ask.title, group: group(ask.group, ask.title), hour: line.time,
             count: ask.total > 1 ? CasyStrings.voteDateOf(date.number, ask.total) : nil,
             faces: faces(ask.groupPicture, ask.group, date.people),
-            answers: (ask.carried(now, who: glance?.who) == nil ? [] : ask.buttons).map { GlanceAnswer(answerWords(ask.pushKind, $0), isYes: $0 == .yes) })
+            answers: (ask.carried(now, who: glance?.who) == nil ? [] : ask.buttons).map { GlanceAnswer(answerWords(ask.pushKind, $0), isYes: $0 == .yes, isPressed: $0 == pressed) })
     }
 
     func calendar() -> GlanceCalendar {

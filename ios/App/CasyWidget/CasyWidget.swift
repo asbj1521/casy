@@ -30,6 +30,8 @@ struct GlanceEntry: TimelineEntry {
     let date: Date
     let face: CasyCore.GlanceFace
     let glance: Glance?
+    /// The answer just pressed, on the question before.
+    var pressed: PushButton?
     var lang: Lang { glance?.lang ?? .da }
 }
 
@@ -62,9 +64,11 @@ struct GlanceProvider: AppIntentTimelineProvider {
     func timeline(for configuration: ChooseGlance, in context: Context) async -> Timeline<GlanceEntry> {
         let glance = GlanceFile.read()
         let now = Self.ms(.now)
-        if let glance, glance.isJustAnswered(now) {
+        if let glance, glance.isJustPressed(now) {
+            var next = Self.entry(glance, now, configuration.show.choice)
+            next.pressed = glance.justPressed(now, configuration.show.choice)
             // The app asks for the rest in a few seconds; by itself, should it not get to.
-            return Timeline(entries: [Self.entry(glance, now, configuration.show.choice)], policy: .after(.now + 5 * 60))
+            return Timeline(entries: [next], policy: .after(.now + 5 * 60))
         }
         let entries = glanceMoments(glance, now: now).map { Self.entry(glance, $0, configuration.show.choice) }
         // At the end of the days drawn it goes on from there. Nothing to read yet: look again by
@@ -80,20 +84,16 @@ struct GlanceWidgetView: View {
     var body: some View {
         // Read as it is drawn: each entry in the language it was written in.
         let _ = CasyStrings.language = entry.lang.rawValue
-        let card = GlanceCard(entry.face, of: entry.glance, now: Int64(entry.date.timeIntervalSince1970 * 1000), entry.lang)
+        let card = GlanceCard(entry.face, of: entry.glance, now: Int64(entry.date.timeIntervalSince1970 * 1000), entry.lang, pressed: entry.pressed)
         GlanceView(card, size: family == .systemMedium ? .medium : .small) { index, look in
             guard case .ask(let ask) = entry.face, ask.buttons.indices.contains(index),
                 let carried = ask.carried(Int64(entry.date.timeIntervalSince1970 * 1000), who: entry.glance?.who)
             else { return look }
             // Never a `Toggle`, though iOS dims one at once: the next question was ready in a tenth
             // of a second, and stood unseen behind it until something else moved, seconds later.
-            return AnyView(Button(intent: AnswerVote(ask.buttons[index], carried, name: ask.title)) { look }.buttonStyle(Pressed()))
+            return AnyView(Button(intent: AnswerVote(ask.buttons[index], carried, name: ask.title)) { look }.buttonStyle(GlancePressStyle()))
         }
             .containerBackground(for: .widget) { card.ground.color }
             .widgetURL(URL(string: "casy://\(glancePath(entry.face))"))
     }
-}
-
-private struct Pressed: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.5 : 1) }
 }

@@ -29,7 +29,7 @@ enum PushAnswers {
                 title: said["name"] ?? "", thread: "\(isBlind ? "blind" : "event")-\(id)",
                 path: isBlind ? "/blind/\(id)" : kind == PushKind.vote.rawValue ? "/events/\(id)/dates" : "/events/\(id)",
                 answer: PushAnswer(button: button, carried: carried))
-            press("\(kind) \(id) \(said["date"] ?? "") \(button)", pressed)
+            press("\(kind) \(id) \(said["date"] ?? "") \(button)", button, pressed)
         }
     }
 
@@ -41,12 +41,12 @@ enum PushAnswers {
     /// redraws nothing, until this returns. One that doesn't arrive is said, and asked again.
     /// `what` is the question and the button: the same twice is one answer, or the last one to
     /// answer would be told that the event is already decided.
-    private static func press(_ what: String, _ pressed: Pressed) {
+    private static func press(_ what: String, _ button: String, _ pressed: Pressed) {
         guard let answer = pressed.answer, under.insert(what).inserted else { return }
         let time = Time()
         time.begin()
         catchingUp?.cancel()
-        let before = GlanceWork.pressed(answer)
+        let before = GlanceWork.pressed(answer, button: button)
         let earlier = sending
         let mine = Task {
             // One at a time, in the order they were pressed.
@@ -55,9 +55,10 @@ enum PushAnswers {
             under.remove(what)
         }
         sending = mine
-        // Read again when nothing has been pressed for a while: drawing it all would hold up the next.
+        // Read again when nothing has been pressed for a while: drawing it all would hold up the
+        // next, and iOS loses a press that comes just as the widget is changed.
         let rest = Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(7))
             await mine.value
             if !Task.isCancelled {
                 GlanceWork.isAhead = false

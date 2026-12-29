@@ -50,10 +50,13 @@ public struct GlanceAnswer: Sendable, Equatable {
     public var words: String
     /// The yes, which stands out.
     public var isYes: Bool
+    /// Pressed on the question before: it springs back as this one comes.
+    public var isPressed: Bool
 
-    public init(_ words: String, isYes: Bool = false) {
+    public init(_ words: String, isYes: Bool = false, isPressed: Bool = false) {
         self.words = words
         self.isYes = isYes
+        self.isPressed = isPressed
     }
 }
 
@@ -264,7 +267,15 @@ public struct GlanceView: View {
         let quiet = asks ? onPaper(Poster.quiet) : onOrange(Poster.ink, else: Poster.quiet)
         let color = asks ? question : onOrange(Poster.white, else: Poster.bright)
         return VStack(alignment: .leading, spacing: size == .small ? 9 : 11) {
-            if size == .small { lines(poster.letters, color, leads: !asks) } else { line(poster.letters.wide, color) }
+            if size == .small {
+                lines(poster.letters, color, leads: !asks)
+            } else {
+                // The next question comes up from below as the one answered goes.
+                changing(with: poster.letters.wide, .spring(duration: 0.45, bounce: 0.15)) {
+                    line(poster.letters.wide, color).transition(.push(from: .bottom))
+                }
+                .clipped()
+            }
             Group {
                 if size == .small {
                     VStack(alignment: .leading, spacing: 4) {
@@ -294,17 +305,28 @@ public struct GlanceView: View {
             .privacySensitive()
             // Faded while an answer is on its way.
             .invalidatableContent()
-            if size == .medium, !poster.answers.isEmpty { answers(poster.answers, words) }
+            if size == .medium, !poster.answers.isEmpty { answers(poster.answers, words, to: poster.letters.wide) }
         }
         .accessibilityElement(children: size == .medium && !poster.answers.isEmpty ? .contain : .ignore)
         .accessibilityLabel(
             ([poster.letters.wide, poster.hour, poster.title].compactMap { $0 } + poster.details + [poster.group].compactMap { $0 }).joined(separator: ", "))
     }
 
-    private func answers(_ answers: [GlanceAnswer], _ words: Color) -> some View {
+    private func answers(_ answers: [GlanceAnswer], _ words: Color, to question: String) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(answers.enumerated()), id: \.offset) { index, answer in
-                press(index, AnyView(self.answer(answer, words)))
+                // A quick tap is over before it is seen, so the next question's button comes in as
+                // this one was left, large and lit, and springs back. In one movement: with a
+                // drawing for each, iOS took up to two seconds from one to the other.
+                changing(with: question, .spring(duration: 0.7, bounce: 0.6)) {
+                    press(index, AnyView(self.answer(answer, words)))
+                        .transition(.asymmetric(insertion: answer.isPressed ? .scale(scale: 1.22) : .identity, removal: .identity))
+                }
+                .overlay {
+                    sheen(question, isOn: answer.isPressed)
+                }
+                // Over the ones beside it.
+                .zIndex(answer.isPressed ? 1 : 0)
             }
         }
         // The outer ones reach into the margin as far as the inner ones reach each other.
@@ -313,18 +335,53 @@ public struct GlanceView: View {
         .padding(.bottom, -Self.margin)
     }
 
+    /// Light over the glass that slides off it, and rests outside it unseen.
+    private func sheen(_ question: String, isOn: Bool) -> some View {
+        GeometryReader { box in
+            let away = box.size.width * 1.7
+            changing(with: question, .easeOut(duration: 0.75)) {
+                if isOn {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0), location: 0), .init(color: .white.opacity(0.75), location: 0.4),
+                            .init(color: .white.opacity(0.35), location: 0.75), .init(color: .white.opacity(0), location: 1),
+                        ], startPoint: .leading, endPoint: .trailing
+                    )
+                    .frame(width: box.size.width * 1.5)
+                    .offset(x: away)
+                    .transition(.asymmetric(insertion: .offset(x: -away), removal: .identity))
+                }
+            }
+            .frame(width: box.size.width, height: box.size.height)
+        }
+        .clipShape(Capsule())
+        .padding(.horizontal, Self.apart / 2)
+        .padding(.top, Self.reach)
+        .padding(.bottom, Self.margin)
+        .allowsHitTesting(false)
+    }
+
+    /// iOS only plays a widget's movement when it is one view for another inside a third, told
+    /// what it moves with, and is one of SwiftUI's own (`.push`, `.scale`, `.offset`).
+    private func changing(with question: String, _ animation: Animation, @ViewBuilder _ content: () -> some View) -> some View {
+        ZStack { content().id(question) }.animation(animation, value: question)
+    }
+
     private static let apart: CGFloat = 7
     /// Pressed a little above it too: the capsule is lower than a finger.
     private static let reach: CGFloat = 6
 
     private func answer(_ answer: GlanceAnswer, _ words: Color) -> some View {
         let isOrange = answer.isYes && mode == .fullColor
+        let onOrange = hasPaper ? Color.white : Poster.ink.color
         return Text(answer.words).font(font(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(isOrange ? (hasPaper ? Color.white : Poster.ink.color) : words)
+            .foregroundStyle(isOrange ? onOrange : words)
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity).frame(height: 32)
-            .background(
-                isOrange ? (hasPaper ? Poster.answer.color : Poster.bright.color) : words.opacity(answer.isYes ? 0.35 : 0.12), in: Capsule())
+            .modifier(
+                DrawnGlass(
+                    tint: isOrange ? (hasPaper ? Poster.answer.color : Poster.bright.color) : nil, words: words,
+                    isOnWhite: mode == .fullColor && hasPaper && scheme == .light, isStrong: answer.isYes))
             .padding(.horizontal, Self.apart / 2)
             .padding(.top, Self.reach)
             .padding(.bottom, Self.margin)
@@ -567,5 +624,77 @@ extension Image {
         #else
             self
         #endif
+    }
+}
+
+/// Glass drawn by hand: iOS draws nothing at all where a widget has its own (`glassEffect` and the
+/// glass button styles left even the words out, iOS 27.3). Lit along the rim and from above, and
+/// it swells and lights up under a finger, as Apple's does.
+private struct DrawnGlass: ViewModifier {
+    /// Nil is clear.
+    let tint: Color?
+    let words: Color
+    let isOnWhite: Bool
+    let isStrong: Bool
+    @Environment(\.isGlancePressed) private var isPressed
+
+    func body(content: Content) -> some View {
+        content
+            .background { ground }
+            .overlay { rim }
+            .scaleEffect(isPressed ? 1.1 : 1)
+            .animation(.spring(duration: isPressed ? 0.25 : 0.7, bounce: 0.6), value: isPressed)
+    }
+
+    private var ground: some View {
+        ZStack {
+            if let tint { Capsule().fill(tint) } else { Capsule().fill(words.opacity(isStrong ? 0.3 : 0.1)) }
+            // From above, and a little back up from below.
+            Capsule().fill(
+                LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(isOnWhite && tint == nil ? 0.7 : 0.2), location: 0),
+                        .init(color: .white.opacity(0), location: 0.5),
+                        .init(color: .white.opacity(isOnWhite && tint == nil ? 0.35 : 0.07), location: 1),
+                    ], startPoint: .top, endPoint: .bottom))
+            Capsule().fill(
+                RadialGradient(colors: [glow.opacity(0.55), glow.opacity(0.12)], center: .center, startRadius: 0, endRadius: 56)
+            )
+            .opacity(isPressed ? 1 : 0)
+        }
+    }
+
+    private var glow: Color { isOnWhite && tint == nil ? .black.opacity(0.5) : .white }
+
+    /// Brightest where the light comes from, at the upper left, and opposite it.
+    private var rim: some View {
+        let light: Color = isOnWhite && tint == nil ? .black.opacity(0.35) : .white
+        return Capsule().strokeBorder(
+            LinearGradient(
+                stops: [
+                    .init(color: light.opacity(isPressed ? 1 : 0.75), location: 0),
+                    .init(color: light.opacity(isPressed ? 0.5 : 0.12), location: 0.45),
+                    .init(color: light.opacity(isPressed ? 0.9 : 0.45), location: 1),
+                ], startPoint: .topLeading, endPoint: .bottomTrailing),
+            lineWidth: 1)
+    }
+}
+
+private struct Lit: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View { content.transformEnvironment(\.isGlancePressed) { $0 = $0 || isOn } }
+}
+
+extension EnvironmentValues {
+    @Entry var isGlancePressed = false
+}
+
+/// The answers on the widget: the glass in them is told that it is pressed.
+public struct GlancePressStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(Lit(isOn: configuration.isPressed))
     }
 }

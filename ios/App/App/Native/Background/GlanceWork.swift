@@ -79,12 +79,10 @@ enum GlanceWork {
 
     /// The same, said on the widget itself: before it is sent, as iOS redraws the widget when
     /// the press is over. What it showed is given back, for `askAgain`.
-    static func pressed(_ answer: PushAnswer) -> Glance? {
+    static func pressed(_ answer: PushAnswer, button: String) -> Glance? {
         isAhead = true
         guard let kept = GlanceFile.read() else { return nil }
-        var next = kept.answered(answer)
-        next.answeredAt = Int64(Date.now.timeIntervalSince1970 * 1000)
-        GlanceFile.write(next)
+        GlanceFile.write(kept.pressed(answer, button: button, at: Int64(Date.now.timeIntervalSince1970 * 1000)))
         return kept
     }
 
@@ -92,7 +90,7 @@ enum GlanceWork {
     static func askAgain(_ answer: PushAnswer, before: Glance) {
         guard var now = GlanceFile.read() else { return }
         now = now.askedAgain(answer, before: before)
-        now.answeredAt = nil
+        now.pressed = nil
         GlanceFile.write(now)
         WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind)
     }

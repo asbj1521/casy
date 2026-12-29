@@ -144,6 +144,12 @@ import Testing
         #expect(glance.answered(try answer("ask", "l")).asks == [vote])
         #expect(glance.answered(try answer("vote", "another", ["d1"])) == glance)
 
+        // Pressed on the widget: known for a moment, only where the question was.
+        let press = glance.pressed(try answer("vote", "b", ["d1"]), button: "yes", at: 1000)
+        #expect(press.asks == next.asks && press.isJustPressed(1200) && !press.isJustPressed(9000))
+        #expect(press.justPressed(1200, .vote) == .yes)
+        #expect(press.justPressed(1200, .calendar) == nil)
+
         // One that never arrived is asked again; another answered since is not.
         let first = try answer("vote", "b", ["d1"])
         #expect(next.askedAgain(first, before: glance) == glance)
