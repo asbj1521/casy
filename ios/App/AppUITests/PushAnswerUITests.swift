@@ -24,9 +24,9 @@ final class PushAnswerUITests: XCTestCase {
         "answer": ["kind": "vote", "who": "test-user", "event": "ev-boardgames", "dates": ["d-bg-1"]],
     ]
 
-    /// The app started, the notification on its way, and the app left.
+    /// The app started and the notification on its way: `after` seconds from when iOS has taken it.
     @MainActor private func start(
-        _ notification: [String: Any], after: Double = 12, _ more: [String] = []
+        _ notification: [String: Any], after: Double = 6, _ more: [String] = []
     ) throws -> XCUIApplication {
         var said = notification
         said["after"] = after
@@ -37,23 +37,32 @@ final class PushAnswerUITests: XCTestCase {
                 "-casyPushLocal", try JSONSerialization.data(withJSONObject: said).base64EncodedString(),
             ] + more
         app.launch()
-        allowNotifications(within: 3)
+        waitUntilTaken(app)
         return app
     }
 
-    /// iOS's own question, the first time on this simulator. It may be slow to come: the
-    /// notification waits for the answer, so it is looked for until that is there (`hold`).
-    @MainActor private func allowNotifications(within wait: TimeInterval) {
+    /// Not left before iOS has the notification: a simulator just started among five others took
+    /// two and a half minutes to answer, and an app that is put away asks no more. Its own
+    /// question comes the first time on a simulator.
+    @MainActor private func waitUntilTaken(_ app: XCUIApplication) {
         let allow = springboard.alerts.buttons.element(boundBy: 1)
-        if allow.waitForExistence(timeout: wait) { allow.tap() }
+        let taken = app.staticTexts.matching(NSPredicate(format: "label == 'push waiting'")).firstMatch
+        let limit = Date().addingTimeInterval(240)
+        while !taken.waitForExistence(timeout: 2) {
+            if allow.exists { allow.tap() }
+            if Date() > limit { return XCTFail("iOS never took the notification") }
+        }
+    }
+
+    @MainActor private func banner(_ title: String) -> XCUIElement {
+        springboard.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'NotificationShortLookView' AND label CONTAINS %@", title)
+        ).firstMatch
     }
 
     @MainActor private func hold(_ title: String) {
-        let banner = springboard.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == 'NotificationShortLookView' AND label CONTAINS %@", title)
-        ).firstMatch
-        for _ in 0..<20 where !banner.waitForExistence(timeout: 2) { allowNotifications(within: 0.2) }
-        XCTAssertTrue(banner.exists, "the notification")
+        let banner = banner(title)
+        XCTAssertTrue(banner.waitForExistence(timeout: 30), "the notification")
         banner.press(forDuration: 1.2)
     }
 
@@ -104,12 +113,11 @@ final class PushAnswerUITests: XCTestCase {
         carried["who"] = user["id"]
         mine["answer"] = carried
         let app = try start(
-            mine, after: 20,
+            mine, after: 12,
             [
                 "-casyPageAuth", "YES", "-casyReadPage", "YES", "-casySeedPage", session.base64EncodedString(),
             ])
         XCTAssertTrue(app.staticTexts["home.title"].waitForExistence(timeout: 15), "signed in")
-        allowNotifications(within: 2)
         app.terminate()
         hold("Brætspilsaften")
         press("Kan")
@@ -180,6 +188,83 @@ final class PushAnswerUITests: XCTestCase {
         try await until { try await self.post("functions/v1/events", #"{"action":"asks"}"#) } holds: {
             !$0.contains("ev-asked")
         }
+    }
+
+    /// One press for every date a rule of hers has a yes ready for (#299).
+    @MainActor func testAReadyYesGoesToEveryDate() async throws {
+        _ = try start(ready)
+        XCUIDevice.shared.press(.home)
+        hold("Brætspilsaften")
+        press("Send dit ja")
+        shot("push-ready")
+        try await everyDateAnswered()
+    }
+
+    private var ready: [String: Any] {
+        var ready = vote
+        ready["body"] = "Jonas foreslog datoer. Dit ja er klar til at sende."
+        ready["category"] = "ready"
+        ready["answer"] = [
+            "kind": "ready", "who": "test-user", "event": "ev-boardgames", "dates": ["d-bg-1", "d-bg-2", "d-bg-3"],
+        ]
+        return ready
+    }
+
+    private func everyDateAnswered() async throws {
+        try await until { try await self.post("functions/v1/events", #"{"action":"list"}"#) } holds: { text in
+            guard let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+                let event = (json["events"] as? [[String: Any]])?.first(where: { $0["id"] as? String == "ev-boardgames" }),
+                let me = (event["invitees"] as? [[String: Any]])?.first(where: { $0["isYou"] as? Bool == true }),
+                let id = me["profileId"] as? String, let dates = event["candidates"] as? [[String: Any]]
+            else { return false }
+            return dates.count == 3 && dates.allSatisfy { ($0["answers"] as? [String: String])?[id] == "accepted" }
+        }
+    }
+
+    /// Something new at the same time as the Julefrokost (#343): still coming.
+    @MainActor func testStillComing() async throws {
+        let before = String(decoding: try await post("functions/v1/events", #"{"action":"list"}"#), as: UTF8.self)
+        XCTAssertTrue(before.contains(#""clash":true"#), "there is one to answer")
+        _ = try start([
+            "title": "Julefrokost", "body": "Du har fået noget andet på samme tid. Kan du stadig?",
+            "thread": "event-ev-party", "category": "clash", "url": "/events/ev-party",
+            "answer": ["kind": "clash", "who": "test-user", "event": "ev-party"],
+        ])
+        XCUIDevice.shared.press(.home)
+        hold("Julefrokost")
+        press("Jeg kommer stadig")
+        try await until { try await self.post("functions/v1/events", #"{"action":"list"}"#) } holds: {
+            !$0.contains(#""clash":true"#)
+        }
+    }
+
+    /// The number on the icon (#345): what the notification brings, and right again once the last
+    /// vote waiting is answered, with the app away. What else is in Notification Center stays.
+    @MainActor func testTheNumberOnTheIconFollows() async throws {
+        try await post("reset", "{}")
+        var last = ready
+        last["badge"] = 7
+        last["beside"] = "Løbetur"
+        _ = try start(last)
+        XCUIDevice.shared.press(.home)
+        let icon = springboard.icons["Find en dag"].firstMatch
+        XCTAssertTrue(banner("Brætspilsaften").waitForExistence(timeout: 30))
+        let brought = icon.value as? String ?? ""
+        XCTAssertTrue(brought.contains("7"), "the notification brought the server's number: \(brought)")
+        hold("Brætspilsaften")
+        press("Send dit ja")
+        try await everyDateAnswered()
+        let limit = Date().addingTimeInterval(10)
+        XCTAssertTrue(icon.waitForExistence(timeout: 5))
+        while icon.value as? String ?? "" != "", Date() < limit { try await Task.sleep(for: .milliseconds(500)) }
+        shot("push-number")
+        XCTAssertEqual(icon.value as? String ?? "", "", "nothing waits any more")
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(
+            forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+        let beside = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Løbetur'")).firstMatch
+        let there = beside.waitForExistence(timeout: 6)
+        shot("push-number-center")
+        XCTAssertTrue(there, "the other notification is still there")
     }
 
     private func until(_ read: () async throws -> Data, holds: (String) -> Bool) async throws {

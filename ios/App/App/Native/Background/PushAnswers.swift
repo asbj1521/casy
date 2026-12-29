@@ -14,6 +14,7 @@ import UserNotifications
 enum PushAnswers {
     /// iOS gives about half a minute in the background; by then it must be sent or said.
     private static let giveUpAfter: Duration = .seconds(20)
+    private static let catchUpFor: Duration = .seconds(6)
 
     // MARK: The buttons
 
@@ -93,7 +94,23 @@ enum PushAnswers {
             }
         case .failed(let why):
             await say(pressed, why ?? CasyStrings.pushAnswerFailed, path: pressed.path)
+            // The server never had it: what waits is as before.
+            if why == nil { return }
         }
+        await catchUp()
+    }
+
+    /// The number on the icon (#345), and the app itself when it is open behind the
+    /// notification. Called off in time for iOS, as the answer is in by now.
+    private static func catchUp() async {
+        LivePulse.shared.touched()
+        let work = Task { await WaitingNumber.recount() }
+        let limit = Task {
+            try? await Task.sleep(for: catchUpFor)
+            work.cancel()
+        }
+        await work.value
+        limit.cancel()
     }
 
     private static func attempt(_ answer: PushAnswer?) async -> Outcome {
@@ -125,23 +142,12 @@ enum PushAnswers {
                 _ = try await api.keepComing(event)
             }
             if let decided { AgreedSeen.mark(decided.id) }
-            showInApp()
             return .sent(decided: decided)
         } catch APIError.failed(let status, let message) where [403, 404, 409].contains(status) {
-            showInApp()
             return .failed(message)
         } catch {
             return .failed(nil)
         }
-    }
-
-    /// Open behind the notification, the app shows the answer too. Not waited for, and
-    /// nothing is fetched when iOS started it for the button alone.
-    private static func showInApp() {
-        guard HomeModel.shared.shown else { return }
-        Task { await EventsModel.shared.load() }
-        Task { await BlindModel.shared.load() }
-        LivePulse.shared.touched()
     }
 
     /// The answer, or a failure once there is no more time for it. The one still under way is

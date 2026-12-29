@@ -34,8 +34,8 @@ interface AskRow {
   };
 }
 
-/** What the caller is asked, soonest first; what is over, called off or moved since is left out. */
-export async function listAsks(db: Db, profileId: string, lang: Lang, now = Date.now()) {
+/** What someone is asked and hasn't said no to; what is over, called off or moved since is left out. */
+export async function openAsks(db: Db, profileId: string, now = Date.now()) {
   const { data, error } = await db
     .from("event_asks")
     .select(
@@ -50,7 +50,7 @@ export async function listAsks(db: Db, profileId: string, lang: Lang, now = Date
     .eq("event_proposal_dates.event_proposals.friend_groups.group_members.profile_id", profileId);
   if (error) throw error;
 
-  const asks = (data as unknown as AskRow[]).flatMap((row) => {
+  return (data as unknown as AskRow[]).flatMap((row) => {
     const event = row.event_proposal_dates.event_proposals;
     const date = currentDate(event.event_proposal_dates, event.mode);
     // About another date than the one it is on now.
@@ -70,6 +70,11 @@ export async function listAsks(db: Db, profileId: string, lang: Lang, now = Date
     } else if (start <= now) return [];
     return [{ by: row.asked_by, event, start, end }];
   });
+}
+
+/** The same as the app shows them, soonest first. */
+export async function listAsks(db: Db, profileId: string, lang: Lang, now = Date.now()) {
+  const asks = await openAsks(db, profileId, now);
   if (asks.length === 0) return [];
 
   const people = new Set(asks.flatMap((a) => a.event.event_invitees.map((i) => i.profile_id)));

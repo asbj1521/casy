@@ -215,6 +215,7 @@ final class AppSession {
         SessionKeychain.delete()
         Task { await SessionBox.shared.set(nil) }
         changed(nil)
+        WaitingNumber.clear()
     }
 
     private func connection(_ session: AuthSession) -> SessionBox.Connection? {

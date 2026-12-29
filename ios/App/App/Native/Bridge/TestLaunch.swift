@@ -51,11 +51,12 @@
         /// button is pressed, which has no arguments; any other test launch forgets them.
         @MainActor static func preparePush() {
             let kept = ["casyBackend", "casyLang", "casyPageAuth"]
-            // Read before anything is removed: arguments win, and stay for this launch.
             guard byTest else { return }
             let keep = defaults.bool(forKey: "casyKeepBackend")
+            // Only what this test asks for, never what the one before it left on the simulator.
+            let asked = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
             for key in kept {
-                let value = defaults.string(forKey: key)
+                let value = asked[key] as? String
                 if keep, let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
             }
             guard let encoded = defaults.string(forKey: "casyPushLocal"), let data = Data(base64Encoded: encoded),
@@ -66,6 +67,7 @@
             content.body = said["body"] as? String ?? ""
             content.threadIdentifier = said["thread"] as? String ?? ""
             content.categoryIdentifier = said["category"] as? String ?? ""
+            content.badge = said["badge"] as? NSNumber
             content.userInfo = said.filter { $0.key == "url" || $0.key == "answer" }
             let request = UNNotificationRequest(
                 identifier: "test", content: content,
@@ -75,7 +77,19 @@
                 let center = UNUserNotificationCenter.current()
                 center.removeAllDeliveredNotifications()
                 _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+                // Another one beside it, about something else.
+                if let other = said["beside"] as? String {
+                    let beside = UNMutableNotificationContent()
+                    beside.title = other
+                    try? await center.add(UNNotificationRequest(identifier: "beside", content: beside, trigger: nil))
+                }
                 try? await center.add(request)
+                // Said in the window itself, as such a launch may show no page.
+                let mark = UILabel(frame: CGRect(x: 0, y: 200, width: 100, height: 20))
+                mark.text = "push waiting"
+                mark.alpha = 0.02
+                let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                scenes.first?.windows.first?.addSubview(mark)
             }
         }
 

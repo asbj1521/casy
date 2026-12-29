@@ -354,3 +354,26 @@ Deno.test("a notification still goes out when its buttons can't be found (#344)"
   assertEquals(body.aps.category, undefined);
   assertEquals(body.answer, undefined);
 });
+
+Deno.test("the icon's number only goes to an app that can take it away again (#345)", async () => {
+  const key = await newKey();
+  const phone = { profile_id: "p1", environment: "production", lang: "da" };
+  const devices = [
+    { ...phone, token: "a".repeat(64) },
+    { ...phone, token: "b".repeat(64), knows_asks: true },
+  ];
+  const badges = async (count: () => Promise<number>) => {
+    const seen = await withApple(ok, async () => {
+      const w = world({ devices });
+      assertEquals((await drainQueue(fakeDb(w), key, undefined, undefined, count)).sent, 1);
+    });
+    return await Promise.all(seen.map(async (r) => (await r.json()).aps.badge));
+  };
+  assertEquals(await badges(() => Promise.resolve(3)), [undefined, 3]);
+  assertEquals(await badges(() => Promise.resolve(0)), [undefined, 0]);
+  // Not counted: sent all the same, and the number stays as it is.
+  assertEquals(await badges(() => Promise.reject(new Error("no database"))), [
+    undefined,
+    undefined,
+  ]);
+});

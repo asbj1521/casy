@@ -92,6 +92,8 @@ export interface PushMessage {
   /** Notifications about the same thing are grouped under it on the lock screen. */
   thread?: string;
   answer?: PushAnswer;
+  /** The number on the app's icon from now on (#345); left out, it stays as it is. */
+  badge?: number;
 }
 
 /** One push as Apple takes it: what kind, how long it keeps trying, and what is in it. */
@@ -114,6 +116,7 @@ const shown = (message: PushMessage): Push => ({
       sound: "default",
       ...(message.thread ? { "thread-id": message.thread } : {}),
       ...(message.answer ? { category: message.answer.kind } : {}),
+      ...(message.badge === undefined ? {} : { badge: message.badge }),
     },
     ...(message.answer ? { answer: message.answer } : {}),
     ...(message.url ? { url: message.url } : {}),

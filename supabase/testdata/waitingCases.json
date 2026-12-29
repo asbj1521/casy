@@ -1,0 +1,85 @@
+{
+  "now": "2027-01-10T12:00:00Z",
+  "cases": [
+    {
+      "name": "no answer yet",
+      "status": "pending",
+      "mode": "vote",
+      "dates": [{ "start": "2027-01-15T18:00:00Z", "mine": null }],
+      "waits": true
+    },
+    {
+      "name": "every date answered, whatever the answer",
+      "status": "pending",
+      "mode": "vote",
+      "dates": [
+        { "start": "2027-01-15T18:00:00Z", "mine": "accepted" },
+        { "start": "2027-01-16T18:00:00Z", "mine": "maybe" },
+        { "start": "2027-01-17T18:00:00Z", "mine": "declined" }
+      ],
+      "waits": false
+    },
+    {
+      "name": "one date added since",
+      "status": "pending",
+      "mode": "vote",
+      "dates": [
+        { "start": "2027-01-15T18:00:00Z", "mine": "accepted" },
+        { "start": "2027-01-22T18:00:00Z", "mine": null }
+      ],
+      "waits": true
+    },
+    {
+      "name": "only a date that has begun is unanswered",
+      "status": "pending",
+      "mode": "vote",
+      "dates": [
+        { "start": "2027-01-10T11:00:00Z", "mine": null },
+        { "start": "2027-01-15T18:00:00Z", "mine": "declined" }
+      ],
+      "waits": false
+    },
+    {
+      "name": "one beginning this very moment",
+      "status": "pending",
+      "mode": "vote",
+      "dates": [{ "start": "2027-01-10T12:00:00Z", "mine": null }],
+      "waits": false
+    },
+    {
+      "name": "every date gone by",
+      "status": "pending",
+      "mode": "vote",
+      "dates": [{ "start": "2027-01-05T18:00:00Z", "mine": null }],
+      "waits": false
+    },
+    {
+      "name": "the date is found, also on one never answered",
+      "status": "scheduled",
+      "mode": "vote",
+      "dates": [{ "start": "2027-01-15T18:00:00Z", "mine": null }],
+      "waits": false
+    },
+    {
+      "name": "called off",
+      "status": "cancelled",
+      "mode": "vote",
+      "dates": [{ "start": "2027-01-15T18:00:00Z", "mine": null }],
+      "waits": false
+    },
+    {
+      "name": "no date for everyone",
+      "status": "no_date",
+      "mode": "vote",
+      "dates": [{ "start": "2027-01-15T18:00:00Z", "mine": null }],
+      "waits": false
+    },
+    {
+      "name": "not a vote",
+      "status": "pending",
+      "mode": "single",
+      "dates": [{ "start": "2027-01-15T18:00:00Z", "mine": null }],
+      "waits": false
+    }
+  ]
+}

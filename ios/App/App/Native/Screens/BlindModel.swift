@@ -19,7 +19,9 @@ struct BlindMark: Equatable {
 final class BlindModel {
     static let shared = BlindModel()
 
-    private(set) var list: [BlindDate] = []
+    private(set) var list: [BlindDate] = [] { didSet { WaitingNumber.changed() } }
+    /// Read since signing in: until then none in the list says nothing.
+    private(set) var known = false
 
     /// Read again; what is known stays when it can't be.
     func load() async {
@@ -28,10 +30,15 @@ final class BlindModel {
     }
 
     private func show(_ fresh: [BlindDate]) {
-        if fresh != list { list = fresh }
+        let first = !known
+        known = true
+        if fresh != list || first { list = fresh }
     }
 
-    func reset() { list = [] }
+    func reset() {
+        known = false
+        list = []
+    }
 
     // MARK: What there is
 

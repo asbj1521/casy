@@ -37,6 +37,7 @@ import { type Db, supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 // "status" above all, don't pay for loading it on a cold start.
 import type { SyncTarget } from "../_shared/sync.ts";
 import { APP_NAME } from "../_shared/brand.ts";
+import { waitingFor } from "../events/waiting.ts";
 
 /** Auth's admin API pages users; this many per page, this many pages at most. */
 const USERS_PER_PAGE = 1000;
@@ -257,6 +258,8 @@ serve("admin", async (req, body) => {
             : "Notifikationer virker. Hold den her nede, og svar: siger vi, at aftalen ikke findes længere, virker knapperne også.",
         url: "/profile/settings",
         answer: { kind: "vote", who: caller.id, event: NO_EVENT, dates: [NO_EVENT] },
+        // One more than what waits, so there is a number to see: opening the app puts it right (#345).
+        badge: (await waitingFor(db, caller.id)) + 1,
       });
     }
 

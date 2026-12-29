@@ -40,7 +40,11 @@ interface Device {
   lang: "da" | "en";
   /** Its app has the page a blind date (#311) opens. */
   knows_blind?: boolean;
-  /** Its app has "Er du med?" for an event whose date is set (#342). */
+  /**
+   * Its app has "Er du med?" for an event whose date is set (#342). No released app has that
+   * without setting the icon's number right itself (#345), so only these get one: on an older
+   * app it would never go away.
+   */
   knows_asks?: boolean;
 }
 
@@ -64,6 +68,19 @@ export type AnswerIn = (
   ready: readonly string[],
   now?: number,
 ) => Promise<ToAnswer>;
+
+/** events/waiting.ts, handed in by the push function: the number on the icon (#345). */
+export type WaitingIn = (db: Db, me: string) => Promise<number>;
+
+/** Without it the icon's number stays as it is. */
+async function badgeFor(db: Db, row: QueueRow, waitingIn: WaitingIn) {
+  try {
+    return await waitingIn(db, row.profile_id);
+  } catch (err) {
+    console.error(`push row ${row.id}: what waits could not be counted`, err);
+    return undefined;
+  }
+}
 
 /** Without it the notification has no buttons, and a tap opens it as always. */
 async function answerFor(db: Db, row: QueueRow, answerIn: AnswerIn, ready: readonly string[]) {
@@ -144,6 +161,8 @@ export async function drainQueue(
   readyIn: ReadyIn = () => Promise.resolve({ ready: [], of: 0 }),
   /** Which buttons it gets (#344). */
   answerIn: AnswerIn = () => Promise.resolve({}),
+  /** How much waits for their answer (#345). */
+  waitingIn?: WaitingIn,
 ): Promise<{ claimed: number; sent: number; dropped: number }> {
   let claimed = 0;
   let sent = 0;
@@ -176,7 +195,10 @@ export async function drainQueue(
           continue;
         }
         const yes = await readyFor(db, row, readyIn);
-        const { only, buttons } = await answerFor(db, row, answerIn, yes?.ready ?? []);
+        const [{ only, buttons }, badge] = await Promise.all([
+          answerFor(db, row, answerIn, yes?.ready ?? []),
+          waitingIn && phones.some((p) => p.knows_asks) ? badgeFor(db, row, waitingIn) : undefined,
+        ]);
         const facts: PushFacts = {
           topic: row.topic,
           proposalId: row.proposal_id,
@@ -202,7 +224,7 @@ export async function drainQueue(
           const outcome = await deliver(
             phone.token,
             phone.environment,
-            composePush(facts, phone.lang),
+            { ...composePush(facts, phone.lang), badge: phone.knows_asks ? badge : undefined },
             key,
           );
           if (outcome.result === "sent") {
