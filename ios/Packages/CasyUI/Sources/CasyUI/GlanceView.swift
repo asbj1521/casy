@@ -137,7 +137,8 @@ public enum GlanceSize: Sendable, CaseIterable {
 /// and near black words (white small text on it can't be read). The rest is black, white and
 /// greys with no colour of their own (the user's choice, 29 Dec 2026), unlike the app's warm ones.
 private enum Poster {
-    static let orange = CasyColor([255, 77, 0], [255, 77, 0])
+    /// Black in dark, as the rest: then the letters are the orange.
+    static let orange = CasyColor([255, 77, 0], [14, 14, 14])
     static let paper = CasyColor([255, 255, 255], [14, 14, 14])
     static let ink = CasyColor([12, 12, 12], [12, 12, 12])
     static let white = CasyColor([255, 255, 255], [255, 255, 255])
@@ -185,10 +186,10 @@ public struct GlanceView: View {
 
     // MARK: Colours
 
-    /// Where iOS takes the paper away (StandBy, a tinted Home Screen), what was printed for the
-    /// orange is seen on black.
+    /// In dark, and where iOS takes the paper away (StandBy, a tinted Home Screen), what was
+    /// printed for the orange is seen on black.
     private func onOrange(_ color: CasyColor, else bare: CasyColor) -> Color {
-        mode == .fullColor && hasPaper ? color.color : self.bare(bare)
+        mode == .fullColor && hasPaper && scheme == .light ? color.color : self.bare(bare)
     }
 
     private func onPaper(_ color: CasyColor) -> Color { mode == .fullColor && hasPaper ? color.color : bare(color) }
@@ -262,6 +263,7 @@ public struct GlanceView: View {
                         band(poster, quiet, 17)
                         band(poster, quiet, 15)
                         band(poster, quiet, 15, people: false)
+                        band(poster, quiet, 13.5, people: false)
                         band(poster, quiet, 14, people: false, whole: false)
                     }
                 }
@@ -455,8 +457,6 @@ public struct GlanceView: View {
         }
         .fixedSize()
         .privacySensitive()
-        // The orange is as bright in dark, and so are the faces on it.
-        .environment(\.colorScheme, card.ground == Poster.orange && hasPaper && mode == .fullColor ? .light : scheme)
     }
 
     @ViewBuilder private func picture(_ face: GlancePerson, _ index: Int) -> some View {
