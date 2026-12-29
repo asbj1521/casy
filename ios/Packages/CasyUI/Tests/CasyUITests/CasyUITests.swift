@@ -127,6 +127,8 @@ private func containsForbidden(_ text: String) -> Bool {
     }
 }
 
+/// On the main actor, as the widget's pictures are: both set the one language, so they take turns.
+@MainActor
 @Test func stringsFollowCasysLanguageNotThePhones() {
     defer { CasyStrings.language = "da" }
     CasyStrings.language = "en"

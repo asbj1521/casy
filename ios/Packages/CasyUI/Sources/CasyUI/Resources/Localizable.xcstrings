@@ -31859,23 +31859,6 @@
         }
       }
     },
-    "widget.answer": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Svar på"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Answer"
-          }
-        }
-      }
-    },
     "widget.answerMore": {
       "extractionState": "manual",
       "localizations": {
@@ -31889,23 +31872,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Answer %lld things"
-          }
-        }
-      }
-    },
-    "widget.answerLine": {
-      "extractionState": "manual",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Svar på %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Answer %@"
           }
         }
       }

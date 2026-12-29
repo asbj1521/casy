@@ -14,17 +14,31 @@ enum GlanceWork {
     static func write(_ events: [SuggestedEvent], asks: [EventAsk], blind: [BlindDate]) async {
         guard GlanceFile.folder != nil else { return }
         let now = Native.now
+        let kept = GlanceFile.read()
         // Asked to something: until it begins.
         let waiting =
-            glanceVotes(events, now: now, title: \.shownTitle)
+            glanceVotes(events, now: now, title: \.shownTitle, picture: { $0.avatarUrl.flatMap(name) })
             + asks.compactMap { ask in
-                parseInstant(ask.start).map { GlanceAsk(title: CasyStrings.eventTitle(ask.title), path: "/events/\(ask.id)", until: $0) }
+                guard let start = parseInstant(ask.start), let end = parseInstant(ask.end) else { return nil }
+                let people = ask.people.map { GlanceEvent.Person(name: $0.name, picture: $0.avatarUrl.flatMap(name)) }
+                return GlanceAsk(
+                    title: CasyStrings.eventTitle(ask.title), group: ask.group.name, kind: ask.settings.kind, path: "/events/\(ask.id)",
+                    dates: [GlanceDate(start: start, end: end, people: people)])
             }
-            + blind.map { GlanceAsk(title: $0.group.name, path: "/blind/\($0.id)", until: $0.starts) }
+            + blind.map { date in
+                GlanceAsk(
+                    title: date.group.name, group: date.group.name, path: "/blind/\(date.id)",
+                    dates: [GlanceDate(start: date.starts, end: parseInstant(date.end) ?? date.starts)])
+            }
+        let coming = glanceEvents(events, now: now, title: \.shownTitle, picture: { $0.avatarUrl.flatMap(name) })
+        // Woken without its calendar read: the one it had.
+        let own = HomeModel.shared.glanceCalendar
         let glance = Glance(
-            lang: CasyStrings.language == "en" ? .en : .da, asks: waiting,
-            events: glanceEvents(events, now: now, title: \.shownTitle, picture: { $0.avatarUrl.flatMap(name) }))
-        await keepPictures(of: events, for: glance)
+            lang: CasyStrings.language == "en" ? .en : .da, asks: waiting, events: coming,
+            items: glanceItems(calendar: own?.items ?? kept?.items ?? [], events: events, coming: coming, now: now, title: \.shownTitle),
+            colors: own?.colors ?? kept?.colors ?? [:])
+        let links = events.flatMap(\.invitees).compactMap(\.avatarUrl) + asks.flatMap(\.people).compactMap(\.avatarUrl)
+        await keepPictures(links, for: glance)
         guard !Task.isCancelled else { return }
         GlanceFile.write(glance)
         // Also when nothing is new: one added before the app was opened, or whose redraw iOS
@@ -47,12 +61,12 @@ enum GlanceWork {
 
     /// The faces the widget has room for, small, as it can't fetch any. One that can't be had
     /// is a letter there.
-    private static func keepPictures(of events: [SuggestedEvent], for glance: Glance) async {
+    private static func keepPictures(_ links: [String], for glance: Glance) async {
         guard let folder = GlanceFile.folder else { return }
-        let wanted = Set(glance.events.flatMap { $0.people.prefix(faces) }.compactMap(\.picture))
-        let links = Dictionary(
-            events.flatMap(\.invitees).compactMap { person in person.avatarUrl.flatMap { link in name(link).map { ($0, link) } } },
-            uniquingKeysWith: { first, _ in first })
+        let wanted = Set(
+            (glance.events.flatMap { $0.people.prefix(faces) } + glance.asks.flatMap(\.dates).flatMap { $0.people.prefix(faces) })
+                .compactMap(\.picture))
+        let links = Dictionary(links.compactMap { link in name(link).map { ($0, link) } }, uniquingKeysWith: { first, _ in first })
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for file in wanted {
             let place = folder.appendingPathComponent(file)

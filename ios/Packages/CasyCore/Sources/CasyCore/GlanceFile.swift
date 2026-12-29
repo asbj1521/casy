@@ -26,7 +26,7 @@ public enum GlanceFile {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         guard (try? data.write(to: folder.appendingPathComponent("glance.json"), options: .atomic)) != nil else { return false }
         // Pictures of nobody in it any more.
-        let used = Set(glance.events.flatMap(\.people).compactMap(\.picture))
+        let used = Set(glance.pictures)
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         where name.hasSuffix(".jpg") && !used.contains(name) {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
@@ -57,10 +57,15 @@ public func glancePath(_ face: GlanceFace) -> String {
 
 /// When an event is, beside its day: "19:00", or how long it goes on for one over several days.
 public func glanceWhen(_ event: GlanceEvent, _ lang: Lang, wholeDay: String, until: (String) -> String) -> String {
-    // A vacation ends at the midnight after its last day.
-    let last = event.kind == .vacation ? event.end - 1 : event.end
-    if event.kind != .single, startOfDay(last, appTimeZone) > startOfDay(event.start, appTimeZone) {
-        return until(formatDayMonth(isoString(last), lang))
+    if glanceSpans(event) {
+        return until(formatDayMonth(isoString(event.kind == .vacation ? event.end - 1 : event.end), lang))
     }
     return event.kind == .vacation ? wholeDay : formatTime(isoString(event.start))
+}
+
+extension Glance {
+    /// The files of the faces in it.
+    public var pictures: [String] {
+        (events.flatMap(\.people) + asks.flatMap(\.dates).flatMap(\.people)).compactMap(\.picture)
+    }
 }

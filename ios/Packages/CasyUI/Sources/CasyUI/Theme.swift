@@ -14,7 +14,7 @@ public struct CasyColor: Sendable, Equatable {
     public let light: [Int]
     public let dark: [Int]
 
-    init(_ light: [Int], _ dark: [Int]) {
+    public init(_ light: [Int], _ dark: [Int]) {
         self.light = light
         self.dark = dark
     }

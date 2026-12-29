@@ -1,7 +1,7 @@
 // What the widget shows (#345). The app writes a `Glance` where the widget can
 // read it, whenever the events change; the widget has no login and asks
-// nobody. From then on it moves by itself: which of its five faces it has
-// hangs only on the time.
+// nobody. From then on it moves by itself: which place of the app it is a small copy of
+// (the day, a vote's card or the month) hangs only on the time.
 
 import Foundation
 
@@ -40,18 +40,48 @@ public struct GlanceEvent: Codable, Sendable, Equatable {
     }
 }
 
+/// A date you haven't answered, as the vote's card shows it.
+public struct GlanceDate: Codable, Sendable, Equatable {
+    public var start: Int64
+    public var end: Int64
+    /// Which of the vote's dates it is, from 1.
+    public var number: Int
+    /// The others who can.
+    public var people: [GlanceEvent.Person]
+
+    public init(start: Int64, end: Int64, number: Int = 1, people: [GlanceEvent.Person] = []) {
+        self.start = start
+        self.end = end
+        self.number = number
+        self.people = people
+    }
+}
+
 /// Something in Aftaler that waits for your answer, as long as it can be given.
 public struct GlanceAsk: Codable, Sendable, Equatable {
     public var title: String
+    public var group: String
+    public var kind: EventKind
     /// Where a tap leads in the app.
     public var path: String
-    public var until: Int64
+    /// Those you haven't answered, soonest first; and how many there are in all.
+    public var dates: [GlanceDate]
+    public var total: Int
 
-    public init(title: String, path: String, until: Int64) {
+    public init(title: String, group: String, kind: EventKind = .single, path: String, dates: [GlanceDate], total: Int? = nil) {
         self.title = title
+        self.group = group
+        self.kind = kind
         self.path = path
-        self.until = until
+        self.dates = dates.sorted { $0.start < $1.start }
+        self.total = total ?? dates.count
     }
+
+    /// Too late to answer from here on: the last date has begun.
+    public var until: Int64 { dates.last?.start ?? 0 }
+
+    /// The one to answer first.
+    public func date(_ now: Int64) -> GlanceDate? { dates.first { $0.start > now } }
 }
 
 public struct Glance: Codable, Sendable, Equatable {
@@ -62,11 +92,18 @@ public struct Glance: Codable, Sendable, Equatable {
     /// Soonest first.
     public var asks: [GlanceAsk]
     public var events: [GlanceEvent]
+    /// Your calendar as the home page's month has it, for the day and the month (`glanceItems`),
+    /// and its calendars' colours, "r, g, b".
+    public var items: [MonthItem]
+    public var colors: [String: String]
 
-    public init(lang: Lang, asks: [GlanceAsk], events: [GlanceEvent]) {
+    public init(lang: Lang, asks: [GlanceAsk], events: [GlanceEvent], items: [MonthItem] = [], colors: [String: String] = [:]) {
         self.lang = lang
         self.asks = asks.sorted { $0.until < $1.until }
         self.events = Array(events.sorted { ($0.start, $0.end) < ($1.start, $1.end) }.prefix(Self.most))
+        self.items = items
+        let used = Set(items.map(\.calendarId))
+        self.colors = colors.filter { used.contains($0.key) }
     }
 }
 
@@ -91,19 +128,17 @@ public func glanceFace(_ glance: Glance?, now: Int64, _ timeZone: String = appTi
     return next.map { .event($0) } ?? .nothing
 }
 
-/// The moments its face changes from `now` on, `now` first: when an event ends, an answer is
-/// too late, or a day begins that has one.
+/// How far ahead it is drawn at a time; then the widget asks again.
+private let glanceDays = 14
+
+/// The moments it looks different from `now` on, `now` first: every midnight, as today moves
+/// on in the week and the month, when an event ends, and when a date is too late to answer.
 public func glanceMoments(_ glance: Glance?, now: Int64, _ timeZone: String = appTimeZone) -> [Int64] {
     guard let glance else { return [now] }
-    let turns = glance.events.flatMap { [startOfDay($0.start, timeZone), $0.end] } + glance.asks.map(\.until)
-    var moments = [now]
-    var face = glanceFace(glance, now: now, timeZone)
-    for turn in Set(turns).sorted() where turn > now {
-        let next = glanceFace(glance, now: turn, timeZone)
-        if next != face { moments.append(turn) }
-        face = next
-    }
-    return moments
+    let today = startOfDay(now, timeZone)
+    let midnights = (1...glanceDays).map { addDays(today, $0, timeZone) }
+    let turns = glance.events.map(\.end) + glance.asks.flatMap { $0.dates.map(\.start) }
+    return [now] + Set(midnights + turns.filter { $0 > now && $0 < midnights[glanceDays - 1] }).sorted()
 }
 
 /// The coming agreed events you go to, a series as its next times, for the glance. `title`
@@ -124,13 +159,59 @@ public func glanceEvents(
     return Array(coming.sorted { $0.start < $1.start }.prefix(Glance.most))
 }
 
-/// The votes waiting for your answer, each until its last date you haven't answered begins.
+/// The votes waiting for your answer, each with its dates you haven't answered.
 public func glanceVotes(
-    _ events: [SuggestedEvent], now: Int64, title: (SuggestedEvent) -> String = \.title
+    _ events: [SuggestedEvent], now: Int64, title: (SuggestedEvent) -> String = \.title,
+    picture: (EventInvitee) -> String? = { _ in nil }
 ) -> [GlanceAsk] {
     events.filter { needsYourAnswer($0, now: now) }.compactMap { event in
         guard let you = event.invitees.first(where: \.isYou) else { return nil }
-        let open = event.candidates.filter { $0.answers[you.profileId] == nil }.map { instantOrZero($0.start) }
-        return open.max().map { GlanceAsk(title: title(event), path: "/events/\(event.id)/dates", until: $0) }
+        // Numbered as its card is (`VoteDeck`): among those still to come.
+        let coming = upcomingDates(event, now: now)
+        let open = coming.enumerated().filter { $0.element.answers[you.profileId] == nil }.map { n, date in
+            GlanceDate(
+                start: instantOrZero(date.start), end: instantOrZero(date.end), number: n + 1,
+                people: event.invitees.filter { !$0.isYou && date.answers[$0.profileId] == .accepted }
+                    .map { .init(name: $0.name, picture: picture($0)) })
+        }
+        guard !open.isEmpty else { return nil }
+        return GlanceAsk(
+            title: title(event), group: event.group.name, kind: event.settings.kind, path: "/events/\(event.id)/dates", dates: open,
+            total: coming.count)
     }
+}
+
+/// What the day and the month draw: your own `calendar` and our dates over it, as on the home
+/// page, for this month and the two after, and for the weeks `coming` begin in beyond them.
+public func glanceItems(
+    calendar: [MonthItem], events: [SuggestedEvent], coming: [GlanceEvent], now: Int64, _ timeZone: String = appTimeZone,
+    title: (SuggestedEvent) -> String = \.title
+) -> [MonthItem] {
+    let ours =
+        pencilItems(waitingVotes(events, now: now), titleOf: title, now: now)
+        + scheduledItems(expandSeries(events, now: now, timeZone), calendarItems: [], titleOf: title, now: now)
+    // The copy of an agreed date in your own calendar is left out for ours.
+    let agreed = Set(ours.filter { $0.pencil != true }.map { "\($0.start)/\($0.end)" })
+    let own = calendar.filter { $0.calendarId != casyVoteCalendar && !agreed.contains("\($0.start)/\($0.end)") }
+    let first = startOfMonth(now, timeZone)
+    // The first week has the end of the month before in it.
+    var spans = [(addDays(first, -7, timeZone), startOfMonth(first, timeZone, 3))]
+    for event in coming {
+        let monday = glanceWeek(event.start, timeZone)
+        spans.append((monday, addDays(monday, 7, timeZone)))
+    }
+    return (ours + own).filter { item in spans.contains { item.end > $0.0 && item.start < $0.1 } }
+}
+
+/// The Monday of the week `ms` is in.
+public func glanceWeek(_ ms: Int64, _ timeZone: String = appTimeZone) -> Int64 {
+    let day = startOfDay(ms, timeZone)
+    return addDays(day, -((localDate(day, timeZone).dow + 6) % 7), timeZone)
+}
+
+/// Whether it goes on over several days, as a trip: past midnight is still that evening.
+public func glanceSpans(_ event: GlanceEvent, _ timeZone: String = appTimeZone) -> Bool {
+    // A vacation ends at the midnight after its last day.
+    let last = event.kind == .vacation ? event.end - 1 : event.end
+    return event.kind != .single && startOfDay(last, timeZone) > startOfDay(event.start, timeZone)
 }

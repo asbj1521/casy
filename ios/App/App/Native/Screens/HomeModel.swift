@@ -383,6 +383,8 @@ final class HomeModel {
         failure = nil
         if HomeTrips.on { HomeTrips.shared.calendarChanged() }
         layOut()
+        // The widget draws it too.
+        WaitingNumber.changed()
     }
 
     /// An agreed date being said and flown in: its chip waits on the month until it lands.
@@ -425,6 +427,11 @@ final class HomeModel {
 
     /// Your own calendar's items, for the trips: one put in it is shown once, as that event.
     var ownItems: [MonthItem] { own }
+
+    /// Your calendar for the widget (#345), as the month has it; nil until it is read.
+    var glanceCalendar: (items: [MonthItem], colors: [String: String])? {
+        own.isEmpty ? nil : (holidaysHidden ? own.filter { $0.calendarId != holidayCalendarId } : own, colors)
+    }
 
     /// The trips' bars changed (an answer, a pulse's guess): the month drawn again with them.
     func tripsChanged() {

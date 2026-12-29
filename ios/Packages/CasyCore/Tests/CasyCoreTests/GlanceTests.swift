@@ -11,7 +11,10 @@ import Testing
     }
     // Friday 15 January 2027, 19 to 22 in Denmark.
     private var dinner: GlanceEvent { event("dinner", "2027-01-15T18:00:00Z", "2027-01-15T21:00:00Z") }
-    private var ask: GlanceAsk { GlanceAsk(title: "Biograf", path: "/events/b/dates", until: at("2027-01-20T18:00:00Z")) }
+    private var ask: GlanceAsk { asked("Biograf", "/events/b/dates", at("2027-01-20T18:00:00Z")) }
+    private func asked(_ title: String, _ path: String, _ start: Int64...) -> GlanceAsk {
+        GlanceAsk(title: title, group: "Holdet", path: path, dates: start.map { GlanceDate(start: $0, end: $0 + 7_200_000) })
+    }
 
     @Test func anEventTodayComesBeforeAnAnswerAndAnAnswerBeforeALaterEvent() {
         let glance = Glance(lang: .da, asks: [ask], events: [dinner])
@@ -32,33 +35,28 @@ import Testing
     }
 
     @Test func theSoonestAnswerIsNamedAndTheRestCounted() {
-        let later = GlanceAsk(title: "Løbetur", path: "/x", until: ask.until + 1)
+        let later = asked("Løbetur", "/x", ask.until + 1)
         #expect(glanceFace(Glance(lang: .da, asks: [later, ask], events: []), now: 0) == .ask(ask, more: 1))
     }
 
-    @Test func itMovesOnByItselfAtEveryChangeAndNoOther() {
-        let trip = event("trip", "2027-01-15T19:00:00Z", "2027-01-17T12:00:00Z", .trip)
+    @Test func itIsDrawnAnewAtEveryMidnightAndWheneverSomethingEnds() {
         let now = at("2027-01-10T10:00:00Z")
-        let glance = Glance(lang: .da, asks: [ask], events: [trip, dinner])
-        #expect(
-            glanceMoments(glance, now: now) == [
-                now,
-                at("2027-01-14T23:00:00Z"),  // the day of the dinner
-                dinner.end,  // the trip that began meanwhile
-                trip.end,  // the answer
-                ask.until,  // nothing
-            ])
+        let vote = asked("x", "/x", at("2027-01-12T17:00:00Z"), at("2027-01-20T18:00:00Z"), at("2027-03-01T18:00:00Z"))
+        let moments = glanceMoments(Glance(lang: .da, asks: [vote], events: [dinner]), now: now)
+        #expect(moments.first == now && moments == moments.sorted())
+        // Fourteen midnights, the dinner's end and the two dates before the last of them.
+        #expect(moments.count == 1 + 14 + 3)
+        #expect(moments.contains(at("2027-01-14T23:00:00Z")) && moments.contains(dinner.end))
+        #expect(vote.date(now)?.start == at("2027-01-12T17:00:00Z"))
+        #expect(vote.date(at("2027-01-12T17:00:00Z"))?.start == at("2027-01-20T18:00:00Z"))
         #expect(glanceMoments(nil, now: now) == [now])
-        // Two events later on: the second is only there once the first is over.
-        let two = Glance(lang: .da, asks: [], events: [dinner, event("run", "2027-01-20T18:00:00Z", "2027-01-20T19:00:00Z")])
-        #expect(glanceMoments(two, now: now) == [now, dinner.end, at("2027-01-20T19:00:00Z")])
     }
 
     @Test func theDayBeginsAtItsOwnMidnightWhenTheClockChanges() {
         // The night to Sunday 28 March 2027 the clock goes forward: midnight is 23:00 UTC, and 22:00 the next.
         let sunday = event("s", "2027-03-28T10:00:00Z", "2027-03-28T11:00:00Z")
         let monday = event("m", "2027-03-29T10:00:00Z", "2027-03-29T11:00:00Z")
-        let late = GlanceAsk(title: "x", path: "/x", until: at("2027-04-20T10:00:00Z"))
+        let late = asked("x", "/x", at("2027-04-20T10:00:00Z"))
         let moments = glanceMoments(Glance(lang: .da, asks: [late], events: [sunday, monday]), now: at("2027-03-20T10:00:00Z"))
         #expect(moments.contains(at("2027-03-27T23:00:00Z")))
         #expect(moments.contains(at("2027-03-28T22:00:00Z")))
@@ -99,7 +97,9 @@ import Testing
         #expect(coming[0].place == nil)
         #expect(
             glanceVotes(events, now: now) == [
-                GlanceAsk(title: "vote", path: "/events/vote/dates", until: at("2027-01-17T18:00:00Z"))
+                GlanceAsk(
+                    title: "vote", group: "Holdet", path: "/events/vote/dates",
+                    dates: [GlanceDate(start: at("2027-01-17T18:00:00Z"), end: at("2027-01-17T20:00:00Z"))])
             ])
     }
 
@@ -109,6 +109,44 @@ import Testing
         let coming = glanceEvents([run], now: at("2027-01-10T10:00:00Z"))
         #expect(coming.count > 1 && coming.count <= Glance.most)
         #expect(coming.first?.start == at("2027-01-12T17:00:00Z"))
+    }
+
+    @Test func aVoteHasTheDatesYouHaveNotAnsweredWithTheirNumberAndWhoCan() {
+        var vote = suggested("vote", .pending, start: "2027-01-17T18:00:00Z", end: "2027-01-17T20:00:00Z", mine: .accepted)
+        vote.candidates.append(
+            CandidateDate(id: "e", start: "2027-01-18T18:00:00Z", end: "2027-01-18T20:00:00Z", answers: ["bo": .accepted, "ida": .declined]))
+        let ask = glanceVotes([vote], now: at("2027-01-10T10:00:00Z")).first
+        #expect(ask?.total == 2 && ask?.dates.count == 1)
+        #expect(ask?.dates.first?.number == 2)
+        #expect(ask?.dates.first?.people.map(\.name) == ["Bo"])
+    }
+
+    @Test func theCalendarIsThreeMonthsAndTheWeeksOfWhatComesLaterWithoutItsCopies() {
+        let now = at("2027-01-10T10:00:00Z")
+        func own(_ label: String, _ start: String, _ end: String) -> MonthItem {
+            MonthItem(calendarId: "mine", start: at(start), end: at(end), label: label)
+        }
+        let events = [
+            suggested("dinner", .scheduled, start: "2027-01-15T18:00:00Z", end: "2027-01-15T21:00:00Z"),
+            suggested("party", .scheduled, start: "2027-06-18T18:00:00Z", end: "2027-06-18T21:00:00Z"),
+        ]
+        let calendar = [
+            own("copy", "2027-01-15T18:00:00Z", "2027-01-15T21:00:00Z"), own("work", "2027-01-15T08:00:00Z", "2027-01-15T15:00:00Z"),
+            own("spring", "2027-04-02T08:00:00Z", "2027-04-02T15:00:00Z"), own("that week", "2027-06-14T08:00:00Z", "2027-06-14T15:00:00Z"),
+            // Ours from the last time, the event since cancelled.
+            MonthItem(calendarId: casyVoteCalendar, start: at("2027-01-20T18:00:00Z"), end: at("2027-01-20T20:00:00Z"), label: "gone"),
+        ]
+        let items = glanceItems(calendar: calendar, events: events, coming: glanceEvents(events, now: now), now: now)
+        #expect(Set(items.map(\.label)) == ["dinner", "party", "work", "that week"])
+        #expect(Glance(lang: .da, asks: [], events: [], items: items, colors: ["mine": "1, 2, 3", "other": "4, 5, 6"]).colors == ["mine": "1, 2, 3"])
+    }
+
+    @Test func aWeekBeginsOnItsMondayAndATripSpansDays() {
+        #expect(glanceWeek(dinner.start) == at("2027-01-10T23:00:00Z"))
+        #expect(glanceWeek(at("2027-01-10T22:59:00Z")) == at("2027-01-03T23:00:00Z"))
+        #expect(!glanceSpans(dinner))
+        #expect(glanceSpans(event("trip", "2027-01-15T15:00:00Z", "2027-01-17T12:00:00Z", .trip)))
+        #expect(!glanceSpans(event("day", "2027-01-14T23:00:00Z", "2027-01-15T23:00:00Z", .vacation)))
     }
 
     @Test func itIsReadAsItWasWritten() throws {
