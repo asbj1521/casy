@@ -121,6 +121,8 @@ public struct Glance: Codable, Sendable, Equatable {
     public var days: GlanceDays
     /// Every group's picture by the group's id, for when the app is woken without its groups.
     public var groupPictures: [String: String]
+    /// When a question was last answered on the widget itself.
+    public var answeredAt: Int64?
 
     public init(
         lang: Lang, who: String? = nil, asks: [GlanceAsk], events: [GlanceEvent], days: GlanceDays = GlanceDays(), groupPictures: [String: String] = [:]
@@ -142,6 +144,7 @@ public struct Glance: Codable, Sendable, Equatable {
             events: try box.decode([GlanceEvent].self, forKey: .events),
             days: try box.decodeIfPresent(GlanceDays.self, forKey: .days) ?? GlanceDays(),
             groupPictures: try box.decodeIfPresent([String: String].self, forKey: .groupPictures) ?? [:])
+        answeredAt = try box.decodeIfPresent(Int64.self, forKey: .answeredAt)
     }
 }
 
@@ -348,6 +351,27 @@ extension Glance {
         }
         return left
     }
+
+    /// An answer that never arrived: what it was about is asked again, as it was `before`, and
+    /// what has been answered since stays answered.
+    public func askedAgain(_ answer: PushAnswer, before: Glance) -> Glance {
+        let rest = before.answered(answer)
+        var again = self
+        for ask in before.asks where !rest.asks.contains(ask) {
+            var ask = ask
+            let gone = rest.asks.first { $0.id == ask.id }?.dates ?? []
+            let left = asks.first { $0.id == ask.id }?.dates ?? []
+            ask.dates.removeAll { gone.contains($0) && !left.contains($0) }
+            again.asks.removeAll { $0.id == ask.id }
+            again.asks.append(ask)
+        }
+        again.asks.sort { $0.until < $1.until }
+        return again
+    }
+
+    /// Answered on the widget a moment ago: only what it shows now is drawn, so the next question
+    /// is there at once. Two weeks take iOS over half a second, and are drawn after.
+    public func isJustAnswered(_ now: Int64) -> Bool { answeredAt.map { now - $0 < 2500 && now >= $0 } ?? false }
 }
 
 extension GlanceAsk {

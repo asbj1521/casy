@@ -61,7 +61,12 @@ struct GlanceProvider: AppIntentTimelineProvider {
     /// Every time it looks different, two weeks ahead; the app asks for a new one when it knows more.
     func timeline(for configuration: ChooseGlance, in context: Context) async -> Timeline<GlanceEntry> {
         let glance = GlanceFile.read()
-        let entries = glanceMoments(glance, now: Self.ms(.now)).map { Self.entry(glance, $0, configuration.show.choice) }
+        let now = Self.ms(.now)
+        if let glance, glance.isJustAnswered(now) {
+            // The app asks for the rest in a few seconds; by itself, should it not get to.
+            return Timeline(entries: [Self.entry(glance, now, configuration.show.choice)], policy: .after(.now + 5 * 60))
+        }
+        let entries = glanceMoments(glance, now: now).map { Self.entry(glance, $0, configuration.show.choice) }
         // At the end of the days drawn it goes on from there. Nothing to read yet: look again by
         // itself, should the app's word never arrive.
         return Timeline(entries: entries, policy: glance == nil ? .after(.now + 15 * 60) : .atEnd)
@@ -80,9 +85,15 @@ struct GlanceWidgetView: View {
             guard case .ask(let ask) = entry.face, ask.buttons.indices.contains(index),
                 let carried = ask.carried(Int64(entry.date.timeIntervalSince1970 * 1000), who: entry.glance?.who)
             else { return look }
-            return AnyView(Button(intent: AnswerVote(ask.buttons[index], carried, name: ask.title)) { look }.buttonStyle(.plain))
+            // Never a `Toggle`, though iOS dims one at once: the next question was ready in a tenth
+            // of a second, and stood unseen behind it until something else moved, seconds later.
+            return AnyView(Button(intent: AnswerVote(ask.buttons[index], carried, name: ask.title)) { look }.buttonStyle(Pressed()))
         }
             .containerBackground(for: .widget) { card.ground.color }
             .widgetURL(URL(string: "casy://\(glancePath(entry.face))"))
     }
+}
+
+private struct Pressed: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.5 : 1) }
 }

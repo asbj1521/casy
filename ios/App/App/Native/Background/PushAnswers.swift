@@ -25,12 +25,47 @@ enum PushAnswers {
             var carried: [String: Any] = ["kind": kind, "who": who, (kind == PushKind.blind.rawValue ? "blind" : "event"): id]
             if let date = said["date"] { carried["dates"] = [date] }
             let isBlind = kind == PushKind.blind.rawValue
-            await send(
-                Pressed(
-                    title: said["name"] ?? "", thread: "\(isBlind ? "blind" : "event")-\(id)",
-                    path: isBlind ? "/blind/\(id)" : kind == PushKind.vote.rawValue ? "/events/\(id)/dates" : "/events/\(id)",
-                    answer: PushAnswer(button: button, carried: carried)))
+            let pressed = Pressed(
+                title: said["name"] ?? "", thread: "\(isBlind ? "blind" : "event")-\(id)",
+                path: isBlind ? "/blind/\(id)" : kind == PushKind.vote.rawValue ? "/events/\(id)/dates" : "/events/\(id)",
+                answer: PushAnswer(button: button, carried: carried))
+            press("\(kind) \(id) \(said["date"] ?? "") \(button)", pressed)
         }
+    }
+
+    private static var sending: Task<Void, Never>?
+    private static var under = Set<String>()
+    private static var catchingUp: Task<Void, Never>?
+
+    /// The widget moves on at once and the answer is sent after: iOS takes no other press, and
+    /// redraws nothing, until this returns. One that doesn't arrive is said, and asked again.
+    /// `what` is the question and the button: the same twice is one answer, or the last one to
+    /// answer would be told that the event is already decided.
+    private static func press(_ what: String, _ pressed: Pressed) {
+        guard let answer = pressed.answer, under.insert(what).inserted else { return }
+        let time = Time()
+        time.begin()
+        catchingUp?.cancel()
+        let before = GlanceWork.pressed(answer)
+        let earlier = sending
+        let mine = Task {
+            // One at a time, in the order they were pressed.
+            await earlier?.value
+            if await !Self.answer(pressed).isKnown, let before { GlanceWork.askAgain(answer, before: before) }
+            under.remove(what)
+        }
+        sending = mine
+        // Read again when nothing has been pressed for a while: drawing it all would hold up the next.
+        let rest = Task {
+            try? await Task.sleep(for: .seconds(3))
+            await mine.value
+            if !Task.isCancelled {
+                GlanceWork.isAhead = false
+                await catchUp()
+            }
+            time.end()
+        }
+        catchingUp = rest
     }
 
     /// Told to iOS at every launch and when the language changes; the server only names one.
@@ -82,7 +117,11 @@ enum PushAnswers {
         let time = Time()
         time.begin()
         defer { time.end() }
+        if await answer(pressed).isKnown { await catchUp() }
+    }
 
+    /// Whether the server took it, and whether it said anything at all: if not, what waits is as before.
+    private static func answer(_ pressed: Pressed) async -> (sent: Bool, isKnown: Bool) {
         let outcome = await withDeadline { await attempt(pressed.answer) }
         switch outcome {
         case .sent(let decided):
@@ -94,12 +133,11 @@ enum PushAnswers {
                 let when = formatEventDate(decided.settings.kind, start: date.start, end: date.end, lang)
                 await say(pressed, CasyStrings.pushAnswerDecided(when), path: "/events/\(decided.id)")
             }
+            return (true, true)
         case .failed(let why):
             await say(pressed, why ?? CasyStrings.pushAnswerFailed, path: pressed.path)
-            // The server never had it: what waits is as before.
-            if why == nil { return }
+            return (false, why != nil)
         }
-        await catchUp()
     }
 
     /// The number on the icon (#345), and the app itself when it is open behind the

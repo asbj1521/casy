@@ -12,11 +12,14 @@ enum GlanceWork {
     private static let faces = 5
     /// The groups' pictures, asked for once in a launch when no screen has read the groups.
     private static var groups: [String: String]?
+    /// While answers pressed on the widget are on their way, it has them and nothing else does:
+    /// the app started for one knows only the lists it kept, and wrote the old question back.
+    static var isAhead = false
 
     /// At once with what is known, then with the pictures. They are fetched, and somebody who only
     /// looked in was gone before they came, which left the widget as it was the time before.
     static func write(_ events: [SuggestedEvent], asks: [EventAsk], blind: [BlindDate]) async {
-        guard GlanceFile.folder != nil else { return }
+        guard GlanceFile.folder != nil, !isAhead else { return }
         // Time to finish it when the app is left meanwhile.
         let held = UIApplication.shared.beginBackgroundTask()
         defer { UIApplication.shared.endBackgroundTask(held) }
@@ -26,12 +29,12 @@ enum GlanceWork {
         WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind)
 
         let ofGroups = await groupPictures()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !isAhead else { return }
         let whole = glance(events, asks: asks, blind: blind, of: ofGroups)
         let links = events.flatMap(\.invitees).compactMap(\.avatarUrl) + asks.flatMap(\.people).compactMap(\.avatarUrl)
             + (ofGroups.map { Array($0.values) } ?? []) + blind.compactMap(\.group.pictureUrl)
         let fetched = await keepPictures(links, for: whole)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !isAhead else { return }
         if GlanceFile.write(whole) || fetched { WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind) }
     }
 
@@ -72,6 +75,26 @@ enum GlanceWork {
     static func answered(_ answer: PushAnswer) {
         guard let kept = GlanceFile.read() else { return }
         if GlanceFile.write(kept.answered(answer)) { WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind) }
+    }
+
+    /// The same, said on the widget itself: before it is sent, as iOS redraws the widget when
+    /// the press is over. What it showed is given back, for `askAgain`.
+    static func pressed(_ answer: PushAnswer) -> Glance? {
+        isAhead = true
+        guard let kept = GlanceFile.read() else { return nil }
+        var next = kept.answered(answer)
+        next.answeredAt = Int64(Date.now.timeIntervalSince1970 * 1000)
+        GlanceFile.write(next)
+        return kept
+    }
+
+    /// It couldn't be sent.
+    static func askAgain(_ answer: PushAnswer, before: Glance) {
+        guard var now = GlanceFile.read() else { return }
+        now = now.askedAgain(answer, before: before)
+        now.answeredAt = nil
+        GlanceFile.write(now)
+        WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind)
     }
 
     static func clear() {

@@ -143,6 +143,13 @@ import Testing
         #expect(next.answered(try answer("vote", "b", ["d2"])).asks == [asked])
         #expect(glance.answered(try answer("ask", "l")).asks == [vote])
         #expect(glance.answered(try answer("vote", "another", ["d1"])) == glance)
+
+        // One that never arrived is asked again; another answered since is not.
+        let first = try answer("vote", "b", ["d1"])
+        #expect(next.askedAgain(first, before: glance) == glance)
+        let both = next.answered(try answer("vote", "b", ["d2"]))
+        #expect(both.askedAgain(first, before: glance).asks.first { $0.id == "b" }?.dates.map(\.id) == ["d1"])
+        #expect(both.askedAgain(try answer("vote", "b", ["d2"]), before: next).asks.first { $0.id == "b" }?.dates.map(\.id) == ["d2"])
     }
 
     @Test func aSeriesIsItsNextTimes() {

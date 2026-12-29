@@ -56,6 +56,11 @@ final class PushAnswerUITests: XCTestCase {
         }
     }
 
+    /// The widget has the app's name too, and is an icon to iOS.
+    @MainActor private var icon: XCUIElement {
+        springboard.icons.matching(NSPredicate(format: "label == 'Find en dag' AND NOT value CONTAINS 'Widget'")).firstMatch
+    }
+
     @MainActor private func banner(_ title: String) -> XCUIElement {
         springboard.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'NotificationShortLookView' AND label CONTAINS %@", title)
@@ -113,7 +118,6 @@ final class PushAnswerUITests: XCTestCase {
         let app = try await startSignedIn(brought, after: 14)
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(banner("Brætspilsaften").waitForExistence(timeout: 30))
-        let icon = springboard.icons["Find en dag"].firstMatch
         XCTAssertTrue((icon.value as? String ?? "").contains("7"), "the notification's number")
         app.activate()
         XCTAssertTrue(app.staticTexts["home.title"].waitForExistence(timeout: 10))
@@ -279,7 +283,6 @@ final class PushAnswerUITests: XCTestCase {
         last["beside"] = "Løbetur"
         _ = try start(last)
         XCUIDevice.shared.press(.home)
-        let icon = springboard.icons["Find en dag"].firstMatch
         XCTAssertTrue(banner("Brætspilsaften").waitForExistence(timeout: 30))
         let brought = icon.value as? String ?? ""
         XCTAssertTrue(brought.contains("7"), "the notification brought the server's number: \(brought)")

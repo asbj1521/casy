@@ -302,23 +302,33 @@ public struct GlanceView: View {
     }
 
     private func answers(_ answers: [GlanceAnswer], _ words: Color) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 0) {
             ForEach(Array(answers.enumerated()), id: \.offset) { index, answer in
-                press(
-                    index,
-                    AnyView(
-                        Text(answer.words).font(font(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                            .foregroundStyle(answer.isYes && mode == .fullColor ? (hasPaper ? Color.white : Poster.ink.color) : words)
-                            .padding(.horizontal, 6)
-                            .frame(maxWidth: .infinity).frame(height: 32)
-                            .background {
-                                Capsule().fill(
-                                    answer.isYes && mode == .fullColor
-                                        ? (hasPaper ? Poster.answer.color : Poster.bright.color) : words.opacity(answer.isYes ? 0.35 : 0.12))
-                            }
-                            .contentShape(Capsule())))
+                press(index, AnyView(self.answer(answer, words)))
             }
         }
+        // The outer ones reach into the margin as far as the inner ones reach each other.
+        .padding(.horizontal, -Self.apart / 2)
+        .padding(.top, -Self.reach)
+        .padding(.bottom, -Self.margin)
+    }
+
+    private static let apart: CGFloat = 7
+    /// Pressed a little above it too: the capsule is lower than a finger.
+    private static let reach: CGFloat = 6
+
+    private func answer(_ answer: GlanceAnswer, _ words: Color) -> some View {
+        let isOrange = answer.isYes && mode == .fullColor
+        return Text(answer.words).font(font(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+            .foregroundStyle(isOrange ? (hasPaper ? Color.white : Poster.ink.color) : words)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity).frame(height: 32)
+            .background(
+                isOrange ? (hasPaper ? Poster.answer.color : Poster.bright.color) : words.opacity(answer.isYes ? 0.35 : 0.12), in: Capsule())
+            .padding(.horizontal, Self.apart / 2)
+            .padding(.top, Self.reach)
+            .padding(.bottom, Self.margin)
+            .contentShape(Rectangle())
     }
 
     /// Under the letters: what it is and the hour at one end, who it is with at the other (the user's choice).

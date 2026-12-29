@@ -3,13 +3,19 @@ import CasyCore
 import CasyUI
 
 /// A question answered on the widget itself (#345). In both targets: the widget draws the
-/// button, and iOS runs a `LiveActivityIntent` in the app, started in the background for it,
-/// so the login stays there. The app answers as for a notification's button (`PushAnswers`).
-struct AnswerVote: LiveActivityIntent {
+/// button, and iOS runs it in the app, started in the background for it, so the login stays
+/// there (`allowedExecutionTargets`; before iOS 27 `ForegroundContinuableIntent` says so).
+/// Never a `LiveActivityIntent`, which runs there too: iOS waits three seconds for an activity
+/// after each, and until then neither redraws the widget nor takes another press.
+/// The app answers as for a notification's button (`PushAnswers`).
+struct AnswerVote: AppIntent {
     static let title: LocalizedStringResource = "answer.title"
     static let isDiscoverable = false
     /// The phone unlocked first, so nobody else can answer.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @available(iOS 27.0, *)
+    static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
     /// Set by the app as it starts; the widget has none.
     @MainActor static var send: (@MainActor @Sendable (_ button: String, _ carried: [String: String]) async -> Void)?
@@ -39,6 +45,9 @@ struct AnswerVote: LiveActivityIntent {
         return .result()
     }
 }
+
+@available(iOSApplicationExtension, unavailable)
+extension AnswerVote: ForegroundContinuableIntent {}
 
 /// The words the app's own screens have for the same answer.
 func answerWords(_ kind: PushKind, _ button: PushButton) -> String {
