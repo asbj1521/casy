@@ -50,7 +50,7 @@ public struct GlancePoster: Sendable, Equatable {
     public var letters: GlanceLetters
     public var title: String
     public var group: String?
-    /// The hour and the place, where the letters don't say it. Only the rectangle has room.
+    /// The hour and the place, where the letters don't say it.
     public var details: [String]
     /// "Dato 1 af 3".
     public var count: String?
@@ -143,8 +143,6 @@ private enum Poster {
     static let quiet = CasyColor([100, 100, 100], [172, 172, 172])
     static let past = CasyColor([150, 150, 150], [118, 118, 118])
     static let question = CasyColor([214, 63, 0], [255, 106, 38])
-    /// White words on it can be read.
-    static let answer = CasyColor([214, 63, 0], [214, 63, 0])
     static let bright = CasyColor([255, 106, 38], [255, 106, 38])
 }
 
@@ -243,60 +241,65 @@ public struct GlanceView: View {
         let color = asks ? question : onOrange(Poster.white, else: Poster.bright)
         return VStack(alignment: .leading, spacing: 9) {
             if size == .small { lines(poster.letters, color, leads: !asks) } else { line(poster.letters.wide, color) }
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 0) {
-                    let title = Text(poster.title).font(font(size == .small ? 15 : 17, .bold)).foregroundStyle(words)
-                    if size == .medium, let count = poster.count {
-                        // Only beside a title it leaves whole.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                title
-                                Text(count).font(font(13)).foregroundStyle(quiet)
-                            }
-                            title
+            Group {
+                if size == .small {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(poster.title).font(font(15, .bold)).foregroundStyle(words)
+                        if poster.group != nil {
+                            group(poster, quiet, most: 0)
+                        } else if let detail = poster.details.first {
+                            Text(detail).font(font(13)).foregroundStyle(quiet)
                         }
-                    } else {
-                        title
                     }
-                    under(poster).font(font(size == .small ? 13 : 14)).foregroundStyle(quiet)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(spacing: 12) {
+                        what(poster, words, quiet).frame(maxWidth: .infinity, alignment: .leading)
+                        group(poster, words, most: 3)
+                    }
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.78)
-                .privacySensitive()
-                Spacer(minLength: 0)
-                // The square has room for one picture: the group's.
-                if size == .medium || poster.faces.first?.isGroup == true {
-                    faces(poster.faces, most: asks ? 3 : 4)
-                }
-                if asks, size == .medium { answer }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.78)
             .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            ([poster.letters.wide, poster.title] + [poster.group].compactMap { $0 } + poster.details).joined(separator: ", "))
+            ([poster.letters.wide, poster.title] + poster.details + [poster.group].compactMap { $0 }).joined(separator: ", "))
     }
 
-    /// The group first and strongest; what is after it is cut before it is.
-    @ViewBuilder private func under(_ poster: GlancePoster) -> some View {
-        let rest = size == .medium ? poster.details.joined(separator: ", ") : poster.group == nil ? poster.details.first ?? "" : ""
-        let group = poster.group ?? ""
-        if !(group + rest).isEmpty {
-            Text(group).fontWeight(.semibold) + Text((group.isEmpty || rest.isEmpty ? "" : "  ") + rest)
-        }
-    }
-
-    private var answer: some View {
-        Text(CasyStrings.eventsAnswerNow)
-            .font(font(15, .bold))
-            .foregroundStyle(mode == .fullColor ? (hasPaper ? Color.white : Poster.ink.color) : .white)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 15)
-            .frame(height: 36)
-            .background {
-                Capsule().fill(mode == .fullColor ? (hasPaper ? Poster.answer.color : Poster.bright.color) : .white.opacity(0.25))
+    /// What it is and when, on the left; who it is with stands apart from it, on the right (the user's choice).
+    private func what(_ poster: GlancePoster, _ words: Color, _ quiet: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(poster.title).font(font(17, .bold)).foregroundStyle(words)
+            let details = poster.details.joined(separator: ", ")
+            if !details.isEmpty || poster.count != nil {
+                // The count only where it leaves the rest whole.
+                ViewThatFits(in: .horizontal) {
+                    Text([details, poster.count ?? ""].filter { !$0.isEmpty }.joined(separator: "  "))
+                    Text(details)
+                }
+                .font(font(14)).foregroundStyle(quiet)
             }
+        }
+        .privacySensitive()
+    }
+
+    /// The group's name and its picture, always together; without a picture, those in it.
+    private func group(_ poster: GlancePoster, _ color: Color, most: Int) -> some View {
+        let hasPicture = poster.faces.first?.isGroup == true
+        return HStack(spacing: size == .small ? 5 : 8) {
+            if size == .small, hasPicture { faces(poster.faces, most: 1) }
+            if let name = poster.group {
+                let words = Text(name).font(font(13, .semibold)).foregroundStyle(color)
+                if size == .small {
+                    words.privacySensitive()
+                } else {
+                    AtMost(width: 108) { words.lineLimit(2).multilineTextAlignment(.trailing) }.privacySensitive()
+                }
+            }
+            if size == .medium { faces(poster.faces, most: poster.group == nil ? 4 : most) }
+        }
     }
 
     // MARK: The calendar
@@ -448,11 +451,11 @@ public struct GlanceView: View {
         .fixedSize()
         .privacySensitive()
         // The orange is as bright in dark, and so are the faces on it.
-        .environment(\.colorScheme, card.ground == Poster.orange && hasPaper ? .light : scheme)
+        .environment(\.colorScheme, card.ground == Poster.orange && hasPaper && mode == .fullColor ? .light : scheme)
     }
 
     @ViewBuilder private func picture(_ face: GlancePerson, _ index: Int) -> some View {
-        let side: CGFloat = !face.isGroup ? 28 : size == .small ? 30 : 34
+        let side: CGFloat = !face.isGroup ? 28 : size == .small ? 18 : 36
         if let image = face.picture.flatMap(Self.image) {
             Image(decorative: image, scale: 1).resizable().keepingItsColours()
                 .scaledToFill().frame(width: side, height: side).clipShape(Circle())
@@ -470,6 +473,21 @@ public struct GlanceView: View {
     private static func image(_ url: URL) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+}
+
+/// As wide as its words, up to a limit; a longer name goes over two lines, and what stands
+/// beside it keeps the rest.
+private struct AtMost: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        return view.sizeThatFits(ProposedViewSize(width: min(view.sizeThatFits(.unspecified).width, width), height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
