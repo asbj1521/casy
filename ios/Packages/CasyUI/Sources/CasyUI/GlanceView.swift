@@ -8,7 +8,7 @@ public enum GlanceCard: Sendable, Equatable {
     case trip(GlanceTrip)
     case vote(GlanceVote)
     case month(GlanceMonth)
-    /// Signed out: a symbol and a word.
+    /// Signed out, or nothing to answer: a symbol and a word.
     case word(symbol: String, String)
 }
 
@@ -103,6 +103,7 @@ public struct GlanceDay: Sendable, Equatable {
     public var week: [GlanceNumber]
     public var title: String
     public var time: String
+    public var group: String?
     public var place: String?
     public var hours: Double
     public var people: [GlancePerson]
@@ -111,13 +112,14 @@ public struct GlanceDay: Sendable, Equatable {
     public var blocks: [Block]
 
     public init(
-        name: String, week: [GlanceNumber], title: String, time: String, place: String? = nil, hours: Double,
+        name: String, week: [GlanceNumber], title: String, time: String, group: String? = nil, place: String? = nil, hours: Double,
         people: [GlancePerson] = [], lines: [Hour], blocks: [Block] = []
     ) {
         self.name = name
         self.week = week
         self.title = title
         self.time = time
+        self.group = group
         self.place = place
         self.hours = hours
         self.people = people
@@ -162,17 +164,20 @@ public struct GlanceTrip: Sendable, Equatable {
     public var day: String
     public var title: String
     public var when: String
+    public var group: String?
     public var place: String?
     public var people: [GlancePerson]
     public var week: GlanceWeek
 
     public init(
-        weekday: String, day: String, title: String, when: String, place: String? = nil, people: [GlancePerson] = [], week: GlanceWeek
+        weekday: String, day: String, title: String, when: String, group: String? = nil, place: String? = nil,
+        people: [GlancePerson] = [], week: GlanceWeek
     ) {
         self.weekday = weekday
         self.day = day
         self.title = title
         self.when = when
+        self.group = group
         self.place = place
         self.people = people
         self.week = week
@@ -182,8 +187,7 @@ public struct GlanceTrip: Sendable, Equatable {
 /// A vote's card, or something else you are asked to.
 public struct GlanceVote: Sendable, Equatable {
     public var title: String
-    /// The group, or how many things wait.
-    public var under: String
+    public var group: String?
     /// "Dato 1 af 3" and where that is; nil when there is one date only.
     public var count: String?
     public var number: Int
@@ -193,11 +197,11 @@ public struct GlanceVote: Sendable, Equatable {
     public var people: [GlancePerson]
 
     public init(
-        title: String, under: String, count: String? = nil, number: Int = 1, total: Int = 1, date: String, time: String,
+        title: String, group: String? = nil, count: String? = nil, number: Int = 1, total: Int = 1, date: String, time: String,
         people: [GlancePerson] = []
     ) {
         self.title = title
-        self.under = under
+        self.group = group
         self.count = count
         self.number = number
         self.total = total
@@ -209,13 +213,16 @@ public struct GlanceVote: Sendable, Equatable {
 
 public struct GlanceMonth: Sendable, Equatable {
     public var name: String
+    /// Nothing is planned, and a tap finds a day.
+    public var finds: Bool
     /// The whole month, for the small one.
     public var weeks: [[GlanceNumber]]
     /// This week and the next, for the wide one.
     public var near: [GlanceWeek]
 
-    public init(name: String, weeks: [[GlanceNumber]], near: [GlanceWeek]) {
+    public init(name: String, finds: Bool = true, weeks: [[GlanceNumber]], near: [GlanceWeek]) {
         self.name = name
+        self.finds = finds
         self.weeks = weeks
         self.near = near
     }
@@ -312,7 +319,8 @@ public struct GlanceView: View {
     private func hours(_ day: GlanceDay, gutter: CGFloat, labels: CGFloat) -> some View {
         GeometryReader { box in
             // The event's words always have room: a short one is drawn on taller hours.
-            let words = (day.place == nil ? 44 : 60) * grown
+            let under = [day.group, day.place].compactMap { $0 }.count
+            let words = CGFloat(44 + 16 * (size == .small ? under : min(under, 1))) * grown
             let hour = min(max(words / max(day.hours, 0.25), 30), 60)
             let top: CGFloat = 20
             let tall = max(day.hours * hour, words)
@@ -364,7 +372,14 @@ public struct GlanceView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(day.title).font(font(size == .small ? 15 : 16, .bold)).privacySensitive()
                 Text(day.time).font(font(13).monospacedDigit())
-                if let place = day.place { Text(place).font(font(13)).privacySensitive() }
+                if size == .small {
+                    if let group = day.group { Text(group).font(font(13, .semibold)).privacySensitive() }
+                    if let place = day.place { Text(place).font(font(13)).privacySensitive() }
+                } else if day.group != nil || day.place != nil {
+                    // Wider than it is high. A long group cuts the place, not itself.
+                    (Text(day.group ?? "").fontWeight(.semibold) + Text((day.group == nil ? "" : "  ") + (day.place ?? "")))
+                        .font(font(13)).privacySensitive()
+                }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.75)
@@ -425,7 +440,9 @@ public struct GlanceView: View {
             HStack {
                 Text(month.name).font(gridFont(16, .bold)).foregroundStyle(Theme.foreground.color)
                 Spacer(minLength: 0)
-                Image(systemName: "plus").font(gridFont(14, .semibold)).foregroundStyle(Theme.primary.color).widgetAccentable()
+                if month.finds {
+                    Image(systemName: "plus").font(gridFont(14, .semibold)).foregroundStyle(Theme.primary.color).widgetAccentable()
+                }
             }
             .padding(.horizontal, 5)
             .padding(.bottom, 3)
@@ -448,7 +465,7 @@ public struct GlanceView: View {
         .padding(.top, 12)
         .padding(.bottom, 9)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(CasyStrings.widgetNothing)
+        .accessibilityLabel(month.finds ? CasyStrings.widgetNothing : month.name)
     }
 
     private func small(_ day: GlanceNumber) -> some View {
@@ -496,7 +513,7 @@ public struct GlanceView: View {
         .padding(.top, 9)
         .padding(.bottom, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(CasyStrings.widgetNothing)
+        .accessibilityLabel(month.finds ? CasyStrings.widgetNothing : month.name)
     }
 
     /// A week of the home page's month: the numbers, and a tinted chip or bar for each event.
@@ -584,6 +601,7 @@ public struct GlanceView: View {
     private func named(_ trip: GlanceTrip, _ size: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(trip.title).font(font(size, .semibold)).foregroundStyle(Theme.foreground.color).privacySensitive()
+            if let group = trip.group { Text(group).font(font(13)).foregroundStyle(Theme.foreground.color).privacySensitive() }
             HStack(spacing: 4) {
                 Text(trip.when).layoutPriority(1)
                 if self.size == .medium, let place = trip.place { Text(place).privacySensitive() }
@@ -610,11 +628,13 @@ public struct GlanceView: View {
     // MARK: The vote
 
     private func smallVote(_ vote: GlanceVote) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(vote.title)
-                .font(font(15, .semibold)).foregroundStyle(Theme.foreground.color)
-                .lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
-                .padding(.horizontal, 3)
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(vote.title).font(font(15, .semibold)).foregroundStyle(Theme.foreground.color)
+                if let group = vote.group { Text(group).font(font(12)).foregroundStyle(Theme.mutedForeground.color) }
+            }
+            .lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
+            .padding(.horizontal, 3)
             if vote.total > 1 { segments(vote) }
             voteCard(vote, answer: true)
         }
@@ -628,7 +648,7 @@ public struct GlanceView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(vote.title).font(font(16, .semibold)).foregroundStyle(Theme.foreground.color).privacySensitive()
                 Spacer(minLength: 8)
-                Text(vote.under).font(font(13)).foregroundStyle(Theme.mutedForeground.color)
+                if let group = vote.group { Text(group).font(font(13)).foregroundStyle(Theme.mutedForeground.color).privacySensitive() }
             }
             .lineLimit(1)
             .padding(.horizontal, 3)
@@ -663,7 +683,8 @@ public struct GlanceView: View {
         let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
         return HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                if let count = vote.count {
+                // The small one has the bars for it, and needs the room for the group.
+                if let count = vote.count, !answer {
                     Text(count.uppercased())
                         .font(font(11, .bold)).tracking(0.3).foregroundStyle(Theme.primary.color).widgetAccentable()
                 }

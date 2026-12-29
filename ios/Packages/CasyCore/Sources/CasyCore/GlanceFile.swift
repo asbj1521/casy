@@ -49,9 +49,10 @@ public enum GlanceFile {
 public func glancePath(_ face: GlanceFace) -> String {
     switch face {
     case .event(let event): "/events/\(event.id)"
-    case .ask(let ask, _): ask.path
+    case .ask(let ask): ask.path
+    case .answered: "/events"
     case .nothing: "/plan"
-    case .signedOut: "/"
+    case .month, .signedOut: "/"
     }
 }
 

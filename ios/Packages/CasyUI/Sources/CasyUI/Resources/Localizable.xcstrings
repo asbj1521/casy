@@ -31814,13 +31814,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Næste aftale"
+            "value": "Dag, afstemning eller måned"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next event"
+            "value": "Day, vote or month"
           }
         }
       }
@@ -31831,13 +31831,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se, hvad I skal, eller hvad der venter på dit svar."
+            "value": "Den skifter selv, eller du vælger, hvad den viser."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See what's next, or what is waiting for your answer."
+            "value": "It switches by itself, or you choose what it shows."
           }
         }
       }
@@ -31859,19 +31859,19 @@
         }
       }
     },
-    "widget.answerMore": {
+    "widget.answered": {
       "extractionState": "manual",
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Svar på %lld ting"
+            "value": "Alt er besvaret"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Answer %lld things"
+            "value": "All answered"
           }
         }
       }

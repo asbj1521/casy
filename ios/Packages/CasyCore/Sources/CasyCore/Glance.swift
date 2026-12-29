@@ -20,6 +20,8 @@ public struct GlanceEvent: Codable, Sendable, Equatable {
 
     public var id: String
     public var title: String
+    /// Who it is with; nil in a glance written before it was kept.
+    public var group: String?
     public var kind: EventKind
     public var start: Int64
     public var end: Int64
@@ -28,10 +30,12 @@ public struct GlanceEvent: Codable, Sendable, Equatable {
     public var people: [Person]
 
     public init(
-        id: String, title: String, kind: EventKind, start: Int64, end: Int64, place: String? = nil, people: [Person] = []
+        id: String, title: String, group: String? = nil, kind: EventKind, start: Int64, end: Int64, place: String? = nil,
+        people: [Person] = []
     ) {
         self.id = id
         self.title = title
+        self.group = group
         self.kind = kind
         self.start = start
         self.end = end
@@ -110,22 +114,41 @@ public struct Glance: Codable, Sendable, Equatable {
 public enum GlanceFace: Sendable, Equatable {
     /// An event, today's or the next.
     case event(GlanceEvent)
-    /// An answer you owe, and how many more.
-    case ask(GlanceAsk, more: Int)
+    /// An answer you owe.
+    case ask(GlanceAsk)
+    /// Your month, chosen to be shown.
+    case month
+    /// The votes were chosen, and none waits.
+    case answered
+    /// Nothing planned: the month too, and a tap finds a day.
     case nothing
     case signedOut
 }
 
-/// What it shows at `now`: an event today before an answer you owe, as someone on their way
+/// What the person has chosen it to show, by holding it (Rediger widget).
+public enum GlanceChoice: String, Sendable, CaseIterable {
+    /// Whatever matters most just now.
+    case automatic
+    case event, vote, month
+}
+
+/// What it shows at `now`, by itself: an event today before an answer you owe, as someone on their way
 /// needs that more; then the answer, then the next event. No glance is nobody signed in.
-public func glanceFace(_ glance: Glance?, now: Int64, _ timeZone: String = appTimeZone) -> GlanceFace {
+public func glanceFace(
+    _ glance: Glance?, now: Int64, _ choice: GlanceChoice = .automatic, _ timeZone: String = appTimeZone
+) -> GlanceFace {
     guard let glance else { return .signedOut }
     let next = glance.events.first { $0.end > now }
-    let tomorrow = addDays(startOfDay(now, timeZone), 1, timeZone)
-    if let next, next.start < tomorrow { return .event(next) }
-    let asks = glance.asks.filter { $0.until > now }
-    if let first = asks.first { return .ask(first, more: asks.count - 1) }
-    return next.map { .event($0) } ?? .nothing
+    let ask = glance.asks.first { $0.until > now }
+    switch choice {
+    case .month: return .month
+    case .vote: return ask.map { .ask($0) } ?? .answered
+    case .event: return next.map { .event($0) } ?? .nothing
+    case .automatic:
+        let tomorrow = addDays(startOfDay(now, timeZone), 1, timeZone)
+        if let next, next.start < tomorrow { return .event(next) }
+        return ask.map { .ask($0) } ?? next.map { .event($0) } ?? .nothing
+    }
 }
 
 /// How far ahead it is drawn at a time; then the widget asks again.
@@ -153,7 +176,7 @@ public func glanceEvents(
         else { return nil }
         let place = event.place.flatMap { $0.isEmpty ? nil : $0 }
         return GlanceEvent(
-            id: event.id, title: title(event), kind: event.settings.kind, start: start, end: end, place: place,
+            id: event.id, title: title(event), group: event.group.name, kind: event.settings.kind, start: start, end: end, place: place,
             people: event.invitees.filter { !$0.isYou && isGoing($0, to: event) }.map { .init(name: $0.name, picture: picture($0)) })
     }
     return Array(coming.sorted { $0.start < $1.start }.prefix(Glance.most))

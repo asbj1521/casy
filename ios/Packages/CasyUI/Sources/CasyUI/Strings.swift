@@ -542,7 +542,7 @@ public enum CasyStrings {
     public static var widgetName: String { text("widget.name") }
     public static var widgetAbout: String { text("widget.about") }
     public static var widgetExample: String { text("widget.example") }
-    public static func widgetAnswerMore(_ count: Int) -> String { format("widget.answerMore", count) }
+    public static var widgetAnswered: String { text("widget.answered") }
     public static var widgetNothing: String { text("widget.nothing") }
     public static var widgetSignedOut: String { text("widget.signedOut") }
     public static var widgetWholeDay: String { text("widget.wholeDay") }

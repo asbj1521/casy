@@ -18,12 +18,12 @@ import Testing
 
     @Test func anEventTodayComesBeforeAnAnswerAndAnAnswerBeforeALaterEvent() {
         let glance = Glance(lang: .da, asks: [ask], events: [dinner])
-        #expect(glanceFace(glance, now: at("2027-01-14T22:59:59Z")) == .ask(ask, more: 0))
+        #expect(glanceFace(glance, now: at("2027-01-14T22:59:59Z")) == .ask(ask))
         // Midnight in Denmark, not in London or New York.
         #expect(glanceFace(glance, now: at("2027-01-14T23:00:00Z")) == .event(dinner))
         // Under way it stays, until it ends.
         #expect(glanceFace(glance, now: at("2027-01-15T20:59:00Z")) == .event(dinner))
-        #expect(glanceFace(glance, now: at("2027-01-15T21:00:00Z")) == .ask(ask, more: 0))
+        #expect(glanceFace(glance, now: at("2027-01-15T21:00:00Z")) == .ask(ask))
         // Too late to answer.
         #expect(glanceFace(glance, now: ask.until) == .nothing)
     }
@@ -34,9 +34,21 @@ import Testing
         #expect(glanceFace(nil, now: 0) == .signedOut)
     }
 
-    @Test func theSoonestAnswerIsNamedAndTheRestCounted() {
+    @Test func aChosenOneStaysAtWhatWasChosen() {
+        let now = at("2027-01-15T10:00:00Z")
+        let glance = Glance(lang: .da, asks: [ask], events: [dinner])
+        #expect(glanceFace(glance, now: now, .vote) == .ask(ask))
+        #expect(glanceFace(glance, now: at("2027-01-10T10:00:00Z"), .event) == .event(dinner))
+        #expect(glanceFace(glance, now: now, .month) == .month)
+        // None to show: said, or the month with a way to one.
+        #expect(glanceFace(glance, now: ask.until, .vote) == .answered)
+        #expect(glanceFace(glance, now: ask.until, .event) == .nothing)
+        #expect(GlanceChoice.allCases.allSatisfy { glanceFace(nil, now: now, $0) == .signedOut })
+    }
+
+    @Test func theSoonestAnswerIsTheOneShown() {
         let later = asked("Løbetur", "/x", ask.until + 1)
-        #expect(glanceFace(Glance(lang: .da, asks: [later, ask], events: []), now: 0) == .ask(ask, more: 1))
+        #expect(glanceFace(Glance(lang: .da, asks: [later, ask], events: []), now: 0) == .ask(ask))
     }
 
     @Test func itIsDrawnAnewAtEveryMidnightAndWheneverSomethingEnds() {
@@ -94,6 +106,7 @@ import Testing
         let coming = glanceEvents(events, now: now)
         #expect(coming.map(\.id) == ["next", "later"])
         #expect(coming[0].people.map(\.name) == ["Bo"])
+        #expect(coming[0].group == "Holdet")
         #expect(coming[0].place == nil)
         #expect(
             glanceVotes(events, now: now) == [
@@ -188,9 +201,9 @@ import Testing
     }
 
     @Test func aTapLeadsToAScreenTheAppHas() {
-        for face in [GlanceFace.event(dinner), .ask(ask, more: 0), .nothing, .signedOut] {
+        for face in [GlanceFace.event(dinner), .ask(ask), .month, .answered, .nothing, .signedOut] {
             #expect(appRoute(glancePath(face)) != nil)
         }
-        #expect(appRoute(glancePath(.ask(ask, more: 0))) == .vote("b"))
+        #expect(appRoute(glancePath(.ask(ask))) == .vote("b"))
     }
 }

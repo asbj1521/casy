@@ -10,8 +10,10 @@ extension GlanceCard {
         switch face {
         case .event(let event) where event.kind == .vacation || glanceSpans(event): self = .trip(drawn.trip(event))
         case .event(let event): self = .day(drawn.day(event))
-        case .ask(let ask, let more): self = .vote(drawn.vote(ask, more: more))
-        case .nothing: self = .month(drawn.month())
+        case .ask(let ask): self = .vote(drawn.vote(ask))
+        case .month: self = .month(drawn.month(finds: false))
+        case .nothing: self = .month(drawn.month(finds: true))
+        case .answered: self = .word(symbol: "checkmark.circle", CasyStrings.widgetAnswered)
         case .signedOut: self = .word(symbol: "person.crop.circle", CasyStrings.widgetSignedOut)
         }
     }
@@ -97,7 +99,7 @@ private struct Drawn {
         return GlanceDay(
             name: "\(weekdayName(midnight, lang)) \(local.day)\(lang == .da ? "." : "") \(monthShortName(midnight, lang))",
             week: self.days(from: glanceWeek(event.start)).map { number($0, shown: midnight) },
-            title: event.title, time: "\(time(event.start))-\(time(event.end))", place: event.place, hours: hours(event.end),
+            title: event.title, time: "\(time(event.start))-\(time(event.end))", group: group(event.group, event.title), place: event.place, hours: hours(event.end),
             people: people(event.people),
             lines: (0..<8).map {
                 let at = firstHour + Int64($0) * Int64(Self.hour)
@@ -116,17 +118,20 @@ private struct Drawn {
             weekday: weekdayShortName(event.start, lang).replacingOccurrences(of: ".", with: "").uppercased(),
             day: "\(localDate(event.start, appTimeZone).day)", title: event.title,
             when: glanceWhen(event, lang, wholeDay: CasyStrings.widgetWholeDay, until: CasyStrings.widgetUntil),
-            place: event.place, people: people(event.people),
+            group: group(event.group, event.title), place: event.place, people: people(event.people),
             // Under way it is the week you are in.
             week: week(from: glanceWeek(max(event.start, now))))
     }
 
-    func vote(_ ask: GlanceAsk, more: Int) -> GlanceVote {
+    /// Not said twice, where the event has its name.
+    private func group(_ name: String?, _ title: String) -> String? { name == title || name == "" ? nil : name }
+
+    func vote(_ ask: GlanceAsk) -> GlanceVote {
         let date = ask.date(now) ?? GlanceDate(start: ask.until, end: ask.until)
         let event = GlanceEvent(id: "", title: ask.title, kind: ask.kind, start: date.start, end: date.end)
         let whole = ask.kind == .vacation || glanceSpans(event)
         return GlanceVote(
-            title: ask.title, under: more > 0 ? CasyStrings.widgetAnswerMore(more + 1) : ask.group == ask.title ? "" : ask.group,
+            title: ask.title, group: group(ask.group, ask.title),
             count: ask.total > 1 ? CasyStrings.voteDateOf(date.number, ask.total) : nil, number: date.number, total: ask.total,
             date: capitalize(formatDate(isoString(date.start), lang)),
             time: whole
@@ -135,11 +140,11 @@ private struct Drawn {
             people: people(date.people))
     }
 
-    func month() -> GlanceMonth {
+    func month(finds: Bool) -> GlanceMonth {
         let local = localDate(now, appTimeZone)
         let monday = glanceWeek(now)
         return GlanceMonth(
-            name: capitalize(monthName(now, lang)),
+            name: capitalize(monthName(now, lang)), finds: finds,
             weeks: monthLayout(local.year, local.month, appTimeZone).weeks.map { $0.map { number($0.date, inMonth: $0.inMonth, marked: true) } },
             near: [week(from: monday), week(from: addDays(monday, 7, appTimeZone))])
     }

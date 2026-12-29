@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import widgetText from "../../../ios/App/CasyWidget/Localizable.xcstrings?raw";
 import catalogText from "../../../ios/Packages/CasyUI/Sources/CasyUI/Resources/Localizable.xcstrings?raw";
 import { da } from "@/i18n/da";
 import type { Messages } from "@/i18n/da";
@@ -1361,13 +1362,13 @@ const WEB: Record<string, (t: Messages) => string> = {
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   // The widget (#345), which only the app has.
-  "widget.name": { da: "Næste aftale", en: "Next event" },
+  "widget.name": { da: "Dag, afstemning eller måned", en: "Day, vote or month" },
   "widget.about": {
-    da: "Se, hvad I skal, eller hvad der venter på dit svar.",
-    en: "See what's next, or what is waiting for your answer.",
+    da: "Den skifter selv, eller du vælger, hvad den viser.",
+    en: "It switches by itself, or you choose what it shows.",
   },
   "widget.example": { da: "Middag", en: "Dinner" },
-  "widget.answerMore": { da: "Svar på %lld ting", en: "Answer %lld things" },
+  "widget.answered": { da: "Alt er besvaret", en: "All answered" },
   "widget.nothing": { da: "Skal vi finde en dag?", en: "Shall we find a day?" },
   "widget.signedOut": { da: "Log ind", en: "Sign in" },
   "widget.wholeDay": { da: "Hele dagen", en: "All day" },
@@ -2380,5 +2381,35 @@ describe("the native String Catalog", () => {
     const { localizations } = catalog.strings[key];
     expect(localizations.da.stringUnit.value).toBe(NATIVE_ONLY[key].da);
     expect(localizations.en.stringUnit.value).toBe(NATIVE_ONLY[key].en);
+  });
+});
+
+/** What iOS itself shows when a widget is held (#345), from the widget's own catalog. */
+describe("the widget's String Catalog", () => {
+  const said = (lang: "da" | "en") =>
+    Object.fromEntries(
+      Object.entries((JSON.parse(widgetText) as Catalog).strings).map(([key, entry]) => [
+        key,
+        entry.localizations[lang].stringUnit.value,
+      ]),
+    );
+
+  it("says the same in Danish and English", () => {
+    expect(said("da")).toEqual({
+      "choice.title": "Vælg, hvad den viser",
+      "choice.show": "Vis",
+      "choice.automatic": "Skifter selv",
+      "choice.event": "Næste aftale",
+      "choice.vote": "Afstemning",
+      "choice.month": "Måned",
+    });
+    expect(said("en")).toEqual({
+      "choice.title": "Choose what it shows",
+      "choice.show": "Show",
+      "choice.automatic": "Switches by itself",
+      "choice.event": "Next event",
+      "choice.vote": "Vote",
+      "choice.month": "Month",
+    });
   });
 });

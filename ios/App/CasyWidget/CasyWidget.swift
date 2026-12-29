@@ -3,12 +3,13 @@ import CasyUI
 import SwiftUI
 import WidgetKit
 
-/// The widget (#345): the day of your next event, the answer you owe or your month. It reads what the app wrote
+/// The widget (#345): the day of your next event, the answer you owe or your month, by itself
+/// or as chosen (`ChooseGlance`). It reads what the app wrote
 /// (`GlanceFile`) and nothing else: no login, no network.
 @main
 struct CasyWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: GlanceFile.kind, provider: GlanceProvider()) { entry in
+        AppIntentConfiguration(kind: GlanceFile.kind, intent: ChooseGlance.self, provider: GlanceProvider()) { entry in
             GlanceWidgetView(entry: entry)
         }
         .configurationDisplayName(CasyStrings.widgetName)
@@ -31,11 +32,11 @@ struct GlanceEntry: TimelineEntry {
     var lang: Lang { glance?.lang ?? .da }
 }
 
-struct GlanceProvider: TimelineProvider {
+struct GlanceProvider: AppIntentTimelineProvider {
     private static func ms(_ date: Date) -> Int64 { Int64(date.timeIntervalSince1970 * 1000) }
-    private static func entry(_ glance: Glance?, _ ms: Int64) -> GlanceEntry {
+    private static func entry(_ glance: Glance?, _ ms: Int64, _ choice: GlanceChoice) -> GlanceEntry {
         GlanceEntry(
-            date: Date(timeIntervalSince1970: Double(ms) / 1000), face: glanceFace(glance, now: ms), glance: glance)
+            date: Date(timeIntervalSince1970: Double(ms) / 1000), face: glanceFace(glance, now: ms, choice), glance: glance)
     }
 
     /// Before anything is read, and in the gallery for somebody with nothing planned: a made-up dinner.
@@ -50,20 +51,20 @@ struct GlanceProvider: TimelineProvider {
 
     func placeholder(in context: Context) -> GlanceEntry { Self.example(GlanceFile.read()) }
 
-    func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
+    func snapshot(for configuration: ChooseGlance, in context: Context) async -> GlanceEntry {
         let glance = GlanceFile.read()
-        let entry = Self.entry(glance, Self.ms(.now))
+        let entry = Self.entry(glance, Self.ms(.now), configuration.show.choice)
         let empty = entry.face == .nothing || entry.face == .signedOut
-        completion(context.isPreview && empty ? Self.example(glance) : entry)
+        return context.isPreview && empty ? Self.example(glance) : entry
     }
 
     /// Every time it looks different, two weeks ahead; the app asks for a new one when it knows more.
-    func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
+    func timeline(for configuration: ChooseGlance, in context: Context) async -> Timeline<GlanceEntry> {
         let glance = GlanceFile.read()
-        let entries = glanceMoments(glance, now: Self.ms(.now)).map { Self.entry(glance, $0) }
+        let entries = glanceMoments(glance, now: Self.ms(.now)).map { Self.entry(glance, $0, configuration.show.choice) }
         // At the end of the days drawn it goes on from there. Nothing to read yet: look again by
         // itself, should the app's word never arrive.
-        completion(Timeline(entries: entries, policy: glance == nil ? .after(.now + 15 * 60) : .atEnd))
+        return Timeline(entries: entries, policy: glance == nil ? .after(.now + 15 * 60) : .atEnd)
     }
 }
 

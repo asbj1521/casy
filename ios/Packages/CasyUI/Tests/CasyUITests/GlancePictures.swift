@@ -24,16 +24,16 @@ import WidgetKit
         (0..<8).map { .init(label: String(format: "%02d:00", (first + $0) % 24), from: from + Double($0)) }
     }
     let dinner = GlanceDay(
-        name: "fredag 15. jan.", week: week(11, shown: 15), title: "Middag", time: "19:00-22:00", place: "Hos Sara", hours: 3,
+        name: "fredag 15. jan.", week: week(11, shown: 15), title: "Middag", time: "19:00-22:00", group: "Fredagsbar", place: "Hos Sara", hours: 3,
         people: Array(people.prefix(3)), lines: lines(19, 0),
         blocks: [.init(title: "Arbejde", from: -10, hours: 9.6, left: 0, width: 1, tone: blue)])
     let short = GlanceDay(
         name: "onsdag 28. september", week: week(26, today: 28, shown: 28), title: "Generalforsamling i andelsboligforeningen",
-        time: "16:30-17:00", place: "Forsamlingshuset, Nørrebrogade 12", hours: 0.5, people: people, lines: lines(16, -0.5),
+        time: "16:30-17:00", group: "Andelsboligforeningens bestyrelse", place: "Forsamlingshuset, Nørrebrogade 12", hours: 0.5, people: people, lines: lines(16, -0.5),
         blocks: [.init(title: "Kor", from: 1.5, hours: 2, left: 0.5, width: 0.5, tone: green)])
-    func vote(_ number: Int, _ total: Int, title: String = "Brætspilsaften", under: String = "Fredagsbar") -> GlanceVote {
+    func vote(_ number: Int, _ total: Int, title: String = "Brætspilsaften", group: String? = "Fredagsbar") -> GlanceVote {
         GlanceVote(
-            title: title, under: under, count: total > 1 ? CasyStrings.voteDateOf(number, total) : nil, number: number, total: total,
+            title: title, group: group, count: total > 1 ? CasyStrings.voteDateOf(number, total) : nil, number: number, total: total,
             date: "Ons. 20. jan.", time: "18:30-22:00", people: Array(people.prefix(total)))
     }
     let near = [
@@ -60,13 +60,13 @@ import WidgetKit
     }
     let cards: [GlanceCard] = [
         .day(dinner), .day(short), .vote(vote(1, 3)),
-        .vote(vote(1, 1, title: "Generalforsamling i andelsboligforeningen", under: CasyStrings.widgetAnswerMore(3))),
+        .vote(vote(1, 1, title: "Generalforsamling i andelsboligforeningen", group: nil)),
         .month(GlanceMonth(name: "Januar", weeks: month, near: near)),
         .trip(
             GlanceTrip(
-                weekday: "TIRS", day: "19", title: "Sommerhus", when: "Til 22. jan.", place: "Rørvig", people: people,
+                weekday: "TIRS", day: "19", title: "Sommerhus", when: "Til 22. jan.", group: "Holdet fra højskolen", place: "Rørvig", people: people,
                 week: GlanceWeek(days: week(18), bars: [.init(label: "Sommerhus", lane: 0, from: 1, to: 4, tone: orange)]))),
-        .word(symbol: "person.crop.circle", CasyStrings.widgetSignedOut),
+        .word(symbol: "person.crop.circle", CasyStrings.widgetSignedOut), .word(symbol: "checkmark.circle", CasyStrings.widgetAnswered),
     ]
     // The smallest and the largest an iPhone has.
     let sizes: [(GlanceSize, CGFloat, CGFloat)] = [(.small, 158, 158), (.medium, 338, 158), (.small, 170, 170), (.medium, 364, 170)]
