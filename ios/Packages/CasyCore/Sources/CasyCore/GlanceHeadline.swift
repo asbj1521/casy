@@ -8,7 +8,7 @@ public struct GlanceHeadline: Sendable, Equatable {
     public var second: String
     /// The rectangle's one line.
     public var wide: String
-    /// The hour, where the rectangle's line has no room for it.
+    /// The hour, where a question has no room for it.
     public var time: String?
 
     public init(_ first: String, _ second: String, wide: String? = nil, time: String? = nil) {
@@ -62,7 +62,7 @@ public func glanceHeadline(_ event: GlanceEvent, now: Int64, _ lang: Lang, _ wor
     let time = formatTime(isoString(event.start))
     if let day = near(event.start, now, lang, words) { return GlanceHeadline(day, time) }
     let day = dayAndMonth(event.start, lang)
-    return GlanceHeadline(day, time, wide: "\(shortDay(event.start, lang)) \(day)", time: time)
+    return GlanceHeadline(day, time, wide: "\(shortDay(event.start, lang)) \(day) \(time)")
 }
 
 /// "KAN DU ONS 20?". A date a month away needs its month to be told apart.

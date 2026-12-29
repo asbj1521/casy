@@ -243,76 +243,65 @@ public struct GlanceView: View {
             if size == .small { lines(poster.letters, color, leads: !asks) } else { line(poster.letters.wide, color) }
             Group {
                 if size == .small {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(poster.title).font(font(15, .bold)).foregroundStyle(words)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(poster.title).font(font(14, .bold))
                         if poster.group != nil {
-                            group(poster, quiet, most: 0)
+                            group(poster, 14)
                         } else if let detail = poster.details.first {
-                            Text(detail).font(font(13)).foregroundStyle(quiet)
+                            Text(detail).font(font(14)).foregroundStyle(quiet)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumScaleFactor(0.78)
                 } else {
-                    // The group's name goes over two lines only where it and the title can't both be
-                    // whole on one; the place gives way before that.
+                    let more = poster.details + [poster.count].compactMap { $0 }
+                    // Both names whole and as large as each other, before anything more is said. Only the
+                    // hour of a question comes before that: its letters have no room for it.
+                    let least = asks ? min(1, more.count) : 0
                     ViewThatFits(in: .horizontal) {
-                        sides(poster, words, quiet, wholeDetails: true, wholeGroup: true)
-                        sides(poster, words, quiet, wholeDetails: false, wholeGroup: true)
-                        sides(poster, words, quiet, wholeDetails: false, wholeGroup: false)
+                        ForEach(Array((least...more.count).reversed()), id: \.self) { n in
+                            band(poster, more.prefix(n).joined(separator: ", "), quiet, 17)
+                        }
+                        let said = more.prefix(least).joined()
+                        band(poster, said, quiet, 15)
+                        band(poster, said, quiet, 15, people: false)
+                        band(poster, said, quiet, 14, people: false, whole: false)
                     }
                 }
             }
+            .foregroundStyle(words)
             .lineLimit(1)
-            .minimumScaleFactor(0.78)
             .fixedSize(horizontal: false, vertical: true)
+            .privacySensitive()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             ([poster.letters.wide, poster.title] + poster.details + [poster.group].compactMap { $0 }).joined(separator: ", "))
     }
 
-    /// What it is and when, on the left; who it is with stands apart from it, on the right (the user's choice).
-    private func sides(_ poster: GlancePoster, _ words: Color, _ quiet: Color, wholeDetails: Bool, wholeGroup: Bool) -> some View {
-        HStack(spacing: 12) {
-            what(poster, words, quiet, wholeDetails: wholeDetails).frame(maxWidth: .infinity, alignment: .leading)
-            group(poster, words, most: 3, onOneLine: wholeGroup)
-        }
-    }
-
-    private func what(_ poster: GlancePoster, _ words: Color, _ quiet: Color, wholeDetails: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(poster.title).font(font(17, .bold)).foregroundStyle(words)
-            let details = poster.details.joined(separator: ", ")
-            if !details.isEmpty || poster.count != nil {
-                // The count only where it leaves the rest whole.
-                ViewThatFits(in: .horizontal) {
-                    Text([details, poster.count ?? ""].filter { !$0.isEmpty }.joined(separator: "  "))
-                    Text(details)
-                }
-                .font(font(14)).foregroundStyle(quiet)
-                // Not asked for in full: at least the hour.
-                .frame(idealWidth: wholeDetails ? nil : 50, maxWidth: wholeDetails ? nil : .infinity, alignment: .leading)
+    /// The one line under the letters: what it is at one end, who it is with at the other (the user's choice).
+    private func band(
+        _ poster: GlancePoster, _ more: String, _ quiet: Color, _ points: CGFloat, people: Bool = true, whole: Bool = true
+    ) -> some View {
+        HStack(spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text(poster.title).font(font(points, .bold))
+                if !more.isEmpty { Text(more).font(font(points)).foregroundStyle(quiet).layoutPriority(1) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            group(poster, points, people: people, whole: whole).layoutPriority(1)
         }
-        .privacySensitive()
     }
 
-    /// The group's name and its picture, always together; without a picture, those in it.
-    private func group(_ poster: GlancePoster, _ color: Color, most: Int, onOneLine: Bool = false) -> some View {
+    /// The group's name and its picture, always together; without a picture, those in it where there is room.
+    private func group(_ poster: GlancePoster, _ points: CGFloat, people: Bool = true, whole: Bool = true) -> some View {
         let hasPicture = poster.faces.first?.isGroup == true
         return HStack(spacing: size == .small ? 5 : 8) {
             if size == .small, hasPicture { faces(poster.faces, most: 1) }
             if let name = poster.group {
-                let words = Text(name).font(font(13, .semibold)).foregroundStyle(color)
-                if size == .small {
-                    words.privacySensitive()
-                } else if onOneLine {
-                    words.fixedSize().privacySensitive()
-                } else {
-                    AtMost(width: 108) { words.lineLimit(2).multilineTextAlignment(.trailing) }.privacySensitive()
-                }
+                AtMost(width: whole ? .infinity : 130) { Text(name).font(font(points, .bold)) }
             }
-            if size == .medium { faces(poster.faces, most: poster.group == nil ? 4 : most) }
+            if size == .medium, people || hasPicture || poster.group == nil { faces(poster.faces, most: poster.group == nil ? 4 : 3) }
         }
     }
 
@@ -450,11 +439,16 @@ public struct GlanceView: View {
 
     // MARK: Faces
 
+    private static let overlap: CGFloat = 6
+
     private func faces(_ people: [GlancePerson], most: Int) -> some View {
         let shown = people.count > most ? most - 1 : people.count
-        return HStack(spacing: -6) {
+        return HStack(spacing: -Self.overlap) {
             ForEach(Array(people.prefix(shown).enumerated()), id: \.offset) { index, face in
-                picture(face, index).padding(2).background { if mode == .fullColor, hasPaper { Circle().fill(card.ground.color) } }.padding(-2)
+                // The one after it takes a bite of it: a ring in the paper's colour would show, as iOS
+                // lays its own light over the paper.
+                let overlaps = index < shown - 1 && (mode == .fullColor || face.picture != nil)
+                picture(face, index).clipShape(Bitten(by: overlaps ? Self.overlap : nil))
             }
             if people.count > shown {
                 Text(verbatim: "+\(people.count - shown)").font(font(13, .bold))
@@ -469,7 +463,7 @@ public struct GlanceView: View {
     }
 
     @ViewBuilder private func picture(_ face: GlancePerson, _ index: Int) -> some View {
-        let side: CGFloat = !face.isGroup ? 28 : size == .small ? 18 : 36
+        let side: CGFloat = !face.isGroup ? 28 : size == .small ? 18 : 28
         if let image = face.picture.flatMap(Self.image) {
             Image(decorative: image, scale: 1).resizable().keepingItsColours()
                 .scaledToFill().frame(width: side, height: side).clipShape(Circle())
@@ -490,14 +484,24 @@ public struct GlanceView: View {
     }
 }
 
-/// As wide as its words, up to a limit; a longer name goes over two lines, and what stands
-/// beside it keeps the rest.
+/// A round picture with room cut out for the next one over it.
+private struct Bitten: Shape {
+    var by: CGFloat?
+
+    func path(in rect: CGRect) -> Path {
+        guard let by else { return Path(rect) }
+        let next = rect.offsetBy(dx: rect.width - by, dy: 0).insetBy(dx: -2, dy: -2)
+        return Path(rect).subtracting(Path(ellipseIn: next))
+    }
+}
+
+/// As wide as its words, up to a limit, so what stands beside it keeps the rest.
 private struct AtMost: Layout {
     let width: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let view = subviews.first else { return .zero }
-        return view.sizeThatFits(ProposedViewSize(width: min(view.sizeThatFits(.unspecified).width, width), height: nil))
+        return view.sizeThatFits(ProposedViewSize(width: min(view.sizeThatFits(.unspecified).width, width, proposal.width ?? .infinity), height: nil))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

@@ -265,9 +265,8 @@ import Testing
         #expect(says(dinner, "2027-01-14T10:00:00Z") == ["I morgen", "19:00", "I morgen 19:00"])
         #expect(says(dinner, "2027-01-09T10:00:00Z") == ["fredag", "19:00", "fredag 19:00"])
         // The same weekday a week before: its name would say today.
-        #expect(says(dinner, "2027-01-08T10:00:00Z") == ["15. jan", "19:00", "fre 15. jan"])
-        #expect(says(dinner, "2027-01-08T10:00:00Z", .en) == ["15 Jan", "19:00", "Fri 15 Jan"])
-        #expect(glanceHeadline(dinner, now: at("2027-01-08T10:00:00Z"), .da, words(.da)).time == "19:00")
+        #expect(says(dinner, "2027-01-08T10:00:00Z") == ["15. jan", "19:00", "fre 15. jan 19:00"])
+        #expect(says(dinner, "2027-01-08T10:00:00Z", .en) == ["15 Jan", "19:00", "Fri 15 Jan 19:00"])
         let trip = event("trip", "2027-01-15T15:00:00Z", "2027-01-17T12:00:00Z", .trip)
         #expect(says(trip, "2027-01-10T10:00:00Z") == ["15.-17.", "jan", "15.-17. jan"])
         #expect(says(trip, "2027-01-16T10:00:00Z") == ["Lige nu", "Til 17. jan", "Lige nu Til 17. jan"])
