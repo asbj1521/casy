@@ -56,8 +56,8 @@ import Testing
         let vote = asked("x", "/x", at("2027-01-12T17:00:00Z"), at("2027-01-20T18:00:00Z"), at("2027-03-01T18:00:00Z"))
         let moments = glanceMoments(Glance(lang: .da, asks: [vote], events: [dinner]), now: now)
         #expect(moments.first == now && moments == moments.sorted())
-        // Fourteen midnights, the dinner's end and the two dates before the last of them.
-        #expect(moments.count == 1 + 14 + 3)
+        // Fourteen midnights, the dinner's beginning and end, and the two dates before the last of them.
+        #expect(moments.count == 1 + 14 + 4)
         #expect(moments.contains(at("2027-01-14T23:00:00Z")) && moments.contains(dinner.end))
         #expect(vote.date(now)?.start == at("2027-01-12T17:00:00Z"))
         #expect(vote.date(at("2027-01-12T17:00:00Z"))?.start == at("2027-01-20T18:00:00Z"))
@@ -103,8 +103,9 @@ import Testing
             suggested("vote", .pending, start: "2027-01-17T18:00:00Z", end: "2027-01-17T20:00:00Z"),
             suggested("off", .cancelled, start: "2027-01-17T18:00:00Z", end: "2027-01-17T20:00:00Z"),
         ]
-        let coming = glanceEvents(events, now: now)
+        let coming = glanceEvents(events, now: now, groupPictures: [events[0].group.id: "holdet.jpg"])
         #expect(coming.map(\.id) == ["next", "later"])
+        #expect(coming[0].groupPicture == "holdet.jpg")
         #expect(coming[0].people.map(\.name) == ["Bo"])
         #expect(coming[0].group == "Holdet")
         #expect(coming[0].place == nil)
@@ -134,32 +135,40 @@ import Testing
         #expect(ask?.dates.first?.people.map(\.name) == ["Bo"])
     }
 
-    @Test func theCalendarIsThreeMonthsAndTheWeeksOfWhatComesLaterWithoutItsCopies() {
+    @Test func theMonthKeepsWhichDaysHaveSomethingAndNeverWhat() throws {
         let now = at("2027-01-10T10:00:00Z")
-        func own(_ label: String, _ start: String, _ end: String) -> MonthItem {
-            MonthItem(calendarId: "mine", start: at(start), end: at(end), label: label)
+        func own(_ start: String, _ end: String) -> MonthItem {
+            MonthItem(calendarId: "mine", start: at(start), end: at(end), label: "Tandlæge")
         }
         let events = [
             suggested("dinner", .scheduled, start: "2027-01-15T18:00:00Z", end: "2027-01-15T21:00:00Z"),
+            suggested("vote", .pending, start: "2027-01-20T18:00:00Z", end: "2027-01-20T21:00:00Z"),
             suggested("party", .scheduled, start: "2027-06-18T18:00:00Z", end: "2027-06-18T21:00:00Z"),
         ]
         let calendar = [
-            own("copy", "2027-01-15T18:00:00Z", "2027-01-15T21:00:00Z"), own("work", "2027-01-15T08:00:00Z", "2027-01-15T15:00:00Z"),
-            own("spring", "2027-04-02T08:00:00Z", "2027-04-02T15:00:00Z"), own("that week", "2027-06-14T08:00:00Z", "2027-06-14T15:00:00Z"),
-            // Ours from the last time, the event since cancelled.
-            MonthItem(calendarId: casyVoteCalendar, start: at("2027-01-20T18:00:00Z"), end: at("2027-01-20T20:00:00Z"), label: "gone"),
+            // A whole weekend ends at a midnight, which is not a day of it.
+            own("2027-01-22T23:00:00Z", "2027-01-24T23:00:00Z"), own("2027-04-02T08:00:00Z", "2027-04-02T15:00:00Z"),
+            own("2026-12-30T08:00:00Z", "2026-12-30T15:00:00Z"),
         ]
-        let items = glanceItems(calendar: calendar, events: events, coming: glanceEvents(events, now: now), now: now)
-        #expect(Set(items.map(\.label)) == ["dinner", "party", "work", "that week"])
-        #expect(Glance(lang: .da, asks: [], events: [], items: items, colors: ["mine": "1, 2, 3", "other": "4, 5, 6"]).colors == ["mine": "1, 2, 3"])
+        let days = glanceDays(calendar: calendar, kept: nil, events: events, now: now)
+        #expect(days.agreed == [at("2027-01-14T23:00:00Z")])
+        #expect(days.votes == [at("2027-01-19T23:00:00Z")])
+        #expect(days.busy == [at("2027-01-22T23:00:00Z"), at("2027-01-23T23:00:00Z")])
+        // Not read: what was known stays.
+        #expect(glanceDays(calendar: nil, kept: days, events: [], now: now) == GlanceDays(busy: days.busy))
+        let written = try JSONEncoder().encode(Glance(lang: .da, asks: [], events: [], days: days))
+        #expect(!String(decoding: written, as: UTF8.self).contains("Tandlæge"))
     }
 
-    @Test func aWeekBeginsOnItsMondayAndATripSpansDays() {
-        #expect(glanceWeek(dinner.start) == at("2027-01-10T23:00:00Z"))
-        #expect(glanceWeek(at("2027-01-10T22:59:00Z")) == at("2027-01-03T23:00:00Z"))
+    @Test func aTripSpansDaysAndAnEveningDoesNot() {
         #expect(!glanceSpans(dinner))
         #expect(glanceSpans(event("trip", "2027-01-15T15:00:00Z", "2027-01-17T12:00:00Z", .trip)))
         #expect(!glanceSpans(event("day", "2027-01-14T23:00:00Z", "2027-01-15T23:00:00Z", .vacation)))
+    }
+
+    @Test func oneWrittenBeforeTheDaysWereKeptStillReads() throws {
+        let old = #"{"lang":"da","asks":[],"events":[],"items":[],"colors":{}}"#
+        #expect(try JSONDecoder().decode(Glance.self, from: Data(old.utf8)) == Glance(lang: .da, asks: [], events: []))
     }
 
     @Test func itIsReadAsItWasWritten() throws {
@@ -175,29 +184,62 @@ import Testing
         #expect(GlanceFile.read(in: folder) == nil)
         var withFace = dinner
         withFace.people = [.init(name: "Bo", picture: "bo.jpg")]
+        withFace.groupPicture = "holdet.jpg"
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for name in ["bo.jpg", "gone.jpg"] { try Data([1]).write(to: folder.appendingPathComponent(name)) }
+        for name in ["bo.jpg", "gone.jpg", "holdet.jpg"] { try Data([1]).write(to: folder.appendingPathComponent(name)) }
         let glance = Glance(lang: .da, asks: [ask], events: [withFace])
         #expect(GlanceFile.write(glance, in: folder))
         #expect(!GlanceFile.write(glance, in: folder))
         #expect(GlanceFile.read(in: folder) == glance)
         // The picture of nobody in it any more is gone.
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bo.jpg", "glance.json"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bo.jpg", "glance.json", "holdet.jpg"])
         GlanceFile.clear(in: folder)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         // A build without an App Group: nothing, and no trouble.
         #expect(!GlanceFile.write(glance, in: nil))
     }
 
-    @Test func whenItIsIsItsHourOrItsLastDay() {
-        func when(_ e: GlanceEvent, _ lang: Lang = .da) -> String { glanceWhen(e, lang, wholeDay: "Hele dagen") { "Til \($0)" } }
-        #expect(when(dinner) == "19:00")
-        // Past midnight is still that evening.
-        #expect(when(event("party", "2027-01-15T18:00:00Z", "2027-01-16T01:00:00Z")) == "19:00")
-        #expect(when(event("trip", "2027-01-15T15:00:00Z", "2027-01-17T12:00:00Z", .trip)) == "Til 17. jan.")
+    private func words(_ lang: Lang) -> GlanceWords {
+        lang == .da
+            ? GlanceWords(today: "I dag", tomorrow: "I morgen", ongoing: "Lige nu", wholeDay: "Hele dagen", canYou: "Kan du") { "Til \($0)" }
+            : GlanceWords(today: "Today", tomorrow: "Tomorrow", ongoing: "Right now", wholeDay: "All day", canYou: "Can you") { "Until \($0)" }
+    }
+
+    @Test func thePosterSaysTheDayAsShortlyAsItCanBeTold() {
+        func says(_ e: GlanceEvent, _ now: String, _ lang: Lang = .da) -> [String] {
+            let line = glanceHeadline(e, now: at(now), lang, words(lang))
+            return [line.first, line.second, line.wide]
+        }
+        #expect(says(dinner, "2027-01-15T10:00:00Z") == ["I dag", "19:00", "I dag 19:00"])
+        #expect(says(dinner, "2027-01-15T18:00:00Z") == ["Lige nu", "Til 22:00", "Lige nu Til 22:00"])
+        #expect(says(dinner, "2027-01-14T10:00:00Z") == ["I morgen", "19:00", "I morgen 19:00"])
+        #expect(says(dinner, "2027-01-09T10:00:00Z") == ["fredag", "19:00", "fredag 19:00"])
+        // The same weekday a week before: its name would say today.
+        #expect(says(dinner, "2027-01-08T10:00:00Z") == ["15. jan", "19:00", "fre 15. jan"])
+        #expect(says(dinner, "2027-01-08T10:00:00Z", .en) == ["15 Jan", "19:00", "Fri 15 Jan"])
+        #expect(glanceHeadline(dinner, now: at("2027-01-08T10:00:00Z"), .da, words(.da)).time == "19:00")
+        let trip = event("trip", "2027-01-15T15:00:00Z", "2027-01-17T12:00:00Z", .trip)
+        #expect(says(trip, "2027-01-10T10:00:00Z") == ["15.-17.", "jan", "15.-17. jan"])
+        #expect(says(trip, "2027-01-16T10:00:00Z") == ["Lige nu", "Til 17. jan", "Lige nu Til 17. jan"])
         // Whole days end at the midnight after the last.
-        #expect(when(event("ski", "2027-01-14T23:00:00Z", "2027-01-17T23:00:00Z", .vacation)) == "Til 17. jan.")
-        #expect(when(event("day", "2027-01-14T23:00:00Z", "2027-01-15T23:00:00Z", .vacation)) == "Hele dagen")
+        let ski = event("ski", "2027-01-29T23:00:00Z", "2027-02-02T23:00:00Z", .vacation)
+        #expect(says(ski, "2027-01-10T10:00:00Z") == ["30. jan", "2. feb", "30. jan-2. feb"])
+        #expect(says(event("day", "2027-01-14T23:00:00Z", "2027-01-15T23:00:00Z", .vacation), "2027-01-11T10:00:00Z")[1] == "Hele dagen")
+    }
+
+    @Test func aVoteAsksWhetherYouCan() {
+        func asks(_ now: String, _ kind: EventKind = .single, _ start: String = "2027-01-20T17:30:00Z", _ end: String = "2027-01-20T21:00:00Z") -> String {
+            glanceQuestion(GlanceDate(start: at(start), end: at(end)), kind: kind, now: at(now), .da, words(.da)).wide
+        }
+        #expect(asks("2027-01-10T10:00:00Z") == "Kan du ons 20?")
+        #expect(asks("2027-01-19T10:00:00Z") == "Kan du I morgen?")
+        #expect(asks("2026-12-20T10:00:00Z") == "Kan du 20. jan?")
+        #expect(asks("2027-01-10T10:00:00Z", .trip, "2027-01-22T17:00:00Z", "2027-01-24T12:00:00Z") == "Kan du 22.-24. jan?")
+    }
+
+    @Test func aFewWordsShareTheTwoLines() {
+        #expect(GlanceHeadline(words: "Alt er besvaret") == GlanceHeadline("Alt er", "besvaret"))
+        #expect(GlanceHeadline(words: "Log ind").wide == "Log ind")
     }
 
     @Test func aTapLeadsToAScreenTheAppHas() {

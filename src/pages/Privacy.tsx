@@ -675,9 +675,9 @@ const da: LegalCopy = {
           nøglering og slettes, når du logger ud. Appen gemmer også det sprog og udseende, du har
           valgt, telefonens kalenderforbindelse, og hvad AI&apos;en fandt ud af om aftalerne i din
           egen kalender og dine svar om rejser, så den ikke spørger igen. Til widgetten gemmer den
-          din egen kalender et par måneder frem, dine næste aftaler, hvem der er med, og hvad der
-          venter på dit svar; det slettes, når du logger ud. Intet om andres kalendere gemmes på
-          telefonen.
+          dine næste aftaler, hvem der er med, hvad der venter på dit svar, og hvilke dage der står
+          noget i din egen kalender de næste par måneder, men ikke hvad; det slettes, når du logger
+          ud. Intet om andres kalendere gemmes på telefonen.
         </p>
       ),
     },
@@ -1444,10 +1444,10 @@ const en: LegalCopy = {
           app, your login is kept in the phone&apos;s keychain and deleted when you sign out. The
           app also keeps the language and appearance you picked, the phone&apos;s calendar
           connection, and what the AI made of the events in your own calendar and your answers about
-          trips, so it doesn&apos;t ask again. For the widget it keeps your own calendar for the
-          next few months, your next events, who is in them, and what is waiting for your answer;
-          that is deleted when you sign out. Nothing about other people&apos;s calendars is stored
-          on the phone.
+          trips, so it doesn&apos;t ask again. For the widget it keeps your next events, who is in
+          them, what is waiting for your answer, and which days of the next few months have
+          something in your own calendar, but not what; that is deleted when you sign out. Nothing
+          about other people&apos;s calendars is stored on the phone.
         </p>
       ),
     },

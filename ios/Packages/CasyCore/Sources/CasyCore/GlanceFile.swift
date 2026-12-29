@@ -56,17 +56,10 @@ public func glancePath(_ face: GlanceFace) -> String {
     }
 }
 
-/// When an event is, beside its day: "19:00", or how long it goes on for one over several days.
-public func glanceWhen(_ event: GlanceEvent, _ lang: Lang, wholeDay: String, until: (String) -> String) -> String {
-    if glanceSpans(event) {
-        return until(formatDayMonth(isoString(event.kind == .vacation ? event.end - 1 : event.end), lang))
-    }
-    return event.kind == .vacation ? wholeDay : formatTime(isoString(event.start))
-}
-
 extension Glance {
-    /// The files of the faces in it.
+    /// The files of the faces and the groups in it.
     public var pictures: [String] {
         (events.flatMap(\.people) + asks.flatMap(\.dates).flatMap(\.people)).compactMap(\.picture)
+            + events.compactMap(\.groupPicture) + asks.compactMap(\.groupPicture)
     }
 }

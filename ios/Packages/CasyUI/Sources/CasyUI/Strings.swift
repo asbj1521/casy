@@ -545,6 +545,9 @@ public enum CasyStrings {
     public static var widgetAnswered: String { text("widget.answered") }
     public static var widgetNothing: String { text("widget.nothing") }
     public static var widgetSignedOut: String { text("widget.signedOut") }
+    public static var widgetTomorrow: String { text("widget.tomorrow") }
+    public static var widgetNow: String { text("widget.now") }
+    public static var widgetCanYou: String { text("widget.canYou") }
     public static var widgetWholeDay: String { text("widget.wholeDay") }
     public static func widgetUntil(_ day: String) -> String { format("widget.until", day) }
     public static func pushAnswerDecided(_ when: String) -> String { format("push.answer.decided", when) }

@@ -429,8 +429,9 @@ final class HomeModel {
     var ownItems: [MonthItem] { own }
 
     /// Your calendar for the widget (#345), as the month has it; nil until it is read.
-    var glanceCalendar: (items: [MonthItem], colors: [String: String])? {
-        own.isEmpty ? nil : (holidaysHidden ? own.filter { $0.calendarId != holidayCalendarId } : own, colors)
+    /// A holiday is on it, but is nothing you are doing.
+    var glanceCalendar: [MonthItem]? {
+        own.isEmpty ? nil : own.filter { $0.calendarId != holidayCalendarId }
     }
 
     /// The trips' bars changed (an answer, a pulse's guess): the month drawn again with them.

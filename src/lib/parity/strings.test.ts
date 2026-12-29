@@ -1371,6 +1371,9 @@ const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
   "widget.answered": { da: "Alt er besvaret", en: "All answered" },
   "widget.nothing": { da: "Skal vi finde en dag?", en: "Shall we find a day?" },
   "widget.signedOut": { da: "Log ind", en: "Sign in" },
+  "widget.tomorrow": { da: "I morgen", en: "Tomorrow" },
+  "widget.now": { da: "Lige nu", en: "Right now" },
+  "widget.canYou": { da: "Kan du", en: "Can you" },
   "widget.wholeDay": { da: "Hele dagen", en: "All day" },
   "widget.until": { da: "Til %@", en: "Until %@" },
   // A notification answered where it is (#344).

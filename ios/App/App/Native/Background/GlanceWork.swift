@@ -10,34 +10,41 @@ import WidgetKit
 @MainActor
 enum GlanceWork {
     private static let faces = 5
+    /// The groups' pictures, asked for once in a launch when no screen has read the groups.
+    private static var groups: [String: String]?
 
     static func write(_ events: [SuggestedEvent], asks: [EventAsk], blind: [BlindDate]) async {
         guard GlanceFile.folder != nil else { return }
         let now = Native.now
         let kept = GlanceFile.read()
+        let groupLinks = await groupPictures()
+        guard !Task.isCancelled else { return }
+        let ofGroups = groupLinks?.compactMapValues(name) ?? kept?.groupPictures ?? [:]
         // Asked to something: until it begins.
         let waiting =
-            glanceVotes(events, now: now, title: \.shownTitle, picture: { $0.avatarUrl.flatMap(name) })
+            glanceVotes(events, now: now, title: \.shownTitle, groupPictures: ofGroups, picture: { $0.avatarUrl.flatMap(name) })
             + asks.compactMap { ask in
                 guard let start = parseInstant(ask.start), let end = parseInstant(ask.end) else { return nil }
                 let people = ask.people.map { GlanceEvent.Person(name: $0.name, picture: $0.avatarUrl.flatMap(name)) }
                 return GlanceAsk(
-                    title: CasyStrings.eventTitle(ask.title), group: ask.group.name, kind: ask.settings.kind, path: "/events/\(ask.id)",
+                    title: CasyStrings.eventTitle(ask.title), group: ask.group.name, groupPicture: ofGroups[ask.group.id],
+                    kind: ask.settings.kind, path: "/events/\(ask.id)",
                     dates: [GlanceDate(start: start, end: end, people: people)])
             }
             + blind.map { date in
                 GlanceAsk(
-                    title: date.group.name, group: date.group.name, path: "/blind/\(date.id)",
+                    title: date.group.name, group: date.group.name, groupPicture: date.group.pictureUrl.flatMap(name), path: "/blind/\(date.id)",
                     dates: [GlanceDate(start: date.starts, end: parseInstant(date.end) ?? date.starts)])
             }
-        let coming = glanceEvents(events, now: now, title: \.shownTitle, picture: { $0.avatarUrl.flatMap(name) })
-        // Woken without its calendar read: the one it had.
-        let own = HomeModel.shared.glanceCalendar
+        let coming = glanceEvents(
+            events, now: now, title: \.shownTitle, groupPictures: ofGroups, picture: { $0.avatarUrl.flatMap(name) })
         let glance = Glance(
             lang: CasyStrings.language == "en" ? .en : .da, asks: waiting, events: coming,
-            items: glanceItems(calendar: own?.items ?? kept?.items ?? [], events: events, coming: coming, now: now, title: \.shownTitle),
-            colors: own?.colors ?? kept?.colors ?? [:])
+            // Woken without its calendar read: the days it had.
+            days: glanceDays(calendar: HomeModel.shared.glanceCalendar, kept: kept?.days, events: events, now: now),
+            groupPictures: ofGroups)
         let links = events.flatMap(\.invitees).compactMap(\.avatarUrl) + asks.flatMap(\.people).compactMap(\.avatarUrl)
+            + (groupLinks.map { Array($0.values) } ?? []) + blind.compactMap(\.group.pictureUrl)
         await keepPictures(links, for: glance)
         guard !Task.isCancelled else { return }
         GlanceFile.write(glance)
@@ -47,11 +54,22 @@ enum GlanceWork {
     }
 
     static func clear() {
+        groups = nil
         GlanceFile.clear()
         WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind)
     }
 
     // MARK: Pictures
+
+    /// The links by the group's id; nil when they can't be had, and what the widget has stays.
+    private static func groupPictures() async -> [String: String]? {
+        func links(_ list: [CasyAPI.Group]) -> [String: String] {
+            Dictionary(list.compactMap { group in group.pictureUrl.map { (group.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        }
+        if let known = GroupsModel.shared.groups { return links(known) }
+        if groups == nil, let api = await Native.api(), let list = try? await api.groups() { groups = links(list) }
+        return groups
+    }
 
     /// The same file whatever the link's signature; a new picture is a new address.
     private static func name(_ link: String) -> String? {
@@ -65,7 +83,7 @@ enum GlanceWork {
         guard let folder = GlanceFile.folder else { return }
         let wanted = Set(
             (glance.events.flatMap { $0.people.prefix(faces) } + glance.asks.flatMap(\.dates).flatMap { $0.people.prefix(faces) })
-                .compactMap(\.picture))
+                .compactMap(\.picture) + glance.events.compactMap(\.groupPicture) + glance.asks.compactMap(\.groupPicture))
         let links = Dictionary(links.compactMap { link in name(link).map { ($0, link) } }, uniquingKeysWith: { first, _ in first })
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for file in wanted {

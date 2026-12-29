@@ -3,7 +3,7 @@ import CasyUI
 import SwiftUI
 import WidgetKit
 
-/// The widget (#345): the day of your next event, the answer you owe or your month, by itself
+/// The widget (#345): a poster of your next event, the answer you owe or your month, by itself
 /// or as chosen (`ChooseGlance`). It reads what the app wrote
 /// (`GlanceFile`) and nothing else: no login, no network.
 @main
@@ -15,7 +15,7 @@ struct CasyWidget: Widget {
         .configurationDisplayName(CasyStrings.widgetName)
         .description(CasyStrings.widgetAbout)
         .supportedFamilies([.systemSmall, .systemMedium])
-        // The app's places go to the edge, as on the phone.
+        // The letters fill it, with margins of their own.
         .contentMarginsDisabled()
     }
 
@@ -77,7 +77,7 @@ struct GlanceWidgetView: View {
         let _ = CasyStrings.language = entry.lang.rawValue
         let card = GlanceCard(entry.face, of: entry.glance, now: Int64(entry.date.timeIntervalSince1970 * 1000), entry.lang)
         GlanceView(card, size: family == .systemMedium ? .medium : .small)
-            .containerBackground(for: .widget) { Theme.background.color }
+            .containerBackground(for: .widget) { card.ground.color }
             .widgetURL(URL(string: "casy://\(glancePath(entry.face))"))
     }
 }
