@@ -538,6 +538,17 @@ public enum CasyStrings {
     public static var pushAnswerSend: String { text("push.answer.send") }
     public static var pushAnswerHidden: String { text("push.answer.hidden") }
     public static var pushAnswerFailed: String { text("push.answer.failed") }
+    // The widget (#345).
+    public static var widgetName: String { text("widget.name") }
+    public static var widgetAbout: String { text("widget.about") }
+    public static var widgetExample: String { text("widget.example") }
+    public static var widgetAnswer: String { text("widget.answer") }
+    public static func widgetAnswerMore(_ count: Int) -> String { format("widget.answerMore", count) }
+    public static func widgetAnswerLine(_ title: String) -> String { format("widget.answerLine", title) }
+    public static var widgetNothing: String { text("widget.nothing") }
+    public static var widgetSignedOut: String { text("widget.signedOut") }
+    public static var widgetWholeDay: String { text("widget.wholeDay") }
+    public static func widgetUntil(_ day: String) -> String { format("widget.until", day) }
     public static func pushAnswerDecided(_ when: String) -> String { format("push.answer.decided", when) }
     public static var pushTurnOn: String { text("push.turnOn") }
     public static var pushDeniedTitle: String { text("push.deniedTitle") }

@@ -5,7 +5,8 @@ import UserNotifications
 
 /// The number on the app's icon (#345): how much in Aftaler waits for your answer, the same as
 /// its badge on the home page. A notification brings the server's count of it while the app is
-/// closed (events/waiting.ts); here it is put right whenever the app knows better.
+/// closed (events/waiting.ts); here it is put right whenever the app knows better, and the
+/// widget (`GlanceWork`) with it.
 @MainActor
 enum WaitingNumber {
     private static var task: Task<Void, Never>?
@@ -29,6 +30,7 @@ enum WaitingNumber {
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled, let count else { return }
             await show(count)
+            await toWidget()
         }
     }
 
@@ -40,6 +42,7 @@ enum WaitingNumber {
             async let blind: Void = BlindModel.shared.load()
             _ = await (events, blind)
             if let count { await show(count) }
+            await toWidget()
             return
         }
         guard let api = await Native.api() else { return }
@@ -49,12 +52,20 @@ enum WaitingNumber {
         guard let (events, asks, blind) = try? await (events, asks, blind) else { return }
         let joinable = blind.filter { $0.state == .on && $0.starts > Native.now }
         await show(count(events, asks: asks.count, blind: joinable.count))
+        await GlanceWork.write(nextOfSeries(events, now: Native.now, appTimeZone), asks: asks, blind: joinable)
+    }
+
+    /// The widget hangs on the same lists.
+    private static func toWidget() async {
+        guard let events = EventsModel.shared.events, BlindModel.shared.known else { return }
+        await GlanceWork.write(events, asks: EventsModel.shared.asks, blind: BlindModel.shared.joinable)
     }
 
     /// Signed out: nothing waits for whoever has the phone now.
     static func clear() {
         task?.cancel()
         Task { await show(0) }
+        GlanceWork.clear()
     }
 
     /// Refused when numbers are switched off in iPhone's Settings: then there is none to put right.

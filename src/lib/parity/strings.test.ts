@@ -1360,6 +1360,20 @@ const WEB: Record<string, (t: Messages) => string> = {
  * (the file field's Fotobibliotek and Tag billede), in iOS's own wording.
  */
 const NATIVE_ONLY: Record<string, { da: string; en: string }> = {
+  // The widget (#345), which only the app has.
+  "widget.name": { da: "Næste aftale", en: "Next event" },
+  "widget.about": {
+    da: "Se, hvad I skal, eller hvad der venter på dit svar.",
+    en: "See what's next, or what is waiting for your answer.",
+  },
+  "widget.example": { da: "Middag", en: "Dinner" },
+  "widget.answer": { da: "Svar på", en: "Answer" },
+  "widget.answerMore": { da: "Svar på %lld ting", en: "Answer %lld things" },
+  "widget.answerLine": { da: "Svar på %@", en: "Answer %@" },
+  "widget.nothing": { da: "Skal vi finde en dag?", en: "Shall we find a day?" },
+  "widget.signedOut": { da: "Log ind", en: "Sign in" },
+  "widget.wholeDay": { da: "Hele dagen", en: "All day" },
+  "widget.until": { da: "Til %@", en: "Until %@" },
   // A notification answered where it is (#344).
   "push.answer.send": { da: "Send dit ja", en: "Send your yes" },
   "push.answer.hidden": { da: "Der er en dato at svare på", en: "There is a date to answer" },

@@ -21,6 +21,7 @@ import Testing
     #expect(appRoute("/profile/friends?from=p-1") == .profile("friends:p-1"))
     #expect(appRoute("/profile/password?password=new") == .profile("newPassword"))
     #expect(appRoute("/blind/b-1") == .blind("b-1"))
+    #expect(appRoute("/plan") == .plan(group: nil, day: nil))
     #expect(appRoute("/plan/g-1") == .plan(group: "g-1", day: nil))
     #expect(appRoute("/plan/g-1/2026-11-14") == .plan(group: "g-1", day: "2026-11-14"))
     // Still the page's.

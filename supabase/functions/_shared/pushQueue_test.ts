@@ -367,7 +367,14 @@ Deno.test("the icon's number only goes to an app that can take it away again (#3
       const w = world({ devices });
       assertEquals((await drainQueue(fakeDb(w), key, undefined, undefined, count)).sent, 1);
     });
-    return await Promise.all(seen.map(async (r) => (await r.json()).aps.badge));
+    return await Promise.all(
+      seen.map(async (r) => {
+        const { aps } = await r.json();
+        // Its app is woken as well, for the widget.
+        assertEquals(aps["content-available"], aps.badge === undefined ? undefined : 1);
+        return aps.badge;
+      }),
+    );
   };
   assertEquals(await badges(() => Promise.resolve(3)), [undefined, 3]);
   assertEquals(await badges(() => Promise.resolve(0)), [undefined, 0]);

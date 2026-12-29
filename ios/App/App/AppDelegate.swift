@@ -55,7 +55,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     // the phone can read its calendars. iOS gives it half a minute.
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        guard userInfo["wake"] as? String == "calendars" else { return .noData }
+        guard userInfo["wake"] as? String == "calendars" else {
+            // Any other says something changed: the widget and the icon's number follow it (#345).
+            // In use, the app sees to that itself.
+            guard application.applicationState != .active, await AppSession.shared.wake() != nil else { return .noData }
+            await WaitingNumber.recount()
+            return .newData
+        }
         return await PhoneCalendarBackground.woken() ? .newData : .failed
     }
 

@@ -7,6 +7,19 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Info.plist builds the window from Main.storyboard (AppViewController) before this runs.
         // A link that launched the app, without its page (#202): the app opens it itself.
         for activity in connectionOptions.userActivities { openWithoutPage(activity) }
+        openFromWidget(connectionOptions.urlContexts)
+    }
+
+    /// A tap on the widget (#345): "casy:///events/<id>", which iOS only gives the app the widget is in.
+    /// Never an auth email's link, should another app ever send one.
+    private func openFromWidget(_ contexts: Set<UIOpenURLContext>) {
+        guard let url = contexts.first?.url, url.scheme == "casy", !url.path.isEmpty, !url.path.hasPrefix("/sign-in") else { return }
+        let path = url.path
+        Task { @MainActor in PushWork.shared.open(path) }
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        openFromWidget(URLContexts)
     }
 
     /// An invite link or the like (casy.app/join/…), opened by the app's own routing (#202).

@@ -18,7 +18,10 @@ final class NativePreferences {
             CasyStrings.language = lang
             UserDefaults.standard.set(lang, forKey: Self.langKey)
             // The server writes notifications in the language registered (#202).
-            if lang != oldValue { PushWork.shared.languageChanged() }
+            if lang != oldValue {
+                PushWork.shared.languageChanged()
+                WaitingNumber.changed()
+            }
         }
     }
     /// "system", "light" or "dark".

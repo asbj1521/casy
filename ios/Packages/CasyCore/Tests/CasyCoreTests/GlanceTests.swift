@@ -115,4 +115,44 @@ import Testing
         let glance = Glance(lang: .en, asks: [ask], events: [dinner])
         #expect(try JSONDecoder().decode(Glance.self, from: JSONEncoder().encode(glance)) == glance)
     }
+
+    // MARK: The file, and the words
+
+    @Test func theFileIsWrittenOnlyWhenItSaysSomethingNewAndEmptiedOnSigningOut() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(GlanceFile.read(in: folder) == nil)
+        var withFace = dinner
+        withFace.people = [.init(name: "Bo", picture: "bo.jpg")]
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["bo.jpg", "gone.jpg"] { try Data([1]).write(to: folder.appendingPathComponent(name)) }
+        let glance = Glance(lang: .da, asks: [ask], events: [withFace])
+        #expect(GlanceFile.write(glance, in: folder))
+        #expect(!GlanceFile.write(glance, in: folder))
+        #expect(GlanceFile.read(in: folder) == glance)
+        // The picture of nobody in it any more is gone.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bo.jpg", "glance.json"])
+        GlanceFile.clear(in: folder)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        // A build without an App Group: nothing, and no trouble.
+        #expect(!GlanceFile.write(glance, in: nil))
+    }
+
+    @Test func whenItIsIsItsHourOrItsLastDay() {
+        func when(_ e: GlanceEvent, _ lang: Lang = .da) -> String { glanceWhen(e, lang, wholeDay: "Hele dagen") { "Til \($0)" } }
+        #expect(when(dinner) == "19:00")
+        // Past midnight is still that evening.
+        #expect(when(event("party", "2027-01-15T18:00:00Z", "2027-01-16T01:00:00Z")) == "19:00")
+        #expect(when(event("trip", "2027-01-15T15:00:00Z", "2027-01-17T12:00:00Z", .trip)) == "Til 17. jan.")
+        // Whole days end at the midnight after the last.
+        #expect(when(event("ski", "2027-01-14T23:00:00Z", "2027-01-17T23:00:00Z", .vacation)) == "Til 17. jan.")
+        #expect(when(event("day", "2027-01-14T23:00:00Z", "2027-01-15T23:00:00Z", .vacation)) == "Hele dagen")
+    }
+
+    @Test func aTapLeadsToAScreenTheAppHas() {
+        for face in [GlanceFace.event(dinner), .ask(ask, more: 0), .nothing, .signedOut] {
+            #expect(appRoute(glancePath(face)) != nil)
+        }
+        #expect(appRoute(glancePath(.ask(ask, more: 0))) == .vote("b"))
+    }
 }

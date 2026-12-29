@@ -116,7 +116,10 @@ const shown = (message: PushMessage): Push => ({
       sound: "default",
       ...(message.thread ? { "thread-id": message.thread } : {}),
       ...(message.answer ? { category: message.answer.kind } : {}),
-      ...(message.badge === undefined ? {} : { badge: message.badge }),
+      // With a number the app is woken too, so its widget follows (#345).
+      ...(message.badge === undefined
+        ? {}
+        : { badge: message.badge, "content-available": 1 as const }),
     },
     ...(message.answer ? { answer: message.answer } : {}),
     ...(message.url ? { url: message.url } : {}),

@@ -32,8 +32,9 @@ public enum AppRoute: Equatable, Sendable {
     /// The shared calendar with just you and a friend who said yes to sharing calendars
     /// (`/profile/friends?with=<id>`, #306). Venner in an app that doesn't know it.
     case together(String)
-    /// Planlæg for a group, on a day one of your rules found (`/plan/<id>/2026-11-14`, #299), or on none.
-    case plan(group: String, day: String?)
+    /// Planlæg (`/plan`, the widget with nothing to show, #345), for a group, on a day one of your
+    /// rules found (`/plan/<id>/2026-11-14`, #299), or on none.
+    case plan(group: String?, day: String?)
     /// A blind date (`/blind/<id>`, #311): asked about, or become something.
     case blind(String)
 }
@@ -63,6 +64,7 @@ public func appRoute(_ path: String) -> AppRoute? {
     case 2 where parts == ["profile", "settings"]: return .settings
     case 1 where parts[0] == "calendar-overview": return .calendars(accounts: false)
     case 2 where parts == ["calendar-overview", "accounts"]: return .calendars(accounts: true)
+    case 1 where parts[0] == "plan": return .plan(group: nil, day: nil)
     case 1 where parts[0] == "groups": return .profile("groups")
     case 2 where parts == ["profile", "friends"]: 
         return asked("with").map { .together($0) } ?? .profile(asked("from").map { "friends:\($0)" } ?? "friends")
