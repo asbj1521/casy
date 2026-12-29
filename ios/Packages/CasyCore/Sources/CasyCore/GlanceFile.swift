@@ -19,7 +19,7 @@ public enum GlanceFile {
         return try? JSONDecoder().decode(Glance.self, from: data)
     }
 
-    /// True when it says something new, so the widget is only asked to draw again then.
+    /// True when it says something new.
     @discardableResult
     public static func write(_ glance: Glance, in folder: URL? = folder) -> Bool {
         guard let folder, read(in: folder) != glance, let data = try? JSONEncoder().encode(glance) else { return false }

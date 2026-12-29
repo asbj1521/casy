@@ -58,7 +58,8 @@ struct GlanceProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         let glance = GlanceFile.read()
         let entries = glanceMoments(glance, now: Self.ms(.now)).map { Self.entry(glance, $0) }
-        completion(Timeline(entries: entries, policy: .never))
+        // Nothing to read yet: look again by itself, should the app's word never arrive.
+        completion(Timeline(entries: entries, policy: glance == nil ? .after(.now + 15 * 60) : .never))
     }
 }
 

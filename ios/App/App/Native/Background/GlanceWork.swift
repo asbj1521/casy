@@ -26,7 +26,10 @@ enum GlanceWork {
             events: glanceEvents(events, now: now, title: \.shownTitle, picture: { $0.avatarUrl.flatMap(name) }))
         await keepPictures(of: events, for: glance)
         guard !Task.isCancelled else { return }
-        if GlanceFile.write(glance) { WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind) }
+        GlanceFile.write(glance)
+        // Also when nothing is new: one added before the app was opened, or whose redraw iOS
+        // dropped, would go on saying "Log ind". It costs nothing while the app is on screen.
+        WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind)
     }
 
     static func clear() {
