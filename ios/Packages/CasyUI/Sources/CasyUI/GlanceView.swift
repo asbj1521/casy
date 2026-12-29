@@ -45,6 +45,18 @@ public struct GlancePerson: Sendable, Equatable {
     }
 }
 
+/// An answer to give on the rectangle itself.
+public struct GlanceAnswer: Sendable, Equatable {
+    public var words: String
+    /// The yes, which stands out.
+    public var isYes: Bool
+
+    public init(_ words: String, isYes: Bool = false) {
+        self.words = words
+        self.isYes = isYes
+    }
+}
+
 /// An event, or a question whether you can.
 public struct GlancePoster: Sendable, Equatable {
     public var letters: GlanceLetters
@@ -57,10 +69,12 @@ public struct GlancePoster: Sendable, Equatable {
     /// "Dato 1 af 3".
     public var count: String?
     public var faces: [GlancePerson]
+    /// Only the rectangle has room for them.
+    public var answers: [GlanceAnswer]
 
     public init(
         letters: GlanceLetters, title: String, group: String? = nil, hour: String? = nil, details: [String] = [], count: String? = nil,
-        faces: [GlancePerson] = []
+        faces: [GlancePerson] = [], answers: [GlanceAnswer] = []
     ) {
         self.letters = letters
         self.title = title
@@ -69,6 +83,7 @@ public struct GlancePoster: Sendable, Equatable {
         self.details = details
         self.count = count
         self.faces = faces
+        self.answers = answers
     }
 }
 
@@ -146,6 +161,8 @@ private enum Poster {
     static let words = CasyColor([12, 12, 12], [255, 255, 255])
     static let quiet = CasyColor([100, 100, 100], [172, 172, 172])
     static let past = CasyColor([150, 150, 150], [118, 118, 118])
+    /// White words on it can be read.
+    static let answer = CasyColor([214, 63, 0], [214, 63, 0])
     static let question = CasyColor([214, 63, 0], [255, 106, 38])
     static let bright = CasyColor([255, 106, 38], [255, 106, 38])
 }
@@ -155,6 +172,7 @@ private enum Poster {
 public struct GlanceView: View {
     private let card: GlanceCard
     private let size: GlanceSize
+    private let press: @MainActor (Int, AnyView) -> AnyView
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.showsWidgetContainerBackground) private var hasPaper
     @Environment(\.colorScheme) private var scheme
@@ -165,9 +183,11 @@ public struct GlanceView: View {
 
     private static let margin: CGFloat = 14
 
-    public init(_ card: GlanceCard, size: GlanceSize) {
+    /// `press` makes the nth answer's look a button; only the widget can, as only there is it pressed.
+    public init(_ card: GlanceCard, size: GlanceSize, press: @escaping @MainActor (Int, AnyView) -> AnyView = { $1 }) {
         self.card = card
         self.size = size
+        self.press = press
     }
 
     public var body: some View {
@@ -217,7 +237,7 @@ public struct GlanceView: View {
 
     private func line(_ words: String, _ color: Color) -> some View {
         // The stroke through an Ø goes past the other letters, into what is under them.
-        PosterLetters(words).fill(color).clipped().widgetAccentable()
+        PosterLetters(words).fill(color).clipped().widgetAccentable().invalidatableContent()
     }
 
     /// Two lines as wide as each other. The day is the taller one, whether it `leads` or ends,
@@ -272,10 +292,33 @@ public struct GlanceView: View {
             .lineLimit(1)
             .fixedSize(horizontal: false, vertical: true)
             .privacySensitive()
+            // Faded while an answer is on its way.
+            .invalidatableContent()
+            if size == .medium, !poster.answers.isEmpty { answers(poster.answers, words) }
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: size == .medium && !poster.answers.isEmpty ? .contain : .ignore)
         .accessibilityLabel(
             ([poster.letters.wide, poster.hour, poster.title].compactMap { $0 } + poster.details + [poster.group].compactMap { $0 }).joined(separator: ", "))
+    }
+
+    private func answers(_ answers: [GlanceAnswer], _ words: Color) -> some View {
+        HStack(spacing: 7) {
+            ForEach(Array(answers.enumerated()), id: \.offset) { index, answer in
+                press(
+                    index,
+                    AnyView(
+                        Text(answer.words).font(font(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(answer.isYes && mode == .fullColor ? (hasPaper ? Color.white : Poster.ink.color) : words)
+                            .padding(.horizontal, 6)
+                            .frame(maxWidth: .infinity).frame(height: 32)
+                            .background {
+                                Capsule().fill(
+                                    answer.isYes && mode == .fullColor
+                                        ? (hasPaper ? Poster.answer.color : Poster.bright.color) : words.opacity(answer.isYes ? 0.35 : 0.12))
+                            }
+                            .contentShape(Capsule())))
+            }
+        }
     }
 
     /// Under the letters: what it is and the hour at one end, who it is with at the other (the user's choice).

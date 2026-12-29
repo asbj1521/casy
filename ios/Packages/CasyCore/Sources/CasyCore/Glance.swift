@@ -49,6 +49,8 @@ public struct GlanceEvent: Codable, Sendable, Equatable {
 
 /// A date you haven't answered, as the vote's card shows it.
 public struct GlanceDate: Codable, Sendable, Equatable {
+    /// The vote's own name for it, to answer it by; nil in a glance written before it was kept.
+    public var id: String?
     public var start: Int64
     public var end: Int64
     /// Which of the vote's dates it is, from 1.
@@ -56,7 +58,8 @@ public struct GlanceDate: Codable, Sendable, Equatable {
     /// The others who can.
     public var people: [GlanceEvent.Person]
 
-    public init(start: Int64, end: Int64, number: Int = 1, people: [GlanceEvent.Person] = []) {
+    public init(id: String? = nil, start: Int64, end: Int64, number: Int = 1, people: [GlanceEvent.Person] = []) {
+        self.id = id
         self.start = start
         self.end = end
         self.number = number
@@ -66,25 +69,33 @@ public struct GlanceDate: Codable, Sendable, Equatable {
 
 /// Something in Aftaler that waits for your answer, as long as it can be given.
 public struct GlanceAsk: Codable, Sendable, Equatable {
+    public enum Asks: String, Codable, Sendable { case vote, ask, blind }
+
     public var title: String
     public var group: String
     public var groupPicture: String?
     public var kind: EventKind
     /// Where a tap leads in the app.
     public var path: String
+    /// What an answer is given to: the event's id, or the blind date's. Nil as in `GlanceDate`.
+    public var id: String?
+    /// Which buttons it can be answered with.
+    public var asks: Asks?
     /// Those you haven't answered, soonest first; and how many there are in all.
     public var dates: [GlanceDate]
     public var total: Int
 
     public init(
-        title: String, group: String, groupPicture: String? = nil, kind: EventKind = .single, path: String, dates: [GlanceDate],
-        total: Int? = nil
+        title: String, group: String, groupPicture: String? = nil, kind: EventKind = .single, path: String, id: String? = nil,
+        asks: Asks? = nil, dates: [GlanceDate], total: Int? = nil
     ) {
         self.title = title
         self.group = group
         self.groupPicture = groupPicture
         self.kind = kind
         self.path = path
+        self.id = id
+        self.asks = asks
         self.dates = dates.sorted { $0.start < $1.start }
         self.total = total ?? dates.count
     }
@@ -101,6 +112,8 @@ public struct Glance: Codable, Sendable, Equatable {
     public static let most = 10
 
     public var lang: Lang
+    /// Whose it is: nobody else signed in since may answer from it.
+    public var who: String?
     /// Soonest first.
     public var asks: [GlanceAsk]
     public var events: [GlanceEvent]
@@ -110,9 +123,10 @@ public struct Glance: Codable, Sendable, Equatable {
     public var groupPictures: [String: String]
 
     public init(
-        lang: Lang, asks: [GlanceAsk], events: [GlanceEvent], days: GlanceDays = GlanceDays(), groupPictures: [String: String] = [:]
+        lang: Lang, who: String? = nil, asks: [GlanceAsk], events: [GlanceEvent], days: GlanceDays = GlanceDays(), groupPictures: [String: String] = [:]
     ) {
         self.lang = lang
+        self.who = who
         self.asks = asks.sorted { $0.until < $1.until }
         self.events = Array(events.sorted { ($0.start, $0.end) < ($1.start, $1.end) }.prefix(Self.most))
         self.days = days
@@ -123,7 +137,8 @@ public struct Glance: Codable, Sendable, Equatable {
     public init(from decoder: any Decoder) throws {
         let box = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            lang: try box.decode(Lang.self, forKey: .lang), asks: try box.decode([GlanceAsk].self, forKey: .asks),
+            lang: try box.decode(Lang.self, forKey: .lang), who: try box.decodeIfPresent(String.self, forKey: .who),
+            asks: try box.decode([GlanceAsk].self, forKey: .asks),
             events: try box.decode([GlanceEvent].self, forKey: .events),
             days: try box.decodeIfPresent(GlanceDays.self, forKey: .days) ?? GlanceDays(),
             groupPictures: try box.decodeIfPresent([String: String].self, forKey: .groupPictures) ?? [:])
@@ -259,15 +274,14 @@ public func glanceVotes(
         let coming = upcomingDates(event, now: now)
         let open = coming.enumerated().filter { $0.element.answers[you.profileId] == nil }.map { n, date in
             GlanceDate(
-                start: instantOrZero(date.start), end: instantOrZero(date.end), number: n + 1,
+                id: date.id, start: instantOrZero(date.start), end: instantOrZero(date.end), number: n + 1,
                 people: event.invitees.filter { !$0.isYou && date.answers[$0.profileId] == .accepted }
                     .map { .init(name: $0.name, picture: picture($0)) })
         }
         guard !open.isEmpty else { return nil }
         return GlanceAsk(
             title: title(event), group: event.group.name, groupPicture: groupPictures[event.group.id], kind: event.settings.kind,
-            path: "/events/\(event.id)/dates", dates: open,
-            total: coming.count)
+            path: "/events/\(event.id)/dates", id: event.id, asks: .vote, dates: open, total: coming.count)
     }
 }
 
@@ -316,4 +330,36 @@ public func glanceSpans(_ event: GlanceEvent, _ timeZone: String = appTimeZone) 
     // A vacation ends at the midnight after its last day.
     let last = event.kind == .vacation ? event.end - 1 : event.end
     return event.kind != .single && startOfDay(last, timeZone) > startOfDay(event.start, timeZone)
+}
+
+extension Glance {
+    /// Answered: gone from what waits, so the next question shows without waiting for the server.
+    public func answered(_ answer: PushAnswer) -> Glance {
+        var left = self
+        left.asks = asks.compactMap { ask in
+            var ask = ask
+            switch (answer.what, ask.asks) {
+            case (.dates(let event, let dates, _), .vote) where event == ask.id:
+                ask.dates.removeAll { date in date.id.map(dates.contains) == true }
+            case (.blind(let id, _), .blind) where id == ask.id, (.ask(let id, _), .ask) where id == ask.id: return nil
+            default: break
+            }
+            return ask.dates.isEmpty ? nil : ask
+        }
+        return left
+    }
+}
+
+extension GlanceAsk {
+    /// What a notification's button would carry (`PushAnswer`), so both answer alike. Nil when
+    /// it can't be answered from the widget.
+    public func carried(_ now: Int64, who: String?) -> [String: String]? {
+        guard let asks, let id, let who, let date = date(now) else { return nil }
+        var carried = ["kind": asks.rawValue, "who": who, (asks == .blind ? "blind" : "event"): id]
+        if asks == .vote {
+            guard let day = date.id else { return nil }
+            carried["date"] = day
+        }
+        return carried
+    }
 }

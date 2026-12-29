@@ -106,22 +106,29 @@ enum PhoneCalendarBackground {
 
     private static func handle(_ task: BGAppRefreshTask) {
         schedule()
-        let work = Task { await send() }
+        let work = Task {
+            guard await send() else { return false }
+            await WaitingNumber.calendarChanged()
+            return true
+        }
         task.expirationHandler = { work.cancel() }
         // iOS's handle may be told it is done from any thread.
         nonisolated(unsafe) let refresh = task
         Task { refresh.setTaskCompleted(success: await work.value) }
     }
 
-    /// Woken by the server: sent within the half minute iOS gives, or given up.
+    /// Woken by the server: sent within the half minute iOS gives, or given up. The widget
+    /// follows in what is left of it (#345).
     static func woken() async -> Bool {
         let work = Task { await send(woken: true) }
         let limit = Task {
-            try? await Task.sleep(for: .seconds(25))
+            try? await Task.sleep(for: .seconds(20))
             work.cancel()
         }
-        defer { limit.cancel() }
-        return await work.value
+        let sent = await work.value
+        limit.cancel()
+        if sent { await WaitingNumber.calendarChanged() }
+        return sent
     }
 
     /// Read and send, then carry out the calendar work the server has for

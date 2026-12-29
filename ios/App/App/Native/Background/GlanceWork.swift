@@ -49,22 +49,29 @@ enum GlanceWork {
                 let people = ask.people.map { GlanceEvent.Person(name: $0.name, picture: $0.avatarUrl.flatMap(name)) }
                 return GlanceAsk(
                     title: CasyStrings.eventTitle(ask.title), group: ask.group.name, groupPicture: ofGroups[ask.group.id],
-                    kind: ask.settings.kind, path: "/events/\(ask.id)",
+                    kind: ask.settings.kind, path: "/events/\(ask.id)", id: ask.id, asks: .ask,
                     dates: [GlanceDate(start: start, end: end, people: people)])
             }
             + blind.map { date in
                 GlanceAsk(
-                    title: date.group.name, group: date.group.name, groupPicture: date.group.pictureUrl.flatMap(name), path: "/blind/\(date.id)",
+                    title: date.group.name, group: date.group.name, groupPicture: date.group.pictureUrl.flatMap(name), path: "/blind/\(date.id)", id: date.id,
+                    asks: .blind,
                     dates: [GlanceDate(start: date.starts, end: parseInstant(date.end) ?? date.starts)])
             }
         let coming = glanceEvents(
             events, now: now, title: \.shownTitle, groupPictures: ofGroups, picture: { $0.avatarUrl.flatMap(name) })
         return Glance(
-            lang: CasyStrings.language == "en" ? .en : .da, asks: waiting, events: coming,
+            lang: CasyStrings.language == "en" ? .en : .da, who: AppSession.shared.whose, asks: waiting, events: coming,
             // Woken without its calendar read: the days it had.
             days: glanceDays(
                 calendar: HomeModel.shared.glanceCalendar, colors: HomeModel.shared.colors, kept: kept?.days, events: events, now: now),
             groupPictures: ofGroups)
+    }
+
+    /// An answer the server has (#345): the next question at once.
+    static func answered(_ answer: PushAnswer) {
+        guard let kept = GlanceFile.read() else { return }
+        if GlanceFile.write(kept.answered(answer)) { WidgetCenter.shared.reloadTimelines(ofKind: GlanceFile.kind) }
     }
 
     static func clear() {

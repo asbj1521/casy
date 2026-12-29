@@ -1,6 +1,7 @@
 import CasyAPI
 import CasyCore
 import Foundation
+import UIKit
 import UserNotifications
 
 /// The number on the app's icon (#345): how much in Aftaler waits for your answer, the same as
@@ -53,6 +54,38 @@ enum WaitingNumber {
         let joinable = blind.filter { $0.state == .on && $0.starts > Native.now }
         await show(count(events, asks: asks.count, blind: joinable.count))
         await GlanceWork.write(nextOfSeries(events, now: Native.now, appTimeZone), asks: asks, blind: joinable)
+    }
+
+    /// The phone's calendars were read and sent without the app on screen: the widget shows them,
+    /// so they are read for it too, or something put in Apple Calendar was missing there until
+    /// the app was opened. Waited for a few seconds only, as iOS counts them.
+    static func calendarChanged() async {
+        guard UIApplication.shared.applicationState != .active, GlanceFile.folder != nil else { return }
+        await atMost(.seconds(8)) {
+            guard let id = await AppSession.shared.wake() else { return }
+            await HomeModel.shared.reload(for: id)
+            await recount()
+        }
+    }
+
+    /// Goes on after that, should iOS let it.
+    private static func atMost(_ time: Duration, _ work: @escaping @MainActor () async -> Void) async {
+        var waiter: CheckedContinuation<Void, Never>?
+        func done() {
+            waiter?.resume()
+            waiter = nil
+        }
+        await withCheckedContinuation { (first: CheckedContinuation<Void, Never>) in
+            waiter = first
+            Task {
+                await work()
+                done()
+            }
+            Task {
+                try? await Task.sleep(for: time)
+                done()
+            }
+        }
     }
 
     /// The widget hangs on the same lists.

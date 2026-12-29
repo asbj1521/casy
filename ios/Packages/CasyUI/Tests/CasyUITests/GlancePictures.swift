@@ -45,6 +45,7 @@ import WidgetKit
         GlanceRow("Ferie", detail: "Hele dagen", color: green),
         GlanceRow("Løbetur", detail: "I morgen 10:00", short: "ons", color: purple, isToday: false),
     ]
+    let answers = [GlanceAnswer("Kan ikke"), GlanceAnswer("Helst ikke"), GlanceAnswer("Kan", isYes: true)]
     let long = "Generalforsamling i andelsboligforeningen"
     let cards: [GlanceCard] = [
         .event(GlancePoster(letters: letters("søndag", "19:00"), title: "Middag", group: "Fredagsbar", details: ["Hos Sara"], faces: group)),
@@ -57,8 +58,8 @@ import WidgetKit
                 letters: letters("22. sep", "16:30", "ons 22. sep"), title: long, group: "Andelsboligforeningens bestyrelse",
                 hour: "16:30", details: ["Forsamlingshuset, Nørrebrogade 12"], faces: people)),
         .event(GlancePoster(letters: letters("19.-22.", "jan"), title: "Sommerhus", group: "Holdet fra højskolen", details: ["Rørvig"], faces: people)),
-        .vote(GlancePoster(letters: letters("Kan du", "ons 20?"), title: "Brætspilsaften", group: "Fredagsbar", hour: "18:30", count: "Dato 1 af 3", faces: group)),
-        .vote(GlancePoster(letters: letters("Can you", "Tomorrow?"), title: long, group: "Fredagsbar", hour: "18:30", count: "Date 1 of 3", faces: people)),
+        .vote(GlancePoster(letters: letters("Kan du", "ons 20?"), title: "Brætspilsaften", group: "Fredagsbar", hour: "18:30", count: "Dato 1 af 3", faces: group, answers: answers)),
+        .vote(GlancePoster(letters: letters("Can you", "Tomorrow?"), title: long, group: "Fredagsbar", hour: "18:30", count: "Date 1 of 3", faces: people, answers: answers)),
         .calendar(calendar("tirs", busy)),
         .calendar(calendar("tirs", [GlanceRow(long, detail: "Fre 22. jan 16:30", short: "22. jan", color: blue, isToday: false)])),
         .calendar(calendar("lør", [])),

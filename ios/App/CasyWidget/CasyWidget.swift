@@ -1,3 +1,4 @@
+import AppIntents
 import CasyCore
 import CasyUI
 import SwiftUI
@@ -75,7 +76,12 @@ struct GlanceWidgetView: View {
         // Read as it is drawn: each entry in the language it was written in.
         let _ = CasyStrings.language = entry.lang.rawValue
         let card = GlanceCard(entry.face, of: entry.glance, now: Int64(entry.date.timeIntervalSince1970 * 1000), entry.lang)
-        GlanceView(card, size: family == .systemMedium ? .medium : .small)
+        GlanceView(card, size: family == .systemMedium ? .medium : .small) { index, look in
+            guard case .ask(let ask) = entry.face, ask.buttons.indices.contains(index),
+                let carried = ask.carried(Int64(entry.date.timeIntervalSince1970 * 1000), who: entry.glance?.who)
+            else { return look }
+            return AnyView(Button(intent: AnswerVote(ask.buttons[index], carried, name: ask.title)) { look }.buttonStyle(.plain))
+        }
             .containerBackground(for: .widget) { card.ground.color }
             .widgetURL(URL(string: "casy://\(glancePath(entry.face))"))
     }

@@ -2398,6 +2398,7 @@ describe("the widget's String Catalog", () => {
 
   it("says the same in Danish and English", () => {
     expect(said("da")).toEqual({
+      "answer.title": "Svar på en afstemning",
       "choice.title": "Vælg, hvad den viser",
       "choice.show": "Vis",
       "choice.automatic": "Skifter selv",
@@ -2406,6 +2407,7 @@ describe("the widget's String Catalog", () => {
       "choice.calendar": "Kalender",
     });
     expect(said("en")).toEqual({
+      "answer.title": "Answer a vote",
       "choice.title": "Choose what it shows",
       "choice.show": "Show",
       "choice.automatic": "Switches by itself",

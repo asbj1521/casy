@@ -16,6 +16,12 @@ extension GlanceCard {
     }
 }
 
+extension GlanceAsk {
+    var pushKind: PushKind { asks.flatMap { PushKind(rawValue: $0.rawValue) } ?? .vote }
+    /// The yes last, under the right thumb, as on the vote in the app.
+    var buttons: [PushButton] { pushKind.buttons.reversed() }
+}
+
 private func letters(_ line: GlanceHeadline) -> GlanceLetters {
     GlanceLetters(line.first, line.second, wide: line.wide)
 }
@@ -56,7 +62,8 @@ private struct Drawn {
         return GlancePoster(
             letters: letters(line), title: ask.title, group: group(ask.group, ask.title), hour: line.time,
             count: ask.total > 1 ? CasyStrings.voteDateOf(date.number, ask.total) : nil,
-            faces: faces(ask.groupPicture, ask.group, date.people))
+            faces: faces(ask.groupPicture, ask.group, date.people),
+            answers: (ask.carried(now, who: glance?.who) == nil ? [] : ask.buttons).map { GlanceAnswer(answerWords(ask.pushKind, $0), isYes: $0 == .yes) })
     }
 
     func calendar() -> GlanceCalendar {

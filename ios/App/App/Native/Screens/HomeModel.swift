@@ -230,6 +230,12 @@ final class HomeModel {
         await load()
     }
 
+    /// Read without a screen, for the widget (#345): the app may have been started just for it.
+    func reload(for id: String) async {
+        if userId == nil { signedIn(id) }
+        await reload()
+    }
+
     private func readAgain(after wait: Duration) {
         // Nothing read and nothing on its way: whoever reads first gets it. A first read that
         // failed (no internet as the app opened, #313) is tried again.

@@ -98,6 +98,14 @@ final class AppSession {
     var changed: (AuthSession?) -> Void = { _ in }
 
     private(set) var session: AuthSession?
+
+    /// The one signed in, as `wake` answers it.
+    var whose: String? {
+        #if DEBUG
+            if TestLaunch.isActive, !TestLaunch.signedOut, let made = TestLaunch.connection() { return made.userId }
+        #endif
+        return session?.user.id
+    }
     private var refreshing: Task<Bool, Never>?
     private var timer: Task<Void, Never>?
 

@@ -12,6 +12,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         PushWork.shared.takeTaps()
         // The buttons a notification can be answered with (#344).
         PushAnswers.register()
+        PushAnswers.takeWidget()
         #if DEBUG
             TestLaunch.preparePush()
         #endif

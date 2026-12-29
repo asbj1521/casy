@@ -18,6 +18,21 @@ enum PushAnswers {
 
     // MARK: The buttons
 
+    /// The widget's buttons (#345), answered as a notification's.
+    static func takeWidget() {
+        AnswerVote.send = { button, said in
+            guard let kind = said["kind"], let id = said["id"], let who = said["who"] else { return }
+            var carried: [String: Any] = ["kind": kind, "who": who, (kind == PushKind.blind.rawValue ? "blind" : "event"): id]
+            if let date = said["date"] { carried["dates"] = [date] }
+            let isBlind = kind == PushKind.blind.rawValue
+            await send(
+                Pressed(
+                    title: said["name"] ?? "", thread: "\(isBlind ? "blind" : "event")-\(id)",
+                    path: isBlind ? "/blind/\(id)" : kind == PushKind.vote.rawValue ? "/events/\(id)/dates" : "/events/\(id)",
+                    answer: PushAnswer(button: button, carried: carried)))
+        }
+    }
+
     /// Told to iOS at every launch and when the language changes; the server only names one.
     static func register() {
         // Reads the language kept, which nothing else may have done yet without a screen.
@@ -27,7 +42,7 @@ enum PushAnswers {
                 identifier: kind.rawValue,
                 actions: kind.buttons.map { button in
                     UNNotificationAction(
-                        identifier: button.rawValue, title: words(kind, button),
+                        identifier: button.rawValue, title: answerWords(kind, button),
                         // The phone unlocked first, so nobody else can answer.
                         options: [.authenticationRequired],
                         icon: UNNotificationActionIcon(systemImageName: symbol(button)))
@@ -35,20 +50,6 @@ enum PushAnswers {
                 intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: CasyStrings.pushAnswerHidden, options: [])
         }
         UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
-    }
-
-    /// The words the app's own screens have for the same answer.
-    private static func words(_ kind: PushKind, _ button: PushButton) -> String {
-        switch (kind, button) {
-        case (.ready, _): CasyStrings.pushAnswerSend
-        case (.clash, _): CasyStrings.joiningKeep
-        case (.blind, .yes): CasyStrings.blindYes
-        case (.ask, .yes): CasyStrings.blindJoinYes
-        case (.blind, _), (.ask, _): CasyStrings.blindNo
-        case (.vote, .yes): CasyStrings.voteCan
-        case (.vote, .maybe): CasyStrings.voteRather
-        case (.vote, .no): CasyStrings.voteCant
-        }
     }
 
     private static func symbol(_ button: PushButton) -> String {
@@ -85,6 +86,7 @@ enum PushAnswers {
         let outcome = await withDeadline { await attempt(pressed.answer) }
         switch outcome {
         case .sent(let decided):
+            if let answer = pressed.answer { GlanceWork.answered(answer) }
             await clear(pressed.thread)
             // The others are told by the server, which leaves out whoever answered last.
             if let decided, let date = decided.currentDate {

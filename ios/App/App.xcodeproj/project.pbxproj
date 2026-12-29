@@ -83,6 +83,13 @@
 			);
 			target = CA5E00302F00000000000001 /* CasyWidget */;
 		};
+		CA5E00422F00000000000001 /* Exceptions for "CasyWidget" folder in "App" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AnswerVote.swift,
+			);
+			target = 504EC3031FED79650016851F /* App */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -100,6 +107,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				CA5E00332F00000000000001 /* Exceptions for "CasyWidget" folder in "CasyWidget" target */,
+				CA5E00422F00000000000001 /* Exceptions for "CasyWidget" folder in "App" target */,
 			);
 			path = CasyWidget;
 			sourceTree = "<group>";

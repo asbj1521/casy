@@ -114,9 +114,35 @@ import Testing
         #expect(
             glanceVotes(events, now: now) == [
                 GlanceAsk(
-                    title: "vote", group: "Holdet", path: "/events/vote/dates",
-                    dates: [GlanceDate(start: at("2027-01-17T18:00:00Z"), end: at("2027-01-17T20:00:00Z"))])
+                    title: "vote", group: "Holdet", path: "/events/vote/dates", id: "vote", asks: .vote,
+                    dates: [GlanceDate(id: "d", start: at("2027-01-17T18:00:00Z"), end: at("2027-01-17T20:00:00Z"))])
             ])
+    }
+
+    // MARK: Answered on the widget
+
+    @Test func aQuestionCarriesWhatANotificationWouldAndIsGoneWhenAnswered() throws {
+        let vote = GlanceAsk(
+            title: "Biograf", group: "Holdet", path: "/x", id: "b", asks: .vote,
+            dates: [GlanceDate(id: "d1", start: 1_000, end: 2_000), GlanceDate(id: "d2", start: 5_000, end: 6_000, number: 2)])
+        let asked = GlanceAsk(title: "Løb", group: "Holdet", path: "/y", id: "l", asks: .ask, dates: [GlanceDate(start: 9_000, end: 9_500)])
+        #expect(vote.carried(0, who: "me") == ["kind": "vote", "who": "me", "event": "b", "date": "d1"])
+        // The first is too late: the button is about the one shown.
+        #expect(vote.carried(1_000, who: "me")?["date"] == "d2")
+        #expect(asked.carried(0, who: "me") == ["kind": "ask", "who": "me", "event": "l"])
+        // Nobody known, or a copy from before the ids were kept: no buttons, a tap opens the app.
+        #expect(vote.carried(0, who: nil) == nil)
+        #expect(ask.carried(0, who: "me") == nil)
+
+        let glance = Glance(lang: .da, who: "me", asks: [vote, asked], events: [])
+        func answer(_ kind: String, _ event: String, _ dates: [String]? = nil) throws -> PushAnswer {
+            try #require(PushAnswer(button: "yes", carried: ["kind": kind, "who": "me", "event": event, "dates": dates as Any]))
+        }
+        let next = glance.answered(try answer("vote", "b", ["d1"]))
+        #expect(next.asks.first?.dates.map(\.id) == ["d2"])
+        #expect(next.answered(try answer("vote", "b", ["d2"])).asks == [asked])
+        #expect(glance.answered(try answer("ask", "l")).asks == [vote])
+        #expect(glance.answered(try answer("vote", "another", ["d1"])) == glance)
     }
 
     @Test func aSeriesIsItsNextTimes() {
