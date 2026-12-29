@@ -112,7 +112,11 @@ final class AppSession {
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { _ in
-            MainActor.assumeIsolated { AppSession.shared.schedule() }
+            MainActor.assumeIsolated {
+                AppSession.shared.schedule()
+                // A notification may have changed the icon's number while the app was away (#345).
+                WaitingNumber.changed()
+            }
         }
         #if DEBUG
             // A signed-out test starts with no login of the app's own and leaves the page's

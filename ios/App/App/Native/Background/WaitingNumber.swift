@@ -22,7 +22,7 @@ enum WaitingNumber {
         return events.filter { needsYourAnswer($0, now: now) }.count + asks + blind
     }
 
-    /// Something of it changed: the icon follows, once for all that change together.
+    /// Something of it changed, or the app was opened: the icon follows, once for all that change together.
     static func changed() {
         task?.cancel()
         task = Task {

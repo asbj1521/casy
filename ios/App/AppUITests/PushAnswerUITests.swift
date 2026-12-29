@@ -34,6 +34,8 @@ final class PushAnswerUITests: XCTestCase {
         app.launchArguments =
             [
                 "-casyBackend", testBackend, "-casyLang", "da", "-casyKeepBackend", "YES",
+                // The made-up votes are still to come then.
+                "-casyNow", "2026-10-07T08:00:00.000Z",
                 "-casyPushLocal", try JSONSerialization.data(withJSONObject: said).base64EncodedString(),
             ] + more
         app.launch()
@@ -102,22 +104,52 @@ final class PushAnswerUITests: XCTestCase {
         XCTAssertNotEqual(app.state, .runningForeground, "and the app stayed closed")
     }
 
-    /// iOS starts the app for the button, with no screen and only the login it has kept.
-    @MainActor func testAVoteIsAnsweredWithTheAppClosed() async throws {
+    /// The app only put away and opened again, nothing in it changed: the number a notification
+    /// brought meanwhile is still put right (#345).
+    @MainActor func testTheNumberIsPutRightWhenTheAppIsOpenedAgain() async throws {
+        try await post("reset", "{}")
+        var brought = vote
+        brought["badge"] = 7
+        let app = try await startSignedIn(brought, after: 14)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(banner("Brætspilsaften").waitForExistence(timeout: 30))
+        let icon = springboard.icons["Find en dag"].firstMatch
+        XCTAssertTrue((icon.value as? String ?? "").contains("7"), "the notification's number")
+        app.activate()
+        XCTAssertTrue(app.staticTexts["home.title"].waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(2))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(icon.waitForExistence(timeout: 5))
+        let now = icon.value as? String ?? ""
+        XCTAssertFalse(now.contains("7"), "still \(now)")
+        XCTAssertFalse(now.isEmpty, "the vote still waits")
+    }
+
+    /// With a login of its own and the home page, as in real use.
+    @MainActor private func startSignedIn(
+        _ notification: [String: Any], after: Double
+    ) async throws -> XCUIApplication {
         let session = try await URLSession.shared.data(from: URL(string: "\(testBackend)/parity/session")!).0
         let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: session) as? [String: String])
         let login = try XCTUnwrap(stored["sb-localhost-auth-token"])
         let user = try XCTUnwrap((JSONSerialization.jsonObject(with: Data(login.utf8)) as? [String: Any])?["user"] as? [String: Any])
-        var mine = vote
-        var carried = try XCTUnwrap(vote["answer"] as? [String: Any])
-        carried["who"] = user["id"]
+        let id = try XCTUnwrap(user["id"] as? String)
+        var mine = notification
+        var carried = try XCTUnwrap(notification["answer"] as? [String: Any])
+        carried["who"] = id
         mine["answer"] = carried
         let app = try start(
-            mine, after: 12,
+            mine, after: after,
             [
                 "-casyPageAuth", "YES", "-casyReadPage", "YES", "-casySeedPage", session.base64EncodedString(),
             ])
         XCTAssertTrue(app.staticTexts["home.title"].waitForExistence(timeout: 15), "signed in")
+        return app
+    }
+
+    /// iOS starts the app for the button, with no screen and only the login it has kept.
+    @MainActor func testAVoteIsAnsweredWithTheAppClosed() async throws {
+        let app = try await startSignedIn(vote, after: 12)
         app.terminate()
         hold("Brætspilsaften")
         press("Kan")
