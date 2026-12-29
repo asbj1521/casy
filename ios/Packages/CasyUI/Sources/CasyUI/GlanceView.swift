@@ -253,9 +253,12 @@ public struct GlanceView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    HStack(spacing: 12) {
-                        what(poster, words, quiet).frame(maxWidth: .infinity, alignment: .leading)
-                        group(poster, words, most: 3)
+                    // The group's name goes over two lines only where it and the title can't both be
+                    // whole on one; the place gives way before that.
+                    ViewThatFits(in: .horizontal) {
+                        sides(poster, words, quiet, wholeDetails: true, wholeGroup: true)
+                        sides(poster, words, quiet, wholeDetails: false, wholeGroup: true)
+                        sides(poster, words, quiet, wholeDetails: false, wholeGroup: false)
                     }
                 }
             }
@@ -269,7 +272,14 @@ public struct GlanceView: View {
     }
 
     /// What it is and when, on the left; who it is with stands apart from it, on the right (the user's choice).
-    private func what(_ poster: GlancePoster, _ words: Color, _ quiet: Color) -> some View {
+    private func sides(_ poster: GlancePoster, _ words: Color, _ quiet: Color, wholeDetails: Bool, wholeGroup: Bool) -> some View {
+        HStack(spacing: 12) {
+            what(poster, words, quiet, wholeDetails: wholeDetails).frame(maxWidth: .infinity, alignment: .leading)
+            group(poster, words, most: 3, onOneLine: wholeGroup)
+        }
+    }
+
+    private func what(_ poster: GlancePoster, _ words: Color, _ quiet: Color, wholeDetails: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(poster.title).font(font(17, .bold)).foregroundStyle(words)
             let details = poster.details.joined(separator: ", ")
@@ -280,13 +290,15 @@ public struct GlanceView: View {
                     Text(details)
                 }
                 .font(font(14)).foregroundStyle(quiet)
+                // Not asked for in full: at least the hour.
+                .frame(idealWidth: wholeDetails ? nil : 50, maxWidth: wholeDetails ? nil : .infinity, alignment: .leading)
             }
         }
         .privacySensitive()
     }
 
     /// The group's name and its picture, always together; without a picture, those in it.
-    private func group(_ poster: GlancePoster, _ color: Color, most: Int) -> some View {
+    private func group(_ poster: GlancePoster, _ color: Color, most: Int, onOneLine: Bool = false) -> some View {
         let hasPicture = poster.faces.first?.isGroup == true
         return HStack(spacing: size == .small ? 5 : 8) {
             if size == .small, hasPicture { faces(poster.faces, most: 1) }
@@ -294,6 +306,8 @@ public struct GlanceView: View {
                 let words = Text(name).font(font(13, .semibold)).foregroundStyle(color)
                 if size == .small {
                     words.privacySensitive()
+                } else if onOneLine {
+                    words.fixedSize().privacySensitive()
                 } else {
                     AtMost(width: 108) { words.lineLimit(2).multilineTextAlignment(.trailing) }.privacySensitive()
                 }

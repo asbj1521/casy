@@ -48,6 +48,8 @@ import WidgetKit
     let long = "Generalforsamling i andelsboligforeningen"
     let cards: [GlanceCard] = [
         .event(GlancePoster(letters: letters("søndag", "19:00"), title: "Middag", group: "Fredagsbar", details: ["Hos Sara"], faces: group)),
+        // A longer name still has room on one line.
+        .event(GlancePoster(letters: letters("27. feb", "20:00", "lør 27. feb"), title: "Filmaften", group: "Den Glade Filmklub", details: ["20:00"], faces: group)),
         .event(GlancePoster(letters: letters("I dag", "19:00"), title: "Middag", group: "Fredagsbar", details: ["Hos Sara"], faces: Array(people.prefix(3)))),
         .event(GlancePoster(letters: letters("Lige nu", "Til 22:00"), title: "Løbetur", details: [], faces: Array(people.prefix(1)))),
         .event(
