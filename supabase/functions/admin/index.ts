@@ -227,6 +227,9 @@ async function overview(db: Db) {
   };
 }
 
+/** No event or date has this id, as the database makes them at random. */
+const NO_EVENT = "00000000-0000-0000-0000-000000000000";
+
 serve("admin", async (req, body) => {
   const action = requireString(body, "action");
   const db = supabaseAdmin();
@@ -241,13 +244,19 @@ serve("admin", async (req, body) => {
       return await overview(db);
 
     // A test notification to the admin's own phones (#139), proving the
-    // whole way to Apple and back works before anything real is sent.
+    // whole way to Apple and back works before anything real is sent. Its buttons (#344) are a
+    // vote's, for an event there can't be: an answer goes all the way to `events`, touches
+    // nothing and tells nobody, and comes back as "that event no longer exists".
     case "pushTest": {
       const lang = body.lang === "en" ? "en" : "da";
       return await pushToProfile(db, caller.id, {
         title: APP_NAME,
-        body: lang === "en" ? "Notifications work." : "Notifikationer virker.",
+        body:
+          lang === "en"
+            ? "Notifications work. Hold this one down and answer: if we say the event no longer exists, the buttons work too."
+            : "Notifikationer virker. Hold den her nede, og svar: siger vi, at aftalen ikke findes længere, virker knapperne også.",
         url: "/profile/settings",
+        answer: { kind: "vote", who: caller.id, event: NO_EVENT, dates: [NO_EVENT] },
       });
     }
 
