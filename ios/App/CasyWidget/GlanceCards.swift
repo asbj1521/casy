@@ -47,14 +47,14 @@ private struct Drawn {
         let line = glanceHeadline(event, now: now, lang, words)
         return GlancePoster(
             letters: letters(line), title: event.title, group: group(event.group, event.title),
-            details: [line.time, event.place].compactMap { $0 }, faces: faces(event.groupPicture, event.group, event.people))
+            hour: line.time, details: [event.place].compactMap { $0 }, faces: faces(event.groupPicture, event.group, event.people))
     }
 
     func vote(_ ask: GlanceAsk) -> GlancePoster {
         let date = ask.date(now) ?? GlanceDate(start: ask.until, end: ask.until)
         let line = glanceQuestion(date, kind: ask.kind, now: now, lang, words)
         return GlancePoster(
-            letters: letters(line), title: ask.title, group: group(ask.group, ask.title), details: [line.time].compactMap { $0 },
+            letters: letters(line), title: ask.title, group: group(ask.group, ask.title), hour: line.time,
             count: ask.total > 1 ? CasyStrings.voteDateOf(date.number, ask.total) : nil,
             faces: faces(ask.groupPicture, ask.group, date.people))
     }

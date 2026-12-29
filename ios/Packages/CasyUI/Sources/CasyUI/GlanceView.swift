@@ -50,19 +50,22 @@ public struct GlancePoster: Sendable, Equatable {
     public var letters: GlanceLetters
     public var title: String
     public var group: String?
-    /// The hour and the place, where the letters don't say it.
+    /// Where the rectangle's letters don't say it: always told, under the title.
+    public var hour: String?
+    /// The place.
     public var details: [String]
     /// "Dato 1 af 3".
     public var count: String?
     public var faces: [GlancePerson]
 
     public init(
-        letters: GlanceLetters, title: String, group: String? = nil, details: [String] = [], count: String? = nil,
+        letters: GlanceLetters, title: String, group: String? = nil, hour: String? = nil, details: [String] = [], count: String? = nil,
         faces: [GlancePerson] = []
     ) {
         self.letters = letters
         self.title = title
         self.group = group
+        self.hour = hour
         self.details = details
         self.count = count
         self.faces = faces
@@ -239,7 +242,7 @@ public struct GlanceView: View {
         let words = asks ? onPaper(Poster.words) : onOrange(Poster.ink, else: Poster.white)
         let quiet = asks ? onPaper(Poster.quiet) : onOrange(Poster.ink, else: Poster.quiet)
         let color = asks ? question : onOrange(Poster.white, else: Poster.bright)
-        return VStack(alignment: .leading, spacing: 9) {
+        return VStack(alignment: .leading, spacing: size == .small ? 9 : 11) {
             if size == .small { lines(poster.letters, color, leads: !asks) } else { line(poster.letters.wide, color) }
             Group {
                 if size == .small {
@@ -247,25 +250,19 @@ public struct GlanceView: View {
                         Text(poster.title).font(font(14, .bold))
                         if poster.group != nil {
                             group(poster, 14)
-                        } else if let detail = poster.details.first {
+                        } else if let detail = poster.details.first ?? (asks ? poster.hour : nil) {
                             Text(detail).font(font(14)).foregroundStyle(quiet)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .minimumScaleFactor(0.78)
                 } else {
-                    let more = poster.details + [poster.count].compactMap { $0 }
-                    // Both names whole and as large as each other, before anything more is said. Only the
-                    // hour of a question comes before that: its letters have no room for it.
-                    let least = asks ? min(1, more.count) : 0
+                    // Both names whole and as large as each other, for as long as they can be.
                     ViewThatFits(in: .horizontal) {
-                        ForEach(Array((least...more.count).reversed()), id: \.self) { n in
-                            band(poster, more.prefix(n).joined(separator: ", "), quiet, 17)
-                        }
-                        let said = more.prefix(least).joined()
-                        band(poster, said, quiet, 15)
-                        band(poster, said, quiet, 15, people: false)
-                        band(poster, said, quiet, 14, people: false, whole: false)
+                        band(poster, quiet, 17)
+                        band(poster, quiet, 15)
+                        band(poster, quiet, 15, people: false)
+                        band(poster, quiet, 14, people: false, whole: false)
                     }
                 }
             }
@@ -276,17 +273,17 @@ public struct GlanceView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            ([poster.letters.wide, poster.title] + poster.details + [poster.group].compactMap { $0 }).joined(separator: ", "))
+            ([poster.letters.wide, poster.hour, poster.title].compactMap { $0 } + poster.details + [poster.group].compactMap { $0 }).joined(separator: ", "))
     }
 
-    /// The one line under the letters: what it is at one end, who it is with at the other (the user's choice).
-    private func band(
-        _ poster: GlancePoster, _ more: String, _ quiet: Color, _ points: CGFloat, people: Bool = true, whole: Bool = true
-    ) -> some View {
-        HStack(spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
+    /// Under the letters: what it is and the hour at one end, who it is with at the other (the user's choice).
+    private func band(_ poster: GlancePoster, _ quiet: Color, _ points: CGFloat, people: Bool = true, whole: Bool = true) -> some View {
+        let more = ([poster.hour].compactMap { $0 } + poster.details + [poster.count].compactMap { $0 }).joined(separator: ", ")
+        return HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(poster.title).font(font(points, .bold))
-                if !more.isEmpty { Text(more).font(font(points)).foregroundStyle(quiet).layoutPriority(1) }
+                // As much of it as there is room for under the title: at least the hour.
+                if !more.isEmpty { Text(more).font(font(14)).foregroundStyle(quiet).frame(idealWidth: 44, maxWidth: .infinity, alignment: .leading) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             group(poster, points, people: people, whole: whole).layoutPriority(1)
@@ -463,7 +460,7 @@ public struct GlanceView: View {
     }
 
     @ViewBuilder private func picture(_ face: GlancePerson, _ index: Int) -> some View {
-        let side: CGFloat = !face.isGroup ? 28 : size == .small ? 18 : 28
+        let side: CGFloat = !face.isGroup ? 28 : size == .small ? 18 : 36
         if let image = face.picture.flatMap(Self.image) {
             Image(decorative: image, scale: 1).resizable().keepingItsColours()
                 .scaledToFill().frame(width: side, height: side).clipShape(Circle())

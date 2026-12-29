@@ -49,16 +49,16 @@ import WidgetKit
     let cards: [GlanceCard] = [
         .event(GlancePoster(letters: letters("søndag", "19:00"), title: "Middag", group: "Fredagsbar", details: ["Hos Sara"], faces: group)),
         // A longer name still has room on one line.
-        .event(GlancePoster(letters: letters("27. feb", "20:00", "lør 27. feb 20:00"), title: "Filmaften", group: "Den Glade Filmklub", details: [], faces: group)),
+        .event(GlancePoster(letters: letters("27. feb", "20:00", "lør 27. feb"), title: "Filmaften", group: "Den Glade Filmklub", hour: "20:00", faces: group)),
         .event(GlancePoster(letters: letters("I dag", "19:00"), title: "Middag", group: "Fredagsbar", details: ["Hos Sara"], faces: Array(people.prefix(3)))),
         .event(GlancePoster(letters: letters("Lige nu", "Til 22:00"), title: "Løbetur", details: [], faces: Array(people.prefix(1)))),
         .event(
             GlancePoster(
-                letters: letters("22. sep", "16:30", "ons 22. sep 16:30"), title: long, group: "Andelsboligforeningens bestyrelse",
-                details: ["Forsamlingshuset, Nørrebrogade 12"], faces: people)),
+                letters: letters("22. sep", "16:30", "ons 22. sep"), title: long, group: "Andelsboligforeningens bestyrelse",
+                hour: "16:30", details: ["Forsamlingshuset, Nørrebrogade 12"], faces: people)),
         .event(GlancePoster(letters: letters("19.-22.", "jan"), title: "Sommerhus", group: "Holdet fra højskolen", details: ["Rørvig"], faces: people)),
-        .vote(GlancePoster(letters: letters("Kan du", "ons 20?"), title: "Brætspilsaften", group: "Fredagsbar", details: ["18:30"], count: "Dato 1 af 3", faces: group)),
-        .vote(GlancePoster(letters: letters("Can you", "Tomorrow?"), title: long, group: "Fredagsbar", details: ["18:30"], count: "Date 1 of 3", faces: people)),
+        .vote(GlancePoster(letters: letters("Kan du", "ons 20?"), title: "Brætspilsaften", group: "Fredagsbar", hour: "18:30", count: "Dato 1 af 3", faces: group)),
+        .vote(GlancePoster(letters: letters("Can you", "Tomorrow?"), title: long, group: "Fredagsbar", hour: "18:30", count: "Date 1 of 3", faces: people)),
         .calendar(calendar("tirs", busy)),
         .calendar(calendar("tirs", [GlanceRow(long, detail: "Fre 22. jan 16:30", short: "22. jan", color: blue, isToday: false)])),
         .calendar(calendar("lør", [])),
