@@ -33,9 +33,10 @@
             let now = Date(timeIntervalSince1970: Double(Native.now) / 1000)
             let old = store.events(
                 matching: store.predicateForEvents(
-                    withStart: now.addingTimeInterval(-30 * 86_400), end: now.addingTimeInterval(120 * 86_400),
+                    withStart: now.addingTimeInterval(-30 * 86_400), end: now.addingTimeInterval(400 * 86_400),
                     calendars: [calendar]))
-            for e in old { try? store.remove(e, span: .thisEvent, commit: false) }
+            // One that repeats (#348) goes whole, or its later times are counted by the next test.
+            for e in old { try? store.remove(e, span: .futureEvents, commit: false) }
             for (i, title) in titles.enumerated() {
                 let e = EKEvent(eventStore: store)
                 e.calendar = calendar
