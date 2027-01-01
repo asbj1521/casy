@@ -4,7 +4,11 @@
  * check before anything is saved (calendar-entries). See _shared/entries.ts
  * for what is sent and how the answer is checked.
  *
- * POST { text, earlier?, current? } -> { entries, message, left }
+ * POST { text, earlier?, current?, habits?, detailed? } -> { entries, remember?, message, left }
+ *
+ * `detailed` (#348) is an app that knows repeats, places, reminders, the
+ * calendar named and what to remember; an older one and the website get
+ * single times without them.
  *
  * Signed-in people only. Each call takes one of the person's daily calls
  * for this skill (runSkill in _shared/ai.ts), before Anthropic is asked.
@@ -18,7 +22,9 @@ import {
   ENTRIES_SCHEMA,
   ENTRIES_SYSTEM_PROMPT,
   entriesFromAnswer,
+  MAX_ENTRIES_PER_CALL,
   readEntriesRequest,
+  timesOf,
 } from "../_shared/entries.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { langOf } from "../_shared/i18n.ts";
@@ -47,5 +53,9 @@ serve("entries-ai", async (req, body) => {
       unreadable: "We couldn't make a calendar entry of that. Try saying it another way.",
     },
   });
-  return { entries: result.entries, message: result.message, left: userLeft };
+  if (!request.detailed) {
+    const entries = result.entries.flatMap((e) => timesOf(e, now)).slice(0, MAX_ENTRIES_PER_CALL);
+    return { entries, message: result.message, left: userLeft };
+  }
+  return { ...result, left: userLeft };
 });

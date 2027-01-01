@@ -17,6 +17,7 @@ import {
   MAX_ENTRIES_IN_ALL,
   readEntries,
   storedFrom,
+  timesOf,
 } from "../_shared/entries.ts";
 import { HttpError, requireString, serve } from "../_shared/http.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -27,8 +28,11 @@ serve("calendar-entries", async (req, body) => {
   const caller = await requireCaller(req, db);
 
   if (action === "add") {
-    const entries = readEntries(body.entries, Date.now());
-    if (!entries) throw new HttpError(400, "Those entries aren't valid.");
+    const now = Date.now();
+    const kept = readEntries(body.entries, now);
+    if (!kept) throw new HttpError(400, "Those entries aren't valid.");
+    // Something that repeats is kept as its next times (#348): a row is one time.
+    const entries = kept.flatMap((e) => timesOf(e, now));
 
     const { count, error: countError } = await db
       .from("casy_entries")

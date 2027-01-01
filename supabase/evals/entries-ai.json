@@ -45,7 +45,9 @@
           {
             "kind": "away",
             "startDate": "2026-10-12",
-            "endDate": { "oneOf": ["2026-10-16", "2026-10-18"] }
+            "endDate": {
+              "oneOf": ["2026-10-16", "2026-10-18"]
+            }
           }
         ]
       }
@@ -57,7 +59,12 @@
       "expect": {
         "count": 1,
         "entries": [
-          { "kind": "busy", "startDate": "2026-10-15", "startTime": "18:00", "endTime": "21:00" }
+          {
+            "kind": "busy",
+            "startDate": "2026-10-15",
+            "startTime": "18:00",
+            "endTime": "21:00"
+          }
         ]
       }
     },
@@ -71,7 +78,9 @@
           {
             "kind": "busy",
             "startDate": "2026-10-24",
-            "endDate": { "oneOf": ["", "2026-10-24"] },
+            "endDate": {
+              "oneOf": ["", "2026-10-24"]
+            },
             "startTime": "",
             "endTime": ""
           }
@@ -79,16 +88,37 @@
       }
     },
     {
-      "name": "something that repeats becomes one entry for each time",
+      "name": "something that repeats is one entry with an end",
       "lang": "da",
       "text": "Jeg har fodbold hver torsdag aften fra 18 til 20 i november",
       "expect": {
-        "count": 4,
+        "count": 1,
+        "message": "none",
         "entries": [
-          { "kind": "busy", "startDate": "2026-11-05", "startTime": "18:00", "endTime": "20:00" },
-          { "kind": "busy", "startDate": "2026-11-12" },
-          { "kind": "busy", "startDate": "2026-11-19" },
-          { "kind": "busy", "startDate": "2026-11-26" }
+          {
+            "kind": "busy",
+            "startDate": "2026-11-05",
+            "startTime": "18:00",
+            "endTime": "20:00",
+            "repeat": {
+              "oneOf": [
+                {
+                  "every": "week",
+                  "interval": 1,
+                  "days": ["thu"],
+                  "nth": 0,
+                  "until": "2026-11-30"
+                },
+                {
+                  "every": "week",
+                  "interval": 1,
+                  "days": ["thu"],
+                  "nth": 0,
+                  "until": "2026-11-26"
+                }
+              ]
+            }
+          }
         ]
       }
     },
@@ -96,25 +126,36 @@
       "name": "no dates at all asks when",
       "lang": "da",
       "text": "Jeg er væk i nogle dage",
-      "expect": { "count": 0, "message": "some" }
+      "expect": {
+        "count": 0,
+        "message": "some"
+      }
     },
     {
       "name": "being free is not something Casy can note yet",
       "lang": "en",
       "text": "I can do Fridays in November even though work is booked",
-      "expect": { "count": 0, "message": "some" }
+      "expect": {
+        "count": 0,
+        "message": "some"
+      }
     },
     {
       "name": "the past is no entry",
       "lang": "da",
       "text": "Jeg var på ferie i august",
-      "expect": { "count": 0 }
+      "expect": {
+        "count": 0
+      }
     },
     {
       "name": "text that isn't about time",
       "lang": "da",
       "text": "Jeg elsker pizza med ananas",
-      "expect": { "count": 0, "message": "none" }
+      "expect": {
+        "count": 0,
+        "message": "none"
+      }
     },
     {
       "name": "dictation with a misheard number",
@@ -122,7 +163,13 @@
       "text": "øh jeg skal altså være i København fra den tolvte til den, nej, den femtende november",
       "expect": {
         "count": 1,
-        "entries": [{ "kind": "away", "startDate": "2026-11-12", "endDate": "2026-11-15" }]
+        "entries": [
+          {
+            "kind": "away",
+            "startDate": "2026-11-12",
+            "endDate": "2026-11-15"
+          }
+        ]
       }
     },
     {
@@ -142,7 +189,13 @@
       ],
       "expect": {
         "count": 1,
-        "entries": [{ "kind": "away", "startDate": "2026-11-12", "endDate": "2026-11-21" }]
+        "entries": [
+          {
+            "kind": "away",
+            "startDate": "2026-11-12",
+            "endDate": "2026-11-21"
+          }
+        ]
       }
     },
     {
@@ -163,9 +216,236 @@
       "expect": {
         "count": 2,
         "entries": [
-          { "kind": "busy", "startDate": "2026-11-03", "startTime": "14:00", "endTime": "15:00" },
-          { "kind": "away", "startDate": "2026-11-12", "endDate": "2026-11-19" }
+          {
+            "kind": "busy",
+            "startDate": "2026-11-03",
+            "startTime": "14:00",
+            "endTime": "15:00"
+          },
+          {
+            "kind": "away",
+            "startDate": "2026-11-12",
+            "endDate": "2026-11-19"
+          }
         ]
+      }
+    },
+    {
+      "name": "named, remembered and put in a calendar in one go (#348)",
+      "lang": "da",
+      "text": "Skal arbejde fra 14-18 på onsdag. Kald den her type ting for MÅNEN i min kalender og tilføj det til min kalender for arbejde i iCloud",
+      "expect": {
+        "count": 1,
+        "message": "none",
+        "entries": [
+          {
+            "kind": "busy",
+            "label": "MÅNEN",
+            "startDate": "2026-10-14",
+            "startTime": "14:00",
+            "endTime": "18:00",
+            "purpose": "work",
+            "calendar": {
+              "oneOf": ["arbejde, iCloud", "arbejde i iCloud"]
+            },
+            "repeat": {
+              "every": "",
+              "interval": 1,
+              "days": [],
+              "nth": 0,
+              "until": ""
+            }
+          }
+        ],
+        "remember": [
+          {
+            "when": "arbejde",
+            "label": "MÅNEN",
+            "calendar": {
+              "oneOf": ["arbejde, iCloud", "arbejde i iCloud"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "what is remembered names the next one",
+      "lang": "da",
+      "text": "arbejde fredag 10-15",
+      "habits": [
+        {
+          "when": "tandlæge",
+          "label": "Tænder"
+        },
+        {
+          "when": "arbejde",
+          "label": "MÅNEN"
+        }
+      ],
+      "expect": {
+        "count": 1,
+        "message": "none",
+        "remember": [],
+        "entries": [
+          {
+            "label": "MÅNEN",
+            "habit": 2,
+            "startDate": "2026-10-16",
+            "startTime": "10:00",
+            "endTime": "15:00",
+            "calendar": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "remembered by meaning, not by the word",
+      "lang": "da",
+      "text": "Jeg skal på job på torsdag fra 9 til 17",
+      "habits": [
+        {
+          "when": "arbejde",
+          "label": "MÅNEN"
+        }
+      ],
+      "expect": {
+        "count": 1,
+        "message": "none",
+        "remember": [],
+        "entries": [
+          {
+            "label": "MÅNEN",
+            "habit": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "something else is not what is remembered",
+      "lang": "da",
+      "text": "Middag hos min mor på søndag kl 18 til 21",
+      "habits": [
+        {
+          "when": "arbejde",
+          "label": "MÅNEN"
+        }
+      ],
+      "expect": {
+        "count": 1,
+        "message": "none",
+        "entries": [
+          {
+            "habit": 0,
+            "startDate": {
+              "oneOf": ["2026-10-11"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "naming one thing is not remembered",
+      "lang": "en",
+      "text": "Dinner on Friday 18:00 to 21:00, call it Team night",
+      "expect": {
+        "count": 1,
+        "message": "none",
+        "remember": [],
+        "entries": [
+          {
+            "label": "Team night",
+            "startDate": "2026-10-16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "only something to remember",
+      "lang": "en",
+      "text": "From now on, always put dentist appointments in my Private calendar",
+      "expect": {
+        "count": 0,
+        "remember": [
+          {
+            "label": "",
+            "calendar": "Private"
+          }
+        ]
+      }
+    },
+    {
+      "name": "weekdays with a place and a reminder",
+      "lang": "da",
+      "text": "Praktik alle hverdage 8 til 15 på Skolegade 12 fra den 2. november til den 27. november, mind mig om det en time før",
+      "expect": {
+        "count": 1,
+        "message": "none",
+        "entries": [
+          {
+            "startDate": "2026-11-02",
+            "startTime": "08:00",
+            "endTime": "15:00",
+            "place": "Skolegade 12",
+            "reminder": 60,
+            "repeat": {
+              "every": "week",
+              "interval": 1,
+              "days": ["mon", "tue", "wed", "thu", "fri"],
+              "nth": 0,
+              "until": "2026-11-27"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "every other week without an end",
+      "lang": "da",
+      "text": "Jeg har kor hver anden tirsdag fra 19 til 21",
+      "expect": {
+        "count": 1,
+        "message": "none",
+        "entries": [
+          {
+            "startDate": "2026-10-13",
+            "repeat": {
+              "every": "week",
+              "interval": 2,
+              "days": ["tue"],
+              "nth": 0,
+              "until": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the first Friday of the month",
+      "lang": "en",
+      "text": "Book club the first Friday of every month, 19:00 to 22:00",
+      "expect": {
+        "count": 1,
+        "message": "none",
+        "entries": [
+          {
+            "startDate": "2026-11-06",
+            "repeat": {
+              "every": "month",
+              "interval": 1,
+              "days": ["fri"],
+              "nth": 1,
+              "until": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "changing what is already in the calendar can't be done here",
+      "lang": "da",
+      "text": "Flyt mit tandlægebesøg fra mandag til tirsdag",
+      "expect": {
+        "message": "some"
       }
     }
   ]

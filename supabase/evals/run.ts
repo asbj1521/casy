@@ -79,6 +79,7 @@ import {
   ENTRIES_SCHEMA,
   ENTRIES_SYSTEM_PROMPT,
   entriesFromAnswer,
+  type Habit,
   toWire,
 } from "../functions/_shared/entries.ts";
 import {
@@ -255,11 +256,15 @@ interface EntriesCase {
   earlier?: string[];
   /** The proposal on screen, as the model writes entries (cleaned into instants here). */
   current?: Record<string, unknown>[];
+  /** What the phone remembers (#348). */
+  habits?: { when: string; label: string }[];
   expect: {
     /** How many entries come back. */
     count?: number;
     /** The entries in order, each a subset of the fields toWire() gives. */
     entries?: Record<string, Expected>[];
+    /** What is to be remembered (#348), each a subset of its fields; empty: nothing. */
+    remember?: Record<string, Expected>[];
     /** "some": a question or remark; "none": nothing said. */
     message?: "some" | "none";
   };
@@ -276,7 +281,13 @@ async function entriesAi(): Promise<Result[]> {
       skillRequest({
         system: ENTRIES_SYSTEM_PROMPT,
         message: buildEntriesMessage(
-          { text: c.text, earlier: c.earlier ?? [], current },
+          {
+            text: c.text,
+            earlier: c.earlier ?? [],
+            current,
+            habits: c.habits ?? [],
+            detailed: true,
+          },
           c.lang,
           nowMs,
         ),
@@ -308,6 +319,16 @@ async function entriesAi(): Promise<Result[]> {
         }
       }
     });
+    if (c.expect.remember) {
+      const fits =
+        answer.remember.length === c.expect.remember.length &&
+        c.expect.remember.every((expected, i) =>
+          Object.entries(expected).every(([field, value]) =>
+            matches(answer.remember[i][field as keyof Habit], value),
+          ),
+        );
+      if (!fits) failures.push(`remember: got ${JSON.stringify(answer.remember)}`);
+    }
     if (c.expect.message === "some" && !answer.message) failures.push("expected a message");
     if (c.expect.message === "none" && answer.message) {
       failures.push(`expected no message, got ${JSON.stringify(answer.message)}`);

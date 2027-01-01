@@ -11,6 +11,7 @@ import {
   readEntriesRequest,
   readEntry,
   storedFrom,
+  timesOf,
   toWire,
 } from "./entries.ts";
 
@@ -211,6 +212,7 @@ Deno.test("labels are plain text without dashes, and entries come out soonest fi
 Deno.test("a message is cleaned like a label, and none is null", () => {
   assertEquals(cleanEntries({ entries: [], message: "Hvilken måned — mener du?" }, NOW), {
     entries: [],
+    remember: [],
     message: "Hvilken måned, mener du?",
   });
   assertEquals(cleanEntries({ entries: [], message: "" }, NOW).message, null);
@@ -224,8 +226,12 @@ Deno.test("an answer holds at most one call's worth of entries", () => {
 });
 
 Deno.test("anything that isn't the answer's shape comes out empty", () => {
-  assertEquals(cleanEntries(null, NOW), { entries: [], message: null });
-  assertEquals(cleanEntries({ entries: "x", message: 3 }, NOW), { entries: [], message: null });
+  assertEquals(cleanEntries(null, NOW), { entries: [], remember: [], message: null });
+  assertEquals(cleanEntries({ entries: "x", message: 3 }, NOW), {
+    entries: [],
+    remember: [],
+    message: null,
+  });
   assertEquals(cleanEntries({ entries: [null, 1, []] }, NOW).entries, []);
 });
 
@@ -244,7 +250,7 @@ Deno.test("entriesFromAnswer: a usable answer, or null", () => {
   // A question alone is one.
   assertEquals(
     entriesFromAnswer("end_turn", JSON.stringify({ entries: [], message: "Hvilken måned?" }), NOW),
-    { entries: [], message: "Hvilken måned?" },
+    { entries: [], remember: [], message: "Hvilken måned?" },
   );
 });
 
@@ -254,6 +260,15 @@ const SAVED: CasyEntry = {
   start: "2026-10-11T22:00:00.000Z",
   end: "2026-10-19T22:00:00.000Z",
   allDay: true,
+};
+
+/** What the model writes for an entry without anything of #348. */
+const NOTHING_MORE = {
+  repeat: { every: "" as const, interval: 1, days: [], nth: 0, until: "" },
+  place: "",
+  reminder: -1,
+  calendar: "",
+  habit: 0,
 };
 
 Deno.test("readEntry keeps a valid entry and allDay only for Danish midnights", () => {
@@ -308,6 +323,7 @@ Deno.test(
       endTime: "",
       purpose: "",
       priority: "never",
+      ...NOTHING_MORE,
     });
     assertEquals(toWire(timed), {
       kind: "busy",
@@ -318,6 +334,7 @@ Deno.test(
       endTime: "22:00",
       purpose: "",
       priority: "normal",
+      ...NOTHING_MORE,
     });
     // Read back, each has the priority its kind gave it, written out.
     assertEquals(cleanEntries({ entries: [SAVED, timed].map(toWire) }, NOW).entries, [
@@ -380,14 +397,19 @@ Deno.test("a stored row gives its category and priority only when it has them (#
 });
 
 Deno.test("the message names today, the language and the entries so far", () => {
-  const first = buildEntriesMessage({ text: "Jeg rejser", earlier: [], current: null }, "da", NOW);
+  const first = buildEntriesMessage(
+    { text: "Jeg rejser", earlier: [], current: null, habits: [], detailed: true },
+    "da",
+    NOW,
+  );
   assertStringIncludes(first, "Friday, 9 October 2026");
+  assertStringIncludes(first, "The coming days: sat 2026-10-10, sun 2026-10-11, mon 2026-10-12,");
   assertStringIncludes(first, "Danish");
   assertStringIncludes(first, "<description>Jeg rejser</description>");
   assert(!first.includes("The entries so far"));
 
   const next = buildEntriesMessage(
-    { text: "til den 21.", earlier: ["Jeg rejser"], current: [SAVED] },
+    { text: "til den 21.", earlier: ["Jeg rejser"], current: [SAVED], habits: [], detailed: true },
     "en",
     NOW,
   );
@@ -409,7 +431,190 @@ Deno.test("readEntriesRequest: text required, bounded, earlier and current check
     text: "hej",
     earlier: [],
     current: null,
+    habits: [],
+    detailed: false,
   });
   assertEquals(readEntriesRequest({ text: "hej", current: [SAVED] }, NOW)?.current, [SAVED]);
   assertEquals(readEntriesRequest({ text: "hej", current: [] }, NOW)?.current, null);
+});
+
+// ---------------------------------------------------------------------------
+// Does what was said (#348).
+
+const REPEAT = { every: "", interval: 1, days: [] as string[], nth: 0, until: "" };
+
+/** A shift as the model writes it, 18:00 to 20:00 on Thursday 15 October unless said otherwise. */
+const shift = (fields: Record<string, unknown> = {}) =>
+  wire({
+    kind: "busy",
+    label: "Vagt",
+    startDate: "2026-10-15",
+    startTime: "18:00",
+    endDate: "",
+    endTime: "20:00",
+    priority: "normal",
+    ...fields,
+  });
+const starts = (entries: CasyEntry[]) => entries.map((e) => e.start.slice(0, 16));
+
+Deno.test("the calendar, place, reminder and habit are kept, and nothings are left out", () => {
+  const [full] = cleanEntries(
+    {
+      entries: [shift({ calendar: "arbejde, iCloud", place: "Havnen 3", reminder: 60, habit: 2 })],
+    },
+    NOW,
+  ).entries;
+  assertEquals(
+    [full.calendar, full.place, full.reminder, full.habit],
+    ["arbejde, iCloud", "Havnen 3", 60, 2],
+  );
+  const [bare] = cleanEntries({ entries: [shift(NOTHING_MORE)] }, NOW).entries;
+  assertEquals(Object.keys(bare).sort(), ["allDay", "end", "kind", "label", "priority", "start"]);
+});
+
+Deno.test("a weekly entry starts on its own weekday and reads back the same", () => {
+  // Said as Thursday, dated a Wednesday by the model.
+  const repeat = { ...REPEAT, every: "week", days: ["thu"], until: "2026-11-30" };
+  const [entry] = cleanEntries(
+    { entries: [shift({ startDate: "2026-10-14", repeat })] },
+    NOW,
+  ).entries;
+  assertEquals(entry.start, "2026-10-15T16:00:00.000Z");
+  assertEquals(entry.repeat, { every: "week", interval: 1, monthBy: "date" });
+  assertEquals(entry.repeatUntil, "2026-11-30");
+  assertEquals(cleanEntries({ entries: [toWire(entry)] }, NOW).entries, [entry]);
+});
+
+Deno.test("several weekdays are one entry, or one each when it is every other week", () => {
+  const days = ["thu", "tue"];
+  const weekly = cleanEntries(
+    { entries: [shift({ startDate: "2026-10-12", repeat: { ...REPEAT, every: "week", days } })] },
+    NOW,
+  ).entries;
+  assertEquals(weekly.length, 1);
+  assertEquals(weekly[0].repeat?.days, [2, 4]);
+  assertEquals(starts(weekly), ["2026-10-13T16:00"]);
+  assertEquals(toWire(weekly[0]).repeat.days, ["tue", "thu"]);
+  const other = cleanEntries(
+    {
+      entries: [
+        shift({ startDate: "2026-10-12", repeat: { ...REPEAT, every: "week", interval: 2, days } }),
+      ],
+    },
+    NOW,
+  ).entries;
+  assertEquals(starts(other), ["2026-10-13T16:00", "2026-10-15T16:00"]);
+  assertEquals(
+    other.map((e) => e.repeat?.interval),
+    [2, 2],
+  );
+});
+
+Deno.test("something repeating that began earlier goes on from its next time", () => {
+  const repeat = { ...REPEAT, every: "week", days: ["fri"] };
+  // Friday 9 October at 08:00 is over by noon.
+  const [entry] = cleanEntries(
+    { entries: [shift({ startDate: "2026-10-09", startTime: "08:00", endTime: "09:00", repeat })] },
+    NOW,
+  ).entries;
+  assertEquals(entry.start, "2026-10-16T06:00:00.000Z");
+  const over = shift({ startDate: "2026-09-04", repeat: { ...repeat, until: "2026-09-30" } });
+  assertEquals(cleanEntries({ entries: [over] }, NOW).entries, []);
+});
+
+Deno.test("timesOf: single times, at the same hour over the change of the clocks", () => {
+  const repeat = { ...REPEAT, every: "week", days: ["thu"], until: "2026-11-05" };
+  const [entry] = cleanEntries(
+    { entries: [shift({ repeat, place: "Havnen", calendar: "x" })] },
+    NOW,
+  ).entries;
+  const times = timesOf(entry, NOW);
+  assertEquals(starts(times), [
+    "2026-10-15T16:00",
+    "2026-10-22T16:00",
+    "2026-10-29T17:00",
+    "2026-11-05T17:00",
+  ]);
+  assert(times.every((t) => !("repeat" in t) && !("place" in t) && !("calendar" in t)));
+  assertEquals(timesOf({ ...entry, repeatUntil: undefined }, NOW).length, 12);
+});
+
+Deno.test("timesOf: whole days stay whole over the change of the clocks", () => {
+  const repeat = { ...REPEAT, every: "week", days: ["sat"], until: "2026-10-31" };
+  const [entry] = cleanEntries(
+    { entries: [wire({ startDate: "2026-10-17", endDate: "2026-10-18", repeat })] },
+    NOW,
+  ).entries;
+  const times = timesOf(entry, NOW);
+  assertEquals(times.length, 3);
+  // Each can be saved as whole days: both ends are Danish midnights.
+  assertEquals(
+    readEntries(times, NOW)?.every((t) => t.allDay),
+    true,
+  );
+});
+
+Deno.test("what to remember needs what it is, and a name or a calendar", () => {
+  const { remember } = cleanEntries(
+    {
+      entries: [],
+      remember: [
+        { when: "arbejde", label: "MÅNEN", calendar: "arbejde, iCloud" },
+        { when: "tandlæge", label: "", calendar: "Privat" },
+        { when: "", label: "X", calendar: "" },
+        { when: "løb", label: "", calendar: "" },
+        null,
+      ],
+    },
+    NOW,
+  );
+  assertEquals(
+    remember.map((h) => h.when),
+    ["arbejde", "tandlæge"],
+  );
+  // Something to remember alone is an answer.
+  const only = JSON.stringify({ entries: [], remember, message: "" });
+  assertEquals(entriesFromAnswer("end_turn", only, NOW)?.remember.length, 2);
+});
+
+Deno.test("what the phone remembers reaches the AI by number, never with its calendar", () => {
+  const request = readEntriesRequest(
+    {
+      text: "arbejde fredag 10-15",
+      detailed: true,
+      habits: [7, { when: "arbejde", label: "MÅNEN", calendar: "Hemmelig" }],
+    },
+    NOW,
+  )!;
+  assertEquals(request.detailed, true);
+  // One that isn't whole keeps its place.
+  assertEquals(request.habits, [
+    { when: "", label: "" },
+    { when: "arbejde", label: "MÅNEN" },
+  ]);
+  const message = buildEntriesMessage(request, "da", NOW);
+  assertStringIncludes(message, '{"habit":2,"when":"arbejde","label":"MÅNEN"}');
+  assert(!message.includes("Hemmelig"));
+});
+
+Deno.test("the first and the last weekday of the month are found here, not by the model", () => {
+  const monthly = (fields: Record<string, unknown>) =>
+    cleanEntries(
+      {
+        entries: [
+          shift({ startDate: "2026-10-16", repeat: { ...REPEAT, every: "month", ...fields } }),
+        ],
+      },
+      NOW,
+    ).entries[0];
+  const first = monthly({ days: ["fri"], nth: 1 });
+  assertEquals(toWire(first).startDate, "2026-11-06");
+  assertEquals(first.repeat?.monthBy, "weekday");
+  assertEquals(toWire(first).repeat.nth, 1);
+  assertEquals(toWire(monthly({ days: ["sat"], nth: 5 })).startDate, "2026-10-31");
+  // October has four Tuesdays left of its own, the last the 27th.
+  assertEquals(toWire(monthly({ days: ["tue"], nth: 5 })).startDate, "2026-10-27");
+  // The same date each month: the one written.
+  const date = monthly({});
+  assertEquals([toWire(date).startDate, date.repeat?.monthBy], ["2026-10-16", "date"]);
 });
