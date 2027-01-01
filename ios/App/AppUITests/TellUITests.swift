@@ -255,6 +255,97 @@ final class TellWhereUITests: XCTestCase {
     }
 }
 
+/// It does what was said (#348): the calendar named, what to remember, and
+/// anything changed by hand before it is saved.
+final class TellSaidUITests: XCTestCase {
+    private let tell = TellUITests()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        var reset = URLRequest(url: URL(string: "\(testBackend)/reset")!)
+        reset.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: reset)
+    }
+
+    /// Said with the "Casy test" calendar on the phone: made as the first launch begins,
+    /// so offered at the latest from the second.
+    private func say(_ words: String, until there: (XCUIApplication) -> Bool) -> XCUIApplication {
+        for _ in 0..<2 {
+            let app = tell.launch(["-casySeedPhone", "YES"])
+            tell.write(app, words)
+            XCTAssertTrue(app.staticTexts["Sådan forstod vi det"].waitForExistence(timeout: 10))
+            if there(app) { return app }
+            app.terminate()
+        }
+        XCTFail("the calendar was never picked")
+        return XCUIApplication()
+    }
+
+    private func savesInTest(_ app: XCUIApplication) -> Bool {
+        let saveIn = app.buttons["tell.saveIn"]
+        return saveIn.waitForExistence(timeout: 5) && saveIn.label.contains("Casy test")
+    }
+
+    func testTheCalendarSaidIsPickedAndTheNameRemembered() {
+        let app = say("arbejde torsdag 18 til 22, kald det MÅNEN fremover", until: savesInTest)
+        XCTAssertTrue(app.staticTexts["Det husker vi til næste gang"].exists)
+        XCTAssertTrue(tell.text(app, containing: "MÅNEN · Casy test").exists)
+        shot("tell-said")
+        app.buttons["tell.save"].tap()
+        XCTAssertTrue(app.navigationBars["Tilføj til kalender"].waitForNonExistence(timeout: 10))
+
+        // The next time the name and the calendar are there by themselves.
+        let again = tell.launch(["-casyKeepTold", "YES"])
+        XCTAssertTrue(again.staticTexts["Det husker vi"].waitForExistence(timeout: 10))
+        shot("tell-remembered")
+        tell.write(again, "arbejde igen")
+        XCTAssertTrue(tell.text(again, containing: "MÅNEN").waitForExistence(timeout: 10))
+        XCTAssertTrue(savesInTest(again))
+        again.buttons["Start forfra"].tap()
+        again.buttons["Glem arbejde"].tap()
+        XCTAssertTrue(again.staticTexts["Det husker vi"].waitForNonExistence(timeout: 5))
+    }
+
+    func testARepeatIsOneEntryWithItsPlaceAndReminder() {
+        let app = say("fodbold hver torsdag 18 til 22", until: savesInTest)
+        XCTAssertTrue(tell.text(app, containing: "Hver torsdag").exists)
+        XCTAssertTrue(tell.text(app, containing: "Hallen · 1 time før").exists)
+        XCTAssertTrue(app.buttons["tell.save"].label.contains("Gem 1 post"))
+        app.buttons["tell.edit"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["tell.entry"].waitForExistence(timeout: 5))
+        shot("tell-entry-calendar")
+        app.navigationBars.buttons["Færdig"].firstMatch.tap()
+        app.buttons["tell.save"].tap()
+        XCTAssertTrue(app.navigationBars["Tilføj til kalender"].waitForNonExistence(timeout: 10))
+    }
+
+    func testAnEntryIsChangedByHand() {
+        let app = tell.launch()
+        tell.write(app, "Jeg rejser")
+        let edit = app.buttons["tell.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        edit.tap()
+        let name = app.textFields["tell.entry.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText(" til Rom\n")
+        let whole = app.switches["tell.entry.allDay"]
+        whole.tap()
+        shot("tell-entry-app")
+        app.navigationBars.buttons["Færdig"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Rejse til Rom"].waitForExistence(timeout: 5))
+        XCTAssertTrue(tell.text(app, containing: "09:00-10:00").exists)
+    }
+
+    func testACalendarThatIsNotThereIsSaid() {
+        let app = say("kursus i kalenderen Ukendt") {
+            self.tell.text($0, containing: "der passer til").waitForExistence(timeout: 5)
+        }
+        shot("tell-no-calendar")
+        XCTAssertTrue(app.buttons["tell.save"].exists, "it can still be saved where it says")
+    }
+}
+
 /// Without the yes to the AI, the first description asks for it, and goes on once given.
 final class TellConsentUITests: XCTestCase {
     override func setUp() async throws {

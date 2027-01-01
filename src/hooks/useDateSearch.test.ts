@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { EventImpact } from "@/api/eventProfile";
 import { findAnswer } from "@/hooks/useDateSearch";
@@ -27,6 +27,14 @@ const dayOfAnswer = (found: ReturnType<typeof findAnswer>) =>
   localDate(Date.parse(found.slot!.start), TZ).day;
 
 describe("findAnswer on 1 January (#166)", () => {
+  // From a day before it: the real 1 January 2027 came, and its afternoon was over.
+  beforeAll(() => {
+    vi.useFakeTimers({ now: wallTime(2026, 11, 1, 12, TZ) });
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   it("steps past a big plan to the next date", () => {
     const step = { from: newYearsDay };
     expect(dayOfAnswer(findAnswer(group, AFTERNOON, step, window))).toBe(1);

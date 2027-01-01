@@ -590,7 +590,7 @@
   "privacy": {
     "da": {
       "title": "Privatlivspolitik",
-      "updated": "Senest opdateret 29. december 2026",
+      "updated": "Senest opdateret 1. januar 2027",
       "sections": [
         {
           "title": "Kort fortalt",
@@ -671,7 +671,7 @@
               "text": "**Det, du selv skriver eller siger.** Vælger du Planlæg med AI, sendes det, du skriver eller siger om aftalen, til Anthropic. Med det følger dagens dato, de måneder, der kan planlægges i, og det sprog, du bruger appen på. Når du tilføjer detaljer, følger også det, du skrev før, og de indstillinger, aftalen har nu. Intet andet: ikke dine kalendere, ikke hvornår nogen er optaget, og ikke navnene på din gruppe eller dens medlemmer. Nævner du selv et navn, sendes det, som du skrev det, og vi finder personen i gruppen på din enhed. Anthropic svarer med indstillinger til aftalen, som du ser og kan rette, før noget bliver sendt til gruppen."
             },
             {
-              "text": "**Tilføj til kalender.** Bruger du Tilføj til kalender, sendes det, du skriver eller siger om, hvornår du er væk eller optaget, til Anthropic. Med det følger dagens dato og det sprog, du bruger appen på, og når du tilføjer detaljer, også det, du skrev før, og de tider, du ser på skærmen. Intet andet: ikke dine kalendere og ikke navne. Anthropic svarer med tider og et gæt på kategori og prioritet, som du ser og kan rette, før noget bliver gemt. Først når du trykker Gem, gemmer vi tiderne (se Det gemmer vi), og aldrig den sætning, du skrev eller sagde. AI'en læser intet fra din kalender for at gøre det."
+              "text": "**Tilføj til kalender.** Bruger du Tilføj til kalender, sendes det, du skriver eller siger om, hvornår du er væk eller optaget, til Anthropic. Med det følger dagens dato og det sprog, du bruger appen på, og når du tilføjer detaljer, også det, du skrev før, og det, du ser på skærmen. Har du bedt os huske, hvad noget skal hedde, sendes de navne også med. Intet andet: ikke navnene på dine kalendere og ikke, hvad der står i dem. Nævner du selv en kalender, et sted eller en person, sendes det, som du skrev det, og appen finder selv kalenderen på din telefon. Anthropic svarer med tider og et gæt på kategori og prioritet, som du ser og kan rette, før noget bliver gemt. Det, du beder os huske, gemmes kun på din telefon, og du kan slette det samme sted. Først når du trykker Gem, gemmer vi tiderne (se Det gemmer vi), og aldrig den sætning, du skrev eller sagde. AI'en læser intet fra din kalender for at gøre det."
             },
             {
               "text": "**Dine regler med egne ord.** Skriver eller siger du dine regler i appen, sendes det til Anthropic sammen med dagens dato og det sprog, du bruger appen på, og når du tilføjer detaljer, også det, du skrev før, og de forslag, du ser på skærmen, perioder som \"jeg har børnene\" med. Nævner du selv helbred, er det altså med. Intet andet: ikke de regler og perioder, du har i forvejen, ikke dine kalendere og ikke navnene på dine grupper og dem, du er i gruppe med: nævner du selv et navn, finder vi gruppen eller personen bagefter, hos os. Anthropic svarer med forslag til regler, som du ser og kan rette. Først når du trykker Gem, gemmer vi reglerne og perioderne (se Det gemmer vi), og aldrig det, du skrev eller sagde."
@@ -816,7 +816,7 @@
               "text": "Telefonens nøgle til notifikationer gemmes, til du logger ud, Apple melder, at appen er fjernet fra telefonen, eller du sletter kontoen. Nøglen, vi vækker appen med, gemmes, til du fjerner telefonens kalendere, Apple melder, at appen er fjernet, eller du sletter kontoen. En besked, der ikke kunne sendes, slettes efter højst et døgn."
             },
             {
-              "text": "Dit ja til AI'en gemmes, så længe du har kontoen, eller til du trækker det tilbage. Mærkater og rettelser gemmes kun på din telefon, til du trækker dit ja tilbage, logger ud eller sletter appen."
+              "text": "Dit ja til AI'en gemmes, så længe du har kontoen, eller til du trækker det tilbage. Mærkater og rettelser gemmes kun på din telefon, til du trækker dit ja tilbage, logger ud eller sletter appen. Det, du har bedt os huske i Tilføj til kalender, gemmes kun på din telefon, til du sletter det, logger ud eller sletter appen."
             }
           ]
         },
@@ -846,7 +846,7 @@
     },
     "en": {
       "title": "Privacy policy",
-      "updated": "Last updated 29 December 2026",
+      "updated": "Last updated 1 January 2027",
       "sections": [
         {
           "title": "In short",
@@ -927,7 +927,7 @@
               "text": "**What you write or say yourself.** If you choose Plan with AI, what you write or say about the event is sent to Anthropic. With it go today's date, the months that can be planned in, and the language you use the app in. When you add details, what you wrote before and the event's settings so far go too. Nothing else: not your calendars, not when anyone is busy, and not the names of your group or its members. If you name someone yourself, the name is sent as you wrote it, and we find the person in the group on your device. Anthropic answers with settings for the event, which you see and can change before anything is sent to the group."
             },
             {
-              "text": "**Add to calendar.** If you use Add to calendar, what you write or say about when you are away or busy is sent to Anthropic. With it go today's date and the language you use the app in, and when you add details, what you wrote before and the times you see on screen. Nothing else: not your calendars and not names. Anthropic answers with times and a guess at their category and priority, which you see and can change before anything is kept. Only when you press Save do we keep the times (see What we store), and never the sentence you wrote or said. The AI reads nothing from your calendar to do this."
+              "text": "**Add to calendar.** If you use Add to calendar, what you write or say about when you are away or busy is sent to Anthropic. With it go today's date and the language you use the app in, and when you add details, what you wrote before and what you see on screen. If you have asked us to remember what to call something, those names go with it too. Nothing else: not the names of your calendars and not what is in them. If you mention a calendar, a place or a person yourself, it is sent as you wrote it, and the app finds the calendar on your phone. Anthropic answers with times and a guess at their category and priority, which you see and can change before anything is kept. What you ask us to remember is kept only on your phone, and you can delete it in the same place. Only when you press Save do we keep the times (see What we store), and never the sentence you wrote or said. The AI reads nothing from your calendar to do this."
             },
             {
               "text": "**Your rules in your own words.** If you write or say your rules in the app, it is sent to Anthropic with today's date and the language you use the app in, and when you add details, what you wrote before and the suggestions you see on screen, periods like \"I have the children\" included. So if you mention health yourself, that is sent too. Nothing else: not the rules and periods you already have, not your calendars and not the names of your groups or the people in them: if you mention a name yourself, we find the group or person afterwards, on our side. Anthropic answers with suggested rules, which you see and can change. Only when you press Save do we keep the rules and periods (see What we store), and never what you wrote or said."
@@ -1072,7 +1072,7 @@
               "text": "The phone's key for notifications is kept until you sign out, Apple reports that the app was removed from the phone, or you delete your account. The key we wake the app with is kept until you remove the phone's calendars, Apple reports that the app was removed, or you delete your account. A message that could not be sent is deleted after a day at most."
             },
             {
-              "text": "Your yes to the AI is kept as long as you have the account, or until you withdraw it. Labels and corrections are kept only on your phone, until you withdraw your yes, sign out or delete the app."
+              "text": "Your yes to the AI is kept as long as you have the account, or until you withdraw it. Labels and corrections are kept only on your phone, until you withdraw your yes, sign out or delete the app. What you have asked us to remember in Add to calendar is kept only on your phone, until you delete it, sign out or delete the app."
             }
           ]
         },

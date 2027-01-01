@@ -784,6 +784,13 @@ private struct ProposeEntries: Encodable, Sendable {
     let text: String
     let earlier: [String]
     let current: [CasyEntry]?
+    let habits: [Habit]
+
+    /// Something remembered, without its calendar: that stays on the phone.
+    struct Habit: Encodable, Sendable {
+        let when: String
+        let label: String
+    }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -791,9 +798,12 @@ private struct ProposeEntries: Encodable, Sendable {
         try c.encode(earlier, forKey: .earlier)
         // A first description sends null: there is no proposal yet.
         try c.encode(current, forKey: .current)
+        try c.encode(habits, forKey: .habits)
+        // This app knows repeats, places, reminders and what to remember (#348).
+        try c.encode(true, forKey: .detailed)
     }
 
-    enum CodingKeys: String, CodingKey { case text, earlier, current }
+    enum CodingKeys: String, CodingKey { case text, earlier, current, habits, detailed }
 }
 
 private struct AddEntries: Encodable, Sendable {
@@ -1595,11 +1605,16 @@ extension EdgeFunctions {
 
     /// What was said or written about time in no calendar, as entries (`entries-ai`):
     /// a first description, or more details with what was written before and the proposal so far.
+    /// `habits`: what the phone remembers (#348); an entry's `habit` counts in them from 1.
     public func proposeEntries(
-        text: String, earlier: [String], current: [CasyEntry]?, errorMessage: String? = nil
+        text: String, earlier: [String], current: [CasyEntry]?, habits: [(when: String, label: String)] = [],
+        errorMessage: String? = nil
     ) async throws -> EntriesProposal {
         try await call(
-            "entries-ai", body: ProposeEntries(text: text, earlier: earlier, current: current),
+            "entries-ai",
+            body: ProposeEntries(
+                text: text, earlier: earlier, current: current,
+                habits: habits.map { ProposeEntries.Habit(when: $0.when, label: $0.label) }),
             errorMessage: errorMessage)
     }
 

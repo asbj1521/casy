@@ -17,6 +17,17 @@ public struct CasyEntry: Codable, Sendable, Equatable, Hashable {
     public var purpose: String?
     /// skip, normal or never (#283); nil for its kind's (away never, busy normal).
     public var priority: String?
+    /// How it repeats from its first time (#348); nil for once.
+    public var `repeat`: RepeatRule?
+    /// The last day it may fall on, "YYYY-MM-DD"; nil for no end.
+    public var repeatUntil: String?
+    public var place: String?
+    /// Minutes before the start; nil for no reminder.
+    public var reminder: Int?
+    /// The calendar said for it, in the person's own words.
+    public var calendar: String?
+    /// Which remembered thing it is, from 1 in the list sent with the description.
+    public var habit: Int?
 
     public init(
         kind: String, label: String, start: String, end: String, allDay: Bool, purpose: String? = nil,

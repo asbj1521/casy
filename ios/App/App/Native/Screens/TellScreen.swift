@@ -31,8 +31,12 @@ struct TellScreen: View {
     @Environment(\.growSheet) private var growSheet
     /// What has been written, oldest first.
     @State private var texts: [String] = []
-    /// The proposal: the whole list as it stands.
-    @State private var entries: [CasyEntry] = []
+    /// The proposal: the whole list as it stands, each with where it goes (#348).
+    @State private var drafts: [TellDraft] = []
+    /// What was asked to be remembered, kept with Gem; `declined` were crossed out.
+    @State private var remembering: [TellRemember] = []
+    @State private var declined: Set<String> = []
+    private let memory = TellMemory.shared
     @State private var message: String?
     @State private var left: Int?
     @State private var pending = false
@@ -45,13 +49,11 @@ struct TellScreen: View {
     @State private var deleting: String?
     @State private var deleteFailure: String?
     @State private var asking: (() -> Void)?
-    /// Where it is kept (#283): only in the app, or a calendar on the phone.
-    @State private var target: TellTarget = .app
     @State private var choosingTarget = false
     /// The phone's calendars that can be written to; none without access.
     @State private var phoneCalendars: [PhoneCalendars.Account] = []
-    /// The entry whose category and priority are open (#283).
-    @State private var editing: Int?
+    /// The entry open to be changed by hand.
+    @State private var editing: EditingEntry?
 
     /// What the server takes as earlier descriptions, at most.
     private static let maxEarlier = 4
@@ -63,7 +65,35 @@ struct TellScreen: View {
 
     private var started: Bool { !texts.isEmpty }
     /// Our reading on screen, waiting to be kept: the sheet's main button.
-    private var proposing: Bool { started && !entries.isEmpty && !pending && !adding }
+    private var proposing: Bool {
+        started && !(drafts.isEmpty && remembering.isEmpty) && !pending && !adding && unclear == nil
+    }
+    private var entries: [CasyEntry] { drafts.map(\.entry) }
+    /// The one calendar everything goes in (#283); nil when they differ, or one is still to pick.
+    private var target: TellTarget? {
+        let all = Set(drafts.map(\.place.target))
+        return all.count == 1 ? all.first! : nil
+    }
+    /// The calendars to pick from where what was said fits several.
+    private var unclear: [CalendarChoice]? {
+        let places = drafts.map(\.place) + remembering.filter { $0.entryId == nil }.map(\.place)
+        return places.first { $0.target == nil }?.options
+    }
+    private var missing: String? { drafts.compactMap(\.place.missing).first }
+    /// Kept in the app, some of what was said has no place there.
+    private var losesInTheApp: Bool {
+        drafts.contains {
+            $0.place.target == .app && ($0.entry.repeat != nil || $0.entry.place != nil || $0.entry.reminder != nil)
+        }
+    }
+    /// What is worth saying under the list, when it matters.
+    private var note: String? {
+        let lines = [
+            missing.map { phoneCalendars.isEmpty ? CasyStrings.tellNoAccess : CasyStrings.tellNoCalendar($0) },
+            losesInTheApp ? CasyStrings.tellAppOnlyNote : nil,
+        ].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: " ")
+    }
     private var lang: Lang { CasyStrings.language == "en" ? .en : .da }
 
     /// The web's TellCasySheet (#281): one column 12 apart, the box first;
@@ -82,44 +112,78 @@ struct TellScreen: View {
                             .id("first-\(failedText)")
                     }
                 } else {
-                    if !entries.isEmpty {
-                        CardList(CasyStrings.tellUnderstood, spaced: false) {
-                            ForEach(Array(entries.enumerated()), id: \.offset) { i, entry in
-                                EntryRow(entry: entry, lang: lang, tagged: target == .app) {
-                                    RowIconButton(icon: "x", label: CasyStrings.tellLeaveOut(entry.label)) {
-                                        entries.remove(at: i)
+                    if !drafts.isEmpty {
+                        CardList(CasyStrings.tellUnderstood, footnote: note, spaced: false) {
+                            ForEach(drafts) { draft in
+                                EntryRow(
+                                    entry: draft.entry, lang: lang, tagged: draft.place.target == .app,
+                                    calendar: target == nil ? draft.place.target?.name : nil
+                                ) {
+                                    HStack(spacing: 4) {
+                                        RowIconButton(icon: "pencil", label: CasyStrings.tellEdit(draft.entry.label)) {
+                                            open(draft)
+                                        }
+                                        .accessibilityIdentifier("tell.edit")
+                                        RowIconButton(icon: "x", label: CasyStrings.tellLeaveOut(draft.entry.label)) {
+                                            leaveOut(draft)
+                                        }
                                     }
                                     .disabled(pending || saving)
                                 }
-                                // Kept in the app, a tap opens its category and priority.
+                                // The whole row opens it too, to change anything by hand (#348).
                                 .contentShape(Rectangle())
-                                .onTapGesture { if target == .app, !pending, !saving { editing = i } }
-                                .accessibilityAction(named: CasyStrings.tellCategory) {
-                                    if target == .app { editing = i }
-                                }
+                                .onTapGesture { open(draft) }
                             }
                             // Where it goes, the list's last row: one card, not two (#283).
                             if !phoneCalendars.isEmpty, !pending {
                                 Button {
                                     choosingTarget = true
                                 } label: {
-                                    CardRow(CasyStrings.tellSaveIn, value: target.name, chevron: true)
+                                    CardRow(CasyStrings.tellSaveIn, value: targetName, chevron: true)
                                 }
                                 .buttonStyle(.cardRow)
                                 .disabled(saving)
                                 .accessibilityIdentifier("tell.saveIn")
                             }
                         }
-                    } else if message == nil {
+                    } else if message == nil, remembering.isEmpty {
                         Text(CasyStrings.tellNothingFound)
                             .font(.casy(size: 15))
                             .foregroundStyle(Theme.mutedForeground.color)
                             .padding(.horizontal, 4)
                     }
+                    if let unclear, !pending {
+                        CardList(CasyStrings.tellWhichCalendar, spaced: false) {
+                            ForEach(unclear) { choice in
+                                PickRow(label: choice.name, detail: choice.account, picked: false) {
+                                    settle(choice)
+                                } leading: {
+                                    EmptyView()
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("tell.which")
+                    }
+                    if !remembering.isEmpty {
+                        CardList(CasyStrings.tellRemember, spaced: false) {
+                            ForEach(remembering) { one in
+                                CardRow(
+                                    one.habit.when, icon: "bookmark", detail: one.item(drafts).detail, wrap: true
+                                ) {
+                                    RowIconButton(icon: "x", label: CasyStrings.tellDontRemember(one.habit.when)) {
+                                        declined.insert(one.id)
+                                        remembering.removeAll { $0.id == one.id }
+                                    }
+                                    .disabled(pending || saving)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("tell.remembering")
+                    }
                     if let message { AiMessage(text: message) }
                     if pending {
                         thinking
-                    } else if adding || entries.isEmpty || asked {
+                    } else if adding || (drafts.isEmpty && remembering.isEmpty) || asked {
                         // Asked something: the box is there to answer in, no tap first.
                         TellComposer(
                             initial: failedText, big: false,
@@ -129,7 +193,7 @@ struct TellScreen: View {
                                 describe(text)
                                 adding = false
                             },
-                            cancel: entries.isEmpty || asked ? nil : { adding = false }
+                            cancel: drafts.isEmpty || asked ? nil : { adding = false }
                         )
                         .id("more-\(failedText)")
                     } else {
@@ -158,7 +222,7 @@ struct TellScreen: View {
                 if !kept.isEmpty {
                     CardList(CasyStrings.tellKept, footnote: CasyStrings.tellKeptNote, spaced: false) {
                         ForEach(kept, id: \.id) { stored in
-                            EntryRow(entry: stored.entry, lang: lang) {
+                            EntryRow(entry: stored.entry, lang: lang, tagged: false, calendar: nil) {
                                 RowIconButton(
                                     icon: "trash", spinning: deleting == stored.id,
                                     label: CasyStrings.tellRemove(stored.label)
@@ -173,6 +237,18 @@ struct TellScreen: View {
                     .padding(.top, 12)
                 }
                 if let deleteFailure { Notice(deleteFailure, tone: .error) }
+                if !memory.items.isEmpty, !started {
+                    CardList(CasyStrings.tellRemembered, footnote: CasyStrings.tellRememberedNote, spaced: false) {
+                        ForEach(memory.items) { item in
+                            CardRow(item.when, icon: "bookmark", detail: item.detail, wrap: true) {
+                                RowIconButton(icon: "trash", label: CasyStrings.tellForget(item.when)) {
+                                    memory.remove(item.id)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.top, 12)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
@@ -183,7 +259,10 @@ struct TellScreen: View {
         .safeAreaInset(edge: .bottom) {
             if proposing {
                 FlowButton(busy: saving, action: save) {
-                    Text(saving ? CasyStrings.tellSaving : CasyStrings.tellSave(entries.count))
+                    Text(
+                        saving
+                            ? CasyStrings.tellSaving
+                            : drafts.isEmpty ? CasyStrings.tellRememberOnly : CasyStrings.tellSave(drafts.count))
                 }
                 .accessibilityIdentifier("tell.save")
                 .padding(.horizontal, 16)
@@ -194,16 +273,102 @@ struct TellScreen: View {
         .pageLinks(leave: leave)
         .task {
             phoneCalendars = PhoneCalendars.writable()
-            target = phoneCalendars.isEmpty ? .app : TellTarget.remembered
-            if calendars.data == nil { await calendars.load() }
+            if calendars.data == nil {
+                await calendars.load()
+            } else if calendars.connections == nil {
+                // The calendars' categories, to know which one is for work.
+                await calendars.loadAccounts()
+            }
         }
         .sheet(isPresented: $choosingTarget) {
-            TellTargetSheet(target: $target, accounts: phoneCalendars)
-        }
-        .sheet(item: Binding(get: { editing.map(EditingEntry.init) }, set: { editing = $0?.id })) { open in
-            if entries.indices.contains(open.id) {
-                TellEntrySheet(entry: $entries[open.id])
+            TellTargetSheet(target: target, accounts: phoneCalendars) { picked in
+                for i in drafts.indices { drafts[i].pick(picked) }
+                TellTarget.remember(picked)
             }
+        }
+        .sheet(item: $editing) { open in
+            if let i = drafts.firstIndex(where: { $0.id == open.id }) {
+                TellEntrySheet(draft: $drafts[i], accounts: phoneCalendars)
+            }
+        }
+    }
+
+    private var targetName: String {
+        if let target { return target.name }
+        return unclear == nil ? CasyStrings.tellSeveral : CasyStrings.tellChoose
+    }
+
+    private func open(_ draft: TellDraft) {
+        guard !pending, !saving else { return }
+        editing = EditingEntry(id: draft.id)
+    }
+
+    private func leaveOut(_ draft: TellDraft) {
+        // What was to be remembered of it stays, as it stood.
+        for i in remembering.indices where remembering[i].entryId == draft.id {
+            remembering[i].habit.label = remembering[i].habit.label.isEmpty ? "" : draft.entry.label
+            remembering[i].place = draft.place
+            remembering[i].entryId = nil
+        }
+        drafts.removeAll { $0.id == draft.id }
+    }
+
+    /// One of the calendars that fitted is picked, for everything that could go in the same ones.
+    private func settle(_ choice: CalendarChoice) {
+        let picked = TellTarget.phone(id: choice.id, name: choice.name)
+        for i in drafts.indices where drafts[i].place.target == nil && drafts[i].place.options.contains(choice) {
+            drafts[i].pick(picked)
+        }
+        for i in remembering.indices
+        where remembering[i].place.target == nil && remembering[i].place.options.contains(choice) {
+            remembering[i].place = TellPlace(target: picked)
+        }
+    }
+
+    /// The phone's calendars with the category each has in the app.
+    private var choices: [CalendarChoice] {
+        let purposes = Dictionary(
+            (calendars.connections ?? []).flatMap(\.calendar_sources).compactMap { source in
+                source.external_id.map { ($0, source.purpose) }
+            }, uniquingKeysWith: { a, _ in a })
+        return phoneCalendars.flatMap { account in
+            account.calendars.map {
+                CalendarChoice(id: $0.id, name: $0.name, account: account.name, purpose: purposes[$0.id] ?? nil)
+            }
+        }
+    }
+
+    /// What the AI answered, each entry with its calendar: the one said, else the one
+    /// remembered for it, else where it stood before the details, else the last one picked.
+    private func take(_ proposal: EntriesProposal, known: [TellMemory.Item]) {
+        let before = drafts
+        let choices = choices
+        let usual = phoneCalendars.isEmpty ? TellTarget.app : TellTarget.remembered
+        drafts = proposal.entries.enumerated().map { i, entry in
+            let same =
+                before.first { $0.entry.label == entry.label && $0.entry.start == entry.start }
+                ?? before.first { $0.entry.label == entry.label }
+                ?? (before.count == proposal.entries.count ? before[i] : nil)
+            let habit = entry.habit.flatMap { known.indices.contains($0 - 1) ? known[$0 - 1] : nil }
+            // Said again only because it was so before: a pick made since then stands.
+            if let same, entry.calendar == nil || entry.calendar == same.entry.calendar {
+                return TellDraft(entry: entry, place: same.place)
+            }
+            return TellDraft(
+                entry: entry, place: .meant(entry.calendar, among: choices, other: habit?.target ?? usual))
+        }
+        let new = (proposal.remember ?? []).filter { !declined.contains($0.when.lowercased()) }
+        let all = remembering.map(\.habit).filter { old in
+            !new.contains { $0.when.lowercased() == old.when.lowercased() }
+        } + new
+        remembering = all.map { habit in
+            let draft =
+                habit.label.isEmpty
+                ? drafts.first { $0.entry.calendar == habit.calendar && !habit.calendar.isEmpty }
+                : drafts.first { $0.entry.label.lowercased() == habit.label.lowercased() }
+            return TellRemember(
+                habit: habit, entryId: draft?.id,
+                place: draft?.place ?? .meant(habit.calendar, among: choices, other: .app))
         }
     }
 
@@ -233,11 +398,13 @@ struct TellScreen: View {
             defer { pending = false }
             do {
                 guard let api = await Native.api() else { throw APIError.failed(status: 401, message: CasyStrings.tellFailed) }
+                let known = memory.items
                 let proposal = try await api.proposeEntries(
                     text: text, earlier: Array(texts.suffix(Self.maxEarlier)),
-                    current: entries.isEmpty ? nil : entries, errorMessage: CasyStrings.tellFailed)
+                    current: entries.isEmpty ? nil : entries, habits: known.map { ($0.when, $0.label) },
+                    errorMessage: CasyStrings.tellFailed)
                 texts.append(text)
-                entries = proposal.entries
+                take(proposal, known: known)
                 message = proposal.message
                 left = proposal.left
             } catch {
@@ -249,7 +416,9 @@ struct TellScreen: View {
 
     private func startOver() {
         texts = []
-        entries = []
+        drafts = []
+        remembering = []
+        declined = []
         message = nil
         failure = nil
         failedText = ""
@@ -262,23 +431,36 @@ struct TellScreen: View {
         Task {
             defer { saving = false }
             do {
-                guard let api = await Native.api() else { throw APIError.failed(status: 401, message: CasyStrings.tellSaveFailed) }
-                let first: String?
-                if case .phone(let id, _) = target {
-                    // Real events in that calendar, and nothing kept in the app (#283).
+                // As they stand now: a name or a calendar changed by hand counts.
+                let items = remembering.map { $0.item(drafts) }
+                var first = entries.map(\.start).min()
+                let inApp = drafts.filter { $0.place.target == .app }
+                if !inApp.isEmpty {
+                    guard let api = await Native.api() else {
+                        throw APIError.failed(status: 401, message: CasyStrings.tellSaveFailed)
+                    }
+                    let saved = try await api.saveEntries(inApp.map(\.entry), errorMessage: CasyStrings.tellSaveFailed)
+                    if inApp.count == drafts.count { first = saved.map(\.start).min() ?? first }
+                    // Kept now: trying again after the phone failed must not add them twice.
+                    let done = Set(inApp.map(\.id))
+                    drafts.removeAll { done.contains($0.id) }
+                }
+                let onPhone = drafts.compactMap { draft -> (CasyEntry, String)? in
+                    if case .phone(let id, _) = draft.place.target { (draft.entry, id) } else { nil }
+                }
+                if !onPhone.isEmpty {
+                    // Real events in their calendars, and nothing kept in the app (#283).
                     do {
-                        try PhoneCalendars.write(entries, into: id)
+                        try PhoneCalendars.write(onPhone)
                     } catch {
                         throw APIError.failed(status: 0, message: CasyStrings.tellPhoneFailed)
                     }
                     await HomeModel.shared.reload()
-                    first = entries.map(\.start).min()
-                } else {
-                    let saved = try await api.saveEntries(entries, errorMessage: CasyStrings.tellSaveFailed)
-                    first = saved.map(\.start).min() ?? entries.map(\.start).min()
                 }
-                // The month glides to the first day added, to show it landed.
-                if let first { leave(.added(first)) } else { closeSheet() }
+                for item in items { memory.keep(item) }
+                // The month glides to the first day added, to show it landed. Only something
+                // remembered: back to the box, where it is listed.
+                if let first { leave(.added(first)) } else { startOver() }
             } catch {
                 saveFailure = error.localizedDescription
             }
@@ -349,28 +531,37 @@ private struct EntryRow<Action: View>: View {
     let entry: CasyEntry
     let lang: Lang
     /// With its category and priority (#283): when it is kept in the app.
-    var tagged = false
+    let tagged: Bool
+    /// Its own calendar, when they don't all go in one.
+    let calendar: String?
     @ViewBuilder let action: () -> Action
 
     var body: some View {
         CardRow(
-            entry.label, icon: entry.kind == "away" ? "plane" : "clock",
-            detail: ([CasyStrings.tellKind(entry.kind), entryWhen(entry, lang)] + tags).joined(separator: " · ")
+            entry.label, icon: entry.repeat != nil ? "repeat" : entry.kind == "away" ? "plane" : "clock",
+            detail: (kind + [entryWhenRepeating(entry, lang)] + tags).joined(separator: " · "),
+            wrap: true
         ) {
             action()
         }
     }
 
+    /// "Optaget" goes without saying of an event in a real calendar (#348).
+    private var kind: [String] { tagged || entry.kind == "away" ? [CasyStrings.tellKind(entry.kind)] : [] }
+
     private var tags: [String] {
-        guard tagged else { return [] }
+        // Place and reminder only where they are kept: in a real calendar.
+        guard tagged else {
+            return [entry.place, entry.reminder.map { reminderWords($0, lang) }, calendar].compactMap { $0 }
+        }
         return (entry.purpose.map { [CasyStrings.category($0)] } ?? [])
-            + [CasyStrings.priorityLevel(entry.effectivePriority)]
+            + [CasyStrings.priorityLevel(entry.effectivePriority)] + [calendar].compactMap { $0 }
     }
 }
 
-/// The open entry's place in the list, for `.sheet(item:)`.
+/// The open entry, for `.sheet(item:)`.
 private struct EditingEntry: Identifiable {
-    let id: Int
+    let id: UUID
 }
 
 /// A row's 36 point round button at its end (`-mr-2`), its 16 point icon muted.

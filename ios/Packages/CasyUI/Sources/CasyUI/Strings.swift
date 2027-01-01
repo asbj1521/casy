@@ -1081,6 +1081,29 @@ public enum CasyStrings {
     public static var tellOnlyInApp: String { text("tell.onlyInApp") }
     public static var tellSaveInNote: String { text("tell.saveInNote") }
     public static var tellPhoneCalendars: String { text("tell.phoneCalendars") }
+    public static var tellChoose: String { text("tell.choose") }
+    public static var tellSeveral: String { text("tell.several") }
+    public static var tellWhichCalendar: String { text("tell.whichCalendar") }
+    public static func tellNoCalendar(_ what: String) -> String { format("tell.noCalendar", what) }
+    public static var tellNoAccess: String { text("tell.noAccess") }
+    public static var tellAppOnlyNote: String { text("tell.appOnlyNote") }
+    public static var tellRemember: String { text("tell.remember") }
+    public static var tellRemembered: String { text("tell.remembered") }
+    public static var tellRememberedNote: String { text("tell.rememberedNote") }
+    public static func tellEdit(_ what: String) -> String { format("tell.edit", what) }
+    public static func tellForget(_ what: String) -> String { format("tell.forget", what) }
+    public static func tellDontRemember(_ what: String) -> String { format("tell.dontRemember", what) }
+    public static var tellRememberOnly: String { text("tell.rememberOnly") }
+    public static var tellName: String { text("tell.name") }
+    public static var tellAllDay: String { text("tell.allDay") }
+    public static var tellStarts: String { text("tell.starts") }
+    public static var tellEnds: String { text("tell.ends") }
+    public static var tellRepeat: String { text("tell.repeat") }
+    public static var tellNever: String { text("tell.never") }
+    public static var tellRepeatEnds: String { text("tell.repeatEnds") }
+    public static var tellRepeatUntil: String { text("tell.repeatUntil") }
+    public static var tellReminder: String { text("tell.reminder") }
+    public static var tellNoReminder: String { text("tell.noReminder") }
     public static var tellCategory: String { text("tell.category") }
     public static var tellPriority: String { text("tell.priority") }
     public static var tellPhoneFailed: String { text("tell.phoneFailed") }

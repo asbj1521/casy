@@ -912,12 +912,50 @@ export class FakeBackend {
       allDay: false,
     };
     const current = Array.isArray(body.current) ? (body.current as CasyEntry[]) : null;
+    // Doing what was said (#348), only for an app that asks for it.
+    const said = body.detailed === true ? this.entriesSaid(body, course) : undefined;
+    if (said) return ok({ message: null, remember: [], left: 29, ...said });
     const proposal: EntriesProposal = {
       entries: current ? [...current, course] : [trip],
       message: null,
       left: 29,
     };
     return ok(proposal);
+  }
+
+  /**
+   * What the app's own tests say (#348): a calendar named, a name to remember and
+   * its next time, something that repeats, and a calendar that isn't there.
+   */
+  private entriesSaid(body: Record<string, unknown>, course: CasyEntry) {
+    const text = String(body.text);
+    const habits = (body.habits ?? []) as { when: string; label: string }[];
+    const weekly = { every: "week", interval: 1, monthBy: "weekday" };
+    if (text.includes("kald det MÅNEN")) {
+      return {
+        entries: [{ ...course, label: "MÅNEN", purpose: "work", calendar: "test" }],
+        remember: [{ when: "arbejde", label: "MÅNEN", calendar: "test" }],
+      };
+    }
+    if (text.includes("arbejde igen")) {
+      const i = habits.findIndex((h) => h.when === "arbejde");
+      const label = habits[i]?.label ?? "Arbejde";
+      return { entries: [{ ...course, label, ...(i >= 0 ? { habit: i + 1 } : {}) }] };
+    }
+    if (text.includes("fodbold hver torsdag")) {
+      const football = {
+        ...course,
+        label: "Fodbold",
+        repeat: weekly,
+        place: "Hallen",
+        reminder: 60,
+      };
+      return { entries: [{ ...football, calendar: "test" }] };
+    }
+    if (text.includes("kalenderen Ukendt")) {
+      return { entries: [{ ...course, calendar: "Ukendt" }] };
+    }
+    return undefined;
   }
 
   /** Entries kept and deleted again, as calendar-entries does. */

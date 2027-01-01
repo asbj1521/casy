@@ -24,7 +24,7 @@ const googlePolicyLink = (label: string) => (
 
 const da: LegalCopy = {
   title: "Privatlivspolitik",
-  updated: "Senest opdateret 29. december 2026",
+  updated: "Senest opdateret 1. januar 2027",
   sections: [
     {
       title: "Kort fortalt",
@@ -372,11 +372,14 @@ const da: LegalCopy = {
             <Term>Tilføj til kalender.</Term> Bruger du Tilføj til kalender, sendes det, du skriver
             eller siger om, hvornår du er væk eller optaget, til Anthropic. Med det følger dagens
             dato og det sprog, du bruger appen på, og når du tilføjer detaljer, også det, du skrev
-            før, og de tider, du ser på skærmen. Intet andet: ikke dine kalendere og ikke navne.
-            Anthropic svarer med tider og et gæt på kategori og prioritet, som du ser og kan rette,
-            før noget bliver gemt. Først når du trykker Gem, gemmer vi tiderne (se Det gemmer vi),
-            og aldrig den sætning, du skrev eller sagde. AI&apos;en læser intet fra din kalender for
-            at gøre det.
+            før, og det, du ser på skærmen. Har du bedt os huske, hvad noget skal hedde, sendes de
+            navne også med. Intet andet: ikke navnene på dine kalendere og ikke, hvad der står i
+            dem. Nævner du selv en kalender, et sted eller en person, sendes det, som du skrev det,
+            og appen finder selv kalenderen på din telefon. Anthropic svarer med tider og et gæt på
+            kategori og prioritet, som du ser og kan rette, før noget bliver gemt. Det, du beder os
+            huske, gemmes kun på din telefon, og du kan slette det samme sted. Først når du trykker
+            Gem, gemmer vi tiderne (se Det gemmer vi), og aldrig den sætning, du skrev eller sagde.
+            AI&apos;en læser intet fra din kalender for at gøre det.
           </p>
           <p>
             <Term>Dine regler med egne ord.</Term> Skriver eller siger du dine regler i appen,
@@ -743,7 +746,8 @@ const da: LegalCopy = {
           <p>
             Dit ja til AI'en gemmes, så længe du har kontoen, eller til du trækker det tilbage.
             Mærkater og rettelser gemmes kun på din telefon, til du trækker dit ja tilbage, logger
-            ud eller sletter appen.
+            ud eller sletter appen. Det, du har bedt os huske i Tilføj til kalender, gemmes kun på
+            din telefon, til du sletter det, logger ud eller sletter appen.
           </p>
         </>
       ),
@@ -791,7 +795,7 @@ const da: LegalCopy = {
 
 const en: LegalCopy = {
   title: "Privacy policy",
-  updated: "Last updated 29 December 2026",
+  updated: "Last updated 1 January 2027",
   sections: [
     {
       title: "In short",
@@ -1138,12 +1142,15 @@ const en: LegalCopy = {
           <p>
             <Term>Add to calendar.</Term> If you use Add to calendar, what you write or say about
             when you are away or busy is sent to Anthropic. With it go today&apos;s date and the
-            language you use the app in, and when you add details, what you wrote before and the
-            times you see on screen. Nothing else: not your calendars and not names. Anthropic
-            answers with times and a guess at their category and priority, which you see and can
-            change before anything is kept. Only when you press Save do we keep the times (see What
-            we store), and never the sentence you wrote or said. The AI reads nothing from your
-            calendar to do this.
+            language you use the app in, and when you add details, what you wrote before and what
+            you see on screen. If you have asked us to remember what to call something, those names
+            go with it too. Nothing else: not the names of your calendars and not what is in them.
+            If you mention a calendar, a place or a person yourself, it is sent as you wrote it, and
+            the app finds the calendar on your phone. Anthropic answers with times and a guess at
+            their category and priority, which you see and can change before anything is kept. What
+            you ask us to remember is kept only on your phone, and you can delete it in the same
+            place. Only when you press Save do we keep the times (see What we store), and never the
+            sentence you wrote or said. The AI reads nothing from your calendar to do this.
           </p>
           <p>
             <Term>Your rules in your own words.</Term> If you write or say your rules in the app, it
@@ -1513,7 +1520,8 @@ const en: LegalCopy = {
           <p>
             Your yes to the AI is kept as long as you have the account, or until you withdraw it.
             Labels and corrections are kept only on your phone, until you withdraw your yes, sign
-            out or delete the app.
+            out or delete the app. What you have asked us to remember in Add to calendar is kept
+            only on your phone, until you delete it, sign out or delete the app.
           </p>
         </>
       ),

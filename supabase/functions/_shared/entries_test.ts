@@ -480,7 +480,7 @@ Deno.test("a weekly entry starts on its own weekday and reads back the same", ()
     NOW,
   ).entries;
   assertEquals(entry.start, "2026-10-15T16:00:00.000Z");
-  assertEquals(entry.repeat, { every: "week", interval: 1, monthBy: "date" });
+  assertEquals(entry.repeat, { every: "week", interval: 1, monthBy: "weekday" });
   assertEquals(entry.repeatUntil, "2026-11-30");
   assertEquals(cleanEntries({ entries: [toWire(entry)] }, NOW).entries, [entry]);
 });

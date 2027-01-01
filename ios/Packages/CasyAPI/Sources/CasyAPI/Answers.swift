@@ -924,6 +924,8 @@ public struct StoredEntry: Codable, Sendable, Equatable {
 public struct EntriesProposal: Codable, Sendable, Equatable {
     /// The whole list as it should be now.
     public var entries: [CasyEntry]
+    /// What they asked us to remember (#348); nil from a server before it.
+    public var remember: [TellHabit]?
     /// A question or remark, in the person's language.
     public var message: String?
     /// AI answers left today.

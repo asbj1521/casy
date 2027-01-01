@@ -212,7 +212,7 @@ export function readRepeat(raw: unknown): RepeatRule | null {
   return {
     every,
     interval,
-    monthBy: r.monthBy === "date" ? "date" : "weekday",
+    monthBy: every === "month" && r.monthBy === "date" ? "date" : "weekday",
     // Days only for every single day ("hverdage"), as calendars can say it.
     ...(every === "day" && interval === 1 && days.length > 0 && days.length < 7 ? { days } : {}),
   };

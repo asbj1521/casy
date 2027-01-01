@@ -177,6 +177,9 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             if !UserDefaults.standard.bool(forKey: "casyMotion") { UIView.setAnimationsEnabled(false) }
             Task { @MainActor in
                 await SessionBox.shared.set(connection)
+                // What an earlier test had remembered is gone, unless this one asks (#348).
+                if !UserDefaults.standard.bool(forKey: "casyKeepTold") { TellMemory.shared.forget() }
+                TellMemory.shared.signedIn(connection.userId)
                 LivePulse.shared.signedIn(connection.userId)
                 PushWork.shared.takeTaps()
                 PushWork.shared.signedIn(connection.userId)
@@ -260,6 +263,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
             if let lastPerson, lastPerson != next?.userId { forgetPerson() }
             lastPerson = next?.userId
             HomeModel.shared.signedIn(next?.userId)
+            TellMemory.shared.signedIn(next?.userId)
             if PhoneSyncWork.on {
                 PhoneSyncWork.shared.signedIn(next?.userId, connection: phone)
             } else {
@@ -292,6 +296,7 @@ final class AppCoordinator: NSObject, UIAdaptivePresentationControllerDelegate {
         ShortcutsModel.shared.reset()
         PileModel.shared.reset()
         HomeModel.shared.reset()
+        TellMemory.shared.forget()
         DayOfCalendar.forgetDays()
     }
 
